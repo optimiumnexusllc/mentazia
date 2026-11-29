@@ -1,0 +1,1 @@
+ALTER TABLE "audit_leads" ADD COLUMN "kind" text DEFAULT 'audit' NOT NULL;

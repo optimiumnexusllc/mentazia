@@ -24,8 +24,16 @@ function AdminLeads() {
 	const downloadCsv = () => {
 		if (!data) return;
 		const rows = [
-			["email", "url", "score", "grade", "locale", "created_at"],
-			...data.map((lead) => [lead.email, lead.url, String(lead.score), lead.grade, lead.locale, lead.createdAt]),
+			["kind", "email", "url", "score", "grade", "locale", "created_at"],
+			...data.map((lead) => [
+				lead.kind,
+				lead.email,
+				lead.url,
+				String(lead.score),
+				lead.grade,
+				lead.locale,
+				lead.createdAt,
+			]),
 		];
 		const csv = rows.map((row) => row.map((cell) => `"${cell.replace(/"/g, '""')}"`).join(",")).join("\n");
 		const link = document.createElement("a");
@@ -78,6 +86,7 @@ function AdminLeads() {
 						<Table>
 							<TableHeader>
 								<TableRow>
+									<TableHead>{tl("Source", "Source")}</TableHead>
 									<TableHead>E-mail</TableHead>
 									<TableHead>{tl("Site", "Website")}</TableHead>
 									<TableHead>Score</TableHead>
@@ -89,6 +98,9 @@ function AdminLeads() {
 								{data.map((lead) => (
 									<TableRow key={lead.id}>
 										<TableCell>
+											<Badge variant="outline">{lead.kind === "ai-check" ? tl("Test IA", "AI check") : "Audit"}</Badge>
+										</TableCell>
+										<TableCell>
 											<a href={`mailto:${lead.email}`} className="hover:underline">
 												{lead.email}
 											</a>
@@ -96,7 +108,7 @@ function AdminLeads() {
 										<TableCell className="max-w-64 truncate">{lead.url}</TableCell>
 										<TableCell>
 											<Badge variant={lead.score < 55 ? "destructive" : "secondary"}>
-												{lead.score} · {lead.grade}
+												{lead.kind === "ai-check" ? `${lead.score}/100` : `${lead.score} · ${lead.grade}`}
 											</Badge>
 										</TableCell>
 										<TableCell className="uppercase">{lead.locale}</TableCell>

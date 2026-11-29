@@ -4,6 +4,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
+import type { AiCheckResult } from "@workspace/lib/ai-check";
 import type { SiteAuditResult } from "@workspace/lib/site-audit";
 import { z } from "zod";
 import { isAdmin, requireAuthSession, requireBrandSession } from "@/lib/auth/helpers";
@@ -32,4 +33,23 @@ export const listAuditLeadsFn = createServerFn({ method: "GET" }).handler(async 
 	const session = await requireAuthSession();
 	if (!isAdmin(session)) throw new Error("Unauthorized: Admin access required");
 	return await listAuditLeads();
+});
+
+export const runPublicAiCheckFn = createServerFn({ method: "POST" })
+	.validator(
+		z.object({
+			brandName: z.string().trim().min(2).max(80),
+			website: z.string().trim().max(200),
+			need: z.string().trim().min(3).max(160),
+			email: z.string().email().max(254),
+		}),
+	)
+	.handler(async ({ data }): Promise<AiCheckResult> => {
+		const { runPublicAiCheck } = await import("@/server/ai-check");
+		return await runPublicAiCheck({ ...data, clientKey: clientKey() });
+	});
+
+export const aiCheckAvailableFn = createServerFn({ method: "GET" }).handler(async (): Promise<boolean> => {
+	const { aiCheckAvailable } = await import("@/server/ai-check");
+	return aiCheckAvailable();
 });

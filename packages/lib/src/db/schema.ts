@@ -608,6 +608,8 @@ export const auditLeads = pgTable(
 	"audit_leads",
 	{
 		id: uuid("id").defaultRandom().primaryKey().notNull(),
+		/** "audit" (the technical site audit) or "ai-check" (the live "do AI assistants recommend you?" test). */
+		kind: text("kind").notNull().default("audit"),
 		email: text("email").notNull(),
 		url: text("url").notNull(),
 		score: integer("score").notNull(),

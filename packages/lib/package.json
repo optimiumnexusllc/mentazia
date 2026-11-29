@@ -65,7 +65,8 @@
 		"./digest/token": "./src/digest/token.ts",
 		"./digest": "./src/digest/index.ts",
 		"./client-report": "./src/client-report/index.ts",
-		"./badge": "./src/badge/svg.ts"
+		"./badge": "./src/badge/svg.ts",
+		"./ai-check": "./src/ai-check/index.ts"
 	},
 	"dependencies": {
 		"@ai-sdk/anthropic": "catalog:",

@@ -189,4 +189,8 @@ export const EN_EXTRA: Record<string, string> = {
 	"Code HTML (site web, WordPress, Webflow…)": "HTML code (website, WordPress, Webflow…)",
 	"Voir la page de vérification": "View the verification page",
 	"Générer un nouveau lien (désactive l’ancien code)": "Generate a new link (turns off the old code)",
+	// Live AI check
+	"ChatGPT recommande-t-il votre marque ?": "Does ChatGPT recommend your brand?",
+	"Test gratuit en direct : posez la question de vos clients à ChatGPT, Perplexity et Gemini, et voyez si votre marque est recommandée ou si ce sont vos concurrents.":
+		"Free live check: ask ChatGPT, Perplexity and Gemini your customers’ question and see whether they recommend your brand or your competitors.",
 };

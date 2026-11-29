@@ -7,6 +7,7 @@ Mentazia tracks the prompts a brand's customers ask AI assistants, shows how oft
 ## Key pages
 
 - [Free GEO audit](https://app.mentazia.com/audit): checks 14 AI crawlers, content readable without JavaScript, sitemap, llms.txt and structured data; no account needed
+- [Does ChatGPT recommend your brand?](https://app.mentazia.com/test-ia): free live check that asks ChatGPT, Perplexity and other assistants a customer's question and shows whether the brand is recommended, at what rank, and who is recommended instead
 - [Create an account](https://app.mentazia.com/auth/register): track AI visibility, share of voice, sentiment and citations
 - [Terms of Service](https://app.mentazia.com/legal/terms)
 - [Privacy Policy](https://app.mentazia.com/legal/privacy)
@@ -14,6 +15,7 @@ Mentazia tracks the prompts a brand's customers ask AI assistants, shows how oft
 ## Mentazia en français
 
 - [Audit GEO gratuit](https://app.mentazia.com/audit) : vérifiez si ChatGPT, Claude, Perplexity et Google AI peuvent lire votre site
+- [ChatGPT recommande-t-il votre marque ?](https://app.mentazia.com/test-ia) : test gratuit en direct sur plusieurs assistants IA
 - Mentazia suit la visibilité d'une marque dans les réponses des IA, face à ses concurrents, et propose un plan d'action pour être cité davantage.
 
 ## Contact

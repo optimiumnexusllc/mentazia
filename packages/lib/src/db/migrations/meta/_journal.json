@@ -253,6 +253,13 @@
       "when": 1795983746297,
       "tag": "0035_digest_whitelabel_badges",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1795986802893,
+      "tag": "0036_audit_lead_kind",
+      "breakpoints": true
     }
   ]
 }

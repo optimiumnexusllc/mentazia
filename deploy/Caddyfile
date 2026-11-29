@@ -17,5 +17,7 @@ app.{$DOMAIN} {
 	redir /llms.txt https://app.{$DOMAIN}/llms.txt 301
 	redir /sitemap.xml https://app.{$DOMAIN}/sitemap.xml 301
 	redir /legal/* https://app.{$DOMAIN}{uri} 301
+	redir /test-ia https://app.{$DOMAIN}/test-ia 301
+	redir /badge/* https://app.{$DOMAIN}{uri} 301
 	redir https://app.{$DOMAIN}/audit 302
 }

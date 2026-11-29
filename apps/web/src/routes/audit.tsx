@@ -214,6 +214,16 @@ function PublicAuditPage() {
 					</CardContent>
 				</Card>
 
+				<p className="mx-auto mt-4 max-w-2xl text-center text-sm">
+					<Link to="/test-ia" className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
+						{tl(
+							"Nouveau : ChatGPT recommande-t-il votre marque ? Testez en direct",
+							"New: does ChatGPT recommend your brand? Check it live",
+						)}
+						<IconArrowRight className="size-4" />
+					</Link>
+				</p>
+
 				{result && (
 					<section className="mt-10 space-y-6">
 						<SiteAuditReport result={result} />

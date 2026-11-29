@@ -82,6 +82,7 @@ export async function runPublicAudit(input: {
 
 export interface AuditLeadRow {
 	id: string;
+	kind: string;
 	email: string;
 	url: string;
 	score: number;
@@ -94,6 +95,7 @@ export async function listAuditLeads(limit = 200): Promise<AuditLeadRow[]> {
 	const rows = await db
 		.select({
 			id: auditLeads.id,
+			kind: auditLeads.kind,
 			email: auditLeads.email,
 			url: auditLeads.url,
 			score: auditLeads.score,

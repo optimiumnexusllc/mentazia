@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthedRouteImport } from './routes/_authed'
 import { Route as AuditRouteImport } from './routes/audit'
+import { Route as TestIaRouteImport } from './routes/test-ia'
 import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
 import { Route as DotwellKnownChangePasswordRouteImport } from './routes/[.]well-known/change-password'
 import { Route as AuthedAdminRouteImport } from './routes/_authed/admin'
@@ -127,6 +128,11 @@ const AuthedRoute = AuthedRouteImport.update({
 const AuditRoute = AuditRouteImport.update({
   id: '/audit',
   path: '/audit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TestIaRoute = TestIaRouteImport.update({
+  id: '/test-ia',
+  path: '/test-ia',
   getParentRoute: () => rootRouteImport,
 } as any)
 const UnsubscribeRoute = UnsubscribeRouteImport.update({
@@ -695,6 +701,7 @@ const AuthedAppOrgOrgBrandBrandSettingsPromptsRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/audit': typeof AuditRoute
+  '/test-ia': typeof TestIaRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/.well-known/change-password': typeof DotwellKnownChangePasswordRoute
   '/admin': typeof AuthedAdminRouteWithChildren
@@ -801,6 +808,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/audit': typeof AuditRoute
+  '/test-ia': typeof TestIaRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/.well-known/change-password': typeof DotwellKnownChangePasswordRoute
   '/change-password': typeof AuthedChangePasswordRoute
@@ -903,6 +911,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authed': typeof AuthedRouteWithChildren
   '/audit': typeof AuditRoute
+  '/test-ia': typeof TestIaRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/.well-known/change-password': typeof DotwellKnownChangePasswordRoute
   '/_authed/admin': typeof AuthedAdminRouteWithChildren
@@ -1011,6 +1020,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/audit'
+    | '/test-ia'
     | '/unsubscribe'
     | '/.well-known/change-password'
     | '/admin'
@@ -1117,6 +1127,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/audit'
+    | '/test-ia'
     | '/unsubscribe'
     | '/.well-known/change-password'
     | '/change-password'
@@ -1218,6 +1229,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_authed'
     | '/audit'
+    | '/test-ia'
     | '/unsubscribe'
     | '/.well-known/change-password'
     | '/_authed/admin'
@@ -1326,6 +1338,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthedRoute: typeof AuthedRouteWithChildren
   AuditRoute: typeof AuditRoute
+  TestIaRoute: typeof TestIaRoute
   UnsubscribeRoute: typeof UnsubscribeRoute
   DotwellKnownChangePasswordRoute: typeof DotwellKnownChangePasswordRoute
   AuthAuthorizeRoute: typeof AuthAuthorizeRoute
@@ -1390,6 +1403,13 @@ declare module '@tanstack/react-router' {
       path: '/audit'
       fullPath: '/audit'
       preLoaderRoute: typeof AuditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/test-ia': {
+      id: '/test-ia'
+      path: '/test-ia'
+      fullPath: '/test-ia'
+      preLoaderRoute: typeof TestIaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/unsubscribe': {
@@ -2362,6 +2382,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthedRoute: AuthedRouteWithChildren,
   AuditRoute: AuditRoute,
+  TestIaRoute: TestIaRoute,
   UnsubscribeRoute: UnsubscribeRoute,
   DotwellKnownChangePasswordRoute: DotwellKnownChangePasswordRoute,
   AuthAuthorizeRoute: AuthAuthorizeRoute,

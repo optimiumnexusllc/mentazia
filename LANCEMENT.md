@@ -195,3 +195,9 @@ Chaque lundi à 06:40 UTC, chaque utilisateur reçoit **un seul e-mail** qui cou
 **Marque → Paramètres → Badge GEO** : un badge SVG à coller sur le site du client (code HTML ou Markdown fourni, thème clair ou sombre). Il renvoie vers une page de vérification publique qui invite chaque visiteur à tester son propre site sur `/audit`.
 - Désactivé par défaut ; le score (60 % visibilité IA sur 30 jours, 40 % audit technique) est recalculé au plus une fois par jour.
 - « Générer un nouveau lien » invalide l’ancien code d’intégration.
+
+### Test IA gratuit en direct (acquisition)
+`app.mentazia.com/test-ia` (aussi accessible via `mentazia.com/test-ia`) : le visiteur saisit sa marque, son site et ce que cherchent ses clients (« banque en ligne à Abidjan »). Mentazia pose réellement la question à 3 assistants IA configurés (ChatGPT, Perplexity, Gemini en priorité) et affiche, pour chacun : cité ou absent, son rang dans la liste, l’extrait de réponse et **les concurrents recommandés à sa place**. C’est la démonstration la plus parlante du problème que vous résolvez.
+- Chaque test est enregistré comme prospect (Admin → Leads, source « Test IA »).
+- Coûts maîtrisés : 5 tests par heure par visiteur et par e-mail, plafond global `AI_CHECK_DAILY_LIMIT` (200 par défaut, 0 pour désactiver).
+- Utilisez-le en rendez-vous commercial : lancez le test devant le prospect, sur sa marque, en direct.
