@@ -686,6 +686,8 @@ export const brandBadges = pgTable(
 		auditScore: integer("audit_score"),
 		/** Brand mentions over the last 30 days, in percent; null without enough runs. */
 		visibilityPct: integer("visibility_pct"),
+		/** Visits to the verification page that came from the printed QR code. */
+		qrScans: integer("qr_scans").notNull().default(0),
 		computedAt: timestamp("computed_at", { withTimezone: true }),
 		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 		updatedAt: timestamp("updated_at", { withTimezone: true })

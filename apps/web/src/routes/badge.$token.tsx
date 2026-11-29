@@ -10,13 +10,16 @@ import { BRAND } from "@workspace/config/brand";
 import { getLocale, tl } from "@workspace/i18n";
 import { buttonVariants } from "@workspace/ui/components/button";
 import { Card, CardContent } from "@workspace/ui/components/card";
+import { z } from "zod";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { Logo } from "@/components/logo";
 import type { PublicBadge } from "@/server/badge";
 import { getPublicBadgeFn } from "@/server/badge-fn";
 
 export const Route = createFileRoute("/badge/$token")({
-	loader: ({ params }) => getPublicBadgeFn({ data: { token: params.token } }),
+	validateSearch: z.object({ src: z.enum(["qr"]).optional().catch(undefined) }),
+	loaderDeps: ({ search }) => ({ src: search.src }),
+	loader: ({ params, deps }) => getPublicBadgeFn({ data: { token: params.token, source: deps.src } }),
 	head: ({ loaderData, params }) => {
 		const title = loaderData
 			? tl(`Score GEO de ${loaderData.brandName} · Mentazia`, `${loaderData.brandName} GEO score · Mentazia`)

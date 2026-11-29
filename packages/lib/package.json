@@ -66,7 +66,8 @@
 		"./digest": "./src/digest/index.ts",
 		"./client-report": "./src/client-report/index.ts",
 		"./badge": "./src/badge/svg.ts",
-		"./ai-check": "./src/ai-check/index.ts"
+		"./ai-check": "./src/ai-check/index.ts",
+		"./badge/qr": "./src/badge/qr.ts"
 	},
 	"dependencies": {
 		"@ai-sdk/anthropic": "catalog:",
@@ -93,10 +94,12 @@
 		"olostep": "catalog:",
 		"pdf-lib": "^1.17.1",
 		"pg": "catalog:",
+		"qrcode": "^1.5.4",
 		"zod": "catalog:"
 	},
 	"devDependencies": {
 		"@types/pg": "catalog:",
+		"@types/qrcode": "^1.5.6",
 		"auth": "1.7.27",
 		"drizzle-kit": "^0.31.11",
 		"stripe": "catalog:",

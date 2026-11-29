@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@work
 import { Label } from "@workspace/ui/components/label";
 import { Switch } from "@workspace/ui/components/switch";
 import { useEffect, useState } from "react";
+import { BadgeQrCard } from "@/components/badge/qr-card";
 import { useBrandId } from "@/hooks/use-brand-id";
 import { pageHead } from "@/lib/route-head";
 import type { BadgeSettings } from "@/server/badge";
@@ -98,6 +99,8 @@ function BadgeSettingsPage() {
 					{error && <p className="text-sm text-destructive">{error}</p>}
 				</CardContent>
 			</Card>
+
+			{settings.enabled && <BadgeQrCard settings={settings} />}
 
 			{settings.enabled && (
 				<BadgeEmbed

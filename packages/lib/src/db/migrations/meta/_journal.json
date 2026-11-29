@@ -260,6 +260,13 @@
       "when": 1795986802893,
       "tag": "0036_audit_lead_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1795987637717,
+      "tag": "0037_badge_qr_scans",
+      "breakpoints": true
     }
   ]
 }

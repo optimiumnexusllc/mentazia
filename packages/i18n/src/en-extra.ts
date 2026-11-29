@@ -193,4 +193,17 @@ export const EN_EXTRA: Record<string, string> = {
 	"ChatGPT recommande-t-il votre marque ?": "Does ChatGPT recommend your brand?",
 	"Test gratuit en direct : posez la question de vos clients à ChatGPT, Perplexity et Gemini, et voyez si votre marque est recommandée ou si ce sont vos concurrents.":
 		"Free live check: ask ChatGPT, Perplexity and Gemini your customers’ question and see whether they recommend your brand or your competitors.",
+	// Badge QR code
+	"À imprimer sur une vitrine, un flyer, une carte de visite ou un emballage. Le scan ouvre la page de vérification du score, qui invite chaque visiteur à tester gratuitement son propre site.":
+		"Print it on a shop window, a flyer, a business card or packaging. Scanning opens the score’s verification page, which invites every visitor to test their own site for free.",
+	"PNG haute définition": "High-resolution PNG",
+	"Autocollant SVG": "Sticker SVG",
+	"Autocollant PNG": "Sticker PNG",
+	"Sécurisé par conception": "Secure by design",
+	"Le score affiché est calculé par Mentazia : il ne peut pas être modifié par un tiers.":
+		"The score shown is computed by Mentazia: no one else can change it.",
+	"Le code ne contient aucune donnée personnelle, seulement un identifiant aléatoire.":
+		"The code holds no personal data, only a random identifier.",
+	"« Générer un nouveau lien » désactive aussi tous les QR codes déjà imprimés.":
+		"“Generate a new link” also turns off every QR code already printed.",
 };

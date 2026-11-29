@@ -7,6 +7,7 @@ import {
 	type PublicBadge,
 	readBadgeSettings,
 	readPublicBadge,
+	recordQrScan,
 	refreshBadge,
 	rotateBadgeToken,
 	setBadgeEnabled,
@@ -44,5 +45,9 @@ export const rotateBadgeTokenFn = createServerFn({ method: "POST" })
 	});
 
 export const getPublicBadgeFn = createServerFn({ method: "GET" })
-	.validator(z.object({ token: z.string().max(80) }))
-	.handler(async ({ data }): Promise<PublicBadge | null> => await readPublicBadge(data.token));
+	.validator(z.object({ token: z.string().max(80), source: z.enum(["qr"]).optional() }))
+	.handler(async ({ data }): Promise<PublicBadge | null> => {
+		const badge = await readPublicBadge(data.token);
+		if (badge && data.source === "qr") await recordQrScan(data.token).catch(() => undefined);
+		return badge;
+	});

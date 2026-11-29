@@ -195,6 +195,10 @@ Chaque lundi à 06:40 UTC, chaque utilisateur reçoit **un seul e-mail** qui cou
 **Marque → Paramètres → Badge GEO** : un badge SVG à coller sur le site du client (code HTML ou Markdown fourni, thème clair ou sombre). Il renvoie vers une page de vérification publique qui invite chaque visiteur à tester son propre site sur `/audit`.
 - Désactivé par défaut ; le score (60 % visibilité IA sur 30 jours, 40 % audit technique) est recalculé au plus une fois par jour.
 - « Générer un nouveau lien » invalide l’ancien code d’intégration.
+- **QR code aux couleurs de Mentazia** (logo octogone au centre, indigo et or) pour les supports physiques : vitrine, flyer, carte de visite, emballage. Téléchargeable en SVG (impression professionnelle) ou en PNG 2048 px, seul ou sous forme d’**autocollant** prêt à imprimer (score, QR code, « Scannez pour vérifier ce score et testez gratuitement votre propre site »).
+- Sécurité : le QR code encode uniquement l’adresse officielle (`APP_URL`, jamais l’en-tête de la requête, donc impossible à détourner), en HTTPS, sans donnée personnelle ; l’adresse est imprimée en clair sous le code ; un nouveau lien désactive tous les QR codes imprimés.
+- Lisibilité vérifiée avec trois lecteurs (ZXing, utilisé par Android ; OpenCV ; ArUco), y compris réduit à 120 px et flouté : correction d’erreur maximale (niveau H) et taille de grille minimale.
+- Chaque scan est compté (« Scans du QR code ») : la marque mesure l’efficacité de ses supports imprimés.
 
 ### Test IA gratuit en direct (acquisition)
 `app.mentazia.com/test-ia` (aussi accessible via `mentazia.com/test-ia`) : le visiteur saisit sa marque, son site et ce que cherchent ses clients (« banque en ligne à Abidjan »). Mentazia pose réellement la question à 3 assistants IA configurés (ChatGPT, Perplexity, Gemini en priorité) et affiche, pour chacun : cité ou absent, son rang dans la liste, l’extrait de réponse et **les concurrents recommandés à sa place**. C’est la démonstration la plus parlante du problème que vous résolvez.

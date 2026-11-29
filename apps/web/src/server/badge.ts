@@ -5,10 +5,12 @@
  */
 
 import { randomBytes } from "node:crypto";
+import { DEFAULT_APP_URL } from "@workspace/config/constants";
+import { getEnv } from "@workspace/config/env";
 import { geoGrade, geoScore, loadPeriodStats, periodWindows, summarizePeriod } from "@workspace/lib/brand-summary";
 import { db } from "@workspace/lib/db/db";
 import { type BrandBadge, brandBadges, brands } from "@workspace/lib/db/schema";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { auditBrandSite } from "@/server/site-audit";
 
 export const BADGE_TTL_MS = 24 * 60 * 60_000;
@@ -22,7 +24,20 @@ export interface BadgeSettings {
 	grade: string | null;
 	auditScore: number | null;
 	visibilityPct: number | null;
+	qrScans: number;
 	computedAt: string | null;
+	/** Where the QR code leads, on the deployment's own address. */
+	verifyUrl: string;
+}
+
+/**
+ * The address a QR code encodes. Built from APP_URL, never from the request's
+ * Host header, so a forged header can't make Mentazia print a code that leads
+ * somewhere else.
+ */
+export function badgeVerifyUrl(token: string, source?: "qr"): string {
+	const base = getEnv("APP_URL", DEFAULT_APP_URL).replace(/\/+$/, "");
+	return `${base}/badge/${encodeURIComponent(token)}${source ? `?src=${source}` : ""}`;
 }
 
 function toSettings(row: BrandBadge): BadgeSettings {
@@ -33,7 +48,9 @@ function toSettings(row: BrandBadge): BadgeSettings {
 		grade: row.grade,
 		auditScore: row.auditScore,
 		visibilityPct: row.visibilityPct,
+		qrScans: row.qrScans,
 		computedAt: row.computedAt?.toISOString() ?? null,
+		verifyUrl: badgeVerifyUrl(row.token),
 	};
 }
 
@@ -116,6 +133,15 @@ export interface PublicBadge {
 }
 
 /** By token; null when the token is unknown or the badge is off, which the caller shows as not found. */
+/** Counts a visit that came from the printed QR code; only for a live badge. */
+export async function recordQrScan(token: string): Promise<void> {
+	if (!/^[A-Za-z0-9_-]{8,64}$/.test(token)) return;
+	await db
+		.update(brandBadges)
+		.set({ qrScans: sql`${brandBadges.qrScans} + 1` })
+		.where(sql`${brandBadges.token} = ${token} AND ${brandBadges.enabled}`);
+}
+
 export async function readPublicBadge(token: string, now = Date.now()): Promise<PublicBadge | null> {
 	if (!/^[A-Za-z0-9_-]{8,64}$/.test(token)) return null;
 	const [row] = await db

@@ -42,6 +42,8 @@ import { Route as AuthedAppIndexRouteImport } from './routes/_authed/app/index'
 import { Route as AuthedAppNewRouteImport } from './routes/_authed/app/new'
 import { Route as AuthedReportsIndexRouteImport } from './routes/_authed/reports/index'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiBadgeQrTokenRouteImport } from './routes/api/badge-qr/$token'
+import { Route as ApiBadgeStickerTokenRouteImport } from './routes/api/badge-sticker/$token'
 import { Route as ApiBadgeTokenRouteImport } from './routes/api/badge/$token'
 import { Route as ApiClientReportBrandIdRouteImport } from './routes/api/client-report/$brandId'
 import { Route as ApiHealthIndexRouteImport } from './routes/api/health/index'
@@ -284,6 +286,16 @@ const AuthedReportsIndexRoute = AuthedReportsIndexRouteImport.update({
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiBadgeQrTokenRoute = ApiBadgeQrTokenRouteImport.update({
+  id: '/api/badge-qr/$token',
+  path: '/api/badge-qr/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiBadgeStickerTokenRoute = ApiBadgeStickerTokenRouteImport.update({
+  id: '/api/badge-sticker/$token',
+  path: '/api/badge-sticker/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiBadgeTokenRoute = ApiBadgeTokenRouteImport.update({
@@ -726,6 +738,8 @@ export interface FileRoutesByFullPath {
   '/admin/workflows': typeof AuthedAdminWorkflowsRoute
   '/app/new': typeof AuthedAppNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/badge-qr/$token': typeof ApiBadgeQrTokenRoute
+  '/api/badge-sticker/$token': typeof ApiBadgeStickerTokenRoute
   '/api/badge/$token': typeof ApiBadgeTokenRoute
   '/api/client-report/$brandId': typeof ApiClientReportBrandIdRoute
   '/api/mcp/$': typeof ApiMcpSplatRoute
@@ -830,6 +844,8 @@ export interface FileRoutesByTo {
   '/admin/workflows': typeof AuthedAdminWorkflowsRoute
   '/app/new': typeof AuthedAppNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/badge-qr/$token': typeof ApiBadgeQrTokenRoute
+  '/api/badge-sticker/$token': typeof ApiBadgeStickerTokenRoute
   '/api/badge/$token': typeof ApiBadgeTokenRoute
   '/api/client-report/$brandId': typeof ApiClientReportBrandIdRoute
   '/api/mcp/$': typeof ApiMcpSplatRoute
@@ -936,6 +952,8 @@ export interface FileRoutesById {
   '/_authed/admin/workflows': typeof AuthedAdminWorkflowsRoute
   '/_authed/app/new': typeof AuthedAppNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/badge-qr/$token': typeof ApiBadgeQrTokenRoute
+  '/api/badge-sticker/$token': typeof ApiBadgeStickerTokenRoute
   '/api/badge/$token': typeof ApiBadgeTokenRoute
   '/api/client-report/$brandId': typeof ApiClientReportBrandIdRoute
   '/api/mcp/$': typeof ApiMcpSplatRoute
@@ -1045,6 +1063,8 @@ export interface FileRouteTypes {
     | '/admin/workflows'
     | '/app/new'
     | '/api/auth/$'
+    | '/api/badge-qr/$token'
+    | '/api/badge-sticker/$token'
     | '/api/badge/$token'
     | '/api/client-report/$brandId'
     | '/api/mcp/$'
@@ -1149,6 +1169,8 @@ export interface FileRouteTypes {
     | '/admin/workflows'
     | '/app/new'
     | '/api/auth/$'
+    | '/api/badge-qr/$token'
+    | '/api/badge-sticker/$token'
     | '/api/badge/$token'
     | '/api/client-report/$brandId'
     | '/api/mcp/$'
@@ -1254,6 +1276,8 @@ export interface FileRouteTypes {
     | '/_authed/admin/workflows'
     | '/_authed/app/new'
     | '/api/auth/$'
+    | '/api/badge-qr/$token'
+    | '/api/badge-sticker/$token'
     | '/api/badge/$token'
     | '/api/client-report/$brandId'
     | '/api/mcp/$'
@@ -1352,6 +1376,8 @@ export interface RootRouteChildren {
   DotwellKnownOauthAuthorizationServerSplatRoute: typeof DotwellKnownOauthAuthorizationServerSplatRoute
   DotwellKnownOauthProtectedResourceSplatRoute: typeof DotwellKnownOauthProtectedResourceSplatRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiBadgeQrTokenRoute: typeof ApiBadgeQrTokenRoute
+  ApiBadgeStickerTokenRoute: typeof ApiBadgeStickerTokenRoute
   ApiBadgeTokenRoute: typeof ApiBadgeTokenRoute
   ApiClientReportBrandIdRoute: typeof ApiClientReportBrandIdRoute
   ApiMcpSplatRoute: typeof ApiMcpSplatRoute
@@ -1613,6 +1639,20 @@ declare module '@tanstack/react-router' {
       path: '/api/auth/$'
       fullPath: '/api/auth/$'
       preLoaderRoute: typeof ApiAuthSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/badge-qr/$token': {
+      id: '/api/badge-qr/$token'
+      path: '/api/badge-qr/$token'
+      fullPath: '/api/badge-qr/$token'
+      preLoaderRoute: typeof ApiBadgeQrTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/badge-sticker/$token': {
+      id: '/api/badge-sticker/$token'
+      path: '/api/badge-sticker/$token'
+      fullPath: '/api/badge-sticker/$token'
+      preLoaderRoute: typeof ApiBadgeStickerTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/badge/$token': {
@@ -2398,6 +2438,8 @@ const rootRouteChildren: RootRouteChildren = {
   DotwellKnownOauthProtectedResourceSplatRoute:
     DotwellKnownOauthProtectedResourceSplatRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiBadgeQrTokenRoute: ApiBadgeQrTokenRoute,
+  ApiBadgeStickerTokenRoute: ApiBadgeStickerTokenRoute,
   ApiBadgeTokenRoute: ApiBadgeTokenRoute,
   ApiClientReportBrandIdRoute: ApiClientReportBrandIdRoute,
   ApiMcpSplatRoute: ApiMcpSplatRoute,

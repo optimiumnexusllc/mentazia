@@ -1,0 +1,1 @@
+ALTER TABLE "brand_badges" ADD COLUMN "qr_scans" integer DEFAULT 0 NOT NULL;
