@@ -17,9 +17,9 @@ L’interface est **bilingue français / anglais**. Cette base est un fork d'[El
 | Pages d'inscription | Nouvel argumentaire commercial en français, axé sur la **transparence des chiffres** (la première objection des acheteurs dans cette catégorie). |
 | Corrections | Identifiants d'URL avec accents (« Société Générale » → `societe-generale`) ; la page d'une marque fraîchement créée n'affiche plus de 404. |
 | Données | Configuration prête pour **cloro** (vraies interfaces ChatGPT/Google/Gemini/Bing) + **OpenRouter** (Claude, Mistral, DeepSeek, Qwen, Kimi, Perplexity, Grok + juge de mentions). |
-| Déploiement | `.env.mentazia.example` commenté et `docker-compose.mentazia.yml` prêt pour un VPS. |
+| Déploiement | Script tout-en-un `deploy/mentazia.sh` : installation, HTTPS automatique, pare-feu, sauvegardes, mises à jour. |
 
-Vérifications : lint et typage OK, plus de 2 000 tests unitaires au vert.
+Vérifications : lint, typage et shellcheck OK, près de 2 000 tests unitaires au vert.
 
 ---
 
@@ -63,28 +63,49 @@ Pour tester sans aucune clé API, utilisez `DEPLOYMENT_MODE=local`, `SCRAPE_TARG
 
 ---
 
-## 5. Mettre en production (VPS + Docker)
+## 5. Mettre en production : déploiement tout-en-un
 
+Un seul script installe tout sur un VPS **Ubuntu 22.04/24.04 ou Debian 12** vierge (4 Go de RAM conseillés, 2 Go minimum : le script ajoute alors de la mémoire d'échange).
+
+**Étape 1 : DNS.** Chez le registrar de mentazia.com, créez trois enregistrements A vers l'adresse IP du VPS : `@`, `www` et `app`.
+
+**Étape 2 : envoyer le code sur le serveur** (depuis votre ordinateur) :
 ```bash
-cp .env.mentazia.example .env   # remplissez toutes les valeurs
-docker compose -f docker-compose.mentazia.yml up -d --build
+scp mentazia-plateforme.zip root@IP_DU_VPS:/opt/
+ssh root@IP_DU_VPS
+cd /opt && apt-get update && apt-get install -y unzip && unzip mentazia-plateforme.zip && cd mentazia
 ```
 
-Puis :
+**Étape 3 : installer**
+```bash
+sudo ./deploy/mentazia.sh install
+```
+Le script installe Docker, le pare-feu (seuls SSH, 80 et 443 sont ouverts), fail2ban et la mémoire d'échange si besoin. Il vous demande ensuite vos clés (cloro, OpenRouter, Stripe, Resend, Google), génère les secrets, vérifie le DNS, construit et démarre l'application avec HTTPS automatique, puis programme une sauvegarde de la base chaque nuit. Les clés que vous n'avez pas encore peuvent rester vides.
 
-1. **Reverse proxy HTTPS** devant le port 3000 (Caddy est le plus simple : `app.mentazia.com { reverse_proxy localhost:3000 }`).
-2. **Créer les offres Stripe** (une seule fois, puis après chaque changement de prix) :
-   ```bash
-   STRIPE_SECRET_KEY=sk_live_... pnpm -C packages/deployment exec tsx scripts/bootstrap-stripe.ts
-   ```
-3. **Webhook Stripe** : URL `https://app.mentazia.com/api/auth/stripe/webhook`, événements `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`. Activez Stripe Tax et les relances intelligentes.
-4. **Google OAuth** : URI de redirection `https://app.mentazia.com/api/auth/callback/google`.
-5. **Vous donner les droits admin** (pages `/admin` : utilisateurs, files de tâches, outils) après votre inscription :
-   ```sql
-   UPDATE "user" SET role = 'admin' WHERE email = 'vous@mentazia.com';
-   ```
+**Étape 4 : finaliser**
+```bash
+# 1. Inscrivez-vous sur https://app.mentazia.com/auth/register, puis :
+sudo ./deploy/mentazia.sh admin vous@mentazia.com
+# 2. Créer les offres dans Stripe
+sudo ./deploy/mentazia.sh stripe-setup
+```
+- **Webhook Stripe** : `https://app.mentazia.com/api/auth/stripe/webhook`, avec les événements `checkout.session.completed` et `customer.subscription.*`.
+- **Google OAuth**, URI de redirection : `https://app.mentazia.com/api/auth/callback/google`.
+- **Resend** : ajoutez le domaine `mail.mentazia.com` et ses enregistrements DNS (SPF, DKIM).
 
----
+**Exploitation au quotidien**
+
+| Commande | Effet |
+|---|---|
+| `sudo ./deploy/mentazia.sh status` | État des services, HTTPS, clés manquantes, dernière sauvegarde |
+| `sudo ./deploy/mentazia.sh update` | Sauvegarde, puis reconstruit et redéploie la nouvelle version (migrations incluses) |
+| `sudo ./deploy/mentazia.sh config` | Modifie le `.env` (ajout de clés), puis redémarre |
+| `sudo ./deploy/mentazia.sh logs web` | Journaux en direct (`web`, `worker`, `caddy`, `postgres`) |
+| `sudo ./deploy/mentazia.sh backup` | Sauvegarde immédiate (dossier `backups/`, 14 jours conservés) |
+| `sudo ./deploy/mentazia.sh restore backups/xxx.dump` | Restauration (avec confirmation) |
+| `sudo ./deploy/mentazia.sh check-dns` | Vérifie que le domaine pointe bien sur le serveur |
+
+> Pour une mise à jour : remplacez les fichiers (nouveau zip) ou faites `git pull` si le code est dans un dépôt git, puis lancez `update`. Copiez régulièrement le dossier `backups/` hors du serveur (par exemple avec rclone vers un stockage S3).
 
 ## 6. Tarifs
 
@@ -127,6 +148,7 @@ Pour passer en euros ou en FCFA, ou changer les noms (ex. « Agence »), modifie
 
 - **Page publique `/audit`** (sans compte) : le visiteur saisit son site et son e-mail, obtient un score sur 100 et une liste d’actions, puis est invité à créer un compte. Partagez ce lien partout : LinkedIn, groupes WhatsApp de dirigeants, prospection d’agences.
 - **Chaque audit devient un lead** : liste dans **Admin → Leads**, avec export CSV. Un score faible est un prétexte idéal pour proposer un appel ou une prestation.
+- **Corrections prêtes à copier** : pour chaque point en échec, l’audit génère le fichier à publier (règles robots.txt, llms.txt, données structurées Organization). Mentazia ne se contente pas de diagnostiquer, il corrige.
 - **Dans l’application** : menu **Audit technique** pour chaque marque.
 - Ce qui est vérifié : accès de 14 robots IA (OpenAI, Anthropic, Perplexity, Google, Microsoft, Apple, Meta, Common Crawl), contenu lisible sans JavaScript, sitemap, robots.txt, llms.txt, données structurées schema.org, titre/description/langue, noindex, Open Graph.
 - Sécurité : les adresses internes ou privées sont refusées (protection SSRF), avec 5 audits gratuits par heure, par IP et par e-mail. Aucun coût d’API : l’audit ne consomme ni cloro ni OpenRouter.
@@ -141,3 +163,15 @@ Pour passer en euros ou en FCFA, ou changer les noms (ex. « Agence »), modifie
   - e-mails : `contact@mentazia.com` (contact), `notifications@mail.mentazia.com` (envoi via Resend)
 - Nom : **Mentazia** = « mention » + « IA » ; numérologie M4 + E5 + N5 + T2 + A1 + Z8 + I9 + A1 = 35 → **8**.
 - Avec votre LLC (Stripe Atlas), Stripe fonctionne directement en USD : les offres actuelles sont prêtes.
+
+## 11. Pages légales
+
+- Les conditions d'utilisation, la politique de confidentialité, les cookies, les sous-traitants et l'usage acceptable sont servis par l'application : `https://app.mentazia.com/legal/...`, en français et en anglais.
+- Le contenu est dans `apps/web/src/lib/legal-content.ts`. Ce sont des **modèles à faire relire par un juriste** avant le lancement, notamment pour la TVA européenne, la vente aux consommateurs et votre hébergeur exact.
+
+## 12. Référencement de Mentazia lui-même (SEO + GEO)
+
+- `robots.txt` ouvre les pages publiques à tous les robots, y compris ceux des IA. `llms.txt` présente Mentazia aux IA, et `sitemap.xml` liste les pages publiques.
+- La page `/audit` contient une FAQ et des données structurées schema.org (Organization, SoftwareApplication, FAQPage).
+- Sur sa propre page, Mentazia réussit tous les contrôles de son audit.
+- **Ajouter le site dans Google Search Console et Bing Webmaster Tools** (Bing alimente Copilot et ChatGPT Search), puis y soumettre `https://app.mentazia.com/sitemap.xml`.

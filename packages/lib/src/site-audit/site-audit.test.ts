@@ -3,6 +3,7 @@ import {
 	analyzeHomepage,
 	crawlerAccess,
 	crawlerChecks,
+	decodeEntities,
 	gradeFor,
 	jsonLdTypes,
 	scoreChecks,
@@ -90,6 +91,12 @@ describe("normalizeAuditUrl", () => {
 			expect(() => normalizeAuditUrl(input)).toThrow(UnsafeUrlError);
 		},
 	);
+});
+
+describe("decodeEntities", () => {
+	it("decodes numeric and named entities", () => {
+		expect(decodeEntities("world&#39;s &amp; L&#x2019;IA &quot;ok&quot;")).toBe('world\'s & L’IA "ok"');
+	});
 });
 
 describe("page analysis", () => {

@@ -1,0 +1,21 @@
+# Mentazia
+
+> Mentazia measures and grows a brand's visibility in AI answers: ChatGPT, Google AI Mode, Google AI Overviews, Gemini, Microsoft Copilot, Claude, Perplexity, Mistral, DeepSeek, Qwen, Kimi and Grok. Available in English and French. Published by Optimium Nexus, LLC.
+
+Mentazia tracks the prompts a brand's customers ask AI assistants, shows how often each engine mentions the brand versus its competitors (share of voice), how it describes the brand (sentiment), which sources it cites, and what to publish to earn more citations. A free technical GEO audit checks whether AI crawlers can read a website and generates the robots.txt, llms.txt and schema.org fixes to paste.
+
+## Key pages
+
+- [Free GEO audit](https://app.mentazia.com/audit): checks 14 AI crawlers, content readable without JavaScript, sitemap, llms.txt and structured data; no account needed
+- [Create an account](https://app.mentazia.com/auth/register): track AI visibility, share of voice, sentiment and citations
+- [Terms of Service](https://app.mentazia.com/legal/terms)
+- [Privacy Policy](https://app.mentazia.com/legal/privacy)
+
+## Mentazia en français
+
+- [Audit GEO gratuit](https://app.mentazia.com/audit) : vérifiez si ChatGPT, Claude, Perplexity et Google AI peuvent lire votre site
+- Mentazia suit la visibilité d'une marque dans les réponses des IA, face à ses concurrents, et propose un plan d'action pour être cité davantage.
+
+## Contact
+
+- contact@mentazia.com

@@ -1,3 +1,9 @@
-# https://www.robotstxt.org/robotstxt.html
+# Mentazia: public pages are open to every crawler, AI answer engines included.
 User-agent: *
-Disallow:
+Allow: /
+Disallow: /app/
+Disallow: /admin/
+Disallow: /api/
+Disallow: /reports/
+
+Sitemap: https://app.mentazia.com/sitemap.xml

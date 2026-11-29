@@ -34,6 +34,7 @@
 		"./text-extraction": "./src/text-extraction.ts",
 		"./onboarding": "./src/onboarding/index.ts",
 		"./site-audit": "./src/site-audit/index.ts",
+		"./site-audit/fixes": "./src/site-audit/fixes.ts",
 		"./mentions": "./src/mentions.ts",
 		"./analysis-versions": "./src/analysis-versions.ts",
 		"./tag-utils": "./src/tag-utils.ts",

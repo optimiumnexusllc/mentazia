@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@work
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@workspace/ui/components/table";
 import { cn } from "@workspace/ui/lib/utils";
 import { checkCopy, gradeLabel } from "./check-copy";
+import { FixesCard } from "./fixes-card";
 
 const STATUS_ORDER: Record<CheckStatus, number> = { fail: 0, warn: 1, pass: 2 };
 
@@ -112,6 +113,8 @@ export function SiteAuditReport({ result }: { result: SiteAuditResult }) {
 					</div>
 				</CardContent>
 			</Card>
+
+			<FixesCard result={result} />
 
 			<Card>
 				<CardHeader>

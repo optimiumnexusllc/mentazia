@@ -2,7 +2,8 @@
 import { BRAND } from "./brand";
 import type { DeploymentMode } from "./types";
 
-const LEGAL_SITE_URL = BRAND.siteUrl;
+// The legal pages are served by the app itself, so they exist before any marketing site.
+const LEGAL_SITE_URL = BRAND.appUrl;
 
 interface LegalDocument {
 	slug: string;

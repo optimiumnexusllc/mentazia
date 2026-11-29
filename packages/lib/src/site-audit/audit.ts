@@ -134,12 +134,26 @@ export function visibleWordCount(html: string): number {
 	return text.split(/\s+/).filter((word) => /[\p{L}\p{N}]{2,}/u.test(word)).length;
 }
 
+const NAMED_ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+
+/** Decodes the HTML entities attribute values and titles commonly carry ("world&#39;s" → "world's"). */
+export function decodeEntities(value: string): string {
+	return value.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, entity: string) => {
+		if (entity[0] === "#") {
+			const code = entity[1]?.toLowerCase() === "x" ? Number.parseInt(entity.slice(2), 16) : Number(entity.slice(1));
+			return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : match;
+		}
+		return NAMED_ENTITIES[entity.toLowerCase()] ?? match;
+	});
+}
+
 function metaContent(html: string, attr: "name" | "property", key: string): string | undefined {
 	const tags = html.match(/<meta\b[^>]*>/gi) ?? [];
 	for (const tag of tags) {
 		const keyMatch = tag.match(new RegExp(`${attr}\\s*=\\s*["']([^"']+)["']`, "i"));
 		if (keyMatch?.[1]?.toLowerCase() !== key) continue;
-		return tag.match(/content\s*=\s*["']([^"']*)["']/i)?.[1]?.trim();
+		const content = tag.match(/content\s*=\s*"([^"]*)"|content\s*=\s*'([^']*)'/i);
+		return decodeEntities(content?.[1] ?? content?.[2] ?? "").trim() || undefined;
 	}
 	return undefined;
 }

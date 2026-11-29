@@ -12,5 +12,10 @@ app.{$DOMAIN} {
 # Until a marketing site exists, the bare domain and www send visitors to the
 # free audit, which is the best entry point for new prospects.
 {$DOMAIN}, www.{$DOMAIN} {
+	# Crawlers and old links asking the bare domain for these files get the app's.
+	redir /robots.txt https://app.{$DOMAIN}/robots.txt 301
+	redir /llms.txt https://app.{$DOMAIN}/llms.txt 301
+	redir /sitemap.xml https://app.{$DOMAIN}/sitemap.xml 301
+	redir /legal/* https://app.{$DOMAIN}{uri} 301
 	redir https://app.{$DOMAIN}/audit 302
 }
