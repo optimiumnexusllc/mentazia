@@ -18,8 +18,8 @@ export function homeHead() {
 	return marketingHead({
 		path: PAGES.home,
 		title: {
-			fr: "Mentazia · Soyez la marque que ChatGPT recommande (GEO)",
-			en: "Mentazia · Be the brand ChatGPT recommends (GEO)",
+			fr: "Mentazia · Soyez la marque que les IA recommandent (ChatGPT, Gemini, Claude…)",
+			en: "Mentazia · Be the brand AI recommends (ChatGPT, Gemini, Claude…)",
 		},
 		description: {
 			fr: "Mesurez chaque jour si ChatGPT, Gemini, Claude, Perplexity et Google AI recommandent votre marque face à vos concurrents, et améliorez votre visibilité IA. Test gratuit.",

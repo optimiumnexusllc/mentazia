@@ -30,7 +30,7 @@ function faqItems(): Array<{ question: string; answer: string }> {
 			),
 		},
 		{
-			question: tl("Pourquoi ChatGPT ne cite-t-il pas mon site ?", "Why doesn’t ChatGPT cite my website?"),
+			question: tl("Pourquoi les IA comme ChatGPT ne citent-elles pas mon site ?", "Why don’t AI assistants like ChatGPT cite my website?"),
 			answer: tl(
 				"Souvent pour des raisons techniques : robots des IA bloqués dans robots.txt, contenu affiché uniquement en JavaScript, absence de données structurées ou de sitemap. L’audit les détecte et fournit les corrections à copier.",
 				"Often for technical reasons: AI crawlers blocked in robots.txt, content rendered only with JavaScript, no structured data or sitemap. The audit detects them and gives you the fixes to paste.",
@@ -208,8 +208,8 @@ export function PublicAuditPage() {
 							className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
 						>
 							{tl(
-								"Nouveau : ChatGPT recommande-t-il votre marque ? Testez en direct",
-								"New: does ChatGPT recommend your brand? Check it live",
+								"Nouveau : les IA recommandent-elles votre marque ? Testez en direct",
+								"New: does AI recommend your brand? Check it live",
 							)}
 							<IconArrowRight className="size-4" />
 						</a>

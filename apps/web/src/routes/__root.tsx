@@ -194,7 +194,7 @@ function RootComponent() {
 				{asksForConsent && consentRequired !== null && (
 					<CookieConsentBanner consentRequired={consentRequired} policyHref={legalUrl("cookies")} />
 				)}
-				<TanStackDevtools plugins={[queryDevtools]} />
+				{import.meta.env.DEV && <TanStackDevtools plugins={[queryDevtools]} />}
 				<Scripts />
 			</body>
 		</html>

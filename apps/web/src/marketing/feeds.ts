@@ -123,7 +123,7 @@ export function llmsTxt(): string {
 		"",
 		"## Free tools",
 		link(
-			"Does ChatGPT recommend your brand? (free AI check)",
+			"Does AI recommend your brand? (free AI check)",
 			PAGES.aiCheck.en,
 			"asks a customer’s question to three AI engines live and shows whether the brand is named, its rank and who is recommended instead",
 		),
@@ -150,7 +150,7 @@ export function llmsTxt(): string {
 		...CITIES.map((city) => link(`GEO in ${city.name}, ${city.country.en}`, locationPath(city.slug).en)),
 		"",
 		"## En français",
-		link("ChatGPT recommande-t-il votre marque ? (test IA gratuit)", PAGES.aiCheck.fr),
+		link("Les IA recommandent-elles votre marque ? (test IA gratuit)", PAGES.aiCheck.fr),
 		link("Audit GEO gratuit", PAGES.audit.fr),
 		link("Fonctionnalités", PAGES.features.fr),
 		link("Tarifs", PAGES.pricing.fr),

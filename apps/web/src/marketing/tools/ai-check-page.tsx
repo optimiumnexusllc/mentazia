@@ -24,8 +24,8 @@ export function aiCheckHead() {
 	return marketingHead({
 		path: PAGES.aiCheck,
 		title: {
-			fr: "ChatGPT recommande-t-il votre marque ? Test IA gratuit · Mentazia",
-			en: "Does ChatGPT recommend your brand? Free AI check · Mentazia",
+			fr: "Les IA recommandent-elles votre marque ? Test IA gratuit · Mentazia",
+			en: "Does AI recommend your brand? Free AI check · Mentazia",
 		},
 		description: {
 			fr: "Test gratuit en direct : posez la question de vos clients à ChatGPT, Perplexity et Gemini, et voyez si votre marque est recommandée ou si ce sont vos concurrents.",
@@ -73,7 +73,7 @@ export function AiCheckPage() {
 							{tl("Test gratuit en direct · moins d’une minute", "Free live check · under a minute")}
 						</p>
 						<h1 className="text-balance text-4xl font-bold tracking-tight sm:text-5xl">
-							{tl("ChatGPT recommande-t-il votre marque ?", "Does ChatGPT recommend your brand?")}
+							{tl("Les IA recommandent-elles votre marque ?", "Does AI recommend your brand?")}
 						</h1>
 						<p className="mx-auto mt-4 max-w-2xl text-pretty text-lg text-muted-foreground">
 							{tl(

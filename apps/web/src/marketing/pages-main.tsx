@@ -97,7 +97,7 @@ export function HomePage() {
 						{l({ fr: "La plateforme GEO en français et en anglais", en: "The GEO platform in French and English" })}
 					</p>
 					<h1 className="mx-auto max-w-4xl text-balance text-4xl font-extrabold tracking-tight sm:text-6xl">
-						{l({ fr: "Soyez la marque que ChatGPT recommande", en: "Be the brand ChatGPT recommends" })}
+						{l({ fr: "Soyez la marque que les IA recommandent", en: "Be the brand AI recommends" })}
 					</h1>
 					<p className="mx-auto mt-6 max-w-2xl text-pretty text-lg text-muted-foreground sm:text-xl">
 						{l({
@@ -108,8 +108,8 @@ export function HomePage() {
 					<div className="mt-9 flex flex-wrap justify-center gap-3">
 						<a href={l(PAGES.aiCheck)} className={buttonVariants({ size: "lg" })}>
 							{l({
-								fr: "ChatGPT vous recommande-t-il ? Testez gratuitement",
-								en: "Does ChatGPT recommend you? Check for free",
+								fr: "Les IA vous recommandent-elles ? Testez gratuitement",
+								en: "Does AI recommend you? Check for free",
 							})}
 							<IconArrowRight className="size-4" />
 						</a>

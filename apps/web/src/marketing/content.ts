@@ -528,8 +528,8 @@ export const HOME_FAQ: Faq[] = [
 	{
 		q: { fr: "Comment commencer gratuitement ?", en: "How do I start for free?" },
 		a: {
-			fr: "Lancez le test IA gratuit pour voir si ChatGPT vous recommande, ou l’audit technique gratuit pour vérifier que les IA peuvent lire votre site. Aucun compte n’est nécessaire.",
-			en: "Run the free AI check to see whether ChatGPT recommends you, or the free site audit to check that AI can read your site. No account needed.",
+			fr: "Lancez le test IA gratuit pour voir si ChatGPT, Perplexity ou Gemini vous recommandent, ou l’audit technique gratuit pour vérifier que les IA peuvent lire votre site. Aucun compte n’est nécessaire.",
+			en: "Run the free AI check to see whether ChatGPT, Perplexity or Gemini recommend you, or the free site audit to check that AI can read your site. No account needed.",
 		},
 	},
 ];
