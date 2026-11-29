@@ -1,0 +1,16 @@
+# HTTPS certificates are issued and renewed automatically by Let's Encrypt
+# once the DNS records point at this server.
+{
+	email {$ACME_EMAIL}
+}
+
+app.{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy web:3000
+}
+
+# Until a marketing site exists, the bare domain and www send visitors to the
+# free audit, which is the best entry point for new prospects.
+{$DOMAIN}, www.{$DOMAIN} {
+	redir https://app.{$DOMAIN}/audit 302
+}

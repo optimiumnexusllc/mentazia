@@ -1,7 +1,18 @@
-# Mentazia en production sur un serveur (VPS) avec Docker.
-#   1. cp .env.mentazia.example .env  puis remplissez .env
-#   2. docker compose -f docker-compose.mentazia.yml up -d --build
-# Placez un reverse proxy HTTPS (Caddy, Traefik, Nginx) devant le port 3000.
+# Mentazia all-in-one: PostgreSQL, migrations, web app, background worker and
+# Caddy (automatic HTTPS). Managed by deploy/mentazia.sh — run
+#   sudo ./deploy/mentazia.sh install
+# rather than calling docker compose by hand.
+
+name: mentazia
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-app-env: &app-env
+  DATABASE_URL: postgres://mentazia:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD missing from .env}@postgres:5432/mentazia
 
 services:
   postgres:
@@ -9,55 +20,97 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: mentazia
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-moi}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD missing from .env}
       POSTGRES_DB: mentazia
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U mentazia"]
+      test: ["CMD-SHELL", "pg_isready -U mentazia -d mentazia"]
       interval: 5s
-      retries: 10
+      timeout: 5s
+      retries: 20
+    logging: *logging
 
   migrate:
+    image: mentazia-migrate:latest
     build:
       context: .
       dockerfile: docker/Dockerfile
       target: migrate
     env_file: .env
-    environment:
-      DATABASE_URL: postgres://mentazia:${POSTGRES_PASSWORD:-change-moi}@postgres:5432/mentazia
+    environment: *app-env
     depends_on:
       postgres:
         condition: service_healthy
     restart: "no"
+    logging: *logging
 
   web:
+    image: mentazia-web:latest
     build:
       context: .
       dockerfile: docker/Dockerfile
       target: web
     env_file: .env
-    environment:
-      DATABASE_URL: postgres://mentazia:${POSTGRES_PASSWORD:-change-moi}@postgres:5432/mentazia
-    ports:
-      - "3000:3000"
+    environment: *app-env
     depends_on:
       migrate:
         condition: service_completed_successfully
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:3000/api/health >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      start_period: 40s
+      retries: 5
+    logging: *logging
 
   worker:
+    image: mentazia-worker:latest
     build:
       context: .
       dockerfile: docker/Dockerfile
       target: worker
     env_file: .env
-    environment:
-      DATABASE_URL: postgres://mentazia:${POSTGRES_PASSWORD:-change-moi}@postgres:5432/mentazia
+    environment: *app-env
     depends_on:
       migrate:
         condition: service_completed_successfully
     restart: unless-stopped
+    logging: *logging
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?DOMAIN missing from .env}
+      ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL missing from .env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+    logging: *logging
+
+  # One-off maintenance commands (not started by `up`):
+  #   ./deploy/mentazia.sh stripe-setup
+  tools:
+    image: mentazia-tools:latest
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: tools
+    env_file: .env
+    environment: *app-env
+    profiles: ["tools"]
+    logging: *logging
 
 volumes:
   pgdata:
+  caddy_data:
+  caddy_config:

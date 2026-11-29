@@ -1,5 +1,5 @@
-# Elmo 
-# Supports: web app (Nitro server) and worker
+# Mentazia
+# Targets: web (Nitro server), worker, migrate (drizzle-kit), tools (one-off scripts such as the Stripe bootstrap)
 
 # Base stage with Node.js
 FROM node:24-alpine AS base
@@ -20,6 +20,7 @@ COPY packages/lib/package.json ./packages/lib/
 COPY packages/deployment/package.json ./packages/deployment/
 COPY packages/og/package.json ./packages/og/
 COPY packages/api-spec/package.json ./packages/api-spec/
+COPY packages/i18n/package.json ./packages/i18n/
 
 # Install dependencies
 RUN pnpm install --frozen-lockfile
@@ -37,6 +38,7 @@ COPY --from=deps /app/packages/config/node_modules ./packages/config/node_module
 COPY --from=deps /app/packages/lib/node_modules ./packages/lib/node_modules
 COPY --from=deps /app/packages/deployment/node_modules ./packages/deployment/node_modules
 COPY --from=deps /app/packages/og/node_modules ./packages/og/node_modules
+COPY --from=deps /app/packages/i18n/node_modules ./packages/i18n/node_modules
 
 # Copy source code
 COPY . .
@@ -50,6 +52,10 @@ COPY . .
 FROM builder AS web-build
 
 RUN pnpm --filter @workspace/web build
+
+# One-off maintenance scripts (Stripe catalog bootstrap…) run from the full workspace.
+FROM builder AS tools
+CMD ["sh"]
 
 # Pruned standalone deployments (only each package's own deps)
 # --legacy: allows deploy without inject-workspace-packages (which breaks Alpine Docker builds)
