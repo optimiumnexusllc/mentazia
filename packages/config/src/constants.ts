@@ -2,7 +2,7 @@ import { BRAND } from "./brand";
 
 /** Whitelabel never falls back to these; it must set its own branding. */
 export const DEFAULT_APP_NAME = BRAND.name;
-export const DEFAULT_APP_ICON = "/icons/citexa-icon.svg";
+export const DEFAULT_APP_ICON = "/icons/mentazia-icon.svg";
 export const DEFAULT_APP_URL = "http://localhost:3000/";
 
 /** Per-provider anchors are appended, so this must stay the page itself, not the docs index. */

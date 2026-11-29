@@ -20,8 +20,8 @@ function openrouterHeaders(): Record<string, string> {
 	return {
 		Authorization: `Bearer ${getCredential("OPENROUTER_API_KEY")}`,
 		"Content-Type": "application/json",
-		"HTTP-Referer": process.env.APP_URL ?? "https://www.getcitexa.com",
-		"X-Title": "Citexa",
+		"HTTP-Referer": process.env.APP_URL ?? "https://www.mentazia.com",
+		"X-Title": "Mentazia",
 	};
 }
 

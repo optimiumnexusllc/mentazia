@@ -7,7 +7,7 @@ afterEach(() => setServerLocaleResolver(() => undefined));
 
 describe("resolveLocale", () => {
 	it("prefers the saved choice", () => {
-		expect(resolveLocale({ cookie: "a=1; citexa_locale=en", acceptLanguage: "fr-FR" })).toBe("en");
+		expect(resolveLocale({ cookie: "a=1; mentazia_locale=en", acceptLanguage: "fr-FR" })).toBe("en");
 	});
 
 	it("falls back to the first supported browser language", () => {
@@ -20,7 +20,7 @@ describe("resolveLocale", () => {
 	});
 
 	it("ignores an unknown saved value", () => {
-		expect(readLocaleCookie("citexa_locale=de")).toBeUndefined();
+		expect(readLocaleCookie("mentazia_locale=de")).toBeUndefined();
 	});
 });
 

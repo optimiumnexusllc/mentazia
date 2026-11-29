@@ -12,7 +12,7 @@ export function WriteErrorMessage({ message }: { message: string }) {
 		<span>
 			La démo est en lecture seule. Suivez votre propre marque avec{" "}
 			<a href={SIGNUP_URL} target="_blank" rel="noopener" className="font-medium underline underline-offset-4">
-				Citexa
+				Mentazia
 			</a>
 			.
 		</span>

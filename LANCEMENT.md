@@ -1,6 +1,6 @@
-# Citexa : guide de lancement
+# Mentazia : guide de lancement
 
-Citexa mesure la visibilité d'une marque dans les réponses des IA (ChatGPT, Google AI Mode, AI Overviews, Gemini, Bing, Claude, Mistral, Perplexity…) et dit quoi faire pour être cité davantage.
+Mentazia mesure la visibilité d'une marque dans les réponses des IA (ChatGPT, Google AI Mode, AI Overviews, Gemini, Bing, Claude, Mistral, Perplexity…) et dit quoi faire pour être cité davantage.
 
 L’interface est **bilingue français / anglais**. Cette base est un fork d'[Elmo](https://github.com/elmohq/elmo) (licence MIT), rebrandé, traduit en français et adapté. La licence MIT impose seulement de conserver le fichier `LICENSE.md` d'origine dans le code ; elle autorise l'usage commercial, la modification et la revente.
 
@@ -10,14 +10,14 @@ L’interface est **bilingue français / anglais**. Cette base est un fork d'[El
 
 | Domaine | Changement |
 |---|---|
-| Marque | Nom **Citexa**, logo octogone (8 côtés), couleur indigo `#4338ca` + accent or `#f5b301`. Tout est centralisé dans `packages/config/src/brand.ts`. |
+| Marque | Nom **Mentazia**, logo octogone (8 côtés), couleur indigo `#4338ca` + accent or `#f5b301`. Tout est centralisé dans `packages/config/src/brand.ts`. |
 | Langue | Interface entièrement en français (≈1 400 textes), dates et nombres au format français, e-mails transactionnels en français. |
 | IA en français | L'analyse d'onboarding propose des prompts dans la langue du marché de la marque (français par défaut) ; le rapport d'opportunités est rédigé en français. |
 | Nettoyage | Supprimé : clé PostHog d'Elmo (vos données partaient chez eux), identifiants Google Ads / Meta Pixel d'Elmo, chat Crisp d'Elmo, témoignage client, note G2, liens GitHub. Tout est désormais piloté par vos propres variables d'environnement. |
 | Pages d'inscription | Nouvel argumentaire commercial en français, axé sur la **transparence des chiffres** (la première objection des acheteurs dans cette catégorie). |
 | Corrections | Identifiants d'URL avec accents (« Société Générale » → `societe-generale`) ; la page d'une marque fraîchement créée n'affiche plus de 404. |
 | Données | Configuration prête pour **cloro** (vraies interfaces ChatGPT/Google/Gemini/Bing) + **OpenRouter** (Claude, Mistral, DeepSeek, Qwen, Kimi, Perplexity, Grok + juge de mentions). |
-| Déploiement | `.env.citexa.example` commenté et `docker-compose.citexa.yml` prêt pour un VPS. |
+| Déploiement | `.env.mentazia.example` commenté et `docker-compose.mentazia.yml` prêt pour un VPS. |
 
 Vérifications : lint et typage OK, plus de 2 000 tests unitaires au vert.
 
@@ -25,10 +25,10 @@ Vérifications : lint et typage OK, plus de 2 000 tests unitaires au vert.
 
 ## 2. Avant de lancer : la checklist
 
-1. **Nom de domaine.** Vérifiez et achetez `getcitexa.com` (ou `.io`, `.ai`, `.fr`). Si le domaine diffère, modifiez **un seul fichier** : `packages/config/src/brand.ts`.
-2. **Marque déposée.** Faites une recherche INPI / EUIPO / OAPI (Afrique francophone) sur « Citexa » avant d'investir dans le marketing.
-3. **Pages légales.** L'application pointe vers `https://www.getcitexa.com/legal/terms`, `/privacy`, `/cookies`, `/subprocessors` et `/acceptable-use`. Rédigez-les (CGU, politique de confidentialité RGPD / loi ivoirienne 2013-450, cookies, sous-traitants : cloro, OpenRouter, Stripe, Resend…).
-4. **Site vitrine.** Le dossier `apps/www` contient encore le site marketing d'Elmo : **ne le déployez pas tel quel**. Créez une landing page Citexa (ou demandez-la-moi).
+1. **Nom de domaine.** Achetez `mentazia.com` (et idéalement `mentazia.ai`). Tout est déjà configuré pour ce domaine ; si vous en changez, modifiez **un seul fichier** : `packages/config/src/brand.ts`.
+2. **Marque déposée.** Faites une recherche INPI / EUIPO / OAPI (Afrique francophone) sur « Mentazia » avant d'investir dans le marketing.
+3. **Pages légales.** L'application pointe vers `https://www.mentazia.com/legal/terms`, `/privacy`, `/cookies`, `/subprocessors` et `/acceptable-use`. Rédigez-les (CGU, politique de confidentialité RGPD / loi ivoirienne 2013-450, cookies, sous-traitants : cloro, OpenRouter, Stripe, Resend…).
+4. **Site vitrine.** Le dossier `apps/www` contient encore le site marketing d'Elmo : **ne le déployez pas tel quel**. Créez une landing page Mentazia (ou demandez-la-moi).
 
 ---
 
@@ -52,7 +52,7 @@ Vérifications : lint et typage OK, plus de 2 000 tests unitaires au vert.
 
 ```bash
 pnpm install
-cp .env.citexa.example .env      # ou une config locale, voir ci-dessous
+cp .env.mentazia.example .env      # ou une config locale, voir ci-dessous
 cp .env apps/web/.env
 pnpm --filter @workspace/lib exec drizzle-kit migrate
 pnpm --filter @workspace/web dev       # http://localhost:3000
@@ -66,22 +66,22 @@ Pour tester sans aucune clé API, utilisez `DEPLOYMENT_MODE=local`, `SCRAPE_TARG
 ## 5. Mettre en production (VPS + Docker)
 
 ```bash
-cp .env.citexa.example .env   # remplissez toutes les valeurs
-docker compose -f docker-compose.citexa.yml up -d --build
+cp .env.mentazia.example .env   # remplissez toutes les valeurs
+docker compose -f docker-compose.mentazia.yml up -d --build
 ```
 
 Puis :
 
-1. **Reverse proxy HTTPS** devant le port 3000 (Caddy est le plus simple : `app.getcitexa.com { reverse_proxy localhost:3000 }`).
+1. **Reverse proxy HTTPS** devant le port 3000 (Caddy est le plus simple : `app.mentazia.com { reverse_proxy localhost:3000 }`).
 2. **Créer les offres Stripe** (une seule fois, puis après chaque changement de prix) :
    ```bash
    STRIPE_SECRET_KEY=sk_live_... pnpm -C packages/deployment exec tsx scripts/bootstrap-stripe.ts
    ```
-3. **Webhook Stripe** : URL `https://app.getcitexa.com/api/auth/stripe/webhook`, événements `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`. Activez Stripe Tax et les relances intelligentes.
-4. **Google OAuth** : URI de redirection `https://app.getcitexa.com/api/auth/callback/google`.
+3. **Webhook Stripe** : URL `https://app.mentazia.com/api/auth/stripe/webhook`, événements `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`. Activez Stripe Tax et les relances intelligentes.
+4. **Google OAuth** : URI de redirection `https://app.mentazia.com/api/auth/callback/google`.
 5. **Vous donner les droits admin** (pages `/admin` : utilisateurs, files de tâches, outils) après votre inscription :
    ```sql
-   UPDATE "user" SET role = 'admin' WHERE email = 'vous@getcitexa.com';
+   UPDATE "user" SET role = 'admin' WHERE email = 'vous@mentazia.com';
    ```
 
 ---
@@ -106,7 +106,7 @@ Pour passer en euros ou en FCFA, ou changer les noms (ex. « Agence »), modifie
 | Je veux changer… | Fichier |
 |---|---|
 | Nom, domaine, e-mail de contact, couleurs | `packages/config/src/brand.ts` |
-| Logo | `apps/web/public/icons/citexa-icon*.svg/png` |
+| Logo | `apps/web/public/icons/mentazia-icon*.svg/png` |
 | Couleurs de l'interface | `apps/web/src/styles.css` (variables `--primary`, `--accent`) |
 | Argumentaire des pages de connexion | `apps/web/src/components/auth/sales-panel.tsx` |
 | Textes des e-mails | `packages/deployment/src/email-templates.ts` |
@@ -134,5 +134,10 @@ Pour passer en euros ou en FCFA, ou changer les noms (ex. « Agence »), modifie
 ## 10. Entité et domaine
 
 - Entité légale affichée (pied de page, e-mails) : **Optimium Nexus, LLC** — modifiable dans `packages/config/src/brand.ts` (`legalEntity`).
-- `citexa.com` est déjà pris. La configuration utilise **getcitexa.com** (application sur `app.getcitexa.com`) ; `citexahq.com` et `citexa.app` semblaient libres aussi. Vérifiez et achetez le domaine avant de lancer.
+- Domaine : **mentazia.com** (libre lors de la vérification du 29 novembre 2026). Adresses utilisées :
+  - site vitrine et pages légales : `https://www.mentazia.com`
+  - application : `https://app.mentazia.com`
+  - démo : `https://demo.mentazia.com`
+  - e-mails : `contact@mentazia.com` (contact), `notifications@mail.mentazia.com` (envoi via Resend)
+- Nom : **Mentazia** = « mention » + « IA » ; numérologie M4 + E5 + N5 + T2 + A1 + Z8 + I9 + A1 = 35 → **8**.
 - Avec votre LLC (Stripe Atlas), Stripe fonctionne directement en USD : les offres actuelles sont prêtes.

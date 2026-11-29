@@ -200,7 +200,7 @@ function PlanPicker({ paywall }: { paywall: PaywallRequired }) {
 			<p className="text-center text-sm text-muted-foreground">
 				Besoin de plus de marques, d’autres modèles, de plus d’échantillons, du SSO, de la marque blanche ou de limites
 				sur mesure ?{" "}
-				<a className="underline" href="mailto:contact@getcitexa.com?subject=Offre%20sur%20mesure%20Citexa">
+				<a className="underline" href="mailto:contact@mentazia.com?subject=Offre%20sur%20mesure%20Mentazia">
 					Parlons d’une offre sur mesure
 				</a>
 				.

@@ -30,7 +30,7 @@ function AdminLeads() {
 		const csv = rows.map((row) => row.map((cell) => `"${cell.replace(/"/g, '""')}"`).join(",")).join("\n");
 		const link = document.createElement("a");
 		link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-		link.download = "citexa-audit-leads.csv";
+		link.download = "mentazia-audit-leads.csv";
 		link.click();
 	};
 

@@ -80,7 +80,7 @@ function AuthorizePage() {
 
 	if (!client) {
 		return (
-			<FullPageCard title="Se connecter à Citexa" subtitle="Ce client n’est pas enregistré sur cette plateforme.">
+			<FullPageCard title="Se connecter à Mentazia" subtitle="Ce client n’est pas enregistré sur cette plateforme.">
 				<Alert variant="destructive">
 					<AlertDescription>
 						Continuer ne fonctionnera pas : relancez la connexion depuis votre client MCP.
@@ -92,10 +92,10 @@ function AuthorizePage() {
 
 	return (
 		<FullPageCard
-			title="Se connecter à Citexa"
+			title="Se connecter à Mentazia"
 			subtitle={tl(
-				`${label} demande à lire et gérer vos données Citexa.`,
-				`${label} is asking to read and manage your Citexa data.`,
+				`${label} demande à lire et gérer vos données Mentazia.`,
+				`${label} is asking to read and manage your Mentazia data.`,
 			)}
 		>
 			<div className="w-full space-y-4">
@@ -127,7 +127,7 @@ function AuthorizePage() {
 				{client.loopbackOnly && (
 					<Alert>
 						<AlertDescription>
-							Ce client tourne sur votre ordinateur : Citexa ne peut pas savoir quel programme fait la demande.
+							Ce client tourne sur votre ordinateur : Mentazia ne peut pas savoir quel programme fait la demande.
 							Continuez seulement si vous venez de la lancer depuis un client de confiance.
 						</AlertDescription>
 					</Alert>

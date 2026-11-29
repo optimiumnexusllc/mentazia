@@ -53,7 +53,7 @@ function PublicAuditPage() {
 	return (
 		<div className="min-h-screen bg-gradient-to-b from-indigo-50/70 to-background">
 			<header className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-5">
-				<a href={BRAND.siteUrl} aria-label="Citexa">
+				<a href={BRAND.siteUrl} aria-label="Mentazia">
 					<Logo />
 				</a>
 				<nav className="flex items-center gap-4 text-sm">
@@ -142,7 +142,7 @@ function PublicAuditPage() {
 			</main>
 
 			<footer className="border-t py-6 text-center text-xs text-muted-foreground">
-				© {new Date().getFullYear()} {BRAND.legalEntity} · Citexa
+				© {new Date().getFullYear()} {BRAND.legalEntity} · Mentazia
 			</footer>
 		</div>
 	);

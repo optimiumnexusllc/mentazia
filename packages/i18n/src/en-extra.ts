@@ -65,8 +65,8 @@ export const EN_EXTRA: Record<string, string> = {
 	Aucune: "None",
 
 	// Support chat in the demo
-	"👋 Bienvenue dans la démo Citexa : ce sont des données d’exemple en lecture seule, explorez librement. Posez-moi vos questions au fil de la visite.":
-		"👋 You’re in the Citexa demo: it’s read-only sample data, so click around freely. Ask me anything as you go.",
+	"👋 Bienvenue dans la démo Mentazia : ce sont des données d’exemple en lecture seule, explorez librement. Posez-moi vos questions au fil de la visite.":
+		"👋 You’re in the Mentazia demo: it’s read-only sample data, so click around freely. Ask me anything as you go.",
 	"Quand vous êtes prêt :": "Whenever you’re ready:",
 
 	// Site audit

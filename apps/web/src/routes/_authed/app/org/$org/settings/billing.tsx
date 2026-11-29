@@ -546,7 +546,7 @@ function CustomPlanCallout() {
 			</div>
 			<a
 				className={buttonVariants({ variant: "outline", size: "sm" })}
-				href="mailto:contact@getcitexa.com?subject=Offre%20sur%20mesure%20Citexa"
+				href="mailto:contact@mentazia.com?subject=Offre%20sur%20mesure%20Mentazia"
 			>
 				Contactez-nous
 				<IconArrowUpRight className="h-4 w-4" />

@@ -20,4 +20,4 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Modifications and the Citexa brand: Copyright (c) 2026 Citexa.
+Modifications and the Mentazia brand: Copyright (c) 2026 Mentazia.

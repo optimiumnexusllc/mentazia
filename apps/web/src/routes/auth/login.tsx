@@ -149,7 +149,7 @@ export function DemoLogin({ destination = "/app" }: { destination?: string }) {
 		let cancelled = false;
 
 		authClient.signIn
-			.email({ email: "demo@getcitexa.com", password: "demo" })
+			.email({ email: "demo@mentazia.com", password: "demo" })
 			.then((result) => {
 				if (cancelled) return;
 				if (result.error) {
@@ -270,7 +270,7 @@ export function EmailPasswordLogin({
 	return (
 		<AuthSplitLayout
 			title="Bon retour parmi nous"
-			subtitle={isCloud ? "Faites le point sur votre visibilité IA." : "Connectez-vous à votre espace Citexa."}
+			subtitle={isCloud ? "Faites le point sur votre visibilité IA." : "Connectez-vous à votre espace Mentazia."}
 			pitch={<SalesPanel variant={isCloud ? "cloud" : "self-hosted"} source={source} />}
 			footer={<SalesFooterLinks source={source} />}
 		>

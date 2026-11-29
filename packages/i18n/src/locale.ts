@@ -3,7 +3,7 @@ export type Locale = (typeof LOCALES)[number];
 
 /** Used when neither a saved choice nor the browser's languages say otherwise. */
 export const DEFAULT_LOCALE: Locale = "fr";
-export const LOCALE_COOKIE = "citexa_locale";
+export const LOCALE_COOKIE = "mentazia_locale";
 
 export const LOCALE_LABELS: Record<Locale, string> = { fr: "Français", en: "English" };
 
@@ -31,7 +31,7 @@ export function readLocaleCookie(cookieHeader: string | null | undefined): Local
 }
 
 type Resolver = () => Locale | undefined;
-const RESOLVER_KEY = Symbol.for("citexa.i18n.serverLocale");
+const RESOLVER_KEY = Symbol.for("mentazia.i18n.serverLocale");
 
 /** The server registers how to find the current request's locale; the browser never does. */
 export function setServerLocaleResolver(resolver: Resolver) {

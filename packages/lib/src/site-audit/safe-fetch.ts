@@ -12,7 +12,7 @@ export class UnsafeUrlError extends Error {}
 const MAX_REDIRECTS = 5;
 const DEFAULT_TIMEOUT_MS = 8_000;
 const DEFAULT_MAX_BYTES = 2_000_000;
-const USER_AGENT = "CitexaAudit/1.0 (+https://www.getcitexa.com/audit)";
+const USER_AGENT = "MentaziaAudit/1.0 (+https://www.mentazia.com/audit)";
 
 function ipv4ToInt(ip: string): number {
 	return ip.split(".").reduce((acc, part) => (acc << 8) + Number(part), 0) >>> 0;

@@ -58,7 +58,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 		}
 
 		const hasCustomIcon = Boolean(branding?.icon && branding.icon !== DEFAULT_APP_ICON);
-		const appName = branding?.name || "Citexa";
+		const appName = branding?.name || "Mentazia";
 		const themeColor = hasCustomIcon ? "#000000" : ELMO_THEME_COLOR;
 		const appUrl = branding?.url ? branding.url.replace(/\/$/, "") : undefined;
 
@@ -121,8 +121,8 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 							// Icons live under /icons/ (not the root) so browsers' default
 							// probes for /favicon.ico and /apple-touch-icon.png 404 on
 							// whitelabel deployments instead of picking up Elmo assets.
-							{ rel: "icon", type: "image/svg+xml", href: "/icons/citexa-icon.svg" },
-							{ rel: "icon", type: "image/png", sizes: "96x96", href: "/icons/citexa-icon-96.png" },
+							{ rel: "icon", type: "image/svg+xml", href: "/icons/mentazia-icon.svg" },
+							{ rel: "icon", type: "image/png", sizes: "96x96", href: "/icons/mentazia-icon-96.png" },
 							{ rel: "icon", type: "image/x-icon", href: "/icons/favicon.ico" },
 							{ rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png" },
 						]),

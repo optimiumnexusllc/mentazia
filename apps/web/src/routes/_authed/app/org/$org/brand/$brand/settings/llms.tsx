@@ -76,7 +76,7 @@ function RetiredTargetsAlert({ targets }: { targets: ModelPickerState["retiredTa
 			<AlertTitle>Certaines cibles de collecte ne tournent plus</AlertTitle>
 			<AlertDescription>
 				<p>
-					Citexa ignore ces entrées <code className="font-mono text-xs">SCRAPE_TARGETS</code> qui ne collectent donc
+					Mentazia ignore ces entrées <code className="font-mono text-xs">SCRAPE_TARGETS</code> qui ne collectent donc
 					plus de données. Mettez à jour la variable et redémarrez pour les suivre à nouveau.
 				</p>
 				<ul className="list-disc space-y-1 pl-5">

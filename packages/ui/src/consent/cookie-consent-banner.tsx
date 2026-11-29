@@ -74,7 +74,7 @@ export function CookieConsentBanner({ consentRequired, policyHref }: { consentRe
 			<div className="rounded-lg border bg-popover p-4 text-popover-foreground shadow-lg">
 				<p className="text-[13px] leading-relaxed">
 					Nous aimerions utiliser des cookies de statistiques et de publicité pour savoir comment vous avez découvert
-					Citexa. Les cookies essentiels sont toujours actifs.{" "}
+					Mentazia. Les cookies essentiels sont toujours actifs.{" "}
 					<a href={policyHref} className="underline underline-offset-2 hover:text-primary">
 						Politique de cookies
 					</a>

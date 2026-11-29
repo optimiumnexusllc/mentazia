@@ -20,14 +20,14 @@ const DEMO_CLOUD_SIGNUP_URL = cloudSignupUrl("demo-chat");
 const SELF_HOST_DOCS_URL = marketingUrl("/docs", "demo-chat");
 
 const DEMO_GREETING =
-	"👋 Bienvenue dans la démo Citexa : ce sont des données d’exemple en lecture seule, explorez librement. Posez-moi vos questions au fil de la visite.";
+	"👋 Bienvenue dans la démo Mentazia : ce sont des données d’exemple en lecture seule, explorez librement. Posez-moi vos questions au fil de la visite.";
 
 // Not a carousel: at chatbox width its track shows one card at a time, which
 // left the last option off screen.
 const DEMO_NEXT_STEPS = [
 	"Quand vous êtes prêt :",
 	`• [Réserver une démo](${DEMO_WALKTHROUGH_URL}) : 30 minutes sur les données de votre marque`,
-	`• [Démarrer avec Citexa](${DEMO_CLOUD_SIGNUP_URL}) : rien à installer, prêt en 2 minutes`,
+	`• [Démarrer avec Mentazia](${DEMO_CLOUD_SIGNUP_URL}) : rien à installer, prêt en 2 minutes`,
 	`• [Lire le guide](${SELF_HOST_DOCS_URL}) : comment fonctionne la mesure`,
 ].join("\n");
 

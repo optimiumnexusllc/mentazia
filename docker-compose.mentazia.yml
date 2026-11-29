@@ -1,6 +1,6 @@
-# Citexa en production sur un serveur (VPS) avec Docker.
-#   1. cp .env.citexa.example .env  puis remplissez .env
-#   2. docker compose -f docker-compose.citexa.yml up -d --build
+# Mentazia en production sur un serveur (VPS) avec Docker.
+#   1. cp .env.mentazia.example .env  puis remplissez .env
+#   2. docker compose -f docker-compose.mentazia.yml up -d --build
 # Placez un reverse proxy HTTPS (Caddy, Traefik, Nginx) devant le port 3000.
 
 services:
@@ -8,13 +8,13 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: citexa
+      POSTGRES_USER: mentazia
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-moi}
-      POSTGRES_DB: citexa
+      POSTGRES_DB: mentazia
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U citexa"]
+      test: ["CMD-SHELL", "pg_isready -U mentazia"]
       interval: 5s
       retries: 10
 
@@ -25,7 +25,7 @@ services:
       target: migrate
     env_file: .env
     environment:
-      DATABASE_URL: postgres://citexa:${POSTGRES_PASSWORD:-change-moi}@postgres:5432/citexa
+      DATABASE_URL: postgres://mentazia:${POSTGRES_PASSWORD:-change-moi}@postgres:5432/mentazia
     depends_on:
       postgres:
         condition: service_healthy
@@ -38,7 +38,7 @@ services:
       target: web
     env_file: .env
     environment:
-      DATABASE_URL: postgres://citexa:${POSTGRES_PASSWORD:-change-moi}@postgres:5432/citexa
+      DATABASE_URL: postgres://mentazia:${POSTGRES_PASSWORD:-change-moi}@postgres:5432/mentazia
     ports:
       - "3000:3000"
     depends_on:
@@ -53,7 +53,7 @@ services:
       target: worker
     env_file: .env
     environment:
-      DATABASE_URL: postgres://citexa:${POSTGRES_PASSWORD:-change-moi}@postgres:5432/citexa
+      DATABASE_URL: postgres://mentazia:${POSTGRES_PASSWORD:-change-moi}@postgres:5432/mentazia
     depends_on:
       migrate:
         condition: service_completed_successfully

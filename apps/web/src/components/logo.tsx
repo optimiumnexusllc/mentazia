@@ -24,7 +24,7 @@ export function Logo({ className, iconClassName, textClassName, ...props }: Logo
 		return (
 			<div {...props} className={cn("flex items-center gap-2", className)}>
 				<img src={DEFAULT_APP_ICON} alt="" className={cn("size-7", iconClassName)} />
-				<span className={cn("text-2xl font-bold tracking-tight text-[#1e1b4b]", textClassName)}>Citexa</span>
+				<span className={cn("text-2xl font-bold tracking-tight text-[#1e1b4b]", textClassName)}>Mentazia</span>
 			</div>
 		);
 	}

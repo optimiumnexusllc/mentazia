@@ -178,8 +178,8 @@ export const EN_GENERATED: Record<string, string> = {
 		"Captures the response of an LLM within an actual UI. You track what a real visitor sees.",
 	"Catégories de citations": "Citation Categories",
 	"Ce client n’est pas enregistré sur cette plateforme.": "This client isn't registered with this instance.",
-	"Ce client tourne sur votre ordinateur : Citexa ne peut pas savoir quel programme fait la demande. Continuez seulement si vous venez de la lancer depuis un client de confiance.":
-		"This client runs on your computer, so Citexa can't tell which program is asking. Continue only if you just started this from a client you trust.",
+	"Ce client tourne sur votre ordinateur : Mentazia ne peut pas savoir quel programme fait la demande. Continuez seulement si vous venez de la lancer depuis un client de confiance.":
+		"This client runs on your computer, so Mentazia can't tell which program is asking. Continue only if you just started this from a client you trust.",
 	"Ce collage contient": "This paste is",
 	"Ce lien ne précise pas le client à autoriser.": "This link is missing the client it was meant to authorize.",
 	"Ce que l’IA dit de vous": "What AI Says About You",
@@ -245,8 +245,8 @@ export const EN_GENERATED: Record<string, string> = {
 		"Pick a plan to start tracking how AI answer engines talk about your brand.",
 	"Choisissez votre offre": "Choose your plan",
 	"Citations des concurrents": "Competitor citations",
-	"Citexa ignore ces entrées": "Citexa skips these",
-	"Citexa, visibilité IA": "Citexa AI visibility",
+	"Mentazia ignore ces entrées": "Mentazia skips these",
+	"Mentazia, visibilité IA": "Mentazia AI visibility",
 	"Classement de la part de voix": "Share of Voice Leaderboard",
 	"Clients typés pour cette API. Indiquez l’URL de base : les SDK ne peuvent pas la deviner.":
 		"Typed clients for this API. Set the base URL — the SDKs can't know which deployment to call.",
@@ -311,7 +311,7 @@ export const EN_GENERATED: Record<string, string> = {
 	"Connectez un client IA à cette plateforme via MCP.": "Connect an AI client to this deployment over MCP.",
 	"Connectez-le à vos données": "Connect It to Your Data",
 	"Connectez-vous à votre compte.": "Sign in to your account.",
-	"Connectez-vous à votre espace Citexa.": "Sign in to your Citexa instance.",
+	"Connectez-vous à votre espace Mentazia.": "Sign in to your Mentazia instance.",
 	"Connexion…": "Signing in...",
 	"Consentement aux cookies": "Cookie consent",
 	"Conserver le leadership et défendre sa position": "Maintain leadership and defend competitive position",
@@ -746,8 +746,8 @@ export const EN_GENERATED: Record<string, string> = {
 	"Non inclus": "Not included",
 	"Non visible": "Not exposed",
 	"Non vérifié : il s’est présenté comme": "Unverified — it named itself",
-	"Nous aimerions utiliser des cookies de statistiques et de publicité pour savoir comment vous avez découvert Citexa. Les cookies essentiels sont toujours actifs.":
-		"We'd like to set analytics and advertising cookies to see how people find Citexa. Essential cookies are always on.",
+	"Nous aimerions utiliser des cookies de statistiques et de publicité pour savoir comment vous avez découvert Mentazia. Les cookies essentiels sont toujours actifs.":
+		"We'd like to set analytics and advertising cookies to see how people find Mentazia. Essential cookies are always on.",
 	"Nous allons analyser": "We'll analyze",
 	"Nous allons analyser votre site et trouver les meilleurs prompts IA à suivre. Cela peut prendre quelques minutes.":
 		"We will analyze your website and find the best generative AI prompts to track. This process may take a couple of minutes.",
@@ -965,7 +965,7 @@ export const EN_GENERATED: Record<string, string> = {
 	"Se connecter": "Connect",
 	"Se connecter avec OAuth": "Sign in with OAuth",
 	"Se connecter avec une clé API": "Sign in with API Key",
-	"Se connecter à Citexa": "Connect to Citexa",
+	"Se connecter à Mentazia": "Connect to Mentazia",
 	"Se déconnecter": "Log Out",
 	Semaines: "Weeks",
 	"Sentiment par modèle": "Sentiment by Model",
@@ -1207,7 +1207,7 @@ export const EN_GENERATED: Record<string, string> = {
 	"de plus que ce que permet votre abonnement. Retirez-en, ou passez à l’offre supérieure.":
 		"more than your plan allows. Clear some, or upgrade.",
 	"de toutes les citations": "of all citations",
-	"demande à lire et gérer vos données Citexa.": "is asking to read and manage your Citexa data.",
+	"demande à lire et gérer vos données Mentazia.": "is asking to read and manage your Mentazia data.",
 	depuis: "from",
 	"dernière mise à jour": "last updated",
 	"des analyses de prompts (": "of prompt evaluations (",
@@ -1277,7 +1277,7 @@ export const EN_GENERATED: Record<string, string> = {
 	"sélectionné(s)": "selected",
 	variantes: "variations",
 	"variantes affichées": "variations shown",
-	"vous acceptez les": "you agree to Citexa's",
+	"vous acceptez les": "you agree to Mentazia's",
 	"vous@exemple.com": "you@example.com",
 	"| Total :": "| Total:",
 	"À l’heure": "On Schedule",

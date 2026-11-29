@@ -20,7 +20,7 @@ function escapeHtml(value: string): string {
 function wrapHtml(heading: string, sentence: string, url: string, cta = tl("Continuer", "Continue")): string {
 	return `
 		<div style="font-family: sans-serif; max-width: 480px; margin: 0 auto;">
-			<p style="font-size: 18px; font-weight: 700; color: #4338ca; margin: 0 0 16px;">Citexa</p>
+			<p style="font-size: 18px; font-weight: 700; color: #4338ca; margin: 0 0 16px;">Mentazia</p>
 			<h1 style="font-size: 20px;">${heading}</h1>
 			<p>${sentence}</p>
 			<p>
@@ -31,7 +31,7 @@ function wrapHtml(heading: string, sentence: string, url: string, cta = tl("Cont
 			<p style="color: #6b7280; font-size: 13px;">
 				${tl("Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur :", "If the button doesn’t work, paste this link into your browser:")} ${url}
 			</p>
-			<p style="color: #9ca3af; font-size: 12px;">Citexa · Optimium Nexus, LLC</p>
+			<p style="color: #9ca3af; font-size: 12px;">Mentazia · Optimium Nexus, LLC</p>
 		</div>
 	`.trim();
 }
@@ -59,7 +59,7 @@ export function verificationEmail(input: { url: string }): EmailContent {
 export function passwordResetEmail(input: { url: string }): EmailContent {
 	const { url } = input;
 	return {
-		subject: tl("Réinitialisez votre mot de passe Citexa", "Reset your Citexa password"),
+		subject: tl("Réinitialisez votre mot de passe Mentazia", "Reset your Mentazia password"),
 		html: wrapHtml(
 			tl("Réinitialisez votre mot de passe", "Reset your password"),
 			tl(
@@ -69,8 +69,8 @@ export function passwordResetEmail(input: { url: string }): EmailContent {
 			url,
 		),
 		text: tl(
-			`Réinitialisez votre mot de passe Citexa en ouvrant ce lien : ${url}`,
-			`Reset your Citexa password by opening this link: ${url}`,
+			`Réinitialisez votre mot de passe Mentazia en ouvrant ce lien : ${url}`,
+			`Reset your Mentazia password by opening this link: ${url}`,
 		),
 	};
 }
@@ -81,21 +81,21 @@ export function invitationEmail(input: { inviterName: string; orgName: string; u
 	const safeOrgName = escapeHtml(orgName);
 	return {
 		subject: tl(
-			`${inviterName} vous invite à rejoindre ${orgName} sur Citexa`,
-			`${inviterName} invited you to join ${orgName} on Citexa`,
+			`${inviterName} vous invite à rejoindre ${orgName} sur Mentazia`,
+			`${inviterName} invited you to join ${orgName} on Mentazia`,
 		),
 		html: wrapHtml(
 			tl(`Vous êtes invité à rejoindre ${safeOrgName}`, `You’re invited to join ${safeOrgName}`),
 			tl(
-				`${safeInviterName} vous invite à rejoindre ${safeOrgName} sur Citexa. Cliquez sur le bouton ci-dessous pour accepter.`,
-				`${safeInviterName} invited you to join ${safeOrgName} on Citexa. Click the button below to accept.`,
+				`${safeInviterName} vous invite à rejoindre ${safeOrgName} sur Mentazia. Cliquez sur le bouton ci-dessous pour accepter.`,
+				`${safeInviterName} invited you to join ${safeOrgName} on Mentazia. Click the button below to accept.`,
 			),
 			url,
 			tl("Accepter l’invitation", "Accept invitation"),
 		),
 		text: tl(
-			`${inviterName} vous invite à rejoindre ${orgName} sur Citexa. Acceptez l’invitation ici : ${url}`,
-			`${inviterName} invited you to join ${orgName} on Citexa. Accept the invitation here: ${url}`,
+			`${inviterName} vous invite à rejoindre ${orgName} sur Mentazia. Acceptez l’invitation ici : ${url}`,
+			`${inviterName} invited you to join ${orgName} on Mentazia. Accept the invitation here: ${url}`,
 		),
 	};
 }
@@ -104,7 +104,7 @@ export function paymentFailedEmail(input: { orgName: string; graceDays: number; 
 	const { orgName, graceDays, url } = input;
 	const safeOrgName = escapeHtml(orgName);
 	return {
-		subject: tl(`Échec du paiement pour ${orgName} sur Citexa`, `Payment failed for ${orgName} on Citexa`),
+		subject: tl(`Échec du paiement pour ${orgName} sur Mentazia`, `Payment failed for ${orgName} on Mentazia`),
 		html: wrapHtml(
 			tl("Échec du paiement", "Payment failed"),
 			tl(
@@ -125,7 +125,7 @@ export function paymentRecoveredEmail(input: { orgName: string; url: string }): 
 	const { orgName, url } = input;
 	const safeOrgName = escapeHtml(orgName);
 	return {
-		subject: tl(`Paiement reçu pour ${orgName} sur Citexa`, `Payment received for ${orgName} on Citexa`),
+		subject: tl(`Paiement reçu pour ${orgName} sur Mentazia`, `Payment received for ${orgName} on Mentazia`),
 		html: wrapHtml(
 			tl("Tout est en ordre", "You’re all set"),
 			tl(
@@ -147,8 +147,8 @@ export function subscriptionEndedEmail(input: { orgName: string; url: string }):
 	const safeOrgName = escapeHtml(orgName);
 	return {
 		subject: tl(
-			`Votre abonnement Citexa pour ${orgName} est terminé`,
-			`Your Citexa subscription for ${orgName} has ended`,
+			`Votre abonnement Mentazia pour ${orgName} est terminé`,
+			`Your Mentazia subscription for ${orgName} has ended`,
 		),
 		html: wrapHtml(
 			tl("Abonnement terminé", "Subscription ended"),

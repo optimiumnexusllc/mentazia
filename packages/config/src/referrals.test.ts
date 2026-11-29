@@ -21,14 +21,14 @@ describe("referral links", () => {
 	});
 
 	it("points each destination at its own page", () => {
-		expect(marketingUrl("/docs", "cloud-signin")).toBe("https://www.getcitexa.com/docs?ref=cloud-signin");
-		expect(cloudAppUrl("marketing-cta")).toBe("https://app.getcitexa.com/?ref=marketing-cta");
-		expect(cloudSignupUrl("cloud-signin")).toBe("https://app.getcitexa.com/auth/register?ref=cloud-signin");
-		expect(cloudPricingUrl("cloud-signin")).toBe("https://www.getcitexa.com/pricing?ref=cloud-signin");
-		expect(bookDemoUrl("cloud-signin")).toBe("https://www.getcitexa.com/demo?ref=cloud-signin");
-		expect(demoSiteUrl("cloud-signin")).toBe("https://demo.getcitexa.com/?ref=cloud-signin");
+		expect(marketingUrl("/docs", "cloud-signin")).toBe("https://www.mentazia.com/docs?ref=cloud-signin");
+		expect(cloudAppUrl("marketing-cta")).toBe("https://app.mentazia.com/?ref=marketing-cta");
+		expect(cloudSignupUrl("cloud-signin")).toBe("https://app.mentazia.com/auth/register?ref=cloud-signin");
+		expect(cloudPricingUrl("cloud-signin")).toBe("https://www.mentazia.com/pricing?ref=cloud-signin");
+		expect(bookDemoUrl("cloud-signin")).toBe("https://www.mentazia.com/demo?ref=cloud-signin");
+		expect(demoSiteUrl("cloud-signin")).toBe("https://demo.mentazia.com/?ref=cloud-signin");
 		expect(demoSiteUrl("marketing-demo-frame", "/app/org/acme/brand/acme/citations")).toBe(
-			"https://demo.getcitexa.com/app/org/acme/brand/acme/citations?ref=marketing-demo-frame",
+			"https://demo.mentazia.com/app/org/acme/brand/acme/citations?ref=marketing-demo-frame",
 		);
 	});
 });

@@ -17,63 +17,63 @@ const branded = (name: string) => ({
 });
 
 describe("getAppName", () => {
-	it('returns "Citexa" when the match has no context', () => {
-		expect(getAppName({})).toBe("Citexa");
+	it('returns "Mentazia" when the match has no context', () => {
+		expect(getAppName({})).toBe("Mentazia");
 	});
 
 	it("returns the branding name when set", () => {
 		expect(getAppName(branded("Acme Insights"))).toBe("Acme Insights");
 	});
 
-	it('returns "Citexa" when the branding name is an empty string', () => {
-		expect(getAppName(branded(""))).toBe("Citexa");
+	it('returns "Mentazia" when the branding name is an empty string', () => {
+		expect(getAppName(branded(""))).toBe("Mentazia");
 	});
 });
 
 describe("buildTitle", () => {
 	it("joins page and app with a middle dot when there is no subject", () => {
-		expect(buildTitle("Prompts", { appName: "Citexa" })).toBe("Prompts · Citexa");
+		expect(buildTitle("Prompts", { appName: "Mentazia" })).toBe("Prompts · Mentazia");
 	});
 
 	it("includes the subject with a pipe when provided", () => {
-		expect(buildTitle("Prompts", { appName: "Citexa", subject: "Acme" })).toBe("Prompts | Acme · Citexa");
+		expect(buildTitle("Prompts", { appName: "Mentazia", subject: "Acme" })).toBe("Prompts | Acme · Mentazia");
 	});
 });
 
 describe("pageHead", () => {
 	it("names the brand rather than the organization inside a brand", () => {
 		expect(pageHead({ title: "Sentiment" })({ match: {}, matches: [orgMatch("Globex"), brandMatch("Acme")] })).toEqual({
-			meta: [{ title: "Sentiment | Acme · Citexa" }],
+			meta: [{ title: "Sentiment | Acme · Mentazia" }],
 		});
 	});
 
 	it("uses the organization when there is no brand route", () => {
 		expect(pageHead({ title: "Settings" })({ match: {}, matches: [orgMatch("Globex")] })).toEqual({
-			meta: [{ title: "Settings | Globex · Citexa" }],
+			meta: [{ title: "Settings | Globex · Mentazia" }],
 		});
 	});
 
 	it("has no subject outside an organization", () => {
 		expect(pageHead({ title: "Admin" })({ match: {}, matches: [] })).toEqual({
-			meta: [{ title: "Admin · Citexa" }],
+			meta: [{ title: "Admin · Mentazia" }],
 		});
 	});
 
 	it("uses the breadcrumb when no title is given", () => {
 		expect(pageHead({})({ match: { staticData: { crumb: "Prompts" } }, matches: [] })).toEqual({
-			meta: [{ title: "Prompts · Citexa" }],
+			meta: [{ title: "Prompts · Mentazia" }],
 		});
 	});
 
 	it("prefers the explicit title over the breadcrumb", () => {
 		expect(pageHead({ title: "A" })({ match: { staticData: { crumb: "B" } }, matches: [] })).toEqual({
-			meta: [{ title: "A · Citexa" }],
+			meta: [{ title: "A · Mentazia" }],
 		});
 	});
 
 	it("uses just the app name when there is neither a title nor a breadcrumb", () => {
 		expect(pageHead({})({ match: {}, matches: [] })).toEqual({
-			meta: [{ title: "Citexa" }],
+			meta: [{ title: "Mentazia" }],
 		});
 	});
 
@@ -85,10 +85,10 @@ describe("pageHead", () => {
 
 	it("adds a description meta tag only when one is given", () => {
 		expect(pageHead({ title: "A", description: "D" })({ match: {}, matches: [] })).toEqual({
-			meta: [{ title: "A · Citexa" }, { name: "description", content: "D" }],
+			meta: [{ title: "A · Mentazia" }, { name: "description", content: "D" }],
 		});
 		expect(pageHead({ title: "A" })({ match: {}, matches: [] })).toEqual({
-			meta: [{ title: "A · Citexa" }],
+			meta: [{ title: "A · Mentazia" }],
 		});
 	});
 });

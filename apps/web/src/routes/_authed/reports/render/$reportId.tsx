@@ -893,7 +893,8 @@ function CallToActionPage({ branding }: { branding?: ClientConfig["branding"] })
 				<div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-xl p-10 text-center">
 					<h2 className="text-2xl font-bold text-slate-800 mb-2">Prêt à optimiser votre visibilité dans les IA ?</h2>
 					<p className="text-slate-600 text-base mb-8">
-						Faites passer la présence de votre marque dans les IA au niveau supérieur avec {branding?.name || "Citexa"}
+						Faites passer la présence de votre marque dans les IA au niveau supérieur avec{" "}
+						{branding?.name || "Mentazia"}
 					</p>
 
 					<div className="grid grid-cols-3 gap-6 mb-8">
@@ -928,7 +929,7 @@ function CallToActionPage({ branding }: { branding?: ClientConfig["branding"] })
 
 					<div className="pt-6 border-t border-blue-200">
 						<p className="text-slate-800 font-medium mb-2">
-							Lancez-vous avec {branding?.name || "Citexa"} dès aujourd’hui
+							Lancez-vous avec {branding?.name || "Mentazia"} dès aujourd’hui
 						</p>
 						<p className="text-slate-600 text-sm text-balance">
 							Rendez-vous sur <strong>{branding?.url || "elmo.chat"}</strong> pour découvrir notre plateforme et nos

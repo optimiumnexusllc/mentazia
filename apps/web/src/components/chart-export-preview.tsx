@@ -47,7 +47,7 @@ export function ChartExportPreview({
 	const isWhitelabel = branding.isWhitelabel && branding.name !== DEFAULT_APP_NAME;
 	const domain = isWhitelabel
 		? branding.parentUrl?.replace(/^https?:\/\//, "").replace(/\/$/, "") || ""
-		: "getcitexa.com";
+		: "mentazia.com";
 	const hasCustomIcon = branding.icon && branding.icon !== DEFAULT_APP_ICON;
 
 	return (
@@ -107,7 +107,7 @@ export function ChartExportPreview({
 						</span>
 					) : (
 						<span className="font-bold tracking-tight text-[#1e1b4b]" style={{ fontSize: 22 }}>
-							Citexa
+							Mentazia
 						</span>
 					)}
 				</div>
