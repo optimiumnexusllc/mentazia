@@ -5,8 +5,9 @@
 	"license": "MIT",
 	"type": "module",
 	"scripts": {
-		"dev": "vite dev --port 3000",
-		"build": "vite build && node ../../scripts/check-server-bundle.mjs .",
+		"dev": "pnpm build:wordpress && vite dev --port 3000",
+		"build": "pnpm build:wordpress && vite build && node ../../scripts/check-server-bundle.mjs .",
+		"build:wordpress": "tsx scripts/build-wordpress-plugin.ts",
 		"start": "node .output/server/index.mjs",
 		"preview": "vite preview",
 		"test": "vitest run --project=unit",

@@ -9,6 +9,14 @@
  */
 
 import {
+	CURRENCIES,
+	type Currency,
+	planPrice,
+	premiumAddonPrice,
+	priceFor,
+	stripeUnitAmount,
+} from "@workspace/config/currency";
+import {
 	type BillingInterval,
 	PLAN_KEYS,
 	PLANS,
@@ -25,6 +33,21 @@ interface DesiredPrice {
 	productKey: string;
 	unitAmountUsd: number;
 	interval: "month" | "year";
+	/** The same price in the other currencies Checkout can present (euros, CFA francs). */
+	local: Partial<Record<Currency, number>>;
+}
+
+/** Every non-dollar currency, in Stripe's minor units. */
+function localAmounts(amountIn: (currency: Currency) => number): Partial<Record<Currency, number>> {
+	const local: Partial<Record<Currency, number>> = {};
+	for (const currency of CURRENCIES) {
+		if (currency !== "usd") local[currency] = stripeUnitAmount(amountIn(currency), currency);
+	}
+	return local;
+}
+
+function currencyOptions(local: DesiredPrice["local"]) {
+	return Object.fromEntries(Object.entries(local).map(([currency, amount]) => [currency, { unit_amount: amount }]));
 }
 
 function desiredCatalog(): DesiredPrice[] {
@@ -42,6 +65,7 @@ function desiredCatalog(): DesiredPrice[] {
 				productKey: key,
 				unitAmountUsd: usd,
 				interval: stripeInterval,
+				local: localAmounts((currency) => priceFor(planPrice(key, currency), interval)),
 			});
 		}
 	}
@@ -51,6 +75,7 @@ function desiredCatalog(): DesiredPrice[] {
 		productKey: "premium-addon",
 		unitAmountUsd: PREMIUM_ADDON_MONTHLY_USD,
 		interval: "month",
+		local: localAmounts((currency) => premiumAddonPrice(currency).monthly),
 	});
 	prices.push({
 		lookupKey: PREMIUM_ADDON_LOOKUP_KEYS.annual,
@@ -58,6 +83,7 @@ function desiredCatalog(): DesiredPrice[] {
 		productKey: "premium-addon",
 		unitAmountUsd: PREMIUM_ADDON_ANNUAL_USD,
 		interval: "year",
+		local: localAmounts((currency) => premiumAddonPrice(currency).annual),
 	});
 	return prices;
 }
@@ -74,6 +100,7 @@ async function main() {
 	const existingPrices = await stripe.prices.list({
 		lookup_keys: catalog.map((p) => p.lookupKey),
 		limit: 100,
+		expand: ["data.currency_options"],
 	});
 	const existingByLookupKey = new Map(existingPrices.data.map((p) => [p.lookup_key, p]));
 
@@ -85,7 +112,16 @@ async function main() {
 	for (const desired of catalog) {
 		const existing = existingByLookupKey.get(desired.lookupKey);
 		if (existing) {
-			console.log(`= ${desired.lookupKey} → ${existing.id} (exists)`);
+			// Currencies can be added to a live price; existing subscriptions are untouched.
+			const missing = Object.entries(desired.local).filter(
+				([currency, amount]) => existing.currency_options?.[currency]?.unit_amount !== amount,
+			);
+			if (missing.length > 0) {
+				await stripe.prices.update(existing.id, { currency_options: currencyOptions(Object.fromEntries(missing)) });
+				console.log(`~ ${desired.lookupKey} → ${existing.id} (+ ${missing.map(([c]) => c.toUpperCase()).join(", ")})`);
+			} else {
+				console.log(`= ${desired.lookupKey} → ${existing.id} (exists)`);
+			}
 			continue;
 		}
 
@@ -104,6 +140,7 @@ async function main() {
 			currency: "usd",
 			unit_amount: Math.round(desired.unitAmountUsd * 100),
 			recurring: { interval: desired.interval },
+			currency_options: currencyOptions(desired.local),
 			lookup_key: desired.lookupKey,
 			transfer_lookup_key: true,
 		});

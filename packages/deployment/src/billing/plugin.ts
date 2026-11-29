@@ -13,6 +13,7 @@ import { db } from "@workspace/lib/db/db";
 import { member } from "@workspace/lib/db/schema";
 import { and, eq } from "drizzle-orm";
 import { savePremiumAddonQuantity, syncPremiumAddonFromSubscription } from "./addon";
+import { checkoutCurrency } from "./checkout-currency";
 import { dunningNoticeForStatusChange, sendDunningNotice } from "./dunning";
 import { getStripeClient } from "./stripe-client";
 
@@ -55,7 +56,10 @@ export function createStripeBillingPlugin() {
 			plans: buildStripePlans,
 			requireEmailVerification: true,
 			authorizeReference: async ({ user, referenceId }) => isOrgBillingAdmin(user.id, referenceId),
-			getCheckoutSessionParams: () => ({ params: CHECKOUT_SESSION_PARAMS }),
+			getCheckoutSessionParams: async ({ plan }, request) => {
+				const currency = await checkoutCurrency(getStripeClient(), request?.headers.get("cookie"), plan);
+				return { params: currency ? { ...CHECKOUT_SESSION_PARAMS, currency } : CHECKOUT_SESSION_PARAMS };
+			},
 			// Add-on changes from the app, the customer portal or the Stripe dashboard
 			// all arrive here, so this is where they reach organization_settings.
 			onSubscriptionUpdate: async ({ event, subscription, stripeSubscription }) => {

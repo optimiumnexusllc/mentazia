@@ -108,18 +108,25 @@ sudo ./deploy/mentazia.sh stripe-setup
 
 > Pour une mise à jour : remplacez les fichiers (nouveau zip) ou faites `git pull` si le code est dans un dépôt git, puis lancez `update`. Copiez régulièrement le dossier `backups/` hors du serveur (par exemple avec rclone vers un stockage S3).
 
-## 6. Tarifs
+## 6. Tarifs et devises
 
-Les offres sont définies dans `packages/config/src/plans.ts` (actuellement en USD) :
+Les offres sont définies dans `packages/config/src/plans.ts`, les prix par devise dans `packages/config/src/currency.ts` :
 
-| Offre | Prix/mois | Marques | Prompts | Moteurs par marque |
-|---|---|---|---|---|
-| Starter | 29 $ | 1 | 50 | 1 (ChatGPT) |
-| Basic | 99 $ | 1 | 50 | 4 |
-| Pro | 299 $ | 2 | 150 | 4 + 20 prompts premium |
-| Business | 649 $ | 5 | 350 | 4 + 30 prompts premium |
+| Offre | USD | EUR | FCFA (XOF / XAF) | Marques | Prompts |
+|---|---|---|---|---|---|
+| Starter | 29 $ | 29 € | 15 000 | 1 | 50 (ChatGPT) |
+| Basic | 99 $ | 99 € | 49 000 | 1 | 50, 4 moteurs |
+| Pro | 299 $ | 299 € | 149 000 | 2 | 150 + 20 premium |
+| Business | 649 $ | 649 € | 325 000 | 5 | 350 + 30 premium |
 
-Pour passer en euros ou en FCFA, ou changer les noms (ex. « Agence »), modifiez ce fichier et relancez le script Stripe.
+L’annuel vaut 10 mois. Les prix FCFA sont fixés pour le marché local (pas une conversion).
+
+**Devise adaptée à chaque client, automatiquement :**
+- le site et l’application choisissent la devise selon le pays du visiteur (en-tête Cloudflare `cf-ipcountry` si présent, sinon la langue du navigateur, puis son fuseau horaire) : zone UEMOA → FCFA BCEAO (XOF), zone CEMAC → FCFA BEAC (XAF), zone euro + Maroc, Tunisie, Algérie → EUR, ailleurs → USD ;
+- le visiteur peut changer de devise sur la page Tarifs ; son choix est mémorisé (cookie `mentazia_currency`) et repris au paiement Stripe ;
+- chaque prix Stripe porte ses montants EUR, XOF et XAF (`currency_options`).
+
+> **Important** : après cette mise à jour, relancez `sudo ./deploy/mentazia.sh stripe-setup`. Le script ajoute les montants EUR/FCFA aux prix existants sans les recréer (les abonnés actuels ne sont pas touchés). Dans Stripe, activez ensuite les moyens de paiement utiles à l’Afrique (cartes, et Wave / Orange Money via un partenaire si besoin).
 
 ---
 
@@ -243,3 +250,21 @@ Chaque lundi à 06:40 UTC, chaque utilisateur reçoit **un seul e-mail** qui cou
 L’analyse se fait **dans le navigateur** : les journaux, qui contiennent les adresses IP des visiteurs, ne sont jamais envoyés au serveur (argument RGPD). Le Caddyfile active désormais le journal d’accès de votre propre serveur : `docker compose logs --no-log-prefix caddy > access.log`.
 
 C’est la réponse à la question que pose tout client au bout de trois mois : « combien de clients l’IA m’a-t-elle apportés ? ».
+
+### Packs sectoriels (démarrage en un clic)
+**Marque → Paramètres → Prompts → Choisir un pack** : 10 secteurs prêts à l’emploi (banques, assurances, santé, immobilier, hôtels et tourisme, e-commerce, éducation, cabinets, agences, logiciels), 10 questions chacun, en français ou en anglais, adaptées à la ville du client (« Quelle est la meilleure banque à Abidjan ? »). Les questions déjà suivies sont repérées, celles à personnaliser (`[produit]`) sont décochées par défaut. Les mêmes questions apparaissent sur les pages secteurs du site vitrine : le prospect voit exactement ce qui sera mesuré.
+
+### Extension WordPress « Mentazia GEO » (agir, pas seulement mesurer)
+Environ 40 % des sites tournent sous WordPress. L’extension applique les corrections de l’audit sans toucher au code :
+- **robots.txt** : autorise explicitement les robots de réponse des IA (et, au choix, ceux d’entraînement) en laissant `wp-admin` fermé ;
+- **/llms.txt** : résumé du site (nom, slogan, pages, derniers articles), mis à jour à chaque publication ;
+- **données structurées Organization** sur la page d’accueil (désactivées automatiquement si Yoast, Rank Math, AIOSEO, SEOPress ou The SEO Framework les publient déjà) ;
+- **mode connecté** (facultatif) : avec une clé API Mentazia (permission lecture) et l’ID de la marque, elle affiche le score dans WordPress et applique chaque jour les règles robots.txt du dernier audit.
+
+Rien n’est publié si le site demande à ne pas être indexé. La clé API n’est jamais réaffichée et est supprimée à la désinstallation. Interface en français ou en anglais selon la langue de WordPress.
+
+Où la trouver : **Marque → Audit technique**, carte « Appliquer automatiquement avec WordPress » (téléchargement, étapes, ID à copier). Le fichier `mentazia-geo.zip` est reconstruit à chaque build depuis `integrations/wordpress/mentazia-geo`. Tests : `php integrations/wordpress/tests/run.php`.
+
+Pour le publier sur wordpress.org (visibilité gratuite, des millions d’utilisateurs) : créez un compte sur wordpress.org, soumettez le zip sur https://wordpress.org/plugins/developers/add/, puis, après validation (quelques jours à quelques semaines), poussez le contenu du dossier dans le dépôt SVN qu’on vous attribue. Le `readme.txt` est déjà au format attendu.
+
+Les mêmes corrections sont accessibles par l’API (`GET /api/v1/brands/{id}/site-fixes`) pour les agences qui gèrent d’autres CMS.

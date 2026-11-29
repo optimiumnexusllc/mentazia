@@ -1,0 +1,42 @@
+=== Mentazia GEO ===
+Contributors: mentazia
+Tags: ai, geo, chatgpt, llms.txt, schema
+Requires at least: 6.0
+Tested up to: 6.7
+Requires PHP: 7.4
+Stable tag: 1.0.0
+License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+
+Make your site readable and citable by ChatGPT, Gemini, Claude, Perplexity and Google AI.
+
+== Description ==
+
+AI assistants answer your customers' questions by reading the web. If they cannot read your site, they cite your competitors. Mentazia GEO fixes the three technical points they check first, in one click:
+
+* **robots.txt**: explicitly allows the AI answer crawlers (OAI-SearchBot, ChatGPT-User, Claude-SearchBot, PerplexityBot…) and, if you wish, the crawlers that train models (GPTBot, ClaudeBot, Google-Extended…). WordPress's private areas stay closed.
+* **llms.txt**: publishes at /llms.txt a summary of your site (name, tagline, main pages and latest articles) in the llmstxt.org format. It updates itself when you publish.
+* **Structured data**: adds Organization JSON-LD (name, logo, official profiles) to the homepage. Skipped automatically when Yoast SEO, Rank Math, All in One SEO, SEOPress or The SEO Framework already does it.
+
+Works without an account. Connect it to Mentazia (https://www.mentazia.com) to see your AI visibility score in WordPress and apply the robots.txt rules of your latest audit, refreshed daily.
+
+Nothing is published while the site asks search engines not to index it.
+
+= Français =
+
+Rend votre site lisible et citable par les IA : robots.txt ouvert aux robots des IA, fichier /llms.txt et données structurées Organization. L'interface est en français quand WordPress est en français.
+
+== Installation ==
+
+1. Extensions → Ajouter → Téléverser, choisissez mentazia-geo.zip, puis Activer.
+2. Réglages → Mentazia GEO : vérifiez les options (tout est actif par défaut).
+3. Facultatif : collez une clé API Mentazia (permission « lecture ») et l'ID de votre marque, puis « Synchroniser maintenant ».
+
+== External services ==
+
+When you enter an API key, the plugin calls the Mentazia API (https://app.mentazia.com, or the address you set) once a day and when you click "Synchronize now", to read your brand's latest site audit. It sends your API key and brand ID, nothing about your visitors. Terms: https://app.mentazia.com/legal/terms — Privacy: https://app.mentazia.com/legal/privacy
+
+== Changelog ==
+
+= 1.0.0 =
+* First release.

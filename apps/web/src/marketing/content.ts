@@ -582,6 +582,14 @@ export const FEATURES: Feature[] = [
 		},
 	},
 	{
+		id: "wordpress",
+		title: { fr: "Extension WordPress", en: "WordPress plugin" },
+		text: {
+			fr: "Robots.txt ouvert aux IA, llms.txt et données structurées appliqués en un clic, puis synchronisés chaque jour avec votre audit Mentazia.",
+			en: "AI-ready robots.txt, llms.txt and structured data applied in one click, then synced every day with your Mentazia audit.",
+		},
+	},
+	{
 		id: "opportunities",
 		title: { fr: "Opportunités et plan d’action", en: "Opportunities and action plan" },
 		text: {

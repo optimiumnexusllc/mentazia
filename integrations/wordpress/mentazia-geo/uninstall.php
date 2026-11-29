@@ -1,0 +1,16 @@
+<?php
+/**
+ * Removes everything the plugin stored, including the API key.
+ *
+ * @package Mentazia_GEO
+ */
+
+if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
+	exit;
+}
+
+delete_option( 'mentazia_geo_settings' );
+delete_option( 'mentazia_geo_snapshot' );
+delete_option( 'mentazia_geo_last_error' );
+delete_transient( 'mentazia_geo_llms' );
+wp_clear_scheduled_hook( 'mentazia_geo_sync' );

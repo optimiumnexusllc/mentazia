@@ -8,10 +8,12 @@ import {
 	IconShieldCheck,
 	IconTargetArrow,
 } from "@tabler/icons-react";
+import { planPrice } from "@workspace/config/currency";
 import { PLAN_KEYS, PLANS } from "@workspace/config/plans";
-import { getLocale } from "@workspace/i18n";
 import { buttonVariants } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
+import { CurrencyPicker, money, usePreferredCurrency } from "@/components/currency";
+import type { PreferredCurrency } from "@/server/currency-fn";
 import { type Faq, FEATURES, HOME_FAQ, INDUSTRIES } from "./content";
 import { CtaBand, l, MarketingShell, quote } from "./layout";
 import { APP_URL, industryPath, PAGES } from "./paths";
@@ -338,14 +340,8 @@ function planFeatures(key: (typeof PLAN_KEYS)[number]): string[] {
 	return lines;
 }
 
-export function PricingPage() {
-	const fr = getLocale() === "fr";
-	const money = (usd: number) =>
-		new Intl.NumberFormat(fr ? "fr-FR" : "en-US", {
-			style: "currency",
-			currency: "USD",
-			maximumFractionDigits: 0,
-		}).format(usd);
+export function PricingPage({ initialCurrency }: { initialCurrency?: PreferredCurrency }) {
+	const { currency, choose } = usePreferredCurrency(initialCurrency);
 	return (
 		<MarketingShell alternate={PAGES.pricing}>
 			<section className="mx-auto max-w-6xl px-6 pt-16 pb-10 text-center">
@@ -358,10 +354,20 @@ export function PricingPage() {
 						en: "No commitment. Two months free on annual plans. The AI check and site audit stay free.",
 					})}
 				</p>
+				<div className="mt-6 flex flex-col items-center gap-2">
+					<CurrencyPicker value={currency} onChange={choose} />
+					<p className="text-xs text-muted-foreground">
+						{l({
+							fr: "Devise détectée selon votre pays, modifiable.",
+							en: "Currency detected from your country; you can change it.",
+						})}
+					</p>
+				</div>
 			</section>
 			<section className="mx-auto grid max-w-6xl gap-5 px-6 pb-12 md:grid-cols-2 lg:grid-cols-4">
 				{PLAN_KEYS.map((key) => {
 					const plan = PLANS[key];
+					const price = planPrice(key, currency);
 					const featured = key === "pro";
 					return (
 						<div
@@ -377,12 +383,22 @@ export function PricingPage() {
 								</p>
 							)}
 							<h2 className="text-xl font-bold">{plan.name}</h2>
-							<p className="mt-3">
-								<span className="text-4xl font-extrabold">{money(plan.monthlyPriceUsd)}</span>
-								<span className="text-muted-foreground"> / {l({ fr: "mois", en: "month" })}</span>
+							<p className="mt-3 flex flex-wrap items-baseline gap-x-1.5">
+								<span
+									className={cn(
+										"font-extrabold whitespace-nowrap",
+										money(price.monthly, currency).length > 10 ? "text-2xl" : "text-3xl",
+									)}
+								>
+									{money(price.monthly, currency)}
+								</span>
+								<span className="whitespace-nowrap text-muted-foreground">/ {l({ fr: "mois", en: "month" })}</span>
 							</p>
 							<p className="mt-1 text-xs text-muted-foreground">
-								{l({ fr: `ou ${money(plan.annualPriceUsd)} par an`, en: `or ${money(plan.annualPriceUsd)} per year` })}
+								{l({
+									fr: `ou ${money(price.annual, currency)} par an`,
+									en: `or ${money(price.annual, currency)} per year`,
+								})}
 							</p>
 							<ul className="mt-6 flex-1 space-y-2 text-sm">
 								{planFeatures(key).map((line) => (
@@ -404,8 +420,8 @@ export function PricingPage() {
 			</section>
 			<p className="mx-auto max-w-3xl px-6 text-center text-sm text-muted-foreground">
 				{l({
-					fr: "Prix en dollars US, hors taxes éventuelles. Besoin de plus de marques, d’un tarif revendeur ou d’un accompagnement ? Écrivez à contact@mentazia.com.",
-					en: "Prices in US dollars, excluding any applicable taxes. Need more brands, reseller pricing or hands-on help? Write to contact@mentazia.com.",
+					fr: "Prix hors taxes éventuelles, payés dans la devise affichée. Les prix en francs CFA sont adaptés au marché local. Besoin de plus de marques, d’un tarif revendeur, d’un paiement par mobile money ou d’un accompagnement ? Écrivez à contact@mentazia.com.",
+					en: "Prices exclude any applicable taxes and are charged in the currency shown. CFA franc prices are set for the local market. Need more brands, reseller pricing, mobile money payment or hands-on help? Write to contact@mentazia.com.",
 				})}
 			</p>
 			<section className="mx-auto max-w-3xl px-6 py-14">

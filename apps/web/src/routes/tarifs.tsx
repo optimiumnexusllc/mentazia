@@ -1,8 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { pricingHead } from "@/marketing/heads";
 import { PricingPage } from "@/marketing/pages-main";
+import { getPreferredCurrencyFn } from "@/server/currency-fn";
 
 export const Route = createFileRoute("/tarifs")({
+	loader: () => getPreferredCurrencyFn(),
 	head: () => pricingHead(),
-	component: PricingPage,
+	component: function Page() {
+		return <PricingPage initialCurrency={Route.useLoaderData()} />;
+	},
 });

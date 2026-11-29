@@ -14,6 +14,7 @@ import { Skeleton } from "@workspace/ui/components/skeleton";
 import { useState } from "react";
 import { PageHeader } from "@/components/page-header";
 import { SiteAuditReport } from "@/components/site-audit/site-audit-report";
+import { WordPressCard } from "@/components/site-audit/wordpress-card";
 import { useBrandId } from "@/hooks/use-brand-id";
 import { pageHead } from "@/lib/route-head";
 import { runBrandSiteAuditFn } from "@/server/site-audit-fn";
@@ -26,6 +27,7 @@ export const Route = createFileRoute("/_authed/app/org/$org/brand/$brand/site-au
 
 function SiteAuditPage() {
 	const brandId = useBrandId();
+	const { org } = Route.useParams();
 	const queryClient = useQueryClient();
 	const [rerunning, setRerunning] = useState(false);
 	const queryKey = ["site-audit", brandId];
@@ -75,6 +77,7 @@ function SiteAuditPage() {
 				) : data ? (
 					<SiteAuditReport result={data} />
 				) : null}
+				<WordPressCard brandId={brandId} org={org} />
 			</div>
 		</PageHeader>
 	);

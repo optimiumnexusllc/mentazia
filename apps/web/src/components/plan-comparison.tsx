@@ -4,6 +4,7 @@
  * which frees the cards above to centre and stack on their own.
  */
 import { IconCheck, IconMinus } from "@tabler/icons-react";
+import { planPrice, premiumAddonPrice, priceFor } from "@workspace/config/currency";
 import {
 	PLAN_KEYS,
 	PLANS,
@@ -11,16 +12,17 @@ import {
 	type PlanDefinition,
 	type PlanKey,
 	type PlanPlatformGroupId,
-	PREMIUM_ADDON_MONTHLY_USD,
 	PREMIUM_RUNS_PER_DAY,
 	platformTierMembers,
 	premiumPairings,
 } from "@workspace/config/plans";
+import { tl } from "@workspace/i18n";
 import { ModelIcon } from "@workspace/ui/brand/model-icon";
 import { Badge } from "@workspace/ui/components/badge";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@workspace/ui/components/card";
 import { cn } from "@workspace/ui/lib/utils";
 import type { ReactNode } from "react";
+import { money, usePreferredCurrency } from "@/components/currency";
 
 /** Label column plus one column per plan, shared by the cards and every row. */
 const GRID = "grid min-w-[52rem] grid-cols-[minmax(11rem,1.1fr)_repeat(4,minmax(0,1fr))]";
@@ -71,6 +73,8 @@ export function PlanComparison({
 }
 
 export function PlanFeatureTable() {
+	const { currency } = usePreferredCurrency();
+	const addon = premiumAddonPrice(currency).monthly;
 	return (
 		<div className="overflow-x-auto pb-2">
 			<div className={GRID}>
@@ -97,7 +101,9 @@ export function PlanFeatureTable() {
 				/>
 				<Row
 					label="Acheter plus"
-					cell={(plan) => (plan.premiumAddonAvailable ? `$${PREMIUM_ADDON_MONTHLY_USD}/mo each` : false)}
+					cell={(plan) =>
+						plan.premiumAddonAvailable ? `${money(addon, currency)}${tl("/mois chacun", "/mo each")}` : false
+					}
 				/>
 				{platformTierMembers("premium").map((member) => (
 					<Row
@@ -125,6 +131,7 @@ function PlanHeaderCard({
 	highlighted: boolean;
 	action?: ReactNode;
 }) {
+	const { currency } = usePreferredCurrency();
 	return (
 		<Card
 			className={cn(
@@ -141,10 +148,10 @@ function PlanHeaderCard({
 			</CardHeader>
 			<CardContent className="px-4">
 				<div className="flex items-baseline justify-center gap-1">
-					<span className="text-2xl font-bold tabular-nums">
-						${(annual ? plan.annualPriceUsd : plan.monthlyPriceUsd).toLocaleString()}
+					<span className="text-2xl font-bold tabular-nums whitespace-nowrap">
+						{money(priceFor(planPrice(plan.key, currency), annual ? "annual" : "monthly"), currency)}
 					</span>
-					<span className="text-sm text-muted-foreground">{annual ? "/yr" : "/mo"}</span>
+					<span className="text-sm text-muted-foreground">{annual ? tl("/an", "/yr") : tl("/mois", "/mo")}</span>
 				</div>
 			</CardContent>
 			{action && <CardFooter className="px-4">{action}</CardFooter>}

@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { premiumSlotsUsed } from "@workspace/config/plans";
 import { db } from "@workspace/lib/db/db";
@@ -7,6 +7,7 @@ import { Skeleton } from "@workspace/ui/components/skeleton";
 import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { PromptsEditor } from "@/components/prompts-editor";
+import { SectorPackCard } from "@/components/sector-pack-card";
 import { useBrandId } from "@/hooks/use-brand-id";
 import { requireAuthSession, requireBrandAccess } from "@/lib/auth/helpers";
 import { pageHead } from "@/lib/route-head";
@@ -76,14 +77,24 @@ export const Route = createFileRoute("/_authed/app/org/$org/brand/$brand/setting
 function PromptsSettingsPage() {
 	const { prompts: brandPrompts, premium } = Route.useLoaderData();
 	const brandId = useBrandId();
+	const router = useRouter();
 
 	return (
-		<PromptsEditor
-			initialPrompts={brandPrompts}
-			brandId={brandId}
-			pageTitle="Prompts"
-			pageDescription="Ajoutez, modifiez ou supprimez les prompts suivis pour votre marque."
-			premium={premium}
-		/>
+		<div className="space-y-6">
+			<SectorPackCard
+				brandId={brandId}
+				existing={brandPrompts.map((prompt) => prompt.value)}
+				onAdded={() => router.invalidate()}
+			/>
+			<PromptsEditor
+				// Remounted when a pack adds questions, so the list shows them.
+				key={brandPrompts.length}
+				initialPrompts={brandPrompts}
+				brandId={brandId}
+				pageTitle="Prompts"
+				pageDescription="Ajoutez, modifiez ou supprimez les prompts suivis pour votre marque."
+				premium={premium}
+			/>
+		</div>
 	);
 }

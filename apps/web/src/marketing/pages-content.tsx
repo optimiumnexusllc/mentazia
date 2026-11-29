@@ -2,6 +2,7 @@ import { IconArrowRight, IconCheck, IconMapPin, IconMessageChatbot } from "@tabl
 import { BRAND } from "@workspace/config/brand";
 import { getLocale } from "@workspace/i18n";
 import { buttonVariants } from "@workspace/ui/components/button";
+import { fillQuestion, packFor } from "@/lib/sector-packs";
 import { CITIES, type City, GLOSSARY, INDUSTRIES, type Industry, type Term } from "./content";
 import { GUIDE_FAQ, GUIDE_INTRO, GUIDE_SECTIONS, GUIDE_TITLE, GUIDE_UPDATED } from "./guide";
 import { Breadcrumbs, CtaBand, l, MarketingShell, quote } from "./layout";
@@ -136,6 +137,31 @@ export function IndustriesPage() {
 	);
 }
 
+/** The industry's ready-made question pack, as Mentazia tracks it. */
+function PackPreview({ sector }: { sector: string }) {
+	const pack = packFor(sector);
+	if (!pack) return null;
+	const questions = pack.questions[getLocale()].map((template) => fillQuestion(template, ""));
+	return (
+		<section className="space-y-4">
+			<h2 className="text-2xl font-bold">
+				{l({ fr: "Les 10 questions du pack sectoriel", en: "The 10 questions in the industry pack" })}
+			</h2>
+			<p className="text-muted-foreground">
+				{l({
+					fr: "Ajoutées en un clic à votre compte, adaptées à votre ville, puis suivies chaque jour sur 12 IA.",
+					en: "Added to your account in one click, adapted to your city, then tracked daily on 12 AIs.",
+				})}
+			</p>
+			<ol className="grid list-decimal gap-x-8 gap-y-2 pl-6 sm:grid-cols-2">
+				{questions.map((question) => (
+					<li key={question}>{question}</li>
+				))}
+			</ol>
+		</section>
+	);
+}
+
 export function IndustryPage({ industry }: { industry: Industry }) {
 	const others = INDUSTRIES.filter((other) => other.slug.fr !== industry.slug.fr).slice(0, 6);
 	const cities = CITIES.filter((city) => city.focus.includes(industry.slug.fr));
@@ -176,6 +202,7 @@ export function IndustryPage({ industry }: { industry: Industry }) {
 						))}
 					</div>
 				</section>
+				<PackPreview sector={industry.slug.fr} />
 				<section className="space-y-4">
 					<h2 className="text-2xl font-bold">
 						{l({ fr: "Ce que Mentazia vous apporte", en: "What Mentazia gives you" })}

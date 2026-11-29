@@ -1,5 +1,6 @@
 import { IconArrowUpRight, IconChevronDown, IconExternalLink } from "@tabler/icons-react";
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
+import { planPrice, priceFor, subscriptionCostIn } from "@workspace/config/currency";
 import type { Entitlements } from "@workspace/config/entitlements";
 import {
 	PLAN_KEYS,
@@ -22,6 +23,7 @@ import { Progress } from "@workspace/ui/components/progress";
 import { Spinner } from "@workspace/ui/components/spinner";
 import { cn } from "@workspace/ui/lib/utils";
 import { useState } from "react";
+import { money, usePreferredCurrency } from "@/components/currency";
 import { PlanFeatureTable } from "@/components/plan-comparison";
 import { pageHead } from "@/lib/route-head";
 import { useWriteErrorMessage } from "@/lib/write-errors";
@@ -255,6 +257,15 @@ function SubscriptionSummary({
 	const { entitlements, subscription } = state;
 	const annual = subscription?.billingInterval === "year";
 	const cost = resolveSubscriptionCost(state, annual);
+	const { currency } = usePreferredCurrency();
+	const planKey = state.entitlements.planKey;
+	const local =
+		cost && planKey && planKey !== "custom"
+			? subscriptionCostIn(
+					{ plan: planKey, interval: annual ? "annual" : "monthly", addonQuantity: state.premiumAddonQuantity },
+					currency,
+				)
+			: null;
 
 	return (
 		<div className="flex flex-col justify-between gap-5 p-6">
@@ -274,13 +285,15 @@ function SubscriptionSummary({
 
 			{cost && (
 				<div>
-					<span className="text-3xl font-bold tabular-nums">${cost.totalUsd.toLocaleString()}</span>
-					<span className="text-muted-foreground"> {annual ? "/year" : "/month"}</span>
+					<span className="text-3xl font-bold tabular-nums">{money(local?.total ?? cost.totalUsd, currency)}</span>
+					<span className="text-muted-foreground"> {annual ? tl("/an", "/year") : tl("/mois", "/month")}</span>
 					{/* The plan price is on its card; the breakdown only earns a line
 					    once an add-on makes the total differ from it. */}
 					{cost.lines.length > 1 && (
 						<p className="text-sm text-muted-foreground">
-							{cost.lines.map((line) => `${line.label} $${line.amountUsd.toLocaleString()}`).join(" + ")}
+							{cost.lines
+								.map((line, index) => `${line.label} ${money(local?.lines[index]?.amount ?? line.amountUsd, currency)}`)
+								.join(" + ")}
 						</p>
 					)}
 				</div>
@@ -491,6 +504,7 @@ function PlanCard({
 	busy: string | null;
 	onSwitch: (plan: string) => void;
 }) {
+	const { currency } = usePreferredCurrency();
 	return (
 		<Card className={cn("gap-3 py-4", active && "border-primary ring-1 ring-primary")}>
 			<CardHeader className="px-4">
@@ -501,10 +515,10 @@ function PlanCard({
 			</CardHeader>
 			<CardContent className="space-y-3 px-4">
 				<div className="flex items-baseline gap-1">
-					<span className="text-2xl font-bold tabular-nums">
-						${(annual ? plan.annualPriceUsd : plan.monthlyPriceUsd).toLocaleString()}
+					<span className="text-2xl font-bold tabular-nums whitespace-nowrap">
+						{money(priceFor(planPrice(plan.key, currency), annual ? "annual" : "monthly"), currency)}
 					</span>
-					<span className="text-sm text-muted-foreground">{annual ? "/yr" : "/mo"}</span>
+					<span className="text-sm text-muted-foreground">{annual ? tl("/an", "/yr") : tl("/mois", "/mo")}</span>
 				</div>
 				<p className="text-sm text-muted-foreground">
 					{plan.maxBrands} {plan.maxBrands === 1 ? "brand" : "brands"} · {plan.maxPrompts} prompts

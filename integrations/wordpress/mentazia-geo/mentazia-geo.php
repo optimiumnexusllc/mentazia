@@ -1,0 +1,37 @@
+<?php
+/**
+ * Plugin Name:       Mentazia GEO
+ * Plugin URI:        https://www.mentazia.com/en/features
+ * Description:       Makes your site readable and citable by ChatGPT, Gemini, Claude, Perplexity and Google AI: opens robots.txt to AI answer crawlers, publishes an llms.txt and adds Organization structured data. Connect it to Mentazia to apply your audit's fixes automatically.
+ * Version:           1.0.0
+ * Requires at least: 6.0
+ * Requires PHP:      7.4
+ * Author:            Mentazia
+ * Author URI:        https://www.mentazia.com
+ * License:           GPL-2.0-or-later
+ * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
+ * Text Domain:       mentazia-geo
+ * Domain Path:       /languages
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+define( 'MENTAZIA_GEO_VERSION', '1.0.0' );
+define( 'MENTAZIA_GEO_FILE', __FILE__ );
+define( 'MENTAZIA_GEO_DIR', plugin_dir_path( __FILE__ ) );
+
+require_once MENTAZIA_GEO_DIR . 'includes/class-generator.php';
+require_once MENTAZIA_GEO_DIR . 'includes/class-remote.php';
+require_once MENTAZIA_GEO_DIR . 'includes/class-plugin.php';
+require_once MENTAZIA_GEO_DIR . 'includes/class-admin.php';
+
+Mentazia_GEO_Plugin::instance()->register();
+
+if ( is_admin() ) {
+	Mentazia_GEO_Admin::instance()->register();
+}
+
+register_activation_hook( __FILE__, array( 'Mentazia_GEO_Plugin', 'activate' ) );
+register_deactivation_hook( __FILE__, array( 'Mentazia_GEO_Plugin', 'deactivate' ) );
