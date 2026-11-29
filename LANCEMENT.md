@@ -18,8 +18,9 @@ L’interface est **bilingue français / anglais**. Cette base est un fork d'[El
 | Corrections | Identifiants d'URL avec accents (« Société Générale » → `societe-generale`) ; la page d'une marque fraîchement créée n'affiche plus de 404. |
 | Données | Configuration prête pour **cloro** (vraies interfaces ChatGPT/Google/Gemini/Bing) + **OpenRouter** (Claude, Mistral, DeepSeek, Qwen, Kimi, Perplexity, Grok + juge de mentions). |
 | Déploiement | Script tout-en-un `deploy/mentazia.sh` : installation, HTTPS automatique, pare-feu, sauvegardes, mises à jour. |
+| Fidélisation et agences | Bilan e-mail hebdomadaire avec alertes, rapport client PDF en marque blanche, badge « Score GEO » intégrable (section 13). |
 
-Vérifications : lint, typage et shellcheck OK, près de 2 000 tests unitaires au vert.
+Vérifications : lint, typage et shellcheck OK, plus de 2 000 tests unitaires au vert.
 
 ---
 
@@ -175,3 +176,22 @@ Pour passer en euros ou en FCFA, ou changer les noms (ex. « Agence »), modifie
 - La page `/audit` contient une FAQ et des données structurées schema.org (Organization, SoftwareApplication, FAQPage).
 - Sur sa propre page, Mentazia réussit tous les contrôles de son audit.
 - **Ajouter le site dans Google Search Console et Bing Webmaster Tools** (Bing alimente Copilot et ChatGPT Search), puis y soumettre `https://app.mentazia.com/sitemap.xml`.
+
+## 13. Fonctionnalités pour fidéliser et vendre aux agences
+
+### Bilan hebdomadaire (rétention)
+Chaque lundi à 06:40 UTC, chaque utilisateur reçoit **un seul e-mail** qui couvre toutes ses marques : visibilité sur 7 jours et évolution, détail par moteur IA, concurrent le plus cité, meilleure opportunité. Une **alerte** passe en objet dès qu’un chiffre bouge fortement (visibilité ±5 pts, un moteur −10 pts, un concurrent qui passe devant, sentiment négatif +10 pts).
+- Activé automatiquement dès que `RESEND_API_KEY` et `RESEND_FROM_EMAIL` sont renseignés (`WEEKLY_DIGEST=off` pour le couper).
+- Langue : celle que la personne utilise dans l’application.
+- Désinscription en un clic (norme Gmail/Yahoo `List-Unsubscribe`) + page de confirmation ; réglage dans **Paramètres de l’organisation → Notifications**, avec un bouton « M’envoyer un aperçu maintenant ».
+- Jamais deux envois la même semaine, même si le job est relancé.
+
+### Rapport client PDF en marque blanche (vente aux agences)
+**Marque → Rapport client** : PDF de 4 pages (score GEO, visibilité par moteur, part de voix, sources citées, opportunités, points forts, plan d’action priorisé, audit technique), sur 7, 30 ou 90 jours, en français ou en anglais.
+- **Paramètres de l’organisation → Marque blanche** : nom, logo, couleur, site, e-mail, mention de pied de page, option pour masquer « Propulsé par Mentazia ».
+- Réservé aux offres **Pro et Business** (et sans restriction en auto-hébergé). Sur les autres offres, le rapport sort aux couleurs de Mentazia : c’est un argument pour monter en gamme.
+
+### Badge « Score GEO » (croissance virale)
+**Marque → Paramètres → Badge GEO** : un badge SVG à coller sur le site du client (code HTML ou Markdown fourni, thème clair ou sombre). Il renvoie vers une page de vérification publique qui invite chaque visiteur à tester son propre site sur `/audit`.
+- Désactivé par défaut ; le score (60 % visibilité IA sur 30 jours, 40 % audit technique) est recalculé au plus une fois par jour.
+- « Générer un nouveau lien » invalide l’ancien code d’intégration.

@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthedRouteImport } from './routes/_authed'
 import { Route as AuditRouteImport } from './routes/audit'
+import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
 import { Route as DotwellKnownChangePasswordRouteImport } from './routes/[.]well-known/change-password'
 import { Route as AuthedAdminRouteImport } from './routes/_authed/admin'
 import { Route as AuthedAppRouteImport } from './routes/_authed/app'
@@ -24,6 +25,7 @@ import { Route as AuthLoginRouteImport } from './routes/auth/login'
 import { Route as AuthLogoutRouteImport } from './routes/auth/logout'
 import { Route as AuthRegisterRouteImport } from './routes/auth/register'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth/reset-password'
+import { Route as BadgeTokenRouteImport } from './routes/badge.$token'
 import { Route as LegalSlugRouteImport } from './routes/legal/$slug'
 import { Route as DotwellKnownOauthAuthorizationServerIndexRouteImport } from './routes/[.]well-known/oauth-authorization-server/index'
 import { Route as DotwellKnownOauthAuthorizationServerSplatRouteImport } from './routes/[.]well-known/oauth-authorization-server/$'
@@ -39,12 +41,15 @@ import { Route as AuthedAppIndexRouteImport } from './routes/_authed/app/index'
 import { Route as AuthedAppNewRouteImport } from './routes/_authed/app/new'
 import { Route as AuthedReportsIndexRouteImport } from './routes/_authed/reports/index'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiBadgeTokenRouteImport } from './routes/api/badge/$token'
+import { Route as ApiClientReportBrandIdRouteImport } from './routes/api/client-report/$brandId'
 import { Route as ApiHealthIndexRouteImport } from './routes/api/health/index'
 import { Route as ApiManifestIndexRouteImport } from './routes/api/manifest/index'
 import { Route as ApiMcpSplatRouteImport } from './routes/api/mcp/$'
 import { Route as ApiOgIndexRouteImport } from './routes/api/og/index'
 import { Route as ApiSetupStatusIndexRouteImport } from './routes/api/setup-status/index'
 import { Route as ApiSiteIconIndexRouteImport } from './routes/api/site-icon/index'
+import { Route as ApiUnsubscribeIndexRouteImport } from './routes/api/unsubscribe/index'
 import { Route as ApiV1SplatRouteImport } from './routes/api/v1/$'
 import { Route as ApiV1MeRouteImport } from './routes/api/v1/me'
 import { Route as ApiV1ModelsRouteImport } from './routes/api/v1/models'
@@ -81,7 +86,9 @@ import { Route as AuthedAppOrgOrgSettingsBillingRouteImport } from './routes/_au
 import { Route as AuthedAppOrgOrgSettingsBrandsRouteImport } from './routes/_authed/app/org/$org/settings/brands'
 import { Route as AuthedAppOrgOrgSettingsMcpRouteImport } from './routes/_authed/app/org/$org/settings/mcp'
 import { Route as AuthedAppOrgOrgSettingsMembersRouteImport } from './routes/_authed/app/org/$org/settings/members'
+import { Route as AuthedAppOrgOrgSettingsNotificationsRouteImport } from './routes/_authed/app/org/$org/settings/notifications'
 import { Route as AuthedAppOrgOrgSettingsSkillRouteImport } from './routes/_authed/app/org/$org/settings/skill'
+import { Route as AuthedAppOrgOrgSettingsWhiteLabelRouteImport } from './routes/_authed/app/org/$org/settings/white-label'
 import { Route as ApiV1BrandsBrandIdCitationsDomainsRouteImport } from './routes/api/v1/brands/$brandId/citations/domains'
 import { Route as ApiV1BrandsBrandIdCitationsUrlsRouteImport } from './routes/api/v1/brands/$brandId/citations/urls'
 import { Route as ApiV1BrandsBrandIdTagsIndexRouteImport } from './routes/api/v1/brands/$brandId/tags/index'
@@ -90,6 +97,7 @@ import { Route as ApiV1PromptsPromptIdRunsRunIdRouteImport } from './routes/api/
 import { Route as AuthedAppOrgOrgBrandBrandIndexRouteImport } from './routes/_authed/app/org/$org/brand/$brand/index'
 import { Route as AuthedAppOrgOrgBrandBrandSplatRouteImport } from './routes/_authed/app/org/$org/brand/$brand/$'
 import { Route as AuthedAppOrgOrgBrandBrandCitationsRouteImport } from './routes/_authed/app/org/$org/brand/$brand/citations'
+import { Route as AuthedAppOrgOrgBrandBrandClientReportRouteImport } from './routes/_authed/app/org/$org/brand/$brand/client-report'
 import { Route as AuthedAppOrgOrgBrandBrandOpportunitiesRouteImport } from './routes/_authed/app/org/$org/brand/$brand/opportunities'
 import { Route as AuthedAppOrgOrgBrandBrandQueryFanOutRouteImport } from './routes/_authed/app/org/$org/brand/$brand/query-fan-out'
 import { Route as AuthedAppOrgOrgBrandBrandResponsesRouteImport } from './routes/_authed/app/org/$org/brand/$brand/responses'
@@ -101,6 +109,7 @@ import { Route as AuthedAppOrgOrgBrandBrandPromptsIndexRouteImport } from './rou
 import { Route as AuthedAppOrgOrgBrandBrandPromptsPromptIdRouteImport } from './routes/_authed/app/org/$org/brand/$brand/prompts/$promptId'
 import { Route as AuthedAppOrgOrgBrandBrandPromptsEditRouteImport } from './routes/_authed/app/org/$org/brand/$brand/prompts/edit'
 import { Route as AuthedAppOrgOrgBrandBrandSettingsIndexRouteImport } from './routes/_authed/app/org/$org/brand/$brand/settings/index'
+import { Route as AuthedAppOrgOrgBrandBrandSettingsBadgeRouteImport } from './routes/_authed/app/org/$org/brand/$brand/settings/badge'
 import { Route as AuthedAppOrgOrgBrandBrandSettingsBrandRouteImport } from './routes/_authed/app/org/$org/brand/$brand/settings/brand'
 import { Route as AuthedAppOrgOrgBrandBrandSettingsCompetitorsRouteImport } from './routes/_authed/app/org/$org/brand/$brand/settings/competitors'
 import { Route as AuthedAppOrgOrgBrandBrandSettingsLlmsRouteImport } from './routes/_authed/app/org/$org/brand/$brand/settings/llms'
@@ -118,6 +127,11 @@ const AuthedRoute = AuthedRouteImport.update({
 const AuditRoute = AuditRouteImport.update({
   id: '/audit',
   path: '/audit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UnsubscribeRoute = UnsubscribeRouteImport.update({
+  id: '/unsubscribe',
+  path: '/unsubscribe',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DotwellKnownChangePasswordRoute =
@@ -179,6 +193,11 @@ const AuthRegisterRoute = AuthRegisterRouteImport.update({
 const AuthResetPasswordRoute = AuthResetPasswordRouteImport.update({
   id: '/auth/reset-password',
   path: '/auth/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BadgeTokenRoute = BadgeTokenRouteImport.update({
+  id: '/badge/$token',
+  path: '/badge/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LegalSlugRoute = LegalSlugRouteImport.update({
@@ -261,6 +280,16 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiBadgeTokenRoute = ApiBadgeTokenRouteImport.update({
+  id: '/api/badge/$token',
+  path: '/api/badge/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiClientReportBrandIdRoute = ApiClientReportBrandIdRouteImport.update({
+  id: '/api/client-report/$brandId',
+  path: '/api/client-report/$brandId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiHealthIndexRoute = ApiHealthIndexRouteImport.update({
   id: '/api/health/',
   path: '/api/health/',
@@ -289,6 +318,11 @@ const ApiSetupStatusIndexRoute = ApiSetupStatusIndexRouteImport.update({
 const ApiSiteIconIndexRoute = ApiSiteIconIndexRouteImport.update({
   id: '/api/site-icon/',
   path: '/api/site-icon/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiUnsubscribeIndexRoute = ApiUnsubscribeIndexRouteImport.update({
+  id: '/api/unsubscribe/',
+  path: '/api/unsubscribe/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiV1SplatRoute = ApiV1SplatRouteImport.update({
@@ -489,10 +523,22 @@ const AuthedAppOrgOrgSettingsMembersRoute =
     path: '/members',
     getParentRoute: () => AuthedAppOrgOrgSettingsRoute,
   } as any)
+const AuthedAppOrgOrgSettingsNotificationsRoute =
+  AuthedAppOrgOrgSettingsNotificationsRouteImport.update({
+    id: '/notifications',
+    path: '/notifications',
+    getParentRoute: () => AuthedAppOrgOrgSettingsRoute,
+  } as any)
 const AuthedAppOrgOrgSettingsSkillRoute =
   AuthedAppOrgOrgSettingsSkillRouteImport.update({
     id: '/skill',
     path: '/skill',
+    getParentRoute: () => AuthedAppOrgOrgSettingsRoute,
+  } as any)
+const AuthedAppOrgOrgSettingsWhiteLabelRoute =
+  AuthedAppOrgOrgSettingsWhiteLabelRouteImport.update({
+    id: '/white-label',
+    path: '/white-label',
     getParentRoute: () => AuthedAppOrgOrgSettingsRoute,
   } as any)
 const ApiV1BrandsBrandIdCitationsDomainsRoute =
@@ -541,6 +587,12 @@ const AuthedAppOrgOrgBrandBrandCitationsRoute =
   AuthedAppOrgOrgBrandBrandCitationsRouteImport.update({
     id: '/citations',
     path: '/citations',
+    getParentRoute: () => AuthedAppOrgOrgBrandBrandRoute,
+  } as any)
+const AuthedAppOrgOrgBrandBrandClientReportRoute =
+  AuthedAppOrgOrgBrandBrandClientReportRouteImport.update({
+    id: '/client-report',
+    path: '/client-report',
     getParentRoute: () => AuthedAppOrgOrgBrandBrandRoute,
   } as any)
 const AuthedAppOrgOrgBrandBrandOpportunitiesRoute =
@@ -609,6 +661,12 @@ const AuthedAppOrgOrgBrandBrandSettingsIndexRoute =
     path: '/settings/',
     getParentRoute: () => AuthedAppOrgOrgBrandBrandRoute,
   } as any)
+const AuthedAppOrgOrgBrandBrandSettingsBadgeRoute =
+  AuthedAppOrgOrgBrandBrandSettingsBadgeRouteImport.update({
+    id: '/settings/badge',
+    path: '/settings/badge',
+    getParentRoute: () => AuthedAppOrgOrgBrandBrandRoute,
+  } as any)
 const AuthedAppOrgOrgBrandBrandSettingsBrandRoute =
   AuthedAppOrgOrgBrandBrandSettingsBrandRouteImport.update({
     id: '/settings/brand',
@@ -637,6 +695,7 @@ const AuthedAppOrgOrgBrandBrandSettingsPromptsRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/audit': typeof AuditRoute
+  '/unsubscribe': typeof UnsubscribeRoute
   '/.well-known/change-password': typeof DotwellKnownChangePasswordRoute
   '/admin': typeof AuthedAdminRouteWithChildren
   '/app': typeof AuthedAppRouteWithChildren
@@ -649,6 +708,7 @@ export interface FileRoutesByFullPath {
   '/auth/logout': typeof AuthLogoutRoute
   '/auth/register': typeof AuthRegisterRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
+  '/badge/$token': typeof BadgeTokenRoute
   '/legal/$slug': typeof LegalSlugRoute
   '/.well-known/oauth-authorization-server/$': typeof DotwellKnownOauthAuthorizationServerSplatRoute
   '/.well-known/oauth-protected-resource/$': typeof DotwellKnownOauthProtectedResourceSplatRoute
@@ -659,6 +719,8 @@ export interface FileRoutesByFullPath {
   '/admin/workflows': typeof AuthedAdminWorkflowsRoute
   '/app/new': typeof AuthedAppNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/badge/$token': typeof ApiBadgeTokenRoute
+  '/api/client-report/$brandId': typeof ApiClientReportBrandIdRoute
   '/api/mcp/$': typeof ApiMcpSplatRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/v1/me': typeof ApiV1MeRoute
@@ -673,6 +735,7 @@ export interface FileRoutesByFullPath {
   '/api/og/': typeof ApiOgIndexRoute
   '/api/setup-status/': typeof ApiSetupStatusIndexRoute
   '/api/site-icon/': typeof ApiSiteIconIndexRoute
+  '/api/unsubscribe/': typeof ApiUnsubscribeIndexRoute
   '/app/org/$org': typeof AuthedAppOrgOrgRouteWithChildren
   '/reports/render/$reportId': typeof AuthedReportsRenderReportIdRoute
   '/api/v1/brands/$brandId': typeof ApiV1BrandsBrandIdRouteWithChildren
@@ -705,7 +768,9 @@ export interface FileRoutesByFullPath {
   '/app/org/$org/settings/brands': typeof AuthedAppOrgOrgSettingsBrandsRoute
   '/app/org/$org/settings/mcp': typeof AuthedAppOrgOrgSettingsMcpRoute
   '/app/org/$org/settings/members': typeof AuthedAppOrgOrgSettingsMembersRoute
+  '/app/org/$org/settings/notifications': typeof AuthedAppOrgOrgSettingsNotificationsRoute
   '/app/org/$org/settings/skill': typeof AuthedAppOrgOrgSettingsSkillRoute
+  '/app/org/$org/settings/white-label': typeof AuthedAppOrgOrgSettingsWhiteLabelRoute
   '/api/v1/brands/$brandId/citations/domains': typeof ApiV1BrandsBrandIdCitationsDomainsRoute
   '/api/v1/brands/$brandId/citations/urls': typeof ApiV1BrandsBrandIdCitationsUrlsRoute
   '/api/v1/prompts/$promptId/runs/$runId': typeof ApiV1PromptsPromptIdRunsRunIdRoute
@@ -714,6 +779,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/prompts/$promptId/runs/': typeof ApiV1PromptsPromptIdRunsIndexRoute
   '/app/org/$org/brand/$brand/$': typeof AuthedAppOrgOrgBrandBrandSplatRoute
   '/app/org/$org/brand/$brand/citations': typeof AuthedAppOrgOrgBrandBrandCitationsRoute
+  '/app/org/$org/brand/$brand/client-report': typeof AuthedAppOrgOrgBrandBrandClientReportRoute
   '/app/org/$org/brand/$brand/opportunities': typeof AuthedAppOrgOrgBrandBrandOpportunitiesRoute
   '/app/org/$org/brand/$brand/query-fan-out': typeof AuthedAppOrgOrgBrandBrandQueryFanOutRoute
   '/app/org/$org/brand/$brand/responses': typeof AuthedAppOrgOrgBrandBrandResponsesRoute
@@ -724,6 +790,7 @@ export interface FileRoutesByFullPath {
   '/app/org/$org/brand/$brand/': typeof AuthedAppOrgOrgBrandBrandIndexRoute
   '/app/org/$org/brand/$brand/prompts/$promptId': typeof AuthedAppOrgOrgBrandBrandPromptsPromptIdRoute
   '/app/org/$org/brand/$brand/prompts/edit': typeof AuthedAppOrgOrgBrandBrandPromptsEditRoute
+  '/app/org/$org/brand/$brand/settings/badge': typeof AuthedAppOrgOrgBrandBrandSettingsBadgeRoute
   '/app/org/$org/brand/$brand/settings/brand': typeof AuthedAppOrgOrgBrandBrandSettingsBrandRoute
   '/app/org/$org/brand/$brand/settings/competitors': typeof AuthedAppOrgOrgBrandBrandSettingsCompetitorsRoute
   '/app/org/$org/brand/$brand/settings/llms': typeof AuthedAppOrgOrgBrandBrandSettingsLlmsRoute
@@ -734,6 +801,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/audit': typeof AuditRoute
+  '/unsubscribe': typeof UnsubscribeRoute
   '/.well-known/change-password': typeof DotwellKnownChangePasswordRoute
   '/change-password': typeof AuthedChangePasswordRoute
   '/choose-plan': typeof AuthedChoosePlanRoute
@@ -743,6 +811,7 @@ export interface FileRoutesByTo {
   '/auth/logout': typeof AuthLogoutRoute
   '/auth/register': typeof AuthRegisterRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
+  '/badge/$token': typeof BadgeTokenRoute
   '/legal/$slug': typeof LegalSlugRoute
   '/.well-known/oauth-authorization-server/$': typeof DotwellKnownOauthAuthorizationServerSplatRoute
   '/.well-known/oauth-protected-resource/$': typeof DotwellKnownOauthProtectedResourceSplatRoute
@@ -753,6 +822,8 @@ export interface FileRoutesByTo {
   '/admin/workflows': typeof AuthedAdminWorkflowsRoute
   '/app/new': typeof AuthedAppNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/badge/$token': typeof ApiBadgeTokenRoute
+  '/api/client-report/$brandId': typeof ApiClientReportBrandIdRoute
   '/api/mcp/$': typeof ApiMcpSplatRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/v1/me': typeof ApiV1MeRoute
@@ -767,6 +838,7 @@ export interface FileRoutesByTo {
   '/api/og': typeof ApiOgIndexRoute
   '/api/setup-status': typeof ApiSetupStatusIndexRoute
   '/api/site-icon': typeof ApiSiteIconIndexRoute
+  '/api/unsubscribe': typeof ApiUnsubscribeIndexRoute
   '/reports/render/$reportId': typeof AuthedReportsRenderReportIdRoute
   '/api/v1/brands/$brandId': typeof ApiV1BrandsBrandIdRouteWithChildren
   '/api/v1/competitors/$competitorId': typeof ApiV1CompetitorsCompetitorIdRoute
@@ -796,7 +868,9 @@ export interface FileRoutesByTo {
   '/app/org/$org/settings/brands': typeof AuthedAppOrgOrgSettingsBrandsRoute
   '/app/org/$org/settings/mcp': typeof AuthedAppOrgOrgSettingsMcpRoute
   '/app/org/$org/settings/members': typeof AuthedAppOrgOrgSettingsMembersRoute
+  '/app/org/$org/settings/notifications': typeof AuthedAppOrgOrgSettingsNotificationsRoute
   '/app/org/$org/settings/skill': typeof AuthedAppOrgOrgSettingsSkillRoute
+  '/app/org/$org/settings/white-label': typeof AuthedAppOrgOrgSettingsWhiteLabelRoute
   '/api/v1/brands/$brandId/citations/domains': typeof ApiV1BrandsBrandIdCitationsDomainsRoute
   '/api/v1/brands/$brandId/citations/urls': typeof ApiV1BrandsBrandIdCitationsUrlsRoute
   '/api/v1/prompts/$promptId/runs/$runId': typeof ApiV1PromptsPromptIdRunsRunIdRoute
@@ -805,6 +879,7 @@ export interface FileRoutesByTo {
   '/api/v1/prompts/$promptId/runs': typeof ApiV1PromptsPromptIdRunsIndexRoute
   '/app/org/$org/brand/$brand/$': typeof AuthedAppOrgOrgBrandBrandSplatRoute
   '/app/org/$org/brand/$brand/citations': typeof AuthedAppOrgOrgBrandBrandCitationsRoute
+  '/app/org/$org/brand/$brand/client-report': typeof AuthedAppOrgOrgBrandBrandClientReportRoute
   '/app/org/$org/brand/$brand/opportunities': typeof AuthedAppOrgOrgBrandBrandOpportunitiesRoute
   '/app/org/$org/brand/$brand/query-fan-out': typeof AuthedAppOrgOrgBrandBrandQueryFanOutRoute
   '/app/org/$org/brand/$brand/responses': typeof AuthedAppOrgOrgBrandBrandResponsesRoute
@@ -815,6 +890,7 @@ export interface FileRoutesByTo {
   '/app/org/$org/brand/$brand': typeof AuthedAppOrgOrgBrandBrandIndexRoute
   '/app/org/$org/brand/$brand/prompts/$promptId': typeof AuthedAppOrgOrgBrandBrandPromptsPromptIdRoute
   '/app/org/$org/brand/$brand/prompts/edit': typeof AuthedAppOrgOrgBrandBrandPromptsEditRoute
+  '/app/org/$org/brand/$brand/settings/badge': typeof AuthedAppOrgOrgBrandBrandSettingsBadgeRoute
   '/app/org/$org/brand/$brand/settings/brand': typeof AuthedAppOrgOrgBrandBrandSettingsBrandRoute
   '/app/org/$org/brand/$brand/settings/competitors': typeof AuthedAppOrgOrgBrandBrandSettingsCompetitorsRoute
   '/app/org/$org/brand/$brand/settings/llms': typeof AuthedAppOrgOrgBrandBrandSettingsLlmsRoute
@@ -827,6 +903,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authed': typeof AuthedRouteWithChildren
   '/audit': typeof AuditRoute
+  '/unsubscribe': typeof UnsubscribeRoute
   '/.well-known/change-password': typeof DotwellKnownChangePasswordRoute
   '/_authed/admin': typeof AuthedAdminRouteWithChildren
   '/_authed/app': typeof AuthedAppRouteWithChildren
@@ -839,6 +916,7 @@ export interface FileRoutesById {
   '/auth/logout': typeof AuthLogoutRoute
   '/auth/register': typeof AuthRegisterRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
+  '/badge/$token': typeof BadgeTokenRoute
   '/legal/$slug': typeof LegalSlugRoute
   '/.well-known/oauth-authorization-server/$': typeof DotwellKnownOauthAuthorizationServerSplatRoute
   '/.well-known/oauth-protected-resource/$': typeof DotwellKnownOauthProtectedResourceSplatRoute
@@ -849,6 +927,8 @@ export interface FileRoutesById {
   '/_authed/admin/workflows': typeof AuthedAdminWorkflowsRoute
   '/_authed/app/new': typeof AuthedAppNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/badge/$token': typeof ApiBadgeTokenRoute
+  '/api/client-report/$brandId': typeof ApiClientReportBrandIdRoute
   '/api/mcp/$': typeof ApiMcpSplatRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/v1/me': typeof ApiV1MeRoute
@@ -863,6 +943,7 @@ export interface FileRoutesById {
   '/api/og/': typeof ApiOgIndexRoute
   '/api/setup-status/': typeof ApiSetupStatusIndexRoute
   '/api/site-icon/': typeof ApiSiteIconIndexRoute
+  '/api/unsubscribe/': typeof ApiUnsubscribeIndexRoute
   '/_authed/app/org/$org': typeof AuthedAppOrgOrgRouteWithChildren
   '/_authed/reports/render/$reportId': typeof AuthedReportsRenderReportIdRoute
   '/api/v1/brands/$brandId': typeof ApiV1BrandsBrandIdRouteWithChildren
@@ -895,7 +976,9 @@ export interface FileRoutesById {
   '/_authed/app/org/$org/settings/brands': typeof AuthedAppOrgOrgSettingsBrandsRoute
   '/_authed/app/org/$org/settings/mcp': typeof AuthedAppOrgOrgSettingsMcpRoute
   '/_authed/app/org/$org/settings/members': typeof AuthedAppOrgOrgSettingsMembersRoute
+  '/_authed/app/org/$org/settings/notifications': typeof AuthedAppOrgOrgSettingsNotificationsRoute
   '/_authed/app/org/$org/settings/skill': typeof AuthedAppOrgOrgSettingsSkillRoute
+  '/_authed/app/org/$org/settings/white-label': typeof AuthedAppOrgOrgSettingsWhiteLabelRoute
   '/api/v1/brands/$brandId/citations/domains': typeof ApiV1BrandsBrandIdCitationsDomainsRoute
   '/api/v1/brands/$brandId/citations/urls': typeof ApiV1BrandsBrandIdCitationsUrlsRoute
   '/api/v1/prompts/$promptId/runs/$runId': typeof ApiV1PromptsPromptIdRunsRunIdRoute
@@ -904,6 +987,7 @@ export interface FileRoutesById {
   '/api/v1/prompts/$promptId/runs/': typeof ApiV1PromptsPromptIdRunsIndexRoute
   '/_authed/app/org/$org/brand/$brand/$': typeof AuthedAppOrgOrgBrandBrandSplatRoute
   '/_authed/app/org/$org/brand/$brand/citations': typeof AuthedAppOrgOrgBrandBrandCitationsRoute
+  '/_authed/app/org/$org/brand/$brand/client-report': typeof AuthedAppOrgOrgBrandBrandClientReportRoute
   '/_authed/app/org/$org/brand/$brand/opportunities': typeof AuthedAppOrgOrgBrandBrandOpportunitiesRoute
   '/_authed/app/org/$org/brand/$brand/query-fan-out': typeof AuthedAppOrgOrgBrandBrandQueryFanOutRoute
   '/_authed/app/org/$org/brand/$brand/responses': typeof AuthedAppOrgOrgBrandBrandResponsesRoute
@@ -914,6 +998,7 @@ export interface FileRoutesById {
   '/_authed/app/org/$org/brand/$brand/': typeof AuthedAppOrgOrgBrandBrandIndexRoute
   '/_authed/app/org/$org/brand/$brand/prompts/$promptId': typeof AuthedAppOrgOrgBrandBrandPromptsPromptIdRoute
   '/_authed/app/org/$org/brand/$brand/prompts/edit': typeof AuthedAppOrgOrgBrandBrandPromptsEditRoute
+  '/_authed/app/org/$org/brand/$brand/settings/badge': typeof AuthedAppOrgOrgBrandBrandSettingsBadgeRoute
   '/_authed/app/org/$org/brand/$brand/settings/brand': typeof AuthedAppOrgOrgBrandBrandSettingsBrandRoute
   '/_authed/app/org/$org/brand/$brand/settings/competitors': typeof AuthedAppOrgOrgBrandBrandSettingsCompetitorsRoute
   '/_authed/app/org/$org/brand/$brand/settings/llms': typeof AuthedAppOrgOrgBrandBrandSettingsLlmsRoute
@@ -926,6 +1011,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/audit'
+    | '/unsubscribe'
     | '/.well-known/change-password'
     | '/admin'
     | '/app'
@@ -938,6 +1024,7 @@ export interface FileRouteTypes {
     | '/auth/logout'
     | '/auth/register'
     | '/auth/reset-password'
+    | '/badge/$token'
     | '/legal/$slug'
     | '/.well-known/oauth-authorization-server/$'
     | '/.well-known/oauth-protected-resource/$'
@@ -948,6 +1035,8 @@ export interface FileRouteTypes {
     | '/admin/workflows'
     | '/app/new'
     | '/api/auth/$'
+    | '/api/badge/$token'
+    | '/api/client-report/$brandId'
     | '/api/mcp/$'
     | '/api/v1/$'
     | '/api/v1/me'
@@ -962,6 +1051,7 @@ export interface FileRouteTypes {
     | '/api/og/'
     | '/api/setup-status/'
     | '/api/site-icon/'
+    | '/api/unsubscribe/'
     | '/app/org/$org'
     | '/reports/render/$reportId'
     | '/api/v1/brands/$brandId'
@@ -994,7 +1084,9 @@ export interface FileRouteTypes {
     | '/app/org/$org/settings/brands'
     | '/app/org/$org/settings/mcp'
     | '/app/org/$org/settings/members'
+    | '/app/org/$org/settings/notifications'
     | '/app/org/$org/settings/skill'
+    | '/app/org/$org/settings/white-label'
     | '/api/v1/brands/$brandId/citations/domains'
     | '/api/v1/brands/$brandId/citations/urls'
     | '/api/v1/prompts/$promptId/runs/$runId'
@@ -1003,6 +1095,7 @@ export interface FileRouteTypes {
     | '/api/v1/prompts/$promptId/runs/'
     | '/app/org/$org/brand/$brand/$'
     | '/app/org/$org/brand/$brand/citations'
+    | '/app/org/$org/brand/$brand/client-report'
     | '/app/org/$org/brand/$brand/opportunities'
     | '/app/org/$org/brand/$brand/query-fan-out'
     | '/app/org/$org/brand/$brand/responses'
@@ -1013,6 +1106,7 @@ export interface FileRouteTypes {
     | '/app/org/$org/brand/$brand/'
     | '/app/org/$org/brand/$brand/prompts/$promptId'
     | '/app/org/$org/brand/$brand/prompts/edit'
+    | '/app/org/$org/brand/$brand/settings/badge'
     | '/app/org/$org/brand/$brand/settings/brand'
     | '/app/org/$org/brand/$brand/settings/competitors'
     | '/app/org/$org/brand/$brand/settings/llms'
@@ -1023,6 +1117,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/audit'
+    | '/unsubscribe'
     | '/.well-known/change-password'
     | '/change-password'
     | '/choose-plan'
@@ -1032,6 +1127,7 @@ export interface FileRouteTypes {
     | '/auth/logout'
     | '/auth/register'
     | '/auth/reset-password'
+    | '/badge/$token'
     | '/legal/$slug'
     | '/.well-known/oauth-authorization-server/$'
     | '/.well-known/oauth-protected-resource/$'
@@ -1042,6 +1138,8 @@ export interface FileRouteTypes {
     | '/admin/workflows'
     | '/app/new'
     | '/api/auth/$'
+    | '/api/badge/$token'
+    | '/api/client-report/$brandId'
     | '/api/mcp/$'
     | '/api/v1/$'
     | '/api/v1/me'
@@ -1056,6 +1154,7 @@ export interface FileRouteTypes {
     | '/api/og'
     | '/api/setup-status'
     | '/api/site-icon'
+    | '/api/unsubscribe'
     | '/reports/render/$reportId'
     | '/api/v1/brands/$brandId'
     | '/api/v1/competitors/$competitorId'
@@ -1085,7 +1184,9 @@ export interface FileRouteTypes {
     | '/app/org/$org/settings/brands'
     | '/app/org/$org/settings/mcp'
     | '/app/org/$org/settings/members'
+    | '/app/org/$org/settings/notifications'
     | '/app/org/$org/settings/skill'
+    | '/app/org/$org/settings/white-label'
     | '/api/v1/brands/$brandId/citations/domains'
     | '/api/v1/brands/$brandId/citations/urls'
     | '/api/v1/prompts/$promptId/runs/$runId'
@@ -1094,6 +1195,7 @@ export interface FileRouteTypes {
     | '/api/v1/prompts/$promptId/runs'
     | '/app/org/$org/brand/$brand/$'
     | '/app/org/$org/brand/$brand/citations'
+    | '/app/org/$org/brand/$brand/client-report'
     | '/app/org/$org/brand/$brand/opportunities'
     | '/app/org/$org/brand/$brand/query-fan-out'
     | '/app/org/$org/brand/$brand/responses'
@@ -1104,6 +1206,7 @@ export interface FileRouteTypes {
     | '/app/org/$org/brand/$brand'
     | '/app/org/$org/brand/$brand/prompts/$promptId'
     | '/app/org/$org/brand/$brand/prompts/edit'
+    | '/app/org/$org/brand/$brand/settings/badge'
     | '/app/org/$org/brand/$brand/settings/brand'
     | '/app/org/$org/brand/$brand/settings/competitors'
     | '/app/org/$org/brand/$brand/settings/llms'
@@ -1115,6 +1218,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_authed'
     | '/audit'
+    | '/unsubscribe'
     | '/.well-known/change-password'
     | '/_authed/admin'
     | '/_authed/app'
@@ -1127,6 +1231,7 @@ export interface FileRouteTypes {
     | '/auth/logout'
     | '/auth/register'
     | '/auth/reset-password'
+    | '/badge/$token'
     | '/legal/$slug'
     | '/.well-known/oauth-authorization-server/$'
     | '/.well-known/oauth-protected-resource/$'
@@ -1137,6 +1242,8 @@ export interface FileRouteTypes {
     | '/_authed/admin/workflows'
     | '/_authed/app/new'
     | '/api/auth/$'
+    | '/api/badge/$token'
+    | '/api/client-report/$brandId'
     | '/api/mcp/$'
     | '/api/v1/$'
     | '/api/v1/me'
@@ -1151,6 +1258,7 @@ export interface FileRouteTypes {
     | '/api/og/'
     | '/api/setup-status/'
     | '/api/site-icon/'
+    | '/api/unsubscribe/'
     | '/_authed/app/org/$org'
     | '/_authed/reports/render/$reportId'
     | '/api/v1/brands/$brandId'
@@ -1183,7 +1291,9 @@ export interface FileRouteTypes {
     | '/_authed/app/org/$org/settings/brands'
     | '/_authed/app/org/$org/settings/mcp'
     | '/_authed/app/org/$org/settings/members'
+    | '/_authed/app/org/$org/settings/notifications'
     | '/_authed/app/org/$org/settings/skill'
+    | '/_authed/app/org/$org/settings/white-label'
     | '/api/v1/brands/$brandId/citations/domains'
     | '/api/v1/brands/$brandId/citations/urls'
     | '/api/v1/prompts/$promptId/runs/$runId'
@@ -1192,6 +1302,7 @@ export interface FileRouteTypes {
     | '/api/v1/prompts/$promptId/runs/'
     | '/_authed/app/org/$org/brand/$brand/$'
     | '/_authed/app/org/$org/brand/$brand/citations'
+    | '/_authed/app/org/$org/brand/$brand/client-report'
     | '/_authed/app/org/$org/brand/$brand/opportunities'
     | '/_authed/app/org/$org/brand/$brand/query-fan-out'
     | '/_authed/app/org/$org/brand/$brand/responses'
@@ -1202,6 +1313,7 @@ export interface FileRouteTypes {
     | '/_authed/app/org/$org/brand/$brand/'
     | '/_authed/app/org/$org/brand/$brand/prompts/$promptId'
     | '/_authed/app/org/$org/brand/$brand/prompts/edit'
+    | '/_authed/app/org/$org/brand/$brand/settings/badge'
     | '/_authed/app/org/$org/brand/$brand/settings/brand'
     | '/_authed/app/org/$org/brand/$brand/settings/competitors'
     | '/_authed/app/org/$org/brand/$brand/settings/llms'
@@ -1214,6 +1326,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthedRoute: typeof AuthedRouteWithChildren
   AuditRoute: typeof AuditRoute
+  UnsubscribeRoute: typeof UnsubscribeRoute
   DotwellKnownChangePasswordRoute: typeof DotwellKnownChangePasswordRoute
   AuthAuthorizeRoute: typeof AuthAuthorizeRoute
   AuthForgotPasswordRoute: typeof AuthForgotPasswordRoute
@@ -1221,10 +1334,13 @@ export interface RootRouteChildren {
   AuthLogoutRoute: typeof AuthLogoutRoute
   AuthRegisterRoute: typeof AuthRegisterRoute
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
+  BadgeTokenRoute: typeof BadgeTokenRoute
   LegalSlugRoute: typeof LegalSlugRoute
   DotwellKnownOauthAuthorizationServerSplatRoute: typeof DotwellKnownOauthAuthorizationServerSplatRoute
   DotwellKnownOauthProtectedResourceSplatRoute: typeof DotwellKnownOauthProtectedResourceSplatRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiBadgeTokenRoute: typeof ApiBadgeTokenRoute
+  ApiClientReportBrandIdRoute: typeof ApiClientReportBrandIdRoute
   ApiMcpSplatRoute: typeof ApiMcpSplatRoute
   ApiV1SplatRoute: typeof ApiV1SplatRoute
   ApiV1MeRoute: typeof ApiV1MeRoute
@@ -1236,6 +1352,7 @@ export interface RootRouteChildren {
   ApiOgIndexRoute: typeof ApiOgIndexRoute
   ApiSetupStatusIndexRoute: typeof ApiSetupStatusIndexRoute
   ApiSiteIconIndexRoute: typeof ApiSiteIconIndexRoute
+  ApiUnsubscribeIndexRoute: typeof ApiUnsubscribeIndexRoute
   ApiV1BrandsBrandIdRoute: typeof ApiV1BrandsBrandIdRouteWithChildren
   ApiV1CompetitorsCompetitorIdRoute: typeof ApiV1CompetitorsCompetitorIdRoute
   ApiV1OrganizationsOrganizationIdRoute: typeof ApiV1OrganizationsOrganizationIdRouteWithChildren
@@ -1273,6 +1390,13 @@ declare module '@tanstack/react-router' {
       path: '/audit'
       fullPath: '/audit'
       preLoaderRoute: typeof AuditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/unsubscribe': {
+      id: '/unsubscribe'
+      path: '/unsubscribe'
+      fullPath: '/unsubscribe'
+      preLoaderRoute: typeof UnsubscribeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/.well-known/change-password': {
@@ -1357,6 +1481,13 @@ declare module '@tanstack/react-router' {
       path: '/auth/reset-password'
       fullPath: '/auth/reset-password'
       preLoaderRoute: typeof AuthResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/badge/$token': {
+      id: '/badge/$token'
+      path: '/badge/$token'
+      fullPath: '/badge/$token'
+      preLoaderRoute: typeof BadgeTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/legal/$slug': {
@@ -1464,6 +1595,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/badge/$token': {
+      id: '/api/badge/$token'
+      path: '/api/badge/$token'
+      fullPath: '/api/badge/$token'
+      preLoaderRoute: typeof ApiBadgeTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/client-report/$brandId': {
+      id: '/api/client-report/$brandId'
+      path: '/api/client-report/$brandId'
+      fullPath: '/api/client-report/$brandId'
+      preLoaderRoute: typeof ApiClientReportBrandIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/health/': {
       id: '/api/health/'
       path: '/api/health'
@@ -1504,6 +1649,13 @@ declare module '@tanstack/react-router' {
       path: '/api/site-icon'
       fullPath: '/api/site-icon/'
       preLoaderRoute: typeof ApiSiteIconIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/unsubscribe/': {
+      id: '/api/unsubscribe/'
+      path: '/api/unsubscribe'
+      fullPath: '/api/unsubscribe/'
+      preLoaderRoute: typeof ApiUnsubscribeIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/v1/$': {
@@ -1758,11 +1910,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedAppOrgOrgSettingsMembersRouteImport
       parentRoute: typeof AuthedAppOrgOrgSettingsRoute
     }
+    '/_authed/app/org/$org/settings/notifications': {
+      id: '/_authed/app/org/$org/settings/notifications'
+      path: '/notifications'
+      fullPath: '/app/org/$org/settings/notifications'
+      preLoaderRoute: typeof AuthedAppOrgOrgSettingsNotificationsRouteImport
+      parentRoute: typeof AuthedAppOrgOrgSettingsRoute
+    }
     '/_authed/app/org/$org/settings/skill': {
       id: '/_authed/app/org/$org/settings/skill'
       path: '/skill'
       fullPath: '/app/org/$org/settings/skill'
       preLoaderRoute: typeof AuthedAppOrgOrgSettingsSkillRouteImport
+      parentRoute: typeof AuthedAppOrgOrgSettingsRoute
+    }
+    '/_authed/app/org/$org/settings/white-label': {
+      id: '/_authed/app/org/$org/settings/white-label'
+      path: '/white-label'
+      fullPath: '/app/org/$org/settings/white-label'
+      preLoaderRoute: typeof AuthedAppOrgOrgSettingsWhiteLabelRouteImport
       parentRoute: typeof AuthedAppOrgOrgSettingsRoute
     }
     '/api/v1/brands/$brandId/citations/domains': {
@@ -1819,6 +1985,13 @@ declare module '@tanstack/react-router' {
       path: '/citations'
       fullPath: '/app/org/$org/brand/$brand/citations'
       preLoaderRoute: typeof AuthedAppOrgOrgBrandBrandCitationsRouteImport
+      parentRoute: typeof AuthedAppOrgOrgBrandBrandRoute
+    }
+    '/_authed/app/org/$org/brand/$brand/client-report': {
+      id: '/_authed/app/org/$org/brand/$brand/client-report'
+      path: '/client-report'
+      fullPath: '/app/org/$org/brand/$brand/client-report'
+      preLoaderRoute: typeof AuthedAppOrgOrgBrandBrandClientReportRouteImport
       parentRoute: typeof AuthedAppOrgOrgBrandBrandRoute
     }
     '/_authed/app/org/$org/brand/$brand/opportunities': {
@@ -1898,6 +2071,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedAppOrgOrgBrandBrandSettingsIndexRouteImport
       parentRoute: typeof AuthedAppOrgOrgBrandBrandRoute
     }
+    '/_authed/app/org/$org/brand/$brand/settings/badge': {
+      id: '/_authed/app/org/$org/brand/$brand/settings/badge'
+      path: '/settings/badge'
+      fullPath: '/app/org/$org/brand/$brand/settings/badge'
+      preLoaderRoute: typeof AuthedAppOrgOrgBrandBrandSettingsBadgeRouteImport
+      parentRoute: typeof AuthedAppOrgOrgBrandBrandRoute
+    }
     '/_authed/app/org/$org/brand/$brand/settings/brand': {
       id: '/_authed/app/org/$org/brand/$brand/settings/brand'
       path: '/settings/brand'
@@ -1956,7 +2136,9 @@ interface AuthedAppOrgOrgSettingsRouteChildren {
   AuthedAppOrgOrgSettingsBrandsRoute: typeof AuthedAppOrgOrgSettingsBrandsRoute
   AuthedAppOrgOrgSettingsMcpRoute: typeof AuthedAppOrgOrgSettingsMcpRoute
   AuthedAppOrgOrgSettingsMembersRoute: typeof AuthedAppOrgOrgSettingsMembersRoute
+  AuthedAppOrgOrgSettingsNotificationsRoute: typeof AuthedAppOrgOrgSettingsNotificationsRoute
   AuthedAppOrgOrgSettingsSkillRoute: typeof AuthedAppOrgOrgSettingsSkillRoute
+  AuthedAppOrgOrgSettingsWhiteLabelRoute: typeof AuthedAppOrgOrgSettingsWhiteLabelRoute
   AuthedAppOrgOrgSettingsIndexRoute: typeof AuthedAppOrgOrgSettingsIndexRoute
 }
 
@@ -1968,7 +2150,11 @@ const AuthedAppOrgOrgSettingsRouteChildren: AuthedAppOrgOrgSettingsRouteChildren
     AuthedAppOrgOrgSettingsBrandsRoute: AuthedAppOrgOrgSettingsBrandsRoute,
     AuthedAppOrgOrgSettingsMcpRoute: AuthedAppOrgOrgSettingsMcpRoute,
     AuthedAppOrgOrgSettingsMembersRoute: AuthedAppOrgOrgSettingsMembersRoute,
+    AuthedAppOrgOrgSettingsNotificationsRoute:
+      AuthedAppOrgOrgSettingsNotificationsRoute,
     AuthedAppOrgOrgSettingsSkillRoute: AuthedAppOrgOrgSettingsSkillRoute,
+    AuthedAppOrgOrgSettingsWhiteLabelRoute:
+      AuthedAppOrgOrgSettingsWhiteLabelRoute,
     AuthedAppOrgOrgSettingsIndexRoute: AuthedAppOrgOrgSettingsIndexRoute,
   }
 
@@ -1980,6 +2166,7 @@ const AuthedAppOrgOrgSettingsRouteWithChildren =
 interface AuthedAppOrgOrgBrandBrandRouteChildren {
   AuthedAppOrgOrgBrandBrandSplatRoute: typeof AuthedAppOrgOrgBrandBrandSplatRoute
   AuthedAppOrgOrgBrandBrandCitationsRoute: typeof AuthedAppOrgOrgBrandBrandCitationsRoute
+  AuthedAppOrgOrgBrandBrandClientReportRoute: typeof AuthedAppOrgOrgBrandBrandClientReportRoute
   AuthedAppOrgOrgBrandBrandOpportunitiesRoute: typeof AuthedAppOrgOrgBrandBrandOpportunitiesRoute
   AuthedAppOrgOrgBrandBrandQueryFanOutRoute: typeof AuthedAppOrgOrgBrandBrandQueryFanOutRoute
   AuthedAppOrgOrgBrandBrandResponsesRoute: typeof AuthedAppOrgOrgBrandBrandResponsesRoute
@@ -1990,6 +2177,7 @@ interface AuthedAppOrgOrgBrandBrandRouteChildren {
   AuthedAppOrgOrgBrandBrandIndexRoute: typeof AuthedAppOrgOrgBrandBrandIndexRoute
   AuthedAppOrgOrgBrandBrandPromptsPromptIdRoute: typeof AuthedAppOrgOrgBrandBrandPromptsPromptIdRoute
   AuthedAppOrgOrgBrandBrandPromptsEditRoute: typeof AuthedAppOrgOrgBrandBrandPromptsEditRoute
+  AuthedAppOrgOrgBrandBrandSettingsBadgeRoute: typeof AuthedAppOrgOrgBrandBrandSettingsBadgeRoute
   AuthedAppOrgOrgBrandBrandSettingsBrandRoute: typeof AuthedAppOrgOrgBrandBrandSettingsBrandRoute
   AuthedAppOrgOrgBrandBrandSettingsCompetitorsRoute: typeof AuthedAppOrgOrgBrandBrandSettingsCompetitorsRoute
   AuthedAppOrgOrgBrandBrandSettingsLlmsRoute: typeof AuthedAppOrgOrgBrandBrandSettingsLlmsRoute
@@ -2003,6 +2191,8 @@ const AuthedAppOrgOrgBrandBrandRouteChildren: AuthedAppOrgOrgBrandBrandRouteChil
     AuthedAppOrgOrgBrandBrandSplatRoute: AuthedAppOrgOrgBrandBrandSplatRoute,
     AuthedAppOrgOrgBrandBrandCitationsRoute:
       AuthedAppOrgOrgBrandBrandCitationsRoute,
+    AuthedAppOrgOrgBrandBrandClientReportRoute:
+      AuthedAppOrgOrgBrandBrandClientReportRoute,
     AuthedAppOrgOrgBrandBrandOpportunitiesRoute:
       AuthedAppOrgOrgBrandBrandOpportunitiesRoute,
     AuthedAppOrgOrgBrandBrandQueryFanOutRoute:
@@ -2022,6 +2212,8 @@ const AuthedAppOrgOrgBrandBrandRouteChildren: AuthedAppOrgOrgBrandBrandRouteChil
       AuthedAppOrgOrgBrandBrandPromptsPromptIdRoute,
     AuthedAppOrgOrgBrandBrandPromptsEditRoute:
       AuthedAppOrgOrgBrandBrandPromptsEditRoute,
+    AuthedAppOrgOrgBrandBrandSettingsBadgeRoute:
+      AuthedAppOrgOrgBrandBrandSettingsBadgeRoute,
     AuthedAppOrgOrgBrandBrandSettingsBrandRoute:
       AuthedAppOrgOrgBrandBrandSettingsBrandRoute,
     AuthedAppOrgOrgBrandBrandSettingsCompetitorsRoute:
@@ -2170,6 +2362,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthedRoute: AuthedRouteWithChildren,
   AuditRoute: AuditRoute,
+  UnsubscribeRoute: UnsubscribeRoute,
   DotwellKnownChangePasswordRoute: DotwellKnownChangePasswordRoute,
   AuthAuthorizeRoute: AuthAuthorizeRoute,
   AuthForgotPasswordRoute: AuthForgotPasswordRoute,
@@ -2177,12 +2370,15 @@ const rootRouteChildren: RootRouteChildren = {
   AuthLogoutRoute: AuthLogoutRoute,
   AuthRegisterRoute: AuthRegisterRoute,
   AuthResetPasswordRoute: AuthResetPasswordRoute,
+  BadgeTokenRoute: BadgeTokenRoute,
   LegalSlugRoute: LegalSlugRoute,
   DotwellKnownOauthAuthorizationServerSplatRoute:
     DotwellKnownOauthAuthorizationServerSplatRoute,
   DotwellKnownOauthProtectedResourceSplatRoute:
     DotwellKnownOauthProtectedResourceSplatRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiBadgeTokenRoute: ApiBadgeTokenRoute,
+  ApiClientReportBrandIdRoute: ApiClientReportBrandIdRoute,
   ApiMcpSplatRoute: ApiMcpSplatRoute,
   ApiV1SplatRoute: ApiV1SplatRoute,
   ApiV1MeRoute: ApiV1MeRoute,
@@ -2196,6 +2392,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiOgIndexRoute: ApiOgIndexRoute,
   ApiSetupStatusIndexRoute: ApiSetupStatusIndexRoute,
   ApiSiteIconIndexRoute: ApiSiteIconIndexRoute,
+  ApiUnsubscribeIndexRoute: ApiUnsubscribeIndexRoute,
   ApiV1BrandsBrandIdRoute: ApiV1BrandsBrandIdRouteWithChildren,
   ApiV1CompetitorsCompetitorIdRoute: ApiV1CompetitorsCompetitorIdRoute,
   ApiV1OrganizationsOrganizationIdRoute:

@@ -1,17 +1,21 @@
 import {
+	IconBell,
 	IconBriefcase,
 	IconBuilding,
 	IconBuildings,
+	IconCertificate,
 	IconChartBar,
 	IconCode,
 	IconCpu,
 	IconCreditCard,
 	IconDashboard,
+	IconFileTypePdf,
 	IconKey,
 	IconLink,
 	IconListDetails,
 	IconMessages,
 	IconMoodSmile,
+	IconPalette,
 	IconPlugConnected,
 	IconSchool,
 	IconSitemap,
@@ -67,7 +71,11 @@ function organizationGroups(
 		items.push({ title: "Facturation", link: { to: "/app/org/$org/settings/billing", params }, icon: IconCreditCard });
 	}
 
-	items.push({ title: "Clés API", link: { to: "/app/org/$org/settings/api-keys", params }, icon: IconKey });
+	items.push(
+		{ title: "Marque blanche", link: { to: "/app/org/$org/settings/white-label", params }, icon: IconPalette },
+		{ title: "Notifications", link: { to: "/app/org/$org/settings/notifications", params }, icon: IconBell },
+		{ title: "Clés API", link: { to: "/app/org/$org/settings/api-keys", params }, icon: IconKey },
+	);
 
 	const docs: NavItem[] = [
 		{ title: "API", link: { to: "/app/org/$org/settings/api", params }, icon: IconCode },
@@ -113,6 +121,11 @@ function brandGroups(organization: OrganizationSummary, brand: Brand): NavGroup[
 				link: { to: "/app/org/$org/brand/$brand/site-audit", params },
 				icon: IconStethoscope,
 			},
+			{
+				title: "Rapport client",
+				link: { to: "/app/org/$org/brand/$brand/client-report", params },
+				icon: IconFileTypePdf,
+			},
 		);
 	}
 
@@ -134,6 +147,11 @@ function brandGroups(organization: OrganizationSummary, brand: Brand): NavGroup[
 					icon: IconListDetails,
 				},
 				{ title: "Moteurs IA", link: { to: "/app/org/$org/brand/$brand/settings/llms", params }, icon: IconCpu },
+				{
+					title: "Badge GEO",
+					link: { to: "/app/org/$org/brand/$brand/settings/badge", params },
+					icon: IconCertificate,
+				},
 			],
 		});
 	}

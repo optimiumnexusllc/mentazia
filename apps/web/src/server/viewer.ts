@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getAuthSession, hasReportAccess, isAdmin } from "@/lib/auth/helpers";
+import { rememberLocaleOnce } from "@/server/notifications";
 
 export interface Viewer {
 	session: NonNullable<Awaited<ReturnType<typeof getAuthSession>>>;
@@ -13,6 +14,8 @@ export const getViewerFn = createServerFn({ method: "GET" }).handler(async (): P
 	if (!session) return null;
 	// customSession's return type drops the fields other plugins add to the session.
 	const { impersonatedBy } = session.session as { impersonatedBy?: string | null };
+	// So e-mails sent later by the worker speak the language this person first used the app in.
+	if (!impersonatedBy) void rememberLocaleOnce(session.user.id).catch(() => undefined);
 	return {
 		session,
 		isAdmin: isAdmin(session),

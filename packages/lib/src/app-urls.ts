@@ -30,7 +30,7 @@ export function brandLinkParams(org: SluggableOrg, brand: SluggableBrand): { org
 export const ORG_URL_PREFIX = "/app/org/";
 export const BRAND_URL_PREFIX = "/brand/";
 
-export const ORG_SETTINGS_PAGES = ["brands", "members", "billing"] as const;
+export const ORG_SETTINGS_PAGES = ["brands", "members", "billing", "notifications", "white-label"] as const;
 export type OrgSettingsPage = (typeof ORG_SETTINGS_PAGES)[number];
 
 export function orgSettingsPath(org: SluggableOrg, sub?: OrgSettingsPage): string {

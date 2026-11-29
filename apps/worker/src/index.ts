@@ -2,6 +2,7 @@ import * as Sentry from "@sentry/node";
 import { assertRequiredEnv } from "@workspace/config/env";
 import { parseScrapeTargets } from "@workspace/config/scrape-targets";
 import { getDeploymentFeatures } from "@workspace/deployment";
+import { WEEKLY_DIGEST_CRON, WEEKLY_DIGEST_QUEUE } from "@workspace/deployment/digest";
 import { db } from "@workspace/lib/db/db";
 import { getProvider, validateScrapeTargets } from "@workspace/lib/providers";
 import { PROCESS_PROMPT_QUEUE, PROMPT_JOB_OPTIONS } from "@workspace/lib/queues/prompt-jobs";
@@ -20,6 +21,7 @@ import {
 	requestStaleReprocesses,
 } from "./jobs/reprocess";
 import { MAINTENANCE_CRON } from "./jobs/schedule-maintenance";
+import { weeklyDigestEnabled } from "./jobs/weekly-digest";
 import { configureMentionAnalyzer, mentionAnalyzer } from "./mention-judge";
 import { initializePipeline } from "./rollups-startup";
 import { shutdownTelemetry } from "./telemetry";
@@ -119,10 +121,22 @@ async function main() {
 		retryLimit: 0,
 		expireInSeconds: 60 * 2,
 	});
+	if (weeklyDigestEnabled()) {
+		// No retries: a partial run already marked who got theirs, and a retry an hour later is no longer "Monday morning".
+		await createOrUpdateQueue(boss, WEEKLY_DIGEST_QUEUE, { retryLimit: 0, expireInSeconds: 60 * 60 });
+	}
 	console.log("Queues created");
 
 	await boss.schedule("schedule-maintenance", MAINTENANCE_CRON, { source: "scheduled" }, { tz: "UTC" });
 	console.log("Scheduled maintenance job (every 5 minutes)");
+
+	if (weeklyDigestEnabled()) {
+		await boss.schedule(WEEKLY_DIGEST_QUEUE, WEEKLY_DIGEST_CRON, { source: "scheduled" }, { tz: "UTC" });
+		console.log("Scheduled weekly digest (Mondays 06:40 UTC)");
+	} else {
+		await boss.unschedule(WEEKLY_DIGEST_QUEUE).catch(() => undefined);
+		console.log("Weekly digest off (needs RESEND_API_KEY and RESEND_FROM_EMAIL)");
+	}
 
 	if (process.env.DEPLOYMENT_MODE === "whitelabel") {
 		await boss.schedule("sync-auth0-memberships", "*/15 * * * *", { source: "scheduled" }, { tz: "UTC" });

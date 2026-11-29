@@ -92,4 +92,101 @@ export const EN_EXTRA: Record<string, string> = {
 	"Vous avez des modifications non enregistrées ({0}).": "You have unsaved changes ({0}).",
 	"Taux de mention de la marque sur {0} analyses": "Brand mention rate across {0} evaluations",
 	"{0} citations": "{0} citations",
+
+	// Weekly report, white-label, client report and GEO badge
+	Désinscription: "Unsubscribe",
+	"Lien invalide": "Invalid link",
+	"Ce lien de désinscription est incomplet ou a expiré. Vous pouvez gérer vos e-mails depuis les paramètres de l’application.":
+		"This unsubscribe link is incomplete or has expired. You can manage your emails from the app settings.",
+	"Ouvrir Mentazia": "Open Mentazia",
+	"C’est noté": "Done",
+	"Vous ne recevrez plus le bilan hebdomadaire de visibilité IA.":
+		"You won’t receive the weekly AI visibility report anymore.",
+	"Me réabonner": "Subscribe again",
+	"Réabonnement confirmé": "You’re subscribed again",
+	"Vous recevrez de nouveau le bilan chaque lundi matin.": "You’ll get the report again every Monday morning.",
+	"Se désabonner du bilan hebdomadaire ?": "Unsubscribe from the weekly report?",
+	"Vous ne recevrez plus l’e-mail du lundi qui résume votre visibilité dans ChatGPT, Gemini, Perplexity et les autres assistants IA.":
+		"You’ll stop getting the Monday email that sums up your visibility in ChatGPT, Gemini, Perplexity and other AI assistants.",
+	"Confirmer la désinscription": "Confirm unsubscribe",
+	"Score de visibilité dans les réponses des IA (ChatGPT, Gemini, Perplexity…), vérifié par Mentazia.":
+		"Visibility score in AI answers (ChatGPT, Gemini, Perplexity…), verified by Mentazia.",
+	"Score vérifié par Mentazia": "Score verified by Mentazia",
+	"Visibilité dans les réponses IA (30 jours)": "Visibility in AI answers (30 days)",
+	"Lisibilité du site par les IA": "Site readability for AI",
+	"Le score GEO combine la fréquence à laquelle ChatGPT, Gemini, Perplexity et les autres assistants citent la marque (60 %) et l’accessibilité technique du site pour les robots des IA (40 %).":
+		"The GEO score combines how often ChatGPT, Gemini, Perplexity and other assistants mention the brand (60%) with how technically accessible the site is to AI crawlers (40%).",
+	"Badge introuvable": "Badge not found",
+	"Ce badge n’existe pas ou a été désactivé par la marque.": "This badge doesn’t exist or was turned off by the brand.",
+	"Et votre site, les IA le recommandent-elles ?": "And your site: do AI assistants recommend it?",
+	"Audit GEO gratuit en 30 secondes, avec les corrections à copier.":
+		"Free GEO audit in 30 seconds, with fixes ready to paste.",
+	"Tester mon site": "Test my site",
+	"Choisissez les e-mails que vous recevez.": "Choose which emails you receive.",
+	"Ces réglages s’appliquent à votre compte, dans toutes vos organisations.":
+		"These settings apply to your account, across all your organizations.",
+	"L’envoi d’e-mails n’est pas encore configuré sur ce serveur. Ajoutez RESEND_API_KEY et RESEND_FROM_EMAIL pour activer le bilan hebdomadaire.":
+		"Email isn’t configured on this server yet. Add RESEND_API_KEY and RESEND_FROM_EMAIL to turn on the weekly report.",
+	"Bilan hebdomadaire de visibilité IA": "Weekly AI visibility report",
+	"Chaque lundi matin : votre visibilité dans ChatGPT, Gemini, Perplexity et les autres assistants, son évolution sur 7 jours, les concurrents qui vous dépassent et vos meilleures opportunités. Une alerte apparaît en tête dès qu’un chiffre bouge de façon significative.":
+		"Every Monday morning: your visibility in ChatGPT, Gemini, Perplexity and other assistants, how it moved over 7 days, the competitors overtaking you and your best opportunities. An alert leads the email whenever a number moves significantly.",
+	"Recevoir le bilan du lundi": "Get the Monday report",
+	"M’envoyer un aperçu maintenant": "Send me a preview now",
+	"Marque blanche": "White-label",
+	"Votre logo, vos couleurs et vos coordonnées sur les rapports clients.":
+		"Your logo, colors and contact details on client reports.",
+	"Remettez à vos clients des rapports de visibilité IA à votre nom : votre logo, vos couleurs, vos coordonnées.":
+		"Hand your clients AI visibility reports under your own name: your logo, your colors, your contact details.",
+	"La marque blanche est incluse dans les offres Pro et Business.":
+		"White-label is included in the Pro and Business plans.",
+	"Voir les offres": "See plans",
+	"Seuls les administrateurs de l’organisation peuvent modifier ces réglages.":
+		"Only organization admins can change these settings.",
+	"Rapport de visibilité IA": "AI visibility report",
+	"Votre client": "Your client",
+	"— Propulsé par Mentazia": "— Powered by Mentazia",
+	"Identité de l’agence": "Agency identity",
+	"Appliquée à tous les rapports PDF téléchargés dans cette organisation.":
+		"Applied to every PDF report downloaded in this organization.",
+	"Nom de l’agence": "Agency name",
+	"Agence Lumière Digitale": "Bright Digital Agency",
+	"Logo (PNG ou JPEG, 300 Ko max.)": "Logo (PNG or JPEG, 300 KB max.)",
+	"Couleur principale": "Main color",
+	"E-mail de contact": "Contact email",
+	"Mention en pied de rapport": "Report footer note",
+	"Document confidentiel": "Confidential document",
+	"Masquer « Propulsé par Mentazia »": "Hide “Powered by Mentazia”",
+	"Rapport client": "Client report",
+	"Un rapport PDF prêt à envoyer, à vos couleurs.": "A ready-to-send PDF report, in your colors.",
+	"Générer le rapport": "Generate the report",
+	"Score GEO, visibilité par moteur, concurrents, sources citées, opportunités, audit technique et plan d’action : 4 pages claires que votre client comprend sans explication.":
+		"GEO score, visibility per engine, competitors, cited sources, opportunities, technical audit and action plan: 4 clear pages your client understands without explanation.",
+	"Langue du rapport": "Report language",
+	"Télécharger le PDF": "Download PDF",
+	Aperçu: "Preview",
+	"La génération prend quelques secondes : l’audit technique du site est relancé s’il date de plus de 10 minutes.":
+		"Generation takes a few seconds: the site audit is rerun if it’s more than 10 minutes old.",
+	"En un coup d’œil": "At a glance",
+	"Score GEO": "GEO score",
+	"Réponses analysées": "Answers analyzed",
+	"À vos couleurs": "In your colors",
+	"Logo, couleur et coordonnées de votre agence sur chaque page.":
+		"Your agency’s logo, color and contact details on every page.",
+	"Configurer la marque blanche": "Set up white-label",
+	"Badge GEO": "GEO badge",
+	"Affichez votre score GEO vérifié sur votre site.": "Show your verified GEO score on your site.",
+	"Affichez sur votre site un score de visibilité IA vérifié : un signal de confiance pour vos visiteurs, mis à jour chaque jour.":
+		"Show a verified AI visibility score on your site: a trust signal for your visitors, updated daily.",
+	Publication: "Publishing",
+	"Le badge est désactivé par défaut. Une fois activé, toute personne qui a le lien peut voir le score et la page de vérification (nom de la marque, visibilité IA sur 30 jours et score technique).":
+		"The badge is off by default. Once on, anyone with the link can see the score and the verification page (brand name, 30-day AI visibility and technical score).",
+	"Badge public activé": "Public badge on",
+	"Calcul du score en cours…": "Computing the score…",
+	"Votre badge": "Your badge",
+	Clair: "Light",
+	Sombre: "Dark",
+	"Recalculer maintenant": "Recompute now",
+	"Code HTML (site web, WordPress, Webflow…)": "HTML code (website, WordPress, Webflow…)",
+	"Voir la page de vérification": "View the verification page",
+	"Générer un nouveau lien (désactive l’ancien code)": "Generate a new link (turns off the old code)",
 };

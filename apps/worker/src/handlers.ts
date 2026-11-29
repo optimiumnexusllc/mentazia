@@ -1,5 +1,6 @@
 import * as Sentry from "@sentry/node";
 import { getDeploymentFeatures } from "@workspace/deployment";
+import { WEEKLY_DIGEST_QUEUE } from "@workspace/deployment/digest";
 import type { OnboardingSuggestion } from "@workspace/lib/onboarding";
 import { PROCESS_PROMPT_QUEUE } from "@workspace/lib/queues/prompt-jobs";
 import { GENERATE_REPORT_QUEUE } from "@workspace/lib/queues/report-jobs";
@@ -21,6 +22,7 @@ import { type RollupCatchUpData, rollupCatchUpJob } from "./jobs/rollup-catch-up
 import { MAINTENANCE_CRON, type ScheduleMaintenanceData, scheduleMaintenanceJob } from "./jobs/schedule-maintenance";
 import { type SuggestPromptsData, type SuggestPromptsResult, suggestPromptsJob } from "./jobs/suggest-prompts";
 import { type SyncAuth0MembershipsData, syncAuth0MembershipsJob } from "./jobs/sync-auth0-memberships";
+import { type WeeklyDigestData, weeklyDigestEnabled, weeklyDigestJob } from "./jobs/weekly-digest";
 import { mentionAnalyzer } from "./mention-judge";
 import { JOB_SAMPLE_RATE_ATTRIBUTE, JOB_SPAN_OP, JOB_TRACE_RATE } from "./tracing";
 
@@ -166,4 +168,13 @@ export async function registerHandlers(boss: PgBoss): Promise<void> {
 		withSentry(ROLLUP_CATCH_UP_QUEUE, rollupCatchUpJob),
 	);
 	console.log(`Registered handler: ${ROLLUP_CATCH_UP_QUEUE}`);
+
+	if (weeklyDigestEnabled()) {
+		await boss.work<WeeklyDigestData>(
+			WEEKLY_DIGEST_QUEUE,
+			{ localConcurrency: 1 },
+			withSentry(WEEKLY_DIGEST_QUEUE, weeklyDigestJob, { sampleRate: JOB_TRACE_RATE.rare }),
+		);
+		console.log(`Registered handler: ${WEEKLY_DIGEST_QUEUE}`);
+	}
 }

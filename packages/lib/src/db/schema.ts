@@ -20,7 +20,7 @@ import {
 	uuid,
 } from "drizzle-orm/pg-core";
 import type { RunMentionAssessments } from "../mentions";
-import { organization } from "./schema-auth";
+import { organization, user } from "./schema-auth";
 
 // Re-exported so `import * as schema` sees the auth tables. That file is
 // generated: run `pnpm run generate:auth-schema` to refresh it.
@@ -622,3 +622,78 @@ export const auditLeads = pgTable(
 		emailIdx: index("audit_leads_email_idx").on(table.email),
 	}),
 );
+
+/** Per-user e-mail settings. A user without a row gets the defaults (weekly digest on, French). */
+export const notificationPreferences = pgTable("notification_preferences", {
+	userId: text("user_id")
+		.primaryKey()
+		.notNull()
+		.references(() => user.id, { onDelete: "cascade" }),
+	weeklyDigest: boolean("weekly_digest").notNull().default(true),
+	/** The interface language last chosen, so e-mails sent from the worker match it. */
+	locale: text("locale").notNull().default("fr"),
+	/** Guards against a second digest when the weekly job is retried or re-run. */
+	lastDigestAt: timestamp("last_digest_at", { withTimezone: true }),
+	updatedAt: timestamp("updated_at", { withTimezone: true })
+		.defaultNow()
+		.$onUpdate(() => new Date())
+		.notNull(),
+}).enableRLS();
+
+export type NotificationPreferences = typeof notificationPreferences.$inferSelect;
+
+/** An agency's own identity, printed on client reports in place of Mentazia's. */
+export const organizationBranding = pgTable("organization_branding", {
+	organizationId: text("organization_id")
+		.primaryKey()
+		.notNull()
+		.references(() => organization.id, { onDelete: "cascade" }),
+	agencyName: text("agency_name").notNull().default(""),
+	/** A PNG or JPEG data URL, capped in size by the server function that writes it. */
+	logoDataUrl: text("logo_data_url"),
+	/** #rrggbb */
+	color: text("color").notNull().default("#4338ca"),
+	website: text("website").notNull().default(""),
+	contactEmail: text("contact_email").notNull().default(""),
+	footerNote: text("footer_note").notNull().default(""),
+	hidePoweredBy: boolean("hide_powered_by").notNull().default(false),
+	updatedAt: timestamp("updated_at", { withTimezone: true })
+		.defaultNow()
+		.$onUpdate(() => new Date())
+		.notNull(),
+}).enableRLS();
+
+export type OrganizationBranding = typeof organizationBranding.$inferSelect;
+
+/**
+ * The public "Score GEO" badge a brand can embed on its site. Off until a member
+ * turns it on; the token, not the brand id, appears in the public URL.
+ */
+export const brandBadges = pgTable(
+	"brand_badges",
+	{
+		brandId: text("brand_id")
+			.primaryKey()
+			.notNull()
+			.references(() => brands.id, { onDelete: "cascade" }),
+		token: text("token").notNull(),
+		enabled: boolean("enabled").notNull().default(false),
+		/** The cached score, refreshed at most daily so a public hit never runs an audit inline. */
+		score: integer("score"),
+		grade: text("grade"),
+		auditScore: integer("audit_score"),
+		/** Brand mentions over the last 30 days, in percent; null without enough runs. */
+		visibilityPct: integer("visibility_pct"),
+		computedAt: timestamp("computed_at", { withTimezone: true }),
+		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+		updatedAt: timestamp("updated_at", { withTimezone: true })
+			.defaultNow()
+			.$onUpdate(() => new Date())
+			.notNull(),
+	},
+	(table) => ({
+		tokenIdx: uniqueIndex("brand_badges_token_idx").on(table.token),
+	}),
+).enableRLS();
+
+export type BrandBadge = typeof brandBadges.$inferSelect;

@@ -1,10 +1,14 @@
 import { getLocale, LOCALE_LABELS, LOCALES, type Locale, saveLocaleChoice } from "@workspace/i18n";
 import { cn } from "@workspace/ui/lib/utils";
+import { saveLocalePreferenceFn } from "@/server/notifications-fn";
 
 /** Saves the choice and reloads, so server-rendered text, titles and emails all follow it. */
-export function switchLocale(locale: Locale) {
+export async function switchLocale(locale: Locale) {
 	if (locale === getLocale()) return;
 	saveLocaleChoice(locale);
+	// Remembered on the account too, so e-mails sent later by the worker use it. Best effort: the
+	// cookie alone already switches the interface.
+	await saveLocalePreferenceFn({ data: { locale } }).catch(() => undefined);
 	window.location.reload();
 }
 

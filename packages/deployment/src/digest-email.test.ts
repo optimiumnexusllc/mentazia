@@ -1,0 +1,104 @@
+import { runWithLocale } from "@workspace/i18n/server";
+import { comparePeriods, type ModelStatRow, summarizePeriod } from "@workspace/lib/brand-summary/summary";
+import { describe, expect, it } from "vitest";
+import { describeAlert, formatPoints, weeklyDigestEmail } from "./digest-email";
+
+const from = new Date("2026-11-16T00:00:00Z");
+const to = new Date("2026-11-23T00:00:00Z");
+
+function model(name: string, runs: number, mentioned: number): ModelStatRow {
+	return {
+		model: name,
+		runs,
+		mentioned,
+		positive: 0,
+		neutral: 0,
+		negative: 0,
+		mixed: 0,
+		positionSum: 0,
+		positionedRuns: 0,
+	};
+}
+
+function comparison(brand: string, now: number, before: number) {
+	const summary = (mentioned: number) =>
+		summarizePeriod(
+			{
+				from,
+				to,
+				models: [model("chatgpt", 100, mentioned)],
+				competitors: [{ name: "Globex <script>", runs: 20 }],
+				domains: [],
+				prompts: [{ promptId: "p", value: "meilleur CRM & co", runs: 10, mentioned: 1 }],
+			},
+			brand,
+		);
+	return comparePeriods(summary(now), summary(before));
+}
+
+const input = (brandName: string, now: number, before: number) => ({
+	userName: "Awa",
+	brands: [
+		{
+			brandName,
+			url: "https://app.mentazia.com/app/org/acme/brand/acme",
+			opportunitiesUrl: "https://app.mentazia.com/app/org/acme/brand/acme/opportunities",
+			comparison: comparison(brandName, now, before),
+		},
+	],
+	settingsUrl: "https://app.mentazia.com/app/org/acme/settings/notifications",
+	unsubscribeUrl: "https://app.mentazia.com/unsubscribe?token=abc",
+	oneClickUnsubscribeUrl: "https://app.mentazia.com/api/unsubscribe?token=abc",
+});
+
+describe("weeklyDigestEmail", () => {
+	it("leads with a drop in French", () => {
+		const email = runWithLocale("fr", () => weeklyDigestEmail(input("Acme", 30, 42)));
+		expect(email.subject).toBe("⚠️ Acme : visibilité IA en baisse de 12 pts cette semaine");
+		expect(email.html).toContain("30 %");
+		expect(email.html).toContain("−12 pts");
+		expect(email.html).toContain("Bonjour Awa,");
+		expect(email.text).toContain("Se désabonner : https://app.mentazia.com/unsubscribe?token=abc");
+		expect(email.headers?.["List-Unsubscribe"]).toBe("<https://app.mentazia.com/api/unsubscribe?token=abc>");
+		expect(email.headers?.["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
+	});
+
+	it("speaks English to English readers", () => {
+		const email = runWithLocale("en", () => weeklyDigestEmail(input("Acme", 50, 40)));
+		expect(email.subject).toBe("📈 Acme: AI visibility up 10 pts this week");
+		expect(email.html).toContain("50%");
+		expect(email.html).toContain("Open dashboard");
+		expect(email.html).not.toContain("Ouvrir");
+	});
+
+	it("uses a neutral subject when nothing moved", () => {
+		const email = runWithLocale("fr", () => weeklyDigestEmail(input("Acme", 40, 40)));
+		expect(email.subject).toBe("Votre bilan IA de la semaine : Acme");
+	});
+
+	it("escapes user-controlled names", () => {
+		const email = runWithLocale("fr", () => weeklyDigestEmail(input("<b>Acme</b>", 30, 42)));
+		expect(email.html).not.toContain("<b>Acme</b>");
+		expect(email.html).toContain("&lt;b&gt;Acme&lt;/b&gt;");
+		expect(email.html).not.toContain("<script>");
+		expect(email.html).toContain("meilleur CRM &amp; co");
+	});
+});
+
+describe("formatting", () => {
+	it("formats point moves per locale", () => {
+		expect(runWithLocale("fr", () => formatPoints(-4.5))).toBe("−4,5 pts");
+		expect(runWithLocale("en", () => formatPoints(1))).toBe("+1 pt");
+		expect(runWithLocale("fr", () => formatPoints(0))).toBe("stable");
+		expect(runWithLocale("en", () => formatPoints(null))).toBe("new");
+	});
+
+	it("describes every alert kind", () => {
+		const fr = (kind: Parameters<typeof describeAlert>[0]) => runWithLocale("fr", () => describeAlert(kind, "Acme"));
+		expect(fr({ kind: "model-drop", subject: "chatgpt", delta: -15 })).toBe("Recul sur ChatGPT : −15 pts.");
+		expect(fr({ kind: "overtaken", subject: "Globex", delta: 5 })).toBe(
+			"Globex est désormais cité plus souvent que Acme.",
+		);
+		expect(fr({ kind: "negative-rise", delta: 12 })).toBe("Les mentions négatives de Acme ont augmenté de 12 pts.");
+	});
+});

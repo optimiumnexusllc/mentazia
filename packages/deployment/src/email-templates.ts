@@ -6,9 +6,11 @@ export interface EmailContent {
 	subject: string;
 	html: string;
 	text: string;
+	/** Extra headers, e.g. List-Unsubscribe on recurring e-mail. */
+	headers?: Record<string, string>;
 }
 
-function escapeHtml(value: string): string {
+export function escapeHtml(value: string): string {
 	return value
 		.replaceAll("&", "&amp;")
 		.replaceAll("<", "&lt;")
