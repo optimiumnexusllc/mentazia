@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { tl } from "@workspace/i18n";
 import { cn } from "@workspace/ui/lib/utils";
 import { useMemo, useState } from "react";
 import { BrandPromptLink } from "@/components/brand-prompt-link";
@@ -174,7 +175,10 @@ function emptyMessage(
 	}
 	if (data.matches.length > 0) return null;
 	return data.query && !searchMatches
-		? `Aucune réponse ne contient « ${data.query}" in this period.`
+		? tl(
+				`Aucune réponse ne contient « ${data.query} » sur cette période.`,
+				`No responses contain "${data.query}" in this period.`,
+			)
 		: "Aucune réponse ne correspond à ces filtres sur cette période.";
 }
 

@@ -3,10 +3,12 @@
  * where the brand narrowing, which lives in client-writable `metadata`, is
  * checked against the organization's own brands.
  */
+
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import { API_KEY_PREFIX } from "@workspace/config/constants";
 import { isOrgAdminRole } from "@workspace/config/roles";
+import { tl } from "@workspace/i18n";
 import { db } from "@workspace/lib/db/db";
 import { brands } from "@workspace/lib/db/schema";
 import { eq } from "drizzle-orm";
@@ -135,7 +137,13 @@ export const createApiKeyFn = createServerFn({ method: "POST" })
 				(await db.select({ id: brands.id }).from(brands).where(eq(brands.organizationId, org.id))).map((row) => row.id),
 			);
 			const stray = data.brandIds.find((id) => !owned.has(id));
-			if (stray) throw new Error(`"${stray}" is not a brand in this organization`);
+			if (stray)
+				throw new Error(
+					tl(
+						`« ${stray} » n’est pas une marque de cette organisation`,
+						`"${stray}" is not a brand in this organization`,
+					),
+				);
 		}
 
 		// No `headers`: the plugin refuses to set `permissions` for a request

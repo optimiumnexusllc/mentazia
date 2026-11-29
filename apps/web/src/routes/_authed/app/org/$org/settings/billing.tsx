@@ -10,6 +10,7 @@ import {
 	summarizeSubscriptionCost,
 } from "@workspace/config/plans";
 import { isOrgAdminRole } from "@workspace/config/roles";
+import { tl } from "@workspace/i18n";
 import { authClient } from "@workspace/lib/auth/client";
 import { Alert, AlertDescription, AlertTitle } from "@workspace/ui/components/alert";
 import { Badge } from "@workspace/ui/components/badge";
@@ -394,7 +395,10 @@ function PremiumAddonSection({
 					<h2 className="font-semibold">Associations premium supplémentaires</h2>
 					<p className="text-sm text-muted-foreground">
 						{hasSubscription
-							? `$${PREMIUM_ADDON_MONTHLY_USD} per pairing per month, beyond what your plan includes.`
+							? tl(
+									`${PREMIUM_ADDON_MONTHLY_USD} $ par association et par mois, au-delà de ce qu’inclut votre offre.`,
+									`$${PREMIUM_ADDON_MONTHLY_USD} per pairing per month, beyond what your plan includes.`,
+								)
 							: "Un abonnement actif est nécessaire pour acheter l’option."}
 					</p>
 				</div>
@@ -519,7 +523,7 @@ function PlanCard({
 						variant="secondary"
 						// The card title carries the plan name; on its own the button
 						// would just be one of three reading "Switch".
-						aria-label={`Passer à ${plan.name}`}
+						aria-label={tl(`Passer à ${plan.name}`, `Switch to ${plan.name}`)}
 						disabled={busy !== null}
 						onClick={() => onSwitch(plan.key)}
 					>
@@ -542,7 +546,7 @@ function CustomPlanCallout() {
 			</div>
 			<a
 				className={buttonVariants({ variant: "outline", size: "sm" })}
-				href="mailto:contact@citexa.com?subject=Offre%20sur%20mesure%20Citexa"
+				href="mailto:contact@getcitexa.com?subject=Offre%20sur%20mesure%20Citexa"
 			>
 				Contactez-nous
 				<IconArrowUpRight className="h-4 w-4" />

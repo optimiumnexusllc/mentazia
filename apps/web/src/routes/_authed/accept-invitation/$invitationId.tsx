@@ -6,7 +6,9 @@
  * Better-auth requires the session email to match the invited email
  * (case-insensitively) and rejects expired or already-handled invitations.
  */
+
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { tl } from "@workspace/i18n";
 import { Alert, AlertDescription } from "@workspace/ui/components/alert";
 import { Button, buttonVariants } from "@workspace/ui/components/button";
 import { useState } from "react";
@@ -82,8 +84,11 @@ function AcceptInvitationPage() {
 
 	return (
 		<FullPageCard
-			title={`Vous êtes invité à rejoindre ${invitation.organizationName}`}
-			subtitle={`Invité par ${invitation.inviterEmail}`}
+			title={tl(
+				`Vous êtes invité à rejoindre ${invitation.organizationName}`,
+				`You’ve been invited to join ${invitation.organizationName}`,
+			)}
+			subtitle={tl(`Invité par ${invitation.inviterEmail}`, `Invited by ${invitation.inviterEmail}`)}
 		>
 			<div className="space-y-4 w-full">
 				{acceptError && (

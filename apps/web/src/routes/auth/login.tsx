@@ -149,7 +149,7 @@ export function DemoLogin({ destination = "/app" }: { destination?: string }) {
 		let cancelled = false;
 
 		authClient.signIn
-			.email({ email: "demo@citexa.com", password: "demo" })
+			.email({ email: "demo@getcitexa.com", password: "demo" })
 			.then((result) => {
 				if (cancelled) return;
 				if (result.error) {

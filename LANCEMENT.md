@@ -2,7 +2,7 @@
 
 Citexa mesure la visibilité d'une marque dans les réponses des IA (ChatGPT, Google AI Mode, AI Overviews, Gemini, Bing, Claude, Mistral, Perplexity…) et dit quoi faire pour être cité davantage.
 
-Cette base est un fork d'[Elmo](https://github.com/elmohq/elmo) (licence MIT), rebrandé, traduit en français et adapté. La licence MIT impose seulement de conserver le fichier `LICENSE.md` d'origine dans le code ; elle autorise l'usage commercial, la modification et la revente.
+L’interface est **bilingue français / anglais**. Cette base est un fork d'[Elmo](https://github.com/elmohq/elmo) (licence MIT), rebrandé, traduit en français et adapté. La licence MIT impose seulement de conserver le fichier `LICENSE.md` d'origine dans le code ; elle autorise l'usage commercial, la modification et la revente.
 
 ---
 
@@ -19,15 +19,15 @@ Cette base est un fork d'[Elmo](https://github.com/elmohq/elmo) (licence MIT), r
 | Données | Configuration prête pour **cloro** (vraies interfaces ChatGPT/Google/Gemini/Bing) + **OpenRouter** (Claude, Mistral, DeepSeek, Qwen, Kimi, Perplexity, Grok + juge de mentions). |
 | Déploiement | `.env.citexa.example` commenté et `docker-compose.citexa.yml` prêt pour un VPS. |
 
-Vérifications : lint et typage OK, 1 925 tests unitaires au vert.
+Vérifications : lint et typage OK, plus de 2 000 tests unitaires au vert.
 
 ---
 
 ## 2. Avant de lancer : la checklist
 
-1. **Nom de domaine.** Vérifiez et achetez `citexa.com` (ou `.io`, `.ai`, `.fr`). Si le domaine diffère, modifiez **un seul fichier** : `packages/config/src/brand.ts`.
+1. **Nom de domaine.** Vérifiez et achetez `getcitexa.com` (ou `.io`, `.ai`, `.fr`). Si le domaine diffère, modifiez **un seul fichier** : `packages/config/src/brand.ts`.
 2. **Marque déposée.** Faites une recherche INPI / EUIPO / OAPI (Afrique francophone) sur « Citexa » avant d'investir dans le marketing.
-3. **Pages légales.** L'application pointe vers `https://www.citexa.com/legal/terms`, `/privacy`, `/cookies`, `/subprocessors` et `/acceptable-use`. Rédigez-les (CGU, politique de confidentialité RGPD / loi ivoirienne 2013-450, cookies, sous-traitants : cloro, OpenRouter, Stripe, Resend…).
+3. **Pages légales.** L'application pointe vers `https://www.getcitexa.com/legal/terms`, `/privacy`, `/cookies`, `/subprocessors` et `/acceptable-use`. Rédigez-les (CGU, politique de confidentialité RGPD / loi ivoirienne 2013-450, cookies, sous-traitants : cloro, OpenRouter, Stripe, Resend…).
 4. **Site vitrine.** Le dossier `apps/www` contient encore le site marketing d'Elmo : **ne le déployez pas tel quel**. Créez une landing page Citexa (ou demandez-la-moi).
 
 ---
@@ -72,16 +72,16 @@ docker compose -f docker-compose.citexa.yml up -d --build
 
 Puis :
 
-1. **Reverse proxy HTTPS** devant le port 3000 (Caddy est le plus simple : `app.citexa.com { reverse_proxy localhost:3000 }`).
+1. **Reverse proxy HTTPS** devant le port 3000 (Caddy est le plus simple : `app.getcitexa.com { reverse_proxy localhost:3000 }`).
 2. **Créer les offres Stripe** (une seule fois, puis après chaque changement de prix) :
    ```bash
    STRIPE_SECRET_KEY=sk_live_... pnpm -C packages/deployment exec tsx scripts/bootstrap-stripe.ts
    ```
-3. **Webhook Stripe** : URL `https://app.citexa.com/api/auth/stripe/webhook`, événements `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`. Activez Stripe Tax et les relances intelligentes.
-4. **Google OAuth** : URI de redirection `https://app.citexa.com/api/auth/callback/google`.
+3. **Webhook Stripe** : URL `https://app.getcitexa.com/api/auth/stripe/webhook`, événements `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`. Activez Stripe Tax et les relances intelligentes.
+4. **Google OAuth** : URI de redirection `https://app.getcitexa.com/api/auth/callback/google`.
 5. **Vous donner les droits admin** (pages `/admin` : utilisateurs, files de tâches, outils) après votre inscription :
    ```sql
-   UPDATE "user" SET role = 'admin' WHERE email = 'vous@citexa.com';
+   UPDATE "user" SET role = 'admin' WHERE email = 'vous@getcitexa.com';
    ```
 
 ---
@@ -112,3 +112,27 @@ Pour passer en euros ou en FCFA, ou changer les noms (ex. « Agence »), modifie
 | Textes des e-mails | `packages/deployment/src/email-templates.ts` |
 | Moteurs IA suivis | variable `SCRAPE_TARGETS` dans `.env` |
 | Offres et prix | `packages/config/src/plans.ts` |
+
+---
+
+## 8. Bilingue FR / EN
+
+- La langue est choisie automatiquement selon le navigateur (français par défaut), puis mémorisée quand l’utilisateur clique sur **FR · EN** (pages de connexion, audit) ou change de langue dans son menu utilisateur.
+- E-mails, titres de pages, messages d’erreur et contenus générés par l’IA (prompts suggérés, rapport d’opportunités) suivent la langue de l’utilisateur.
+- Le code source est écrit en français ; la traduction anglaise se fait à l’affichage grâce au paquet `packages/i18n`.
+- **Ajouter ou corriger une traduction anglaise** : `packages/i18n/src/en-extra.ts` (texte français → texte anglais). Pour un nouveau texte avec des variables, écrivez directement `tl("Bonjour ${nom}", "Hello ${nom}")`.
+- En développement, redémarrez le serveur après avoir modifié le dictionnaire.
+
+## 9. Audit GEO (votre arme d’acquisition)
+
+- **Page publique `/audit`** (sans compte) : le visiteur saisit son site et son e-mail, obtient un score sur 100 et une liste d’actions, puis est invité à créer un compte. Partagez ce lien partout : LinkedIn, groupes WhatsApp de dirigeants, prospection d’agences.
+- **Chaque audit devient un lead** : liste dans **Admin → Leads**, avec export CSV. Un score faible est un prétexte idéal pour proposer un appel ou une prestation.
+- **Dans l’application** : menu **Audit technique** pour chaque marque.
+- Ce qui est vérifié : accès de 14 robots IA (OpenAI, Anthropic, Perplexity, Google, Microsoft, Apple, Meta, Common Crawl), contenu lisible sans JavaScript, sitemap, robots.txt, llms.txt, données structurées schema.org, titre/description/langue, noindex, Open Graph.
+- Sécurité : les adresses internes ou privées sont refusées (protection SSRF), avec 5 audits gratuits par heure, par IP et par e-mail. Aucun coût d’API : l’audit ne consomme ni cloro ni OpenRouter.
+
+## 10. Entité et domaine
+
+- Entité légale affichée (pied de page, e-mails) : **Optimium Nexus, LLC** — modifiable dans `packages/config/src/brand.ts` (`legalEntity`).
+- `citexa.com` est déjà pris. La configuration utilise **getcitexa.com** (application sur `app.getcitexa.com`) ; `citexahq.com` et `citexa.app` semblaient libres aussi. Vérifiez et achetez le domaine avant de lancer.
+- Avec votre LLC (Stripe Atlas), Stripe fonctionne directement en USD : les offres actuelles sont prêtes.

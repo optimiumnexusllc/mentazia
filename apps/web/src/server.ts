@@ -1,6 +1,8 @@
 import "../instrument.server.mjs";
 import * as Sentry from "@sentry/tanstackstart-react";
 import handler, { createServerEntry } from "@tanstack/react-start/server-entry";
+import { resolveLocale } from "@workspace/i18n";
+import { runWithLocale } from "@workspace/i18n/server";
 import { startCredentialRefresh } from "@workspace/lib/secrets";
 import { AD_TAG_CSP } from "@workspace/ui/lib/ad-tags";
 
@@ -55,9 +57,17 @@ export default createServerEntry(
 		// The first request a server instance handles runs before Sentry isolates requests from
 		// each other, so without its own scope the user set on it would stick to every later one.
 		fetch: (request: Request) =>
-			Sentry.withIsolationScope(async () => {
-				const response = await handler.fetch(request);
-				return addSecurityHeaders(response);
-			}),
+			Sentry.withIsolationScope(() =>
+				runWithLocale(
+					resolveLocale({
+						cookie: request.headers.get("cookie"),
+						acceptLanguage: request.headers.get("accept-language"),
+					}),
+					async () => {
+						const response = await handler.fetch(request);
+						return addSecurityHeaders(response);
+					},
+				),
+			),
 	}),
 );

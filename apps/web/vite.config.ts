@@ -27,6 +27,10 @@ export default defineConfig({
 			sentryTracesSampleRate >= 0 && sentryTracesSampleRate <= 1 ? sentryTracesSampleRate : 1,
 		),
 	},
+	optimizeDeps: {
+		// The translation runtime is workspace source; pre-bundling it would freeze the dictionary.
+		exclude: ["@workspace/i18n"],
+	},
 	resolve: {
 		tsconfigPaths: true,
 		alias: {
@@ -51,7 +55,9 @@ export default defineConfig({
 				external: ["fsevents"],
 			},
 		}),
-		viteReact(),
+		// Every JSX element goes through @workspace/i18n, which translates the French source strings
+		// into the visitor's language as they render.
+		viteReact({ jsxImportSource: "@workspace/i18n" }),
 		// Build-time instrumentation forces `pg` into the bundle, where its
 		// `require("pg-pool")` resolves to an ESM namespace instead of the Pool
 		// class, and any chunk that imports `pg` directly throws on load.

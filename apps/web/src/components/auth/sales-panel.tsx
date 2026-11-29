@@ -18,6 +18,7 @@ import { ModelIcon } from "@workspace/ui/brand/model-icon";
 import { buttonVariants } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
 import type { ReactNode } from "react";
+import { LanguageSwitcher } from "@/components/language-switcher";
 
 const ENGINES = [...platformTierMembers("scraped"), ...platformTierMembers("api")];
 
@@ -156,6 +157,10 @@ export function SalesFooterLinks({ source }: { source: ReferralSource }): ReactN
 			<a href={`mailto:${BRAND.supportEmail}`} className={linkClass}>
 				Contact
 			</a>
+			<span>
+				© {new Date().getFullYear()} {BRAND.legalEntity}
+			</span>
+			<LanguageSwitcher className="ml-auto" />
 		</p>
 	);
 }

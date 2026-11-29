@@ -1,4 +1,5 @@
 import { IconInfoCircle } from "@tabler/icons-react";
+import { tl } from "@workspace/i18n";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@workspace/ui/components/card";
 import { Separator } from "@workspace/ui/components/separator";
 import { Skeleton } from "@workspace/ui/components/skeleton";
@@ -44,8 +45,14 @@ function RateCell({ subject, channel }: { subject: Subject; channel: Channel }) 
 				</TooltipTrigger>
 				<TooltipContent className="max-w-xs text-xs font-normal">
 					{channel.key === OWNED_CHANNEL
-						? `${counts} Les citations « Site propre » pointent vers ${subject.kind === "brand" ? "your" : `${subject.name}'s`} domains`
-						: `${counts} ${channel.label} citations came from answers that mention ${subject.kind === "brand" ? "you" : subject.name}`}
+						? tl(
+								`${counts} citations « Site propre » pointent vers ${subject.kind === "brand" ? "vos domaines" : `les domaines de ${subject.name}`}`,
+								`${counts} Own Website citations point to ${subject.kind === "brand" ? "your" : `${subject.name}'s`} domains`,
+							)
+						: tl(
+								`${counts} citations ${channel.label} proviennent de réponses qui mentionnent ${subject.kind === "brand" ? "votre marque" : subject.name}`,
+								`${counts} ${channel.label} citations came from answers that mention ${subject.kind === "brand" ? "you" : subject.name}`,
+							)}
 				</TooltipContent>
 			</Tooltip>
 		</td>

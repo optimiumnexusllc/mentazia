@@ -8,6 +8,7 @@ import {
 	premiumSlotsUsed,
 	selectPremiumModels,
 } from "@workspace/config/plans";
+import { tl } from "@workspace/i18n";
 import { describeSkipped, parseBulkPrompts } from "@workspace/lib/bulk-prompts";
 import { MAX_PROMPTS } from "@workspace/lib/constants";
 import { ModelIcon } from "@workspace/ui/brand/model-icon";
@@ -95,7 +96,7 @@ function PremiumModelsField({
 						size="sm"
 						disabled={!promptEnabled}
 						className="h-8 w-full justify-center gap-1 px-2"
-						aria-label={`Modèles premium : ${summary}`}
+						aria-label={tl(`Modèles premium : ${summary}`, `Premium models: ${summary}`)}
 					/>
 				}
 			>
@@ -195,7 +196,10 @@ function useBulkPaste(filledValues: string[], onAdd: (values: string[]) => void)
 		bulkNotice: bulkText.trim().length > 0 ? describeSkipped(bulkPreview.skipped) : null,
 		bulkError:
 			overCapacity > 0
-				? `Ce collage contient ${overCapacity} prompt${overCapacity === 1 ? "" : "s"} over the ${MAX_PROMPTS} limit. Remove ${overCapacity === 1 ? "a line" : "some lines"} to continue.`
+				? tl(
+						`Ce collage dépasse la limite de ${MAX_PROMPTS} prompts de ${overCapacity}. Retirez ${overCapacity === 1 ? "une ligne" : "quelques lignes"} pour continuer.`,
+						`This paste is ${overCapacity} prompt${overCapacity === 1 ? "" : "s"} over the ${MAX_PROMPTS} limit. Remove ${overCapacity === 1 ? "a line" : "some lines"} to continue.`,
+					)
 				: null,
 		closeBulk,
 		addBulk: () => {

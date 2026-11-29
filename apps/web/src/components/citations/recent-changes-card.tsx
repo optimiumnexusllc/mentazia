@@ -1,4 +1,5 @@
 import { IconArrowDownRight, IconExternalLink, IconInfoCircle, IconPlus } from "@tabler/icons-react";
+import { tl } from "@workspace/i18n";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@workspace/ui/components/card";
 import { Separator } from "@workspace/ui/components/separator";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@workspace/ui/components/tooltip";
@@ -42,7 +43,10 @@ function describeChange(change: Change): { id: string; label: string; url: strin
 				id: change.url,
 				label: formatUrlForDisplay(change.url),
 				url: change.url,
-				description: `0 → ${change.count} citations across ${change.promptCount} prompt${plural(change.promptCount)}`,
+				description: tl(
+					`0 → ${change.count} citations sur ${change.promptCount} prompt${plural(change.promptCount)}`,
+					`0 → ${change.count} citations across ${change.promptCount} prompt${plural(change.promptCount)}`,
+				),
 			};
 		case "dropped_pages":
 			return {
@@ -56,7 +60,10 @@ function describeChange(change: Change): { id: string; label: string; url: strin
 				id: change.domain,
 				label: change.domain,
 				url: `https://${change.domain}`,
-				description: `${change.count} citation${plural(change.count)} in the current period`,
+				description: tl(
+					`${change.count} citation${plural(change.count)} sur la période actuelle`,
+					`${change.count} citation${plural(change.count)} in the current period`,
+				),
 			};
 		case "dropped_domains":
 			return {

@@ -12,6 +12,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { isPlanKey, PLANS, type PlanKey } from "@workspace/config/plans";
+import { tl } from "@workspace/i18n";
 import { authClient } from "@workspace/lib/auth/client";
 import { Alert, AlertDescription } from "@workspace/ui/components/alert";
 import { Badge } from "@workspace/ui/components/badge";
@@ -185,7 +186,7 @@ function PlanPicker({ paywall }: { paywall: PaywallRequired }) {
 						size="sm"
 						// The column header carries the plan name; a screen reader
 						// reaching the button on its own would hear four of "Subscribe".
-						aria-label={`S’abonner à ${plan.name}`}
+						aria-label={tl(`S’abonner à ${plan.name}`, `Subscribe to ${plan.name}`)}
 						disabled={!isAdmin || subscribing !== null}
 						onClick={() => subscribe(plan.key)}
 					>
@@ -199,7 +200,7 @@ function PlanPicker({ paywall }: { paywall: PaywallRequired }) {
 			<p className="text-center text-sm text-muted-foreground">
 				Besoin de plus de marques, d’autres modèles, de plus d’échantillons, du SSO, de la marque blanche ou de limites
 				sur mesure ?{" "}
-				<a className="underline" href="mailto:contact@citexa.com?subject=Offre%20sur%20mesure%20Citexa">
+				<a className="underline" href="mailto:contact@getcitexa.com?subject=Offre%20sur%20mesure%20Citexa">
 					Parlons d’une offre sur mesure
 				</a>
 				.

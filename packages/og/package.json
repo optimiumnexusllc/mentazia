@@ -18,6 +18,7 @@
 		"@takumi-rs/core": "catalog:",
 		"@takumi-rs/helpers": "^2.22.1",
 		"@workspace/config": "workspace:*",
+		"@workspace/i18n": "workspace:*",
 		"react": "catalog:"
 	},
 	"devDependencies": {

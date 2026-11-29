@@ -1,4 +1,5 @@
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
+import { tl } from "@workspace/i18n";
 import { Button, buttonVariants } from "@workspace/ui/components/button";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
@@ -123,7 +124,10 @@ function NewBrandPage() {
 
 	if (step === "platforms" && platformState) {
 		return (
-			<FullPageCard title={`Créer ${details.brandName}`} subtitle="Choisissez les plateformes IA à suivre">
+			<FullPageCard
+				title={tl(`Créer ${details.brandName}`, `Create ${details.brandName}`)}
+				subtitle="Choisissez les plateformes IA à suivre"
+			>
 				<PlatformSelectionStep
 					state={platformState}
 					selected={selected}
@@ -141,7 +145,10 @@ function NewBrandPage() {
 	return (
 		<FullPageCard
 			title="Créer une nouvelle marque"
-			subtitle={`Commencer à suivre une marque dans ${organizationName}`}
+			subtitle={tl(
+				`Commencer à suivre une marque dans ${organizationName}`,
+				`Start tracking a brand in ${organizationName}`,
+			)}
 			showBackButton
 		>
 			<form action={handleDetailsSubmit} className="space-y-4">

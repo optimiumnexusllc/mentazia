@@ -5,12 +5,14 @@
  * and cancellation all go through better-auth's Stripe endpoints client-side —
  * no custom payment surface here.
  */
+
 import { createServerFn } from "@tanstack/react-start";
 import type { Entitlements } from "@workspace/config/entitlements";
 import { isPremiumAddonAvailable, premiumPlanNames } from "@workspace/config/plans";
 import { isOrgAdminRole } from "@workspace/config/roles";
 import { getDeployment } from "@workspace/deployment";
 import { setPremiumAddonQuantity } from "@workspace/deployment/billing";
+import { tl } from "@workspace/i18n";
 import { db } from "@workspace/lib/db/db";
 import { organization } from "@workspace/lib/db/schema";
 import {
@@ -153,7 +155,12 @@ export const setPremiumAddonQuantityFn = createServerFn({ method: "POST" })
 
 		const state = await getOrgBillingState(org.id);
 		if (!isPremiumAddonAvailable(state.entitlements.planKey)) {
-			throw new Error(`Extra premium pairings are available on the ${premiumPlanNames()} plans`);
+			throw new Error(
+				tl(
+					`Les associations premium supplémentaires sont disponibles avec les offres ${premiumPlanNames()}`,
+					`Extra premium pairings are available on the ${premiumPlanNames()} plans`,
+				),
+			);
 		}
 		const subscription = liveSubscription(state.subscription);
 		if (!subscription?.stripeSubscriptionId) {
@@ -166,7 +173,10 @@ export const setPremiumAddonQuantityFn = createServerFn({ method: "POST" })
 		const assigned = await countOrgAssignedPremiumSlots(org.id);
 		if (assigned > included + data.quantity) {
 			throw new Error(
-				`${assigned} premium pairings are in use; unassign ${assigned - included - data.quantity} before reducing the add-on`,
+				tl(
+					`${assigned} associations premium sont utilisées ; libérez-en ${assigned - included - data.quantity} avant de réduire l’option`,
+					`${assigned} premium pairings are in use; unassign ${assigned - included - data.quantity} before reducing the add-on`,
+				),
 			);
 		}
 

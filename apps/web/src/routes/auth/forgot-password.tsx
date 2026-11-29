@@ -11,6 +11,7 @@
 
 import { createFileRoute, Link, useRouteContext } from "@tanstack/react-router";
 import type { ClientConfig } from "@workspace/config/types";
+import { tl } from "@workspace/i18n";
 import { authClient } from "@workspace/lib/auth/client";
 import { Alert, AlertDescription } from "@workspace/ui/components/alert";
 import { Button } from "@workspace/ui/components/button";
@@ -88,7 +89,12 @@ export function ForgotPasswordForm({ isCloud, submitted: initiallySubmitted = fa
 			<AuthSplitLayout
 				title="Vérifiez vos e-mails"
 				subtitle={
-					email ? `Si un compte existe pour ${email}, a reset link is on its way.` : "A reset link is on its way."
+					email
+						? tl(
+								`Si un compte existe pour ${email}, un lien de réinitialisation est en route.`,
+								`If an account exists for ${email}, a reset link is on its way.`,
+							)
+						: tl("Un lien de réinitialisation est en route.", "A reset link is on its way.")
 				}
 				pitch={panel}
 				footer={<SalesFooterLinks source={source} />}

@@ -1,5 +1,6 @@
 import type { FanoutSupport } from "@workspace/config/fanout-support";
 import { getModelMeta } from "@workspace/config/models";
+import { tl } from "@workspace/i18n";
 import { ModelIcon } from "@workspace/ui/brand/model-icon";
 import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@workspace/ui/components/tooltip";
@@ -50,7 +51,10 @@ function detail(name: string, support: FanoutSupport): string {
 		case "supported":
 			return `${name} reveals the web searches behind its answers.`;
 		case "discontinued":
-			return `${name} stopped revealing its web searches on ${formatDay(support.since)}. Les périodes précédentes affichent toujours les leurs.`;
+			return tl(
+				`${name} ne révèle plus ses recherches web depuis le ${formatDay(support.since)}. Les périodes précédentes affichent toujours les leurs.`,
+				`${name} stopped revealing its web searches on ${formatDay(support.since)}. Earlier periods still show theirs.`,
+			);
 		case "never":
 			return `${name} doesn't reveal the web searches behind its answers.`;
 		case "unknown":

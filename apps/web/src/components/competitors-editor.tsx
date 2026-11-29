@@ -8,6 +8,7 @@
  */
 
 import { IconInfoCircle } from "@tabler/icons-react";
+import { tl } from "@workspace/i18n";
 import { cleanAndValidateDomain } from "@workspace/lib/citations/domain-categories";
 import { MAX_COMPETITORS } from "@workspace/lib/constants";
 import { Button } from "@workspace/ui/components/button";
@@ -47,7 +48,7 @@ export function newCompetitorEntry(partial?: Partial<CompetitorEntry>): Competit
 export function CompetitorsEditor({ competitors, onChange, disabled }: CompetitorsEditorProps) {
 	const validateDomain = useCallback((val: string): true | string => {
 		const cleaned = cleanAndValidateDomain(val);
-		if (!cleaned) return `"${val}" is not a valid domain`;
+		if (!cleaned) return tl(`« ${val} » n’est pas un domaine valide`, `"${val}" is not a valid domain`);
 		return true;
 	}, []);
 

@@ -1,7 +1,9 @@
 /** The model gets a JSON schema derived from the Zod schema, so the prompt carries only context and guidelines. */
+
 import { z } from "zod";
 import { wholeWordPattern } from "../mentions";
 import { getWebsiteExcerpt } from "../website-excerpt";
+import { interfaceLanguage } from "./language";
 import { runStructuredResearchPrompt } from "./llm";
 import {
 	cleanAndValidateDomain,
@@ -252,7 +254,7 @@ ${nameLine}
 ${scopeNote}${excerptBlock}
 Use web search to verify facts. Never invent information — return empty arrays when uncertain.
 
-Write suggestedPrompts and tags in the language the brand's customers search in, judged from the website's language and market (for example French for a French-language site). When unsure, use French.
+Write suggestedPrompts and tags in the language the brand's customers search in, judged from the website's language and market (for example French for a French-language site). When unsure, use ${interfaceLanguage()}.
 
 You MUST return the structured JSON object — even if you can find nothing about this brand. In that case set brandName to the likely name above and return empty arrays for every other field. Refusing to produce JSON, or replying with prose explaining what you don't know, is a failure mode; an object with mostly-empty arrays is the correct answer when information is genuinely unavailable.${skipNotes.length > 0 ? `\n\n${skipNotes.join(" ")}` : ""}`;
 }

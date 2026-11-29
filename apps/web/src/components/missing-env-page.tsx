@@ -1,5 +1,6 @@
 import type { MissingEnvVar } from "@workspace/config/env";
 import type { DeploymentMode } from "@workspace/config/types";
+import { tl } from "@workspace/i18n";
 import FullPageCard from "@/components/full-page-card";
 
 interface MissingEnvPageProps {
@@ -18,7 +19,7 @@ export default function MissingEnvPage({ mode, missing }: MissingEnvPageProps) {
 	return (
 		<FullPageCard
 			title="Configuration d’environnement manquante"
-			subtitle={`Mode de déploiement : ${mode}`}
+			subtitle={tl(`Mode de déploiement : ${mode}`, `Deployment mode: ${mode}`)}
 			className="max-w-2xl"
 		>
 			<div className="space-y-4 text-sm">

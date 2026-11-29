@@ -1,4 +1,5 @@
 import { getModelMeta } from "@workspace/config/models";
+import { tl } from "@workspace/i18n";
 import { Button } from "@workspace/ui/components/button";
 import { PlatformPicker } from "@/components/platform-picker";
 import { WriteErrorMessage } from "@/components/write-error-message";
@@ -39,8 +40,14 @@ export function PlatformSelectionStep({
 		<div className="space-y-4">
 			<p className="text-sm text-muted-foreground">
 				{locked && onlyOption
-					? `Votre offre inclut ${getModelMeta(onlyOption.model).label} en suivi. Vous pouvez changer de plateforme à tout moment dans les paramètres.`
-					: `Votre offre suit jusqu’à ${limit} platform${limit === 1 ? "" : "s"} pour cette marque. Vous pouvez les modifier à tout moment dans les paramètres.`}
+					? tl(
+							`Votre offre inclut le suivi sur ${getModelMeta(onlyOption.model).label}. Vous pouvez changer de plateforme à tout moment dans les paramètres.`,
+							`Your plan includes ${getModelMeta(onlyOption.model).label} tracking. You can change platforms anytime in settings.`,
+						)
+					: tl(
+							`Votre offre suit jusqu’à ${limit} plateforme${limit === 1 ? "" : "s"} pour cette marque. Vous pouvez les modifier à tout moment dans les paramètres.`,
+							`Your plan tracks up to ${limit} platform${limit === 1 ? "" : "s"} for this brand. You can change these anytime in settings.`,
+						)}
 			</p>
 
 			<PlatformPicker

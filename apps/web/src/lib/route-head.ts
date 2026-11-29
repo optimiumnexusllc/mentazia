@@ -1,3 +1,4 @@
+import { t } from "@workspace/i18n";
 import { routeSubjects } from "@/lib/route-subject";
 
 interface RouteMatchContext {
@@ -13,10 +14,11 @@ export function getAppName(match: RouteMatchContext): string {
 }
 
 export function buildTitle(pageName: string, opts: { appName: string; subject?: string }): string {
+	const page = t(pageName);
 	if (opts.subject) {
-		return `${pageName} | ${opts.subject} · ${opts.appName}`;
+		return `${page} | ${opts.subject} · ${opts.appName}`;
 	}
-	return `${pageName} · ${opts.appName}`;
+	return `${page} · ${opts.appName}`;
 }
 
 interface HeadArgs {
@@ -32,7 +34,7 @@ export function pageHead(page: { title?: string; description?: string }) {
 		return {
 			meta: [
 				{ title: name ? buildTitle(name, { appName, subject: brand?.name ?? organization?.name }) : appName },
-				...(page.description ? [{ name: "description", content: page.description }] : []),
+				...(page.description ? [{ name: "description", content: t(page.description) }] : []),
 			],
 		};
 	};

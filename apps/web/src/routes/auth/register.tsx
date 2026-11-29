@@ -10,6 +10,7 @@ import { IconBrandGoogle } from "@tabler/icons-react";
 import { createFileRoute, Link, useNavigate, useRouteContext } from "@tanstack/react-router";
 import { CLOUD_ENTRY_PRICE_USD } from "@workspace/config/plans";
 import type { ClientConfig } from "@workspace/config/types";
+import { tl } from "@workspace/i18n";
 import { authClient } from "@workspace/lib/auth/client";
 import { Alert, AlertDescription } from "@workspace/ui/components/alert";
 import { Button } from "@workspace/ui/components/button";
@@ -245,7 +246,10 @@ function CheckYourEmail({ email, returnTo }: { email: string; returnTo?: string 
 	}
 
 	return (
-		<FullPageCard title="Vérifiez vos e-mails" subtitle={`Nous avons envoyé un lien de vérification à ${email}`}>
+		<FullPageCard
+			title="Vérifiez vos e-mails"
+			subtitle={tl(`Nous avons envoyé un lien de vérification à ${email}`, `We sent a verification link to ${email}`)}
+		>
 			<div className="space-y-4 w-full">
 				<p className="text-sm text-muted-foreground text-center">
 					Cliquez sur le lien reçu pour vérifier votre adresse et commencer. Le lien expire, ne tardez pas.

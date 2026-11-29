@@ -15,6 +15,7 @@ import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { PROVIDERS_DOCS_URL } from "@workspace/config/constants";
 import { getModelMeta } from "@workspace/config/models";
 import { PREMIUM_MODELS, PREMIUM_RUNS_PER_DAY, premiumModelLabel } from "@workspace/config/plans";
+import { tl } from "@workspace/i18n";
 import { ModelIcon } from "@workspace/ui/brand/model-icon";
 import { Alert, AlertDescription, AlertTitle } from "@workspace/ui/components/alert";
 import { Badge } from "@workspace/ui/components/badge";
@@ -348,8 +349,14 @@ function PremiumApiPool({ premium }: { premium: PremiumPool }) {
 
 				<p className="text-sm text-muted-foreground">
 					{remaining > 0
-						? `${remaining} of ${premium.total} pairings still available, shared across every brand in this organization. A prompt spends one for each model you track it on.`
-						: `All ${premium.total} associations sont utilisées. Libérez-en une ou achetez-en plus pour en ajouter.`}
+						? tl(
+								`${remaining} associations sur ${premium.total} encore disponibles, partagées entre toutes les marques de l’organisation. Un prompt en utilise une par modèle suivi.`,
+								`${remaining} of ${premium.total} pairings still available, shared across every brand in this organization. A prompt spends one for each model you track it on.`,
+							)
+						: tl(
+								`Les ${premium.total} associations sont utilisées. Libérez-en une ou achetez-en plus pour en ajouter.`,
+								`All ${premium.total} pairings are in use. Free one up or buy more to add another.`,
+							)}
 				</p>
 
 				<div className="flex flex-wrap gap-2">

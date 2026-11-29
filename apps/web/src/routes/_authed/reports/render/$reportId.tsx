@@ -4,9 +4,11 @@
  * Production-quality printable report (US Letter 8.5 x 11 in).
  * Uses Share of Voice as the primary metric with rich competitive analysis.
  */
+
 import { createFileRoute, notFound, useRouteContext } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import type { ClientConfig } from "@workspace/config/types";
+import { tl } from "@workspace/i18n";
 import {
 	analyzeByEngine,
 	analyzeCompetitorFrequency,
@@ -689,7 +691,10 @@ function OpportunitiesPage({
 
 				<Section
 					title="Lacunes de contenu"
-					subtitle={`Prompts où les concurrents apparaissent mais pas ${report.brandName} : les opportunités les plus précieuses`}
+					subtitle={tl(
+						`Prompts où les concurrents apparaissent mais pas ${report.brandName} : les opportunités les plus précieuses`,
+						`Prompts where competitors appear but ${report.brandName} does not: highest-value opportunities`,
+					)}
 				/>
 
 				{contentGaps.length > 0 ? (
@@ -864,7 +869,10 @@ function NextStepsPage({
 
 				<Section
 					title="Que faire maintenant ?"
-					subtitle={`Prompts où les concurrents font mieux que ${report.brandName} : vos plus grosses opportunités de croissance`}
+					subtitle={tl(
+						`Prompts où les concurrents font mieux que ${report.brandName} : vos plus grosses opportunités de croissance`,
+						`Prompts where competitors outperform ${report.brandName}: your biggest growth opportunities`,
+					)}
 				/>
 
 				<OpportunitiesTable promptSoVs={promptSoVs} promptMap={promptMap} brandName={report.brandName} />

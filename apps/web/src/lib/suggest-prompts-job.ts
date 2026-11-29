@@ -1,3 +1,4 @@
+import { tl } from "@workspace/i18n";
 import { dedupeKey } from "@workspace/lib/bulk-prompts";
 import { PROMPT_SUGGESTION_RUNS_PER_DAY } from "@workspace/lib/constants";
 import { db } from "@workspace/lib/db/db";
@@ -33,7 +34,7 @@ function describeWait(until: Date): string {
 	const minutes = Math.max(1, Math.ceil((until.getTime() - Date.now()) / 60_000));
 	if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"}`;
 	const hours = Math.ceil(minutes / 60);
-	return `${hours} hour${hours === 1 ? "" : "s"}`;
+	return tl(`${hours} heure${hours === 1 ? "" : "s"}`, `${hours} hour${hours === 1 ? "" : "s"}`);
 }
 
 export async function enqueuePromptSuggestions(input: PromptSuggestionsInput): Promise<{ remaining: number }> {
@@ -48,7 +49,10 @@ export async function enqueuePromptSuggestions(input: PromptSuggestionsInput): P
 	if (used >= PROMPT_SUGGESTION_RUNS_PER_DAY) {
 		const resetsAt = new Date((oldest?.getTime() ?? Date.now()) + WINDOW_MS);
 		throw new Error(
-			`You've used all ${PROMPT_SUGGESTION_RUNS_PER_DAY} prompt suggestion runs for today. Try again in ${describeWait(resetsAt)}.`,
+			tl(
+				`Vous avez utilisé vos ${PROMPT_SUGGESTION_RUNS_PER_DAY} suggestions de prompts du jour. Réessayez dans ${describeWait(resetsAt)}.`,
+				`You've used all ${PROMPT_SUGGESTION_RUNS_PER_DAY} prompt suggestion runs for today. Try again in ${describeWait(resetsAt)}.`,
+			),
 		);
 	}
 

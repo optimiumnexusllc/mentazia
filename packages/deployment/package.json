@@ -21,6 +21,7 @@
 	"dependencies": {
 		"@better-auth/stripe": "catalog:",
 		"@workspace/config": "workspace:*",
+		"@workspace/i18n": "workspace:*",
 		"@workspace/lib": "workspace:*",
 		"@workspace/ui": "workspace:*",
 		"better-auth": "catalog:",

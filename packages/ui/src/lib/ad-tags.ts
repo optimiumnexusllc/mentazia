@@ -8,7 +8,7 @@ const META_PIXEL_ID = "";
 // Everywhere else — local dev, CI, preview deploys, a self-hosted instance
 // running in demo mode — must never count toward our ad accounts.
 const PRODUCTION_HOSTS = new Set<string>(
-	GOOGLE_ADS_ID || META_PIXEL_ID ? ["citexa.com", "www.citexa.com", "app.citexa.com"] : [],
+	GOOGLE_ADS_ID || META_PIXEL_ID ? ["getcitexa.com", "www.getcitexa.com", "app.getcitexa.com"] : [],
 );
 
 export type AdConversion = "sign_up" | "purchase" | "demo_booked";

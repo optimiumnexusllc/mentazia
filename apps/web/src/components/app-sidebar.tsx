@@ -16,6 +16,7 @@ import {
 	IconSchool,
 	IconSitemap,
 	IconSpeakerphone,
+	IconStethoscope,
 	IconTarget,
 	IconUsers,
 } from "@tabler/icons-react";
@@ -107,6 +108,11 @@ function brandGroups(organization: OrganizationSummary, brand: Brand): NavGroup[
 			},
 			{ title: "Citations", link: { to: "/app/org/$org/brand/$brand/citations", params }, icon: IconLink },
 			{ title: "Opportunités", link: { to: "/app/org/$org/brand/$brand/opportunities", params }, icon: IconTarget },
+			{
+				title: "Audit technique",
+				link: { to: "/app/org/$org/brand/$brand/site-audit", params },
+				icon: IconStethoscope,
+			},
 		);
 	}
 

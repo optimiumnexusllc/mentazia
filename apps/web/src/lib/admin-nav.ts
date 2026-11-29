@@ -1,4 +1,4 @@
-import { IconReport, IconTable, IconTimeline, IconTool, IconUsers } from "@tabler/icons-react";
+import { IconMail, IconReport, IconTable, IconTimeline, IconTool, IconUsers } from "@tabler/icons-react";
 import type { NavItem } from "@/components/nav-main";
 
 export function adminNavItems({
@@ -19,6 +19,7 @@ export function adminNavItems({
 		...(reportsEnabled ? [reports] : []),
 		{ title: "Utilisateurs", link: { to: "/admin/users" }, icon: IconUsers },
 		{ title: "Tâches", link: { to: "/admin/workflows" }, icon: IconTimeline },
+		{ title: "Leads", link: { to: "/admin/leads" }, icon: IconMail },
 		{ title: "Outils", link: { to: "/admin/tools" }, icon: IconTool },
 	];
 }

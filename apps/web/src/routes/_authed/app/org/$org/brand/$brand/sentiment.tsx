@@ -1,6 +1,7 @@
 import { IconArrowDown, IconArrowUp, IconInfoCircle } from "@tabler/icons-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { getModelMeta } from "@workspace/config/models";
+import { tl } from "@workspace/i18n";
 import { ModelIcon } from "@workspace/ui/brand/model-icon";
 import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card";
 import { Skeleton } from "@workspace/ui/components/skeleton";
@@ -45,7 +46,7 @@ function TitleWithInfo({ title, children }: { title: string; children: React.Rea
 			{title}
 			<Tooltip>
 				<TooltipTrigger
-					aria-label={`À propos de ${title}`}
+					aria-label={tl(`À propos de ${title}`, `About ${title}`)}
 					render={<IconInfoCircle className="size-3.5 cursor-help text-muted-foreground" />}
 				/>
 				<TooltipContent className="max-w-xs text-sm font-normal">{children}</TooltipContent>

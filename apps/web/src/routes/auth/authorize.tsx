@@ -3,7 +3,9 @@
  * only a click sends it — so loading this URL on someone's behalf reaches the
  * consent screen, which is where they say no.
  */
+
 import { createFileRoute } from "@tanstack/react-router";
+import { tl } from "@workspace/i18n";
 import { authClient } from "@workspace/lib/auth/client";
 import { Alert, AlertDescription } from "@workspace/ui/components/alert";
 import { Button } from "@workspace/ui/components/button";
@@ -89,7 +91,13 @@ function AuthorizePage() {
 	}
 
 	return (
-		<FullPageCard title="Se connecter à Citexa" subtitle={`${label} demande à lire et gérer vos données Citexa.`}>
+		<FullPageCard
+			title="Se connecter à Citexa"
+			subtitle={tl(
+				`${label} demande à lire et gérer vos données Citexa.`,
+				`${label} is asking to read and manage your Citexa data.`,
+			)}
+		>
 			<div className="w-full space-y-4">
 				{error && (
 					<Alert variant="destructive">
@@ -126,7 +134,10 @@ function AuthorizePage() {
 				)}
 				<p className="text-sm text-muted-foreground">
 					{client.publisherHost
-						? `Son nom et son adresse de retour proviennent d’un document publié à l’adresse ${client.publisherHost}. `
+						? tl(
+								`Son nom et son adresse de retour proviennent d’un document publié à l’adresse ${client.publisherHost}. `,
+								`Its name and callback address come from a document it publishes at ${client.publisherHost}. `,
+							)
 						: null}
 					Il agira en votre nom dans vos espaces de travail. Révoquez-le en vous déconnectant du client ou en retirant
 					son accès depuis votre compte.

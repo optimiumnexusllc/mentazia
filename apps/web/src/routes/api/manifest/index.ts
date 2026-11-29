@@ -8,9 +8,11 @@
  * Branding values (name, theme color, etc.) are read from server config
  * so they stay in sync with the rest of the app.
  */
+
 import { createFileRoute } from "@tanstack/react-router";
 import { DEFAULT_APP_ICON, ELMO_BACKGROUND_COLOR, ELMO_THEME_COLOR } from "@workspace/config/constants";
 import { getDeployment } from "@workspace/deployment";
+import { tl } from "@workspace/i18n";
 
 interface ManifestIcon {
 	src: string;
@@ -78,7 +80,7 @@ function buildManifest(): object {
 
 	return {
 		short_name: branding.name,
-		name: `${branding.name} · Visibilité IA`,
+		name: tl(`${branding.name} · Visibilité IA`, `${branding.name} · AI visibility`),
 		icons,
 		start_url: "/",
 		scope: "/",

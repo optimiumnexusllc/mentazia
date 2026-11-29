@@ -2,6 +2,7 @@ import { IconActivity, IconArrowRight, IconClock, IconInfoCircle, IconList, Icon
 import { createFileRoute, Link, useRouteContext } from "@tanstack/react-router";
 import { labelForModelFilter } from "@workspace/config/model-filter";
 import type { ClientConfig } from "@workspace/config/types";
+import { tl } from "@workspace/i18n";
 import type { BrandTrackingState } from "@workspace/lib/brand-state";
 import { buttonVariants } from "@workspace/ui/components/button";
 import { Skeleton } from "@workspace/ui/components/skeleton";
@@ -177,7 +178,10 @@ function TrackingStats({
 				value={formatRelativeTime(lastUpdatedAt)}
 				tooltip={
 					lastUpdatedAt
-						? `Les derniers prompts analysés pour votre marque datent du ${new Date(lastUpdatedAt).toLocaleString()}`
+						? tl(
+								`Les derniers prompts analysés pour votre marque datent du ${new Date(lastUpdatedAt).toLocaleString("fr-FR")}`,
+								`The last prompts we evaluated for your brand were run on ${new Date(lastUpdatedAt).toLocaleString("en-US")}`,
+							)
 						: "Aucune analyse n’a encore été effectuée."
 				}
 			/>

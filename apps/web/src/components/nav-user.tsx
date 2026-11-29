@@ -3,6 +3,7 @@ import {
 	IconCheck,
 	IconExternalLink,
 	IconKey,
+	IconLanguage,
 	IconLogout,
 	IconPlus,
 	IconRefresh,
@@ -12,6 +13,7 @@ import {
 	IconUser,
 } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
+import { getLocale, LOCALE_LABELS, LOCALES } from "@workspace/i18n";
 import { authClient } from "@workspace/lib/auth/client";
 import { Avatar, AvatarFallback, AvatarImage } from "@workspace/ui/components/avatar";
 import {
@@ -24,6 +26,7 @@ import {
 	DropdownMenuTrigger,
 } from "@workspace/ui/components/dropdown-menu";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@workspace/ui/components/sidebar";
+import { switchLocale } from "@/components/language-switcher";
 import type { NavItem } from "@/components/nav-main";
 import { OrganizationRowIcon } from "@/components/organization-row-icon";
 import { useAuth } from "@/hooks/use-auth";
@@ -171,6 +174,13 @@ function AccountActions({ onNavigate }: { onNavigate: () => void }) {
 
 	return (
 		<>
+			<DropdownMenuSeparator />
+			{LOCALES.filter((locale) => locale !== getLocale()).map((locale) => (
+				<DropdownMenuItem key={locale} lang={locale} className="cursor-pointer" onClick={() => switchLocale(locale)}>
+					<IconLanguage />
+					{LOCALE_LABELS[locale]}
+				</DropdownMenuItem>
+			))}
 			{(canChangePassword || canLogOut) && <DropdownMenuSeparator />}
 			{canChangePassword && (
 				<DropdownMenuItem render={<Link to="/change-password" onClick={onNavigate} />} className="cursor-pointer">

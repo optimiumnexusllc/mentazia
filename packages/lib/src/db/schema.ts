@@ -602,3 +602,23 @@ export const backgroundMigrations = pgTable("background_migrations", {
 }).enableRLS();
 
 export type BackgroundMigration = typeof backgroundMigrations.$inferSelect;
+
+/** People who ran the free public site audit: the marketing site's lead list. */
+export const auditLeads = pgTable(
+	"audit_leads",
+	{
+		id: uuid("id").defaultRandom().primaryKey().notNull(),
+		email: text("email").notNull(),
+		url: text("url").notNull(),
+		score: integer("score").notNull(),
+		grade: text("grade").notNull(),
+		locale: text("locale").notNull(),
+		/** The full SiteAuditResult, so a lead can be followed up with exactly what they saw. */
+		result: json("result").notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+	},
+	(table) => ({
+		createdIdx: index("audit_leads_created_at_idx").on(table.createdAt),
+		emailIdx: index("audit_leads_email_idx").on(table.email),
+	}),
+);

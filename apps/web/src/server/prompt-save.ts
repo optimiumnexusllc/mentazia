@@ -1,4 +1,5 @@
 import { selectPremiumModels } from "@workspace/config/plans";
+import { tl } from "@workspace/i18n";
 
 export interface SubmittedPrompt {
 	id?: string;
@@ -57,10 +58,20 @@ export function planPromptSave(
 		// Guessing which row was meant would write one edit and drop another.
 		const before = existingById.get(prompt.id);
 		if (!before) {
-			throw new Error(`Prompt ${prompt.id} is not in this brand's list. Reload the page and try again.`);
+			throw new Error(
+				tl(
+					`Le prompt ${prompt.id} n’est pas dans la liste de cette marque. Rechargez la page et réessayez.`,
+					`Prompt ${prompt.id} is not in this brand's list. Reload the page and try again.`,
+				),
+			);
 		}
 		if (claimed.has(prompt.id)) {
-			throw new Error(`Prompt ${prompt.id} appears twice in this save.`);
+			throw new Error(
+				tl(
+					`Le prompt ${prompt.id} apparaît deux fois dans cet enregistrement.`,
+					`Prompt ${prompt.id} appears twice in this save.`,
+				),
+			);
 		}
 		claimed.add(prompt.id);
 		updates.push({ id: prompt.id, prompt, before, after });

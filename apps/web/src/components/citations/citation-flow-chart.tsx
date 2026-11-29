@@ -1,4 +1,5 @@
 import { getModelMeta } from "@workspace/config/models";
+import { tl } from "@workspace/i18n";
 import { cn } from "@workspace/ui/lib/utils";
 import { type ReactNode, useMemo, useState } from "react";
 import type { CitationFlow, CitationFlowNode } from "@/lib/citation-flow";
@@ -547,7 +548,12 @@ export function FlowChart({
 					activate(target);
 				}}
 			>
-				<title>{`${flow.totalCitations} citations vers ${flow.domain} depuis ${flow.engines.length} moteurs sur ${flow.pageCount} pages`}</title>
+				<title>
+					{tl(
+						`${flow.totalCitations} citations vers ${flow.domain} depuis ${flow.engines.length} moteurs sur ${flow.pageCount} pages`,
+						`${flow.totalCitations} citations to ${flow.domain} from ${flow.engines.length} engines across ${flow.pageCount} pages`,
+					)}
+				</title>
 				<g>
 					<FlowBands flow={flow} layout={layout} colors={colors} emphasis={emphasis} />
 					{layout.nodes.map((positioned) => (

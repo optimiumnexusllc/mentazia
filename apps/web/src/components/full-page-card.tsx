@@ -3,6 +3,7 @@ import { buttonVariants } from "@workspace/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card";
 import { Separator } from "@workspace/ui/components/separator";
 import type { ReactNode } from "react";
+import { LanguageSwitcher } from "@/components/language-switcher";
 import { Logo } from "@/components/logo";
 import { useAuth } from "@/hooks/use-auth";
 
@@ -97,6 +98,9 @@ export default function FullPageCard({
 					backButtonHref={backButtonHref}
 					backButtonText={backButtonText}
 				/>
+				<div className="mt-6 flex justify-center">
+					<LanguageSwitcher />
+				</div>
 			</div>
 		</div>
 	);

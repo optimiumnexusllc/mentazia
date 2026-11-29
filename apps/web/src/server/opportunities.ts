@@ -4,6 +4,7 @@
  * until REFRESH_AFTER_DAYS, so a normal page load doesn't call the LLM.
  */
 
+import { getLocale } from "@workspace/i18n";
 import { type CitationCategory, extractDomain } from "@workspace/lib/citations/domain-categories";
 import { categorizeDomain } from "@workspace/lib/citations/domain-lists";
 import { db } from "@workspace/lib/db/db";
@@ -152,7 +153,7 @@ Hard rules — keep every recommendation realistic for a content/marketing team:
 - AFFORDABLE: prefer low-to-moderate-cost actions a content marketer can run — creating content, pitching editors for inclusion in existing roundups, authentic community participation, normal review drives. Do NOT make the primary action something expensive or specialist (clinical/lab testing, hiring experts, hosting expert AMAs, large paid sponsorships, PR retainers).
 - VERIFIABLE: you do not see the contents of any page, so never recommend on-page specifics like adding an FAQ, schema, or headings. Recommend earning or creating presence, not editing internals you can't inspect.
 - GROUNDED & SPECIFIC: tie every opportunity to the brand's actual data, and name the concrete surface (an actual site, roundup, community, or comparison angle) — never a vague "query cluster". Prefer surfaces where competitors are already cited but the brand is not. Never recommend a competitor-owned domain.
-- Queries marked "*" are branded (contain the brand name); unbranded category queries are where net-new visibility is won, so weight them higher.\n\nWrite every text field of the output in French (fr-FR), keeping prompts, URLs and brand names verbatim.`;
+- Queries marked "*" are branded (contain the brand name); unbranded category queries are where net-new visibility is won, so weight them higher.`;
 
 const TASK = `Using ONLY the data above, return the structured output:
 - summary: 3-5 bullets, one short sentence each — the competitive gaps, where AI sources its answers, and the through-line of the plan. Don't restate overall/per-platform visibility or define metrics.
@@ -564,7 +565,7 @@ export async function resolveOpportunities(brandId: string, timezone = "UTC"): P
 		return { report: null, reason: "insufficient-data", generatedFor: null, lastEvaluatedAt, model: null };
 	}
 
-	const prompt = `${GUIDANCE}\n\n=== BRAND DATA ===\n${digest.text}\n\n=== TASK ===\n${TASK}`;
+	const prompt = `${GUIDANCE}\n\nWrite every text field of the output in ${getLocale() === "en" ? "English" : "French (fr-FR)"}, keeping prompts, URLs and brand names verbatim.\n\n=== BRAND DATA ===\n${digest.text}\n\n=== TASK ===\n${TASK}`;
 	const generated = await generateValidReport(prompt);
 	if (!generated) {
 		// No schema-valid report; serve the last good one if there is one.

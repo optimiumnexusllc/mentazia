@@ -7,6 +7,7 @@ import { DEFAULT_APP_ICON, ELMO_THEME_COLOR } from "@workspace/config/constants"
 import type { MissingEnvVar } from "@workspace/config/env";
 import { isElmoHosted, legalUrl } from "@workspace/config/legal";
 import type { DeploymentMode } from "@workspace/config/types";
+import { getLocale, t, tl } from "@workspace/i18n";
 import { CookieConsentBanner } from "@workspace/ui/consent/cookie-consent-banner";
 import { initAdTags, trackAdPageView } from "@workspace/ui/lib/ad-tags";
 import { isConsentRequired } from "@workspace/ui/lib/cookie-consent";
@@ -61,9 +62,13 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 		const themeColor = hasCustomIcon ? "#000000" : ELMO_THEME_COLOR;
 		const appUrl = branding?.url ? branding.url.replace(/\/$/, "") : undefined;
 
-		const title = `${appName} · Visibilité de votre marque dans les IA`;
-		const description =
-			"Mesurez et améliorez la visibilité de votre marque dans ChatGPT, Gemini, Google AI et les autres IA.";
+		const title = tl(
+			`${appName} · Visibilité de votre marque dans les IA`,
+			`${appName} · Your brand’s visibility in AI answers`,
+		);
+		const description = t(
+			"Mesurez et améliorez la visibilité de votre marque dans ChatGPT, Gemini, Google AI et les autres IA.",
+		);
 		// Don't pass `title` to /api/og — the renderer already shows the brand
 		// (Elmo logo or whitelabel icon + name), so a "Brand - AI Search Optimization"
 		// title would render redundantly. Pages that override og:image can supply
@@ -88,7 +93,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 				{ name: "theme-color", content: themeColor },
 				{ name: "apple-mobile-web-app-title", content: appName },
 				{ property: "og:site_name", content: appName },
-				{ property: "og:locale", content: "fr_FR" },
+				{ property: "og:locale", content: getLocale() === "en" ? "en_US" : "fr_FR" },
 				{ property: "og:title", content: title },
 				{ property: "og:description", content: description },
 				{ property: "og:image", content: ogImage },
@@ -166,7 +171,7 @@ function RootComponent() {
 	// envValidation is absent while a navigation's root beforeLoad is in flight.
 	if (envValidation && !envValidation.isValid) {
 		return (
-			<html lang="fr">
+			<html lang={getLocale()}>
 				<head>
 					<HeadContent />
 				</head>
@@ -179,7 +184,7 @@ function RootComponent() {
 	}
 
 	return (
-		<html lang="fr">
+		<html lang={getLocale()}>
 			<head>
 				<HeadContent />
 			</head>
