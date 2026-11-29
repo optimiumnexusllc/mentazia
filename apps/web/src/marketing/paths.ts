@@ -1,0 +1,57 @@
+/**
+ * The marketing site's addresses. Every page exists in French (the default,
+ * unprefixed) and English (under /en, with English slugs), so search engines
+ * index each language on its own URL and hreflang can pair them.
+ */
+
+import { BRAND } from "@workspace/config/brand";
+import type { Locale } from "@workspace/i18n";
+
+export type Localized = Record<Locale, string>;
+
+export const PAGES = {
+	home: { fr: "/", en: "/en" },
+	features: { fr: "/fonctionnalites", en: "/en/features" },
+	pricing: { fr: "/tarifs", en: "/en/pricing" },
+	guide: { fr: "/geo", en: "/en/geo" },
+	industries: { fr: "/secteurs", en: "/en/industries" },
+	locations: { fr: "/villes", en: "/en/locations" },
+	glossary: { fr: "/glossaire", en: "/en/glossary" },
+	about: { fr: "/a-propos", en: "/en/about" },
+	audit: { fr: "/audit", en: "/en/audit" },
+	aiCheck: { fr: "/test-ia", en: "/en/ai-check" },
+} as const satisfies Record<string, Localized>;
+
+export type PageKey = keyof typeof PAGES;
+
+export const industryPath = (slug: Localized): Localized => ({
+	fr: `/secteurs/${slug.fr}`,
+	en: `/en/industries/${slug.en}`,
+});
+
+export const locationPath = (slug: string): Localized => ({ fr: `/villes/${slug}`, en: `/en/locations/${slug}` });
+
+export const termPath = (slug: Localized): Localized => ({
+	fr: `/glossaire/${slug.fr}`,
+	en: `/en/glossary/${slug.en}`,
+});
+
+/** The public site's origin; canonical URLs and the sitemap use it. */
+export const SITE_URL = BRAND.siteUrl.replace(/\/+$/, "");
+export const APP_URL = BRAND.appUrl.replace(/\/+$/, "");
+
+export const absolute = (path: string): string => `${SITE_URL}${path === "/" ? "" : path}` || SITE_URL;
+
+/** Language from a marketing path: /en and everything under it is English. */
+export function localeOfPath(pathname: string): Locale {
+	return pathname === "/en" || pathname.startsWith("/en/") ? "en" : "fr";
+}
+
+const MARKETING_PREFIXES = ["/secteurs/", "/villes/", "/glossaire/", "/en/"];
+const MARKETING_EXACT = new Set<string>(Object.values(PAGES).flatMap((page) => [page.fr, page.en]));
+
+/** Pages of the public site (marketing pages and the free tools), in either language. */
+export function isMarketingPath(pathname: string): boolean {
+	const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+	return MARKETING_EXACT.has(path) || MARKETING_PREFIXES.some((prefix) => path.startsWith(prefix));
+}

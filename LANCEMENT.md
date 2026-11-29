@@ -170,12 +170,39 @@ Pour passer en euros ou en FCFA, ou changer les noms (ex. « Agence »), modifie
 - Les conditions d'utilisation, la politique de confidentialité, les cookies, les sous-traitants et l'usage acceptable sont servis par l'application : `https://app.mentazia.com/legal/...`, en français et en anglais.
 - Le contenu est dans `apps/web/src/lib/legal-content.ts`. Ce sont des **modèles à faire relire par un juriste** avant le lancement, notamment pour la TVA européenne, la vente aux consommateurs et votre hébergeur exact.
 
-## 12. Référencement de Mentazia lui-même (SEO + GEO)
+## 12. Site vitrine et référencement de Mentazia (SEO + GEO)
 
-- `robots.txt` ouvre les pages publiques à tous les robots, y compris ceux des IA. `llms.txt` présente Mentazia aux IA, et `sitemap.xml` liste les pages publiques.
-- La page `/audit` contient une FAQ et des données structurées schema.org (Organization, SoftwareApplication, FAQPage).
-- Sur sa propre page, Mentazia réussit tous les contrôles de son audit.
-- **Ajouter le site dans Google Search Console et Bing Webmaster Tools** (Bing alimente Copilot et ChatGPT Search), puis y soumettre `https://app.mentazia.com/sitemap.xml`.
+Le site vitrine est intégré à l'application : **un seul conteneur** sert `www.mentazia.com` (site public) et `app.mentazia.com` (application). Le domaine nu `mentazia.com` redirige vers `www`. Il suffit de `PUBLIC_SITE_URL=https://www.mentazia.com` dans `.env` (ajouté automatiquement par `install` et `update`).
+
+**Pages (chacune en français et en anglais, avec sa propre adresse)**
+
+| Page | Français | Anglais |
+|---|---|---|
+| Accueil | `/` | `/en` |
+| Fonctionnalités | `/fonctionnalites` | `/en/features` |
+| Tarifs (lus dans le catalogue des offres) | `/tarifs` | `/en/pricing` |
+| Guide complet du GEO | `/geo` | `/en/geo` |
+| 10 pages secteur | `/secteurs/banques`… | `/en/industries/banks`… |
+| 8 pages ville | `/villes/abidjan`… | `/en/locations/abidjan`… |
+| Glossaire (14 définitions) | `/glossaire`, `/glossaire/geo`… | `/en/glossary`, `/en/glossary/geo`… |
+| À propos | `/a-propos` | `/en/about` |
+| Test IA gratuit | `/test-ia` | `/en/ai-check` |
+| Audit GEO gratuit | `/audit` | `/en/audit` |
+
+Les contenus se modifient dans `apps/web/src/marketing/` (`content.ts` pour secteurs, villes, glossaire, fonctionnalités et FAQ ; `guide.ts` pour le guide). Le sitemap, `llms.txt` et les données structurées suivent automatiquement.
+
+**Référencement technique (automatique)**
+
+- Une adresse canonique par page et par langue, balises `hreflang` fr / en / x-default, Open Graph et Twitter.
+- Données structurées schema.org : Organization, WebSite, SoftwareApplication (avec les offres et leurs prix), FAQPage, Article, Service, BreadcrumbList, DefinedTerm et DefinedTermSet.
+- `robots.txt` : sur `www`, tous les robots sont autorisés, et les 14 robots IA sont nommés explicitement. Sur `app`, seules les pages légales et les badges sont ouverts aux robots.
+- `sitemap.xml` : 84 adresses avec leurs paires de langue. `llms.txt` (format llmstxt.org) et `llms-full.txt`, le texte complet du site en anglais et en français pour les IA.
+- Les pages de l'application appelées depuis `www` (connexion, tableau de bord) redirigent vers `app`, et les pages publiques appelées depuis `app` redirigent vers `www` : chaque page n'a qu'une adresse.
+
+**À faire de votre côté**
+
+- Ajouter `www.mentazia.com` dans **Google Search Console** et **Bing Webmaster Tools**, puis soumettre `https://www.mentazia.com/sitemap.xml`.
+- Publier une étude par mois et ajouter de nouvelles villes et de nouveaux secteurs dans `content.ts` au fil de votre développement commercial.
 
 ## 13. Fonctionnalités pour fidéliser et vendre aux agences
 

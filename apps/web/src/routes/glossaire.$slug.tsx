@@ -1,0 +1,16 @@
+import { createFileRoute, notFound } from "@tanstack/react-router";
+import { GLOSSARY } from "@/marketing/content";
+import { termHead } from "@/marketing/heads";
+import { TermPage } from "@/marketing/pages-content";
+
+export const Route = createFileRoute("/glossaire/$slug")({
+	loader: ({ params }) => {
+		const found = GLOSSARY.find((item) => item.slug.fr === params.slug);
+		if (!found) throw notFound();
+		return found;
+	},
+	head: ({ loaderData }) => (loaderData ? termHead(loaderData) : {}),
+	component: function Page() {
+		return <TermPage term={Route.useLoaderData()} />;
+	},
+});

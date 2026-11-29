@@ -1,9 +1,17 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createIsomorphicFn } from "@tanstack/react-start";
+import { getRequestHeaders } from "@tanstack/react-start/server";
 import { buttonVariants } from "@workspace/ui/components/button";
 import FullPageCard from "@/components/full-page-card";
 import { attributionParams } from "@/lib/attribution";
 import { getSession } from "@/lib/auth/session";
 import { entryRouteForVisitor } from "@/lib/entry-route";
+import { homeHead } from "@/marketing/heads";
+import { HomePage as MarketingHomePage } from "@/marketing/pages-main";
+
+const currentHost = createIsomorphicFn()
+	.server(() => getRequestHeaders().get("host") ?? "")
+	.client(() => window.location.host);
 
 export const Route = createFileRoute("/")({
 	validateSearch: (search: Record<string, unknown>) => ({
@@ -11,6 +19,10 @@ export const Route = createFileRoute("/")({
 		...attributionParams(search),
 	}),
 	beforeLoad: async ({ context, search }) => {
+		// On the public site's own host, "/" is the marketing home page.
+		const siteHost = context.clientConfig?.siteHost;
+		if (siteHost && currentHost() === siteHost) return { site: true as const, session: null };
+
 		const session = await getSession();
 
 		if (session) {
@@ -28,10 +40,16 @@ export const Route = createFileRoute("/")({
 			});
 		}
 
-		return { session };
+		return { site: false as const, session };
 	},
-	component: HomePage,
+	head: ({ match }) => (match.context.site ? homeHead() : {}),
+	component: IndexPage,
 });
+
+function IndexPage() {
+	const { site } = Route.useRouteContext();
+	return site ? <MarketingHomePage /> : <HomePage />;
+}
 
 function HomePage() {
 	const { redirect: redirectParam } = Route.useSearch();

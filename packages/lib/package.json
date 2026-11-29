@@ -68,7 +68,8 @@
 		"./badge": "./src/badge/svg.ts",
 		"./ai-check": "./src/ai-check/index.ts",
 		"./badge/qr": "./src/badge/qr.ts",
-		"./ai-traffic": "./src/ai-traffic/analyze.ts"
+		"./ai-traffic": "./src/ai-traffic/analyze.ts",
+		"./site-audit/crawlers": "./src/site-audit/crawlers.ts"
 	},
 	"dependencies": {
 		"@ai-sdk/anthropic": "catalog:",

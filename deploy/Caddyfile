@@ -4,7 +4,9 @@
 	email {$ACME_EMAIL}
 }
 
-app.{$DOMAIN} {
+# The app (sign-in, dashboards, API) and the public site (www) are served by
+# the same container; it keeps each page on its own host (see PUBLIC_SITE_URL).
+app.{$DOMAIN}, www.{$DOMAIN} {
 	encode zstd gzip
 	reverse_proxy web:3000
 	# Access log (JSON) so "Trafic IA" can read which AI crawlers and assistants reach the site.
@@ -14,15 +16,7 @@ app.{$DOMAIN} {
 	}
 }
 
-# Until a marketing site exists, the bare domain and www send visitors to the
-# free audit, which is the best entry point for new prospects.
-{$DOMAIN}, www.{$DOMAIN} {
-	# Crawlers and old links asking the bare domain for these files get the app's.
-	redir /robots.txt https://app.{$DOMAIN}/robots.txt 301
-	redir /llms.txt https://app.{$DOMAIN}/llms.txt 301
-	redir /sitemap.xml https://app.{$DOMAIN}/sitemap.xml 301
-	redir /legal/* https://app.{$DOMAIN}{uri} 301
-	redir /test-ia https://app.{$DOMAIN}/test-ia 301
-	redir /badge/* https://app.{$DOMAIN}{uri} 301
-	redir https://app.{$DOMAIN}/audit 302
+# One address per page for search engines: the bare domain goes to www.
+{$DOMAIN} {
+	redir https://www.{$DOMAIN}{uri} 301
 }

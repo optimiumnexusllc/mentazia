@@ -1,0 +1,238 @@
+import { IconArrowRight, IconMenu2 } from "@tabler/icons-react";
+import { BRAND } from "@workspace/config/brand";
+import { getLocale } from "@workspace/i18n";
+import { buttonVariants } from "@workspace/ui/components/button";
+import { cn } from "@workspace/ui/lib/utils";
+import type { ReactNode } from "react";
+import { Logo } from "@/components/logo";
+import { INDUSTRIES } from "./content";
+import { APP_URL, industryPath, type Localized, PAGES } from "./paths";
+
+/** Picks the current language's text. */
+export function l(text: Localized): string {
+	return text[getLocale()];
+}
+
+/** Quotation marks for the current language. */
+export function quote(text: string): string {
+	return getLocale() === "fr" ? `« ${text} »` : `“${text}”`;
+}
+
+const NAV: Array<{ path: Localized; label: Localized }> = [
+	{ path: PAGES.features, label: { fr: "Fonctionnalités", en: "Features" } },
+	{ path: PAGES.pricing, label: { fr: "Tarifs", en: "Pricing" } },
+	{ path: PAGES.industries, label: { fr: "Secteurs", en: "Industries" } },
+	{ path: PAGES.guide, label: { fr: "Guide GEO", en: "GEO guide" } },
+	{ path: PAGES.glossary, label: { fr: "Glossaire", en: "Glossary" } },
+];
+
+/** Switching language opens the same page's other-language URL, so each version keeps its own address. */
+function LanguageLinks({ alternate }: { alternate: Localized }) {
+	const current = getLocale();
+	return (
+		<span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+			{(["fr", "en"] as const).map((locale, index) => (
+				<span key={locale} className="inline-flex items-center gap-1">
+					{index > 0 && <span aria-hidden>·</span>}
+					<a
+						href={alternate[locale]}
+						hrefLang={locale}
+						lang={locale}
+						aria-current={locale === current ? "page" : undefined}
+						onClick={() => {
+							// biome-ignore lint/suspicious/noDocumentCookie: the app side reads the same cookie.
+							document.cookie = `mentazia_locale=${locale}; path=/; max-age=31536000; samesite=lax`;
+						}}
+						className={cn(
+							"rounded px-1 uppercase hover:text-foreground",
+							locale === current && "font-semibold text-foreground",
+						)}
+					>
+						{locale}
+					</a>
+				</span>
+			))}
+		</span>
+	);
+}
+
+function SiteHeader({ alternate }: { alternate: Localized }) {
+	return (
+		<header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur">
+			<div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-3">
+				<a href={l(PAGES.home)} aria-label={BRAND.name}>
+					<Logo />
+				</a>
+				<nav
+					aria-label={l({ fr: "Navigation principale", en: "Main navigation" })}
+					className="hidden items-center gap-6 text-sm md:flex"
+				>
+					{NAV.map((item) => (
+						<a key={item.path.fr} href={l(item.path)} className="text-muted-foreground hover:text-foreground">
+							{l(item.label)}
+						</a>
+					))}
+				</nav>
+				<div className="flex items-center gap-3">
+					<LanguageLinks alternate={alternate} />
+					<a
+						href={`${APP_URL}/auth/login`}
+						className="hidden text-sm text-muted-foreground hover:text-foreground sm:inline"
+					>
+						{l({ fr: "Se connecter", en: "Sign in" })}
+					</a>
+					<a href={l(PAGES.aiCheck)} className={buttonVariants({ size: "sm" })}>
+						{l({ fr: "Test gratuit", en: "Free check" })}
+					</a>
+					<details className="relative md:hidden">
+						<summary className="list-none cursor-pointer rounded p-1" aria-label="Menu">
+							<IconMenu2 className="size-5" />
+						</summary>
+						<div className="absolute right-0 mt-2 w-56 rounded-lg border bg-background p-2 shadow-lg">
+							{NAV.map((item) => (
+								<a key={item.path.fr} href={l(item.path)} className="block rounded px-3 py-2 text-sm hover:bg-muted">
+									{l(item.label)}
+								</a>
+							))}
+							<a href={`${APP_URL}/auth/login`} className="block rounded px-3 py-2 text-sm hover:bg-muted">
+								{l({ fr: "Se connecter", en: "Sign in" })}
+							</a>
+						</div>
+					</details>
+				</div>
+			</div>
+		</header>
+	);
+}
+
+function FooterColumn({ title, links }: { title: string; links: Array<{ href: string; label: string }> }) {
+	return (
+		<div className="space-y-3">
+			<p className="text-sm font-semibold">{title}</p>
+			<ul className="space-y-2 text-sm text-muted-foreground">
+				{links.map((link) => (
+					<li key={link.href}>
+						<a href={link.href} className="hover:text-foreground">
+							{link.label}
+						</a>
+					</li>
+				))}
+			</ul>
+		</div>
+	);
+}
+
+function SiteFooter() {
+	const legal = (slug: string) => `${APP_URL}/legal/${slug}`;
+	return (
+		<footer className="border-t bg-muted/30">
+			<div className="mx-auto grid max-w-6xl gap-10 px-6 py-12 sm:grid-cols-2 lg:grid-cols-5">
+				<div className="space-y-3 lg:col-span-1">
+					<Logo />
+					<p className="text-sm text-muted-foreground">
+						{l({ fr: "Soyez la marque que l’IA recommande.", en: "Be the brand AI recommends." })}
+					</p>
+				</div>
+				<FooterColumn
+					title={l({ fr: "Produit", en: "Product" })}
+					links={[
+						{ href: l(PAGES.features), label: l({ fr: "Fonctionnalités", en: "Features" }) },
+						{ href: l(PAGES.pricing), label: l({ fr: "Tarifs", en: "Pricing" }) },
+						{ href: l(PAGES.aiCheck), label: l({ fr: "Test IA gratuit", en: "Free AI check" }) },
+						{ href: l(PAGES.audit), label: l({ fr: "Audit GEO gratuit", en: "Free GEO audit" }) },
+					]}
+				/>
+				<FooterColumn
+					title={l({ fr: "Secteurs", en: "Industries" })}
+					links={INDUSTRIES.slice(0, 5).map((industry) => ({
+						href: l(industryPath(industry.slug)),
+						label: l(industry.name),
+					}))}
+				/>
+				<FooterColumn
+					title={l({ fr: "Ressources", en: "Resources" })}
+					links={[
+						{ href: l(PAGES.guide), label: l({ fr: "Guide du GEO", en: "GEO guide" }) },
+						{ href: l(PAGES.glossary), label: l({ fr: "Glossaire", en: "Glossary" }) },
+						{ href: l(PAGES.locations), label: l({ fr: "Villes", en: "Locations" }) },
+						{ href: l(PAGES.about), label: l({ fr: "À propos", en: "About" }) },
+					]}
+				/>
+				<FooterColumn
+					title={l({ fr: "Légal", en: "Legal" })}
+					links={[
+						{ href: legal("terms"), label: l({ fr: "Conditions d’utilisation", en: "Terms of service" }) },
+						{ href: legal("privacy"), label: l({ fr: "Confidentialité", en: "Privacy" }) },
+						{ href: legal("cookies"), label: "Cookies" },
+						{ href: `mailto:${BRAND.supportEmail}`, label: BRAND.supportEmail },
+					]}
+				/>
+			</div>
+			<p className="border-t py-5 text-center text-xs text-muted-foreground">
+				© {new Date().getFullYear()} {BRAND.legalEntity} · Mentazia
+			</p>
+		</footer>
+	);
+}
+
+export function MarketingShell({ alternate, children }: { alternate: Localized; children: ReactNode }) {
+	return (
+		<div className="min-h-screen bg-background">
+			<SiteHeader alternate={alternate} />
+			<main>{children}</main>
+			<SiteFooter />
+		</div>
+	);
+}
+
+export function Breadcrumbs({ items }: { items: Array<{ name: string; href?: string }> }) {
+	return (
+		<nav aria-label={l({ fr: "Fil d’Ariane", en: "Breadcrumb" })} className="text-sm text-muted-foreground">
+			<ol className="flex flex-wrap items-center gap-1.5">
+				{items.map((item, index) => (
+					<li key={item.name} className="flex items-center gap-1.5">
+						{index > 0 && <span aria-hidden>/</span>}
+						{item.href ? (
+							<a href={item.href} className="hover:text-foreground">
+								{item.name}
+							</a>
+						) : (
+							<span aria-current="page" className="text-foreground">
+								{item.name}
+							</span>
+						)}
+					</li>
+				))}
+			</ol>
+		</nav>
+	);
+}
+
+export function CtaBand({ title, text }: { title: string; text: string }) {
+	return (
+		<section className="mx-auto max-w-6xl px-6 py-16">
+			<div className="rounded-3xl bg-gradient-to-br from-indigo-700 to-indigo-950 px-8 py-12 text-center text-white">
+				<h2 className="text-balance text-3xl font-bold">{title}</h2>
+				<p className="mx-auto mt-3 max-w-2xl text-pretty text-indigo-100">{text}</p>
+				<div className="mt-8 flex flex-wrap justify-center gap-3">
+					<a
+						href={l(PAGES.aiCheck)}
+						className={cn(buttonVariants({ size: "lg" }), "bg-amber-400 text-indigo-950 hover:bg-amber-300")}
+					>
+						{l({ fr: "Tester ma marque gratuitement", en: "Check my brand for free" })}
+						<IconArrowRight className="size-4" />
+					</a>
+					<a
+						href={`${APP_URL}/auth/register`}
+						className={cn(
+							buttonVariants({ size: "lg", variant: "outline" }),
+							"border-white/40 bg-transparent text-white hover:bg-white/10",
+						)}
+					>
+						{l({ fr: "Créer un compte", en: "Create an account" })}
+					</a>
+				</div>
+			</div>
+		</section>
+	);
+}

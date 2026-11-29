@@ -11,7 +11,15 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthedRouteImport } from './routes/_authed'
+import { Route as AProposRouteImport } from './routes/a-propos'
 import { Route as AuditRouteImport } from './routes/audit'
+import { Route as FonctionnalitesRouteImport } from './routes/fonctionnalites'
+import { Route as GeoRouteImport } from './routes/geo'
+import { Route as LlmsFullDottxtRouteImport } from './routes/llms-full[.]txt'
+import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
+import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as TarifsRouteImport } from './routes/tarifs'
 import { Route as TestIaRouteImport } from './routes/test-ia'
 import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
 import { Route as DotwellKnownChangePasswordRouteImport } from './routes/[.]well-known/change-password'
@@ -27,7 +35,20 @@ import { Route as AuthLogoutRouteImport } from './routes/auth/logout'
 import { Route as AuthRegisterRouteImport } from './routes/auth/register'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth/reset-password'
 import { Route as BadgeTokenRouteImport } from './routes/badge.$token'
+import { Route as EnIndexRouteImport } from './routes/en/index'
+import { Route as EnAboutRouteImport } from './routes/en/about'
+import { Route as EnAiCheckRouteImport } from './routes/en/ai-check'
+import { Route as EnAuditRouteImport } from './routes/en/audit'
+import { Route as EnFeaturesRouteImport } from './routes/en/features'
+import { Route as EnGeoRouteImport } from './routes/en/geo'
+import { Route as EnPricingRouteImport } from './routes/en/pricing'
+import { Route as GlossaireIndexRouteImport } from './routes/glossaire.index'
+import { Route as GlossaireSlugRouteImport } from './routes/glossaire.$slug'
 import { Route as LegalSlugRouteImport } from './routes/legal/$slug'
+import { Route as SecteursIndexRouteImport } from './routes/secteurs.index'
+import { Route as SecteursSlugRouteImport } from './routes/secteurs.$slug'
+import { Route as VillesIndexRouteImport } from './routes/villes.index'
+import { Route as VillesSlugRouteImport } from './routes/villes.$slug'
 import { Route as DotwellKnownOauthAuthorizationServerIndexRouteImport } from './routes/[.]well-known/oauth-authorization-server/index'
 import { Route as DotwellKnownOauthAuthorizationServerSplatRouteImport } from './routes/[.]well-known/oauth-authorization-server/$'
 import { Route as DotwellKnownOauthProtectedResourceIndexRouteImport } from './routes/[.]well-known/oauth-protected-resource/index'
@@ -56,6 +77,12 @@ import { Route as ApiUnsubscribeIndexRouteImport } from './routes/api/unsubscrib
 import { Route as ApiV1SplatRouteImport } from './routes/api/v1/$'
 import { Route as ApiV1MeRouteImport } from './routes/api/v1/me'
 import { Route as ApiV1ModelsRouteImport } from './routes/api/v1/models'
+import { Route as EnGlossaryIndexRouteImport } from './routes/en/glossary/index'
+import { Route as EnGlossarySlugRouteImport } from './routes/en/glossary/$slug'
+import { Route as EnIndustriesIndexRouteImport } from './routes/en/industries/index'
+import { Route as EnIndustriesSlugRouteImport } from './routes/en/industries/$slug'
+import { Route as EnLocationsIndexRouteImport } from './routes/en/locations/index'
+import { Route as EnLocationsSlugRouteImport } from './routes/en/locations/$slug'
 import { Route as AuthedAppOrgOrgRouteImport } from './routes/_authed/app/org/$org'
 import { Route as AuthedReportsRenderReportIdRouteImport } from './routes/_authed/reports/render/$reportId'
 import { Route as ApiPlausibleEventIndexRouteImport } from './routes/api/plausible/event/index'
@@ -128,9 +155,49 @@ const AuthedRoute = AuthedRouteImport.update({
   id: '/_authed',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AProposRoute = AProposRouteImport.update({
+  id: '/a-propos',
+  path: '/a-propos',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuditRoute = AuditRouteImport.update({
   id: '/audit',
   path: '/audit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FonctionnalitesRoute = FonctionnalitesRouteImport.update({
+  id: '/fonctionnalites',
+  path: '/fonctionnalites',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GeoRoute = GeoRouteImport.update({
+  id: '/geo',
+  path: '/geo',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LlmsFullDottxtRoute = LlmsFullDottxtRouteImport.update({
+  id: '/llms-full.txt',
+  path: '/llms-full.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LlmsDottxtRoute = LlmsDottxtRouteImport.update({
+  id: '/llms.txt',
+  path: '/llms.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
+  id: '/robots.txt',
+  path: '/robots.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TarifsRoute = TarifsRouteImport.update({
+  id: '/tarifs',
+  path: '/tarifs',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TestIaRoute = TestIaRouteImport.update({
@@ -209,9 +276,74 @@ const BadgeTokenRoute = BadgeTokenRouteImport.update({
   path: '/badge/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EnIndexRoute = EnIndexRouteImport.update({
+  id: '/en/',
+  path: '/en/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnAboutRoute = EnAboutRouteImport.update({
+  id: '/en/about',
+  path: '/en/about',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnAiCheckRoute = EnAiCheckRouteImport.update({
+  id: '/en/ai-check',
+  path: '/en/ai-check',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnAuditRoute = EnAuditRouteImport.update({
+  id: '/en/audit',
+  path: '/en/audit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnFeaturesRoute = EnFeaturesRouteImport.update({
+  id: '/en/features',
+  path: '/en/features',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnGeoRoute = EnGeoRouteImport.update({
+  id: '/en/geo',
+  path: '/en/geo',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnPricingRoute = EnPricingRouteImport.update({
+  id: '/en/pricing',
+  path: '/en/pricing',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GlossaireIndexRoute = GlossaireIndexRouteImport.update({
+  id: '/glossaire/',
+  path: '/glossaire/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GlossaireSlugRoute = GlossaireSlugRouteImport.update({
+  id: '/glossaire/$slug',
+  path: '/glossaire/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LegalSlugRoute = LegalSlugRouteImport.update({
   id: '/legal/$slug',
   path: '/legal/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SecteursIndexRoute = SecteursIndexRouteImport.update({
+  id: '/secteurs/',
+  path: '/secteurs/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SecteursSlugRoute = SecteursSlugRouteImport.update({
+  id: '/secteurs/$slug',
+  path: '/secteurs/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VillesIndexRoute = VillesIndexRouteImport.update({
+  id: '/villes/',
+  path: '/villes/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VillesSlugRoute = VillesSlugRouteImport.update({
+  id: '/villes/$slug',
+  path: '/villes/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DotwellKnownOauthAuthorizationServerIndexRoute =
@@ -357,6 +489,36 @@ const ApiV1MeRoute = ApiV1MeRouteImport.update({
 const ApiV1ModelsRoute = ApiV1ModelsRouteImport.update({
   id: '/api/v1/models',
   path: '/api/v1/models',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnGlossaryIndexRoute = EnGlossaryIndexRouteImport.update({
+  id: '/en/glossary/',
+  path: '/en/glossary/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnGlossarySlugRoute = EnGlossarySlugRouteImport.update({
+  id: '/en/glossary/$slug',
+  path: '/en/glossary/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnIndustriesIndexRoute = EnIndustriesIndexRouteImport.update({
+  id: '/en/industries/',
+  path: '/en/industries/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnIndustriesSlugRoute = EnIndustriesSlugRouteImport.update({
+  id: '/en/industries/$slug',
+  path: '/en/industries/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnLocationsIndexRoute = EnLocationsIndexRouteImport.update({
+  id: '/en/locations/',
+  path: '/en/locations/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnLocationsSlugRoute = EnLocationsSlugRouteImport.update({
+  id: '/en/locations/$slug',
+  path: '/en/locations/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthedAppOrgOrgRoute = AuthedAppOrgOrgRouteImport.update({
@@ -719,7 +881,15 @@ const AuthedAppOrgOrgBrandBrandSettingsPromptsRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/a-propos': typeof AProposRoute
   '/audit': typeof AuditRoute
+  '/fonctionnalites': typeof FonctionnalitesRoute
+  '/geo': typeof GeoRoute
+  '/llms-full.txt': typeof LlmsFullDottxtRoute
+  '/llms.txt': typeof LlmsDottxtRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/tarifs': typeof TarifsRoute
   '/test-ia': typeof TestIaRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/.well-known/change-password': typeof DotwellKnownChangePasswordRoute
@@ -735,7 +905,20 @@ export interface FileRoutesByFullPath {
   '/auth/register': typeof AuthRegisterRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/badge/$token': typeof BadgeTokenRoute
+  '/en/about': typeof EnAboutRoute
+  '/en/ai-check': typeof EnAiCheckRoute
+  '/en/audit': typeof EnAuditRoute
+  '/en/features': typeof EnFeaturesRoute
+  '/en/geo': typeof EnGeoRoute
+  '/en/pricing': typeof EnPricingRoute
+  '/glossaire/$slug': typeof GlossaireSlugRoute
   '/legal/$slug': typeof LegalSlugRoute
+  '/secteurs/$slug': typeof SecteursSlugRoute
+  '/villes/$slug': typeof VillesSlugRoute
+  '/en/': typeof EnIndexRoute
+  '/glossaire/': typeof GlossaireIndexRoute
+  '/secteurs/': typeof SecteursIndexRoute
+  '/villes/': typeof VillesIndexRoute
   '/.well-known/oauth-authorization-server/$': typeof DotwellKnownOauthAuthorizationServerSplatRoute
   '/.well-known/oauth-protected-resource/$': typeof DotwellKnownOauthProtectedResourceSplatRoute
   '/accept-invitation/$invitationId': typeof AuthedAcceptInvitationInvitationIdRoute
@@ -753,6 +936,9 @@ export interface FileRoutesByFullPath {
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/v1/me': typeof ApiV1MeRoute
   '/api/v1/models': typeof ApiV1ModelsRoute
+  '/en/glossary/$slug': typeof EnGlossarySlugRoute
+  '/en/industries/$slug': typeof EnIndustriesSlugRoute
+  '/en/locations/$slug': typeof EnLocationsSlugRoute
   '/.well-known/oauth-authorization-server/': typeof DotwellKnownOauthAuthorizationServerIndexRoute
   '/.well-known/oauth-protected-resource/': typeof DotwellKnownOauthProtectedResourceIndexRoute
   '/admin/': typeof AuthedAdminIndexRoute
@@ -764,6 +950,9 @@ export interface FileRoutesByFullPath {
   '/api/setup-status/': typeof ApiSetupStatusIndexRoute
   '/api/site-icon/': typeof ApiSiteIconIndexRoute
   '/api/unsubscribe/': typeof ApiUnsubscribeIndexRoute
+  '/en/glossary/': typeof EnGlossaryIndexRoute
+  '/en/industries/': typeof EnIndustriesIndexRoute
+  '/en/locations/': typeof EnLocationsIndexRoute
   '/app/org/$org': typeof AuthedAppOrgOrgRouteWithChildren
   '/reports/render/$reportId': typeof AuthedReportsRenderReportIdRoute
   '/api/v1/brands/$brandId': typeof ApiV1BrandsBrandIdRouteWithChildren
@@ -829,7 +1018,15 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/a-propos': typeof AProposRoute
   '/audit': typeof AuditRoute
+  '/fonctionnalites': typeof FonctionnalitesRoute
+  '/geo': typeof GeoRoute
+  '/llms-full.txt': typeof LlmsFullDottxtRoute
+  '/llms.txt': typeof LlmsDottxtRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/tarifs': typeof TarifsRoute
   '/test-ia': typeof TestIaRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/.well-known/change-password': typeof DotwellKnownChangePasswordRoute
@@ -842,7 +1039,20 @@ export interface FileRoutesByTo {
   '/auth/register': typeof AuthRegisterRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/badge/$token': typeof BadgeTokenRoute
+  '/en/about': typeof EnAboutRoute
+  '/en/ai-check': typeof EnAiCheckRoute
+  '/en/audit': typeof EnAuditRoute
+  '/en/features': typeof EnFeaturesRoute
+  '/en/geo': typeof EnGeoRoute
+  '/en/pricing': typeof EnPricingRoute
+  '/glossaire/$slug': typeof GlossaireSlugRoute
   '/legal/$slug': typeof LegalSlugRoute
+  '/secteurs/$slug': typeof SecteursSlugRoute
+  '/villes/$slug': typeof VillesSlugRoute
+  '/en': typeof EnIndexRoute
+  '/glossaire': typeof GlossaireIndexRoute
+  '/secteurs': typeof SecteursIndexRoute
+  '/villes': typeof VillesIndexRoute
   '/.well-known/oauth-authorization-server/$': typeof DotwellKnownOauthAuthorizationServerSplatRoute
   '/.well-known/oauth-protected-resource/$': typeof DotwellKnownOauthProtectedResourceSplatRoute
   '/accept-invitation/$invitationId': typeof AuthedAcceptInvitationInvitationIdRoute
@@ -860,6 +1070,9 @@ export interface FileRoutesByTo {
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/v1/me': typeof ApiV1MeRoute
   '/api/v1/models': typeof ApiV1ModelsRoute
+  '/en/glossary/$slug': typeof EnGlossarySlugRoute
+  '/en/industries/$slug': typeof EnIndustriesSlugRoute
+  '/en/locations/$slug': typeof EnLocationsSlugRoute
   '/.well-known/oauth-authorization-server': typeof DotwellKnownOauthAuthorizationServerIndexRoute
   '/.well-known/oauth-protected-resource': typeof DotwellKnownOauthProtectedResourceIndexRoute
   '/admin': typeof AuthedAdminIndexRoute
@@ -871,6 +1084,9 @@ export interface FileRoutesByTo {
   '/api/setup-status': typeof ApiSetupStatusIndexRoute
   '/api/site-icon': typeof ApiSiteIconIndexRoute
   '/api/unsubscribe': typeof ApiUnsubscribeIndexRoute
+  '/en/glossary': typeof EnGlossaryIndexRoute
+  '/en/industries': typeof EnIndustriesIndexRoute
+  '/en/locations': typeof EnLocationsIndexRoute
   '/reports/render/$reportId': typeof AuthedReportsRenderReportIdRoute
   '/api/v1/brands/$brandId': typeof ApiV1BrandsBrandIdRouteWithChildren
   '/api/v1/competitors/$competitorId': typeof ApiV1CompetitorsCompetitorIdRoute
@@ -935,7 +1151,15 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authed': typeof AuthedRouteWithChildren
+  '/a-propos': typeof AProposRoute
   '/audit': typeof AuditRoute
+  '/fonctionnalites': typeof FonctionnalitesRoute
+  '/geo': typeof GeoRoute
+  '/llms-full.txt': typeof LlmsFullDottxtRoute
+  '/llms.txt': typeof LlmsDottxtRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/tarifs': typeof TarifsRoute
   '/test-ia': typeof TestIaRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/.well-known/change-password': typeof DotwellKnownChangePasswordRoute
@@ -951,7 +1175,20 @@ export interface FileRoutesById {
   '/auth/register': typeof AuthRegisterRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/badge/$token': typeof BadgeTokenRoute
+  '/en/about': typeof EnAboutRoute
+  '/en/ai-check': typeof EnAiCheckRoute
+  '/en/audit': typeof EnAuditRoute
+  '/en/features': typeof EnFeaturesRoute
+  '/en/geo': typeof EnGeoRoute
+  '/en/pricing': typeof EnPricingRoute
+  '/glossaire/$slug': typeof GlossaireSlugRoute
   '/legal/$slug': typeof LegalSlugRoute
+  '/secteurs/$slug': typeof SecteursSlugRoute
+  '/villes/$slug': typeof VillesSlugRoute
+  '/en/': typeof EnIndexRoute
+  '/glossaire/': typeof GlossaireIndexRoute
+  '/secteurs/': typeof SecteursIndexRoute
+  '/villes/': typeof VillesIndexRoute
   '/.well-known/oauth-authorization-server/$': typeof DotwellKnownOauthAuthorizationServerSplatRoute
   '/.well-known/oauth-protected-resource/$': typeof DotwellKnownOauthProtectedResourceSplatRoute
   '/_authed/accept-invitation/$invitationId': typeof AuthedAcceptInvitationInvitationIdRoute
@@ -969,6 +1206,9 @@ export interface FileRoutesById {
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/v1/me': typeof ApiV1MeRoute
   '/api/v1/models': typeof ApiV1ModelsRoute
+  '/en/glossary/$slug': typeof EnGlossarySlugRoute
+  '/en/industries/$slug': typeof EnIndustriesSlugRoute
+  '/en/locations/$slug': typeof EnLocationsSlugRoute
   '/.well-known/oauth-authorization-server/': typeof DotwellKnownOauthAuthorizationServerIndexRoute
   '/.well-known/oauth-protected-resource/': typeof DotwellKnownOauthProtectedResourceIndexRoute
   '/_authed/admin/': typeof AuthedAdminIndexRoute
@@ -980,6 +1220,9 @@ export interface FileRoutesById {
   '/api/setup-status/': typeof ApiSetupStatusIndexRoute
   '/api/site-icon/': typeof ApiSiteIconIndexRoute
   '/api/unsubscribe/': typeof ApiUnsubscribeIndexRoute
+  '/en/glossary/': typeof EnGlossaryIndexRoute
+  '/en/industries/': typeof EnIndustriesIndexRoute
+  '/en/locations/': typeof EnLocationsIndexRoute
   '/_authed/app/org/$org': typeof AuthedAppOrgOrgRouteWithChildren
   '/_authed/reports/render/$reportId': typeof AuthedReportsRenderReportIdRoute
   '/api/v1/brands/$brandId': typeof ApiV1BrandsBrandIdRouteWithChildren
@@ -1047,7 +1290,15 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/a-propos'
     | '/audit'
+    | '/fonctionnalites'
+    | '/geo'
+    | '/llms-full.txt'
+    | '/llms.txt'
+    | '/robots.txt'
+    | '/sitemap.xml'
+    | '/tarifs'
     | '/test-ia'
     | '/unsubscribe'
     | '/.well-known/change-password'
@@ -1063,7 +1314,20 @@ export interface FileRouteTypes {
     | '/auth/register'
     | '/auth/reset-password'
     | '/badge/$token'
+    | '/en/about'
+    | '/en/ai-check'
+    | '/en/audit'
+    | '/en/features'
+    | '/en/geo'
+    | '/en/pricing'
+    | '/glossaire/$slug'
     | '/legal/$slug'
+    | '/secteurs/$slug'
+    | '/villes/$slug'
+    | '/en/'
+    | '/glossaire/'
+    | '/secteurs/'
+    | '/villes/'
     | '/.well-known/oauth-authorization-server/$'
     | '/.well-known/oauth-protected-resource/$'
     | '/accept-invitation/$invitationId'
@@ -1081,6 +1345,9 @@ export interface FileRouteTypes {
     | '/api/v1/$'
     | '/api/v1/me'
     | '/api/v1/models'
+    | '/en/glossary/$slug'
+    | '/en/industries/$slug'
+    | '/en/locations/$slug'
     | '/.well-known/oauth-authorization-server/'
     | '/.well-known/oauth-protected-resource/'
     | '/admin/'
@@ -1092,6 +1359,9 @@ export interface FileRouteTypes {
     | '/api/setup-status/'
     | '/api/site-icon/'
     | '/api/unsubscribe/'
+    | '/en/glossary/'
+    | '/en/industries/'
+    | '/en/locations/'
     | '/app/org/$org'
     | '/reports/render/$reportId'
     | '/api/v1/brands/$brandId'
@@ -1157,7 +1427,15 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/a-propos'
     | '/audit'
+    | '/fonctionnalites'
+    | '/geo'
+    | '/llms-full.txt'
+    | '/llms.txt'
+    | '/robots.txt'
+    | '/sitemap.xml'
+    | '/tarifs'
     | '/test-ia'
     | '/unsubscribe'
     | '/.well-known/change-password'
@@ -1170,7 +1448,20 @@ export interface FileRouteTypes {
     | '/auth/register'
     | '/auth/reset-password'
     | '/badge/$token'
+    | '/en/about'
+    | '/en/ai-check'
+    | '/en/audit'
+    | '/en/features'
+    | '/en/geo'
+    | '/en/pricing'
+    | '/glossaire/$slug'
     | '/legal/$slug'
+    | '/secteurs/$slug'
+    | '/villes/$slug'
+    | '/en'
+    | '/glossaire'
+    | '/secteurs'
+    | '/villes'
     | '/.well-known/oauth-authorization-server/$'
     | '/.well-known/oauth-protected-resource/$'
     | '/accept-invitation/$invitationId'
@@ -1188,6 +1479,9 @@ export interface FileRouteTypes {
     | '/api/v1/$'
     | '/api/v1/me'
     | '/api/v1/models'
+    | '/en/glossary/$slug'
+    | '/en/industries/$slug'
+    | '/en/locations/$slug'
     | '/.well-known/oauth-authorization-server'
     | '/.well-known/oauth-protected-resource'
     | '/admin'
@@ -1199,6 +1493,9 @@ export interface FileRouteTypes {
     | '/api/setup-status'
     | '/api/site-icon'
     | '/api/unsubscribe'
+    | '/en/glossary'
+    | '/en/industries'
+    | '/en/locations'
     | '/reports/render/$reportId'
     | '/api/v1/brands/$brandId'
     | '/api/v1/competitors/$competitorId'
@@ -1262,7 +1559,15 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_authed'
+    | '/a-propos'
     | '/audit'
+    | '/fonctionnalites'
+    | '/geo'
+    | '/llms-full.txt'
+    | '/llms.txt'
+    | '/robots.txt'
+    | '/sitemap.xml'
+    | '/tarifs'
     | '/test-ia'
     | '/unsubscribe'
     | '/.well-known/change-password'
@@ -1278,7 +1583,20 @@ export interface FileRouteTypes {
     | '/auth/register'
     | '/auth/reset-password'
     | '/badge/$token'
+    | '/en/about'
+    | '/en/ai-check'
+    | '/en/audit'
+    | '/en/features'
+    | '/en/geo'
+    | '/en/pricing'
+    | '/glossaire/$slug'
     | '/legal/$slug'
+    | '/secteurs/$slug'
+    | '/villes/$slug'
+    | '/en/'
+    | '/glossaire/'
+    | '/secteurs/'
+    | '/villes/'
     | '/.well-known/oauth-authorization-server/$'
     | '/.well-known/oauth-protected-resource/$'
     | '/_authed/accept-invitation/$invitationId'
@@ -1296,6 +1614,9 @@ export interface FileRouteTypes {
     | '/api/v1/$'
     | '/api/v1/me'
     | '/api/v1/models'
+    | '/en/glossary/$slug'
+    | '/en/industries/$slug'
+    | '/en/locations/$slug'
     | '/.well-known/oauth-authorization-server/'
     | '/.well-known/oauth-protected-resource/'
     | '/_authed/admin/'
@@ -1307,6 +1628,9 @@ export interface FileRouteTypes {
     | '/api/setup-status/'
     | '/api/site-icon/'
     | '/api/unsubscribe/'
+    | '/en/glossary/'
+    | '/en/industries/'
+    | '/en/locations/'
     | '/_authed/app/org/$org'
     | '/_authed/reports/render/$reportId'
     | '/api/v1/brands/$brandId'
@@ -1374,7 +1698,15 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthedRoute: typeof AuthedRouteWithChildren
+  AProposRoute: typeof AProposRoute
   AuditRoute: typeof AuditRoute
+  FonctionnalitesRoute: typeof FonctionnalitesRoute
+  GeoRoute: typeof GeoRoute
+  LlmsFullDottxtRoute: typeof LlmsFullDottxtRoute
+  LlmsDottxtRoute: typeof LlmsDottxtRoute
+  RobotsDottxtRoute: typeof RobotsDottxtRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  TarifsRoute: typeof TarifsRoute
   TestIaRoute: typeof TestIaRoute
   UnsubscribeRoute: typeof UnsubscribeRoute
   DotwellKnownChangePasswordRoute: typeof DotwellKnownChangePasswordRoute
@@ -1385,7 +1717,20 @@ export interface RootRouteChildren {
   AuthRegisterRoute: typeof AuthRegisterRoute
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
   BadgeTokenRoute: typeof BadgeTokenRoute
+  EnAboutRoute: typeof EnAboutRoute
+  EnAiCheckRoute: typeof EnAiCheckRoute
+  EnAuditRoute: typeof EnAuditRoute
+  EnFeaturesRoute: typeof EnFeaturesRoute
+  EnGeoRoute: typeof EnGeoRoute
+  EnPricingRoute: typeof EnPricingRoute
+  GlossaireSlugRoute: typeof GlossaireSlugRoute
   LegalSlugRoute: typeof LegalSlugRoute
+  SecteursSlugRoute: typeof SecteursSlugRoute
+  VillesSlugRoute: typeof VillesSlugRoute
+  EnIndexRoute: typeof EnIndexRoute
+  GlossaireIndexRoute: typeof GlossaireIndexRoute
+  SecteursIndexRoute: typeof SecteursIndexRoute
+  VillesIndexRoute: typeof VillesIndexRoute
   DotwellKnownOauthAuthorizationServerSplatRoute: typeof DotwellKnownOauthAuthorizationServerSplatRoute
   DotwellKnownOauthProtectedResourceSplatRoute: typeof DotwellKnownOauthProtectedResourceSplatRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
@@ -1397,6 +1742,9 @@ export interface RootRouteChildren {
   ApiV1SplatRoute: typeof ApiV1SplatRoute
   ApiV1MeRoute: typeof ApiV1MeRoute
   ApiV1ModelsRoute: typeof ApiV1ModelsRoute
+  EnGlossarySlugRoute: typeof EnGlossarySlugRoute
+  EnIndustriesSlugRoute: typeof EnIndustriesSlugRoute
+  EnLocationsSlugRoute: typeof EnLocationsSlugRoute
   DotwellKnownOauthAuthorizationServerIndexRoute: typeof DotwellKnownOauthAuthorizationServerIndexRoute
   DotwellKnownOauthProtectedResourceIndexRoute: typeof DotwellKnownOauthProtectedResourceIndexRoute
   ApiHealthIndexRoute: typeof ApiHealthIndexRoute
@@ -1405,6 +1753,9 @@ export interface RootRouteChildren {
   ApiSetupStatusIndexRoute: typeof ApiSetupStatusIndexRoute
   ApiSiteIconIndexRoute: typeof ApiSiteIconIndexRoute
   ApiUnsubscribeIndexRoute: typeof ApiUnsubscribeIndexRoute
+  EnGlossaryIndexRoute: typeof EnGlossaryIndexRoute
+  EnIndustriesIndexRoute: typeof EnIndustriesIndexRoute
+  EnLocationsIndexRoute: typeof EnLocationsIndexRoute
   ApiV1BrandsBrandIdRoute: typeof ApiV1BrandsBrandIdRouteWithChildren
   ApiV1CompetitorsCompetitorIdRoute: typeof ApiV1CompetitorsCompetitorIdRoute
   ApiV1OrganizationsOrganizationIdRoute: typeof ApiV1OrganizationsOrganizationIdRouteWithChildren
@@ -1437,11 +1788,67 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/a-propos': {
+      id: '/a-propos'
+      path: '/a-propos'
+      fullPath: '/a-propos'
+      preLoaderRoute: typeof AProposRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/audit': {
       id: '/audit'
       path: '/audit'
       fullPath: '/audit'
       preLoaderRoute: typeof AuditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/fonctionnalites': {
+      id: '/fonctionnalites'
+      path: '/fonctionnalites'
+      fullPath: '/fonctionnalites'
+      preLoaderRoute: typeof FonctionnalitesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/geo': {
+      id: '/geo'
+      path: '/geo'
+      fullPath: '/geo'
+      preLoaderRoute: typeof GeoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/llms-full.txt': {
+      id: '/llms-full.txt'
+      path: '/llms-full.txt'
+      fullPath: '/llms-full.txt'
+      preLoaderRoute: typeof LlmsFullDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/llms.txt': {
+      id: '/llms.txt'
+      path: '/llms.txt'
+      fullPath: '/llms.txt'
+      preLoaderRoute: typeof LlmsDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/robots.txt': {
+      id: '/robots.txt'
+      path: '/robots.txt'
+      fullPath: '/robots.txt'
+      preLoaderRoute: typeof RobotsDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tarifs': {
+      id: '/tarifs'
+      path: '/tarifs'
+      fullPath: '/tarifs'
+      preLoaderRoute: typeof TarifsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/test-ia': {
@@ -1549,11 +1956,102 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BadgeTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/en/': {
+      id: '/en/'
+      path: '/en'
+      fullPath: '/en/'
+      preLoaderRoute: typeof EnIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/en/about': {
+      id: '/en/about'
+      path: '/en/about'
+      fullPath: '/en/about'
+      preLoaderRoute: typeof EnAboutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/en/ai-check': {
+      id: '/en/ai-check'
+      path: '/en/ai-check'
+      fullPath: '/en/ai-check'
+      preLoaderRoute: typeof EnAiCheckRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/en/audit': {
+      id: '/en/audit'
+      path: '/en/audit'
+      fullPath: '/en/audit'
+      preLoaderRoute: typeof EnAuditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/en/features': {
+      id: '/en/features'
+      path: '/en/features'
+      fullPath: '/en/features'
+      preLoaderRoute: typeof EnFeaturesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/en/geo': {
+      id: '/en/geo'
+      path: '/en/geo'
+      fullPath: '/en/geo'
+      preLoaderRoute: typeof EnGeoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/en/pricing': {
+      id: '/en/pricing'
+      path: '/en/pricing'
+      fullPath: '/en/pricing'
+      preLoaderRoute: typeof EnPricingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/glossaire/': {
+      id: '/glossaire/'
+      path: '/glossaire'
+      fullPath: '/glossaire/'
+      preLoaderRoute: typeof GlossaireIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/glossaire/$slug': {
+      id: '/glossaire/$slug'
+      path: '/glossaire/$slug'
+      fullPath: '/glossaire/$slug'
+      preLoaderRoute: typeof GlossaireSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/legal/$slug': {
       id: '/legal/$slug'
       path: '/legal/$slug'
       fullPath: '/legal/$slug'
       preLoaderRoute: typeof LegalSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/secteurs/': {
+      id: '/secteurs/'
+      path: '/secteurs'
+      fullPath: '/secteurs/'
+      preLoaderRoute: typeof SecteursIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/secteurs/$slug': {
+      id: '/secteurs/$slug'
+      path: '/secteurs/$slug'
+      fullPath: '/secteurs/$slug'
+      preLoaderRoute: typeof SecteursSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/villes/': {
+      id: '/villes/'
+      path: '/villes'
+      fullPath: '/villes/'
+      preLoaderRoute: typeof VillesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/villes/$slug': {
+      id: '/villes/$slug'
+      path: '/villes/$slug'
+      fullPath: '/villes/$slug'
+      preLoaderRoute: typeof VillesSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/.well-known/oauth-authorization-server/': {
@@ -1750,6 +2248,48 @@ declare module '@tanstack/react-router' {
       path: '/api/v1/models'
       fullPath: '/api/v1/models'
       preLoaderRoute: typeof ApiV1ModelsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/en/glossary/': {
+      id: '/en/glossary/'
+      path: '/en/glossary'
+      fullPath: '/en/glossary/'
+      preLoaderRoute: typeof EnGlossaryIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/en/glossary/$slug': {
+      id: '/en/glossary/$slug'
+      path: '/en/glossary/$slug'
+      fullPath: '/en/glossary/$slug'
+      preLoaderRoute: typeof EnGlossarySlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/en/industries/': {
+      id: '/en/industries/'
+      path: '/en/industries'
+      fullPath: '/en/industries/'
+      preLoaderRoute: typeof EnIndustriesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/en/industries/$slug': {
+      id: '/en/industries/$slug'
+      path: '/en/industries/$slug'
+      fullPath: '/en/industries/$slug'
+      preLoaderRoute: typeof EnIndustriesSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/en/locations/': {
+      id: '/en/locations/'
+      path: '/en/locations'
+      fullPath: '/en/locations/'
+      preLoaderRoute: typeof EnLocationsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/en/locations/$slug': {
+      id: '/en/locations/$slug'
+      path: '/en/locations/$slug'
+      fullPath: '/en/locations/$slug'
+      preLoaderRoute: typeof EnLocationsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authed/app/org/$org': {
@@ -2444,7 +2984,15 @@ const ApiV1PromptsPromptIdRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthedRoute: AuthedRouteWithChildren,
+  AProposRoute: AProposRoute,
   AuditRoute: AuditRoute,
+  FonctionnalitesRoute: FonctionnalitesRoute,
+  GeoRoute: GeoRoute,
+  LlmsFullDottxtRoute: LlmsFullDottxtRoute,
+  LlmsDottxtRoute: LlmsDottxtRoute,
+  RobotsDottxtRoute: RobotsDottxtRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
+  TarifsRoute: TarifsRoute,
   TestIaRoute: TestIaRoute,
   UnsubscribeRoute: UnsubscribeRoute,
   DotwellKnownChangePasswordRoute: DotwellKnownChangePasswordRoute,
@@ -2455,7 +3003,20 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRegisterRoute: AuthRegisterRoute,
   AuthResetPasswordRoute: AuthResetPasswordRoute,
   BadgeTokenRoute: BadgeTokenRoute,
+  EnAboutRoute: EnAboutRoute,
+  EnAiCheckRoute: EnAiCheckRoute,
+  EnAuditRoute: EnAuditRoute,
+  EnFeaturesRoute: EnFeaturesRoute,
+  EnGeoRoute: EnGeoRoute,
+  EnPricingRoute: EnPricingRoute,
+  GlossaireSlugRoute: GlossaireSlugRoute,
   LegalSlugRoute: LegalSlugRoute,
+  SecteursSlugRoute: SecteursSlugRoute,
+  VillesSlugRoute: VillesSlugRoute,
+  EnIndexRoute: EnIndexRoute,
+  GlossaireIndexRoute: GlossaireIndexRoute,
+  SecteursIndexRoute: SecteursIndexRoute,
+  VillesIndexRoute: VillesIndexRoute,
   DotwellKnownOauthAuthorizationServerSplatRoute:
     DotwellKnownOauthAuthorizationServerSplatRoute,
   DotwellKnownOauthProtectedResourceSplatRoute:
@@ -2469,6 +3030,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1SplatRoute: ApiV1SplatRoute,
   ApiV1MeRoute: ApiV1MeRoute,
   ApiV1ModelsRoute: ApiV1ModelsRoute,
+  EnGlossarySlugRoute: EnGlossarySlugRoute,
+  EnIndustriesSlugRoute: EnIndustriesSlugRoute,
+  EnLocationsSlugRoute: EnLocationsSlugRoute,
   DotwellKnownOauthAuthorizationServerIndexRoute:
     DotwellKnownOauthAuthorizationServerIndexRoute,
   DotwellKnownOauthProtectedResourceIndexRoute:
@@ -2479,6 +3043,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSetupStatusIndexRoute: ApiSetupStatusIndexRoute,
   ApiSiteIconIndexRoute: ApiSiteIconIndexRoute,
   ApiUnsubscribeIndexRoute: ApiUnsubscribeIndexRoute,
+  EnGlossaryIndexRoute: EnGlossaryIndexRoute,
+  EnIndustriesIndexRoute: EnIndustriesIndexRoute,
+  EnLocationsIndexRoute: EnLocationsIndexRoute,
   ApiV1BrandsBrandIdRoute: ApiV1BrandsBrandIdRouteWithChildren,
   ApiV1CompetitorsCompetitorIdRoute: ApiV1CompetitorsCompetitorIdRoute,
   ApiV1OrganizationsOrganizationIdRoute:

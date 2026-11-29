@@ -1,6 +1,7 @@
 /**
  * Server functions for providing deployment configuration to the client.
  */
+
 import { createServerFn } from "@tanstack/react-start";
 import { CRISP_WEBSITE_ID } from "@workspace/config/constants";
 import { getDeploymentModeFromEnv, getEnvValidationState } from "@workspace/config/env";
@@ -9,9 +10,12 @@ import { getDeployment } from "@workspace/deployment";
 import { getDefaultDelayHours } from "@workspace/lib/constants";
 import { countUsers } from "@workspace/lib/db/provisioning";
 import { storedCredentialsLoaded, withStoredCredentials } from "@workspace/lib/secrets";
+import { hostsFromEnv } from "@/lib/site-routing";
 
 export type PublicClientConfig = Omit<ClientConfig, "branding"> & {
 	branding: Omit<ClientConfig["branding"], "onboardingRedirectUrl">;
+	/** The public site's host when it is served apart from the app (PUBLIC_SITE_URL), else null. */
+	siteHost: string | null;
 };
 
 /**
@@ -47,6 +51,7 @@ export const getClientConfig = createServerFn({ method: "GET" }).handler(async (
 	const canRegister = deployment.features.selfServeSignup || (deployment.mode === "local" && !hasUsers);
 
 	return {
+		siteHost: hostsFromEnv()?.site.host ?? null,
 		mode: deployment.mode,
 		features: deployment.features,
 		branding: serializableBranding,

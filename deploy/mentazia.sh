@@ -120,6 +120,7 @@ configure_env() {
 	set_env DEPLOYMENT_MODE "$(get_env DEPLOYMENT_MODE | grep . || echo cloud)"
 	set_env APP_URL "https://app.$domain"
 	set_env VITE_APP_URL "https://app.$domain"
+	set_env PUBLIC_SITE_URL "https://www.$domain"
 
 	ensure_secret POSTGRES_PASSWORD hex
 	ensure_secret BETTER_AUTH_SECRET hex
@@ -287,9 +288,10 @@ print_summary() {
 
 ${GREEN}${BOLD}Mentazia est déployé.${RESET}
 
+  Site vitrine     https://www.$domain   (FR) · https://www.$domain/en (EN)
   Application      https://app.$domain
-  Audit gratuit    https://app.$domain/audit
-  Site / www       redirigés vers l'audit en attendant le site vitrine
+  Test IA gratuit  https://www.$domain/test-ia
+  Audit gratuit    https://www.$domain/audit
 
 ${BOLD}Étapes restantes${RESET}
   1. DNS chez votre registrar : enregistrements A pour @, www et app → ${ip:-IP du serveur}
@@ -330,6 +332,11 @@ cmd_update() {
 		git -C "$APP_DIR" pull --ff-only
 	else
 		step "Code local utilisé (pas de dépôt git distant : remplacez les fichiers puis relancez « update »)"
+	fi
+	# Settings introduced by later releases get their defaults on the way through.
+	if [[ -z "$(get_env PUBLIC_SITE_URL)" && -n "$(get_env DOMAIN)" ]]; then
+		set_env PUBLIC_SITE_URL "https://www.$(get_env DOMAIN)"
+		ok "Site vitrine activé sur https://www.$(get_env DOMAIN)"
 	fi
 	step "Sauvegarde avant mise à jour"
 	cmd_backup

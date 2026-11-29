@@ -1,10 +1,12 @@
 import "../instrument.server.mjs";
 import * as Sentry from "@sentry/tanstackstart-react";
 import handler, { createServerEntry } from "@tanstack/react-start/server-entry";
-import { resolveLocale } from "@workspace/i18n";
 import { runWithLocale } from "@workspace/i18n/server";
 import { startCredentialRefresh } from "@workspace/lib/secrets";
 import { AD_TAG_CSP } from "@workspace/ui/lib/ad-tags";
+import { decideHost, hostsFromEnv, requestLocale } from "./lib/site-routing";
+
+const HOSTS = hostsFromEnv();
 
 // Not awaited: the app has to serve sign-in and settings whether or not the
 // credential store is reachable.
@@ -57,17 +59,17 @@ export default createServerEntry(
 		// The first request a server instance handles runs before Sentry isolates requests from
 		// each other, so without its own scope the user set on it would stick to every later one.
 		fetch: (request: Request) =>
-			Sentry.withIsolationScope(() =>
-				runWithLocale(
-					resolveLocale({
-						cookie: request.headers.get("cookie"),
-						acceptLanguage: request.headers.get("accept-language"),
-					}),
-					async () => {
-						const response = await handler.fetch(request);
-						return addSecurityHeaders(response);
-					},
-				),
-			),
+			Sentry.withIsolationScope(() => {
+				const decision = decideHost(new URL(request.url), HOSTS);
+				if (decision.redirect) {
+					return addSecurityHeaders(
+						new Response(null, { status: decision.redirect.status, headers: { Location: decision.redirect.location } }),
+					);
+				}
+				return runWithLocale(requestLocale(request, decision.onSite), async () => {
+					const response = await handler.fetch(request);
+					return addSecurityHeaders(response);
+				});
+			}),
 	}),
 );
