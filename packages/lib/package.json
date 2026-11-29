@@ -67,7 +67,8 @@
 		"./client-report": "./src/client-report/index.ts",
 		"./badge": "./src/badge/svg.ts",
 		"./ai-check": "./src/ai-check/index.ts",
-		"./badge/qr": "./src/badge/qr.ts"
+		"./badge/qr": "./src/badge/qr.ts",
+		"./ai-traffic": "./src/ai-traffic/analyze.ts"
 	},
 	"dependencies": {
 		"@ai-sdk/anthropic": "catalog:",

@@ -206,4 +206,30 @@ export const EN_EXTRA: Record<string, string> = {
 		"The code holds no personal data, only a random identifier.",
 	"« Générer un nouveau lien » désactive aussi tous les QR codes déjà imprimés.":
 		"“Generate a new link” also turns off every QR code already printed.",
+	// AI traffic
+	"Trafic IA": "AI traffic",
+	"Les robots IA qui lisent votre site et les visiteurs envoyés par les assistants IA.":
+		"The AI crawlers reading your site and the visitors AI assistants send you.",
+	"Jour par jour": "Day by day",
+	"Robots IA": "AI crawlers",
+	"Aucun robot IA dans ces journaux.": "No AI crawler in these logs.",
+	"Visiteurs envoyés par les IA": "Visitors sent by AI",
+	"Aucune visite venue d’une IA dans ces journaux.": "No visit from an AI in these logs.",
+	"Pages d’arrivée": "Landing pages",
+	"Pages les plus lues par les IA": "Pages AI reads most",
+	"Pages en erreur pour les IA": "Pages failing for AI",
+	"Choisir les journaux d’accès de votre site": "Choose your site’s access logs",
+	"Analyse dans votre navigateur : vos journaux ne sont jamais envoyés à Mentazia.":
+		"Analyzed in your browser: your logs are never sent to Mentazia.",
+	"Où trouver ces fichiers ?": "Where do I find these files?",
+	"Nginx : /var/log/nginx/access.log (et les fichiers .1, .2.gz pour les jours précédents).":
+		"Nginx: /var/log/nginx/access.log (and the .1, .2.gz files for earlier days).",
+	"Apache : /var/log/apache2/access.log ou /var/log/httpd/access_log.":
+		"Apache: /var/log/apache2/access.log or /var/log/httpd/access_log.",
+	"cPanel / o2switch / OVH mutualisé : rubrique « Logs » ou « Raw Access Logs ».":
+		"cPanel / shared hosting: the “Logs” or “Raw Access Logs” section.",
+	"Cloudflare : Logpush (jeu de données « HTTP requests », format JSON).":
+		"Cloudflare: Logpush (“HTTP requests” dataset, JSON format).",
+	"Serveur Caddy en Docker : docker compose logs --no-log-prefix caddy > access.log":
+		"Caddy in Docker: docker compose logs --no-log-prefix caddy > access.log",
 };

@@ -205,3 +205,14 @@ Chaque lundi à 06:40 UTC, chaque utilisateur reçoit **un seul e-mail** qui cou
 - Chaque test est enregistré comme prospect (Admin → Leads, source « Test IA »).
 - Coûts maîtrisés : 5 tests par heure par visiteur et par e-mail, plafond global `AI_CHECK_DAILY_LIMIT` (200 par défaut, 0 pour désactiver).
 - Utilisez-le en rendez-vous commercial : lancez le test devant le prospect, sur sa marque, en direct.
+
+### Trafic IA (prouver le retour sur investissement)
+**Marque → Trafic IA** : déposez les journaux d’accès du site (Nginx, Apache, Caddy, Cloudflare, compressés en `.gz` ou non). Mentazia affiche :
+- les **visiteurs envoyés par les IA** (ChatGPT, Perplexity, Gemini, Copilot, Claude, Mistral…), par source et par page d’arrivée, y compris via le marqueur `utm_source=chatgpt.com` ;
+- les **robots IA** qui lisent le site (GPTBot, ChatGPT-User, OAI-SearchBot, ClaudeBot, PerplexityBot, Googlebot, Bingbot…), séparés entre robots de réponse et robots d’entraînement ;
+- les **pages en erreur pour les IA** (404, 500…), à corriger en priorité, et les pages qu’elles lisent le plus ;
+- l’évolution jour par jour.
+
+L’analyse se fait **dans le navigateur** : les journaux, qui contiennent les adresses IP des visiteurs, ne sont jamais envoyés au serveur (argument RGPD). Le Caddyfile active désormais le journal d’accès de votre propre serveur : `docker compose logs --no-log-prefix caddy > access.log`.
+
+C’est la réponse à la question que pose tout client au bout de trois mois : « combien de clients l’IA m’a-t-elle apportés ? ».

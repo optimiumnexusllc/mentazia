@@ -7,6 +7,11 @@
 app.{$DOMAIN} {
 	encode zstd gzip
 	reverse_proxy web:3000
+	# Access log (JSON) so "Trafic IA" can read which AI crawlers and assistants reach the site.
+	log {
+		output stdout
+		format json
+	}
 }
 
 # Until a marketing site exists, the bare domain and www send visitors to the

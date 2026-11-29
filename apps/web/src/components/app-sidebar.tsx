@@ -17,6 +17,7 @@ import {
 	IconMoodSmile,
 	IconPalette,
 	IconPlugConnected,
+	IconRobot,
 	IconSchool,
 	IconSitemap,
 	IconSpeakerphone,
@@ -121,6 +122,7 @@ function brandGroups(organization: OrganizationSummary, brand: Brand): NavGroup[
 				link: { to: "/app/org/$org/brand/$brand/site-audit", params },
 				icon: IconStethoscope,
 			},
+			{ title: "Trafic IA", link: { to: "/app/org/$org/brand/$brand/ai-traffic", params }, icon: IconRobot },
 			{
 				title: "Rapport client",
 				link: { to: "/app/org/$org/brand/$brand/client-report", params },
