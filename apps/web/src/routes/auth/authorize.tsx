@@ -29,7 +29,7 @@ export const Route = createFileRoute("/auth/authorize")({
 		if (!context.viewer || !deps.clientId) return { client: null };
 		return { client: await getMcpClientFn({ data: { clientId: deps.clientId } }) };
 	},
-	head: ({ match }) => ({ meta: [{ title: buildTitle("Authorize", { appName: getAppName(match) }) }] }),
+	head: ({ match }) => ({ meta: [{ title: buildTitle("Autorisation", { appName: getAppName(match) }) }] }),
 	component: AuthorizePage,
 });
 
@@ -40,14 +40,14 @@ function AuthorizePage() {
 	const [connecting, setConnecting] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 
-	const label = client?.name?.trim() || "An MCP client";
+	const label = client?.name?.trim() || "Un client MCP";
 
 	async function respond(accept: boolean) {
 		setConnecting(true);
 		setError(null);
 		const { data, error: failure } = await authClient.oauth2.consent({ accept });
 		if (!data?.redirect || !data.url) {
-			setError(failure?.message || "The authorization server refused the request.");
+			setError(failure?.message || "Le serveur d’autorisation a refusé la demande.");
 			setConnecting(false);
 			return;
 		}
@@ -56,10 +56,10 @@ function AuthorizePage() {
 
 	if (!viewer) {
 		return (
-			<FullPageCard title="You're signed out" subtitle="Start the connection from your MCP client again.">
+			<FullPageCard title="Vous êtes déconnecté" subtitle="Relancez la connexion depuis votre client MCP.">
 				<Alert variant="destructive">
 					<AlertDescription>
-						This request was made for a session that has since ended, and signing back in won't revive it.
+						Cette demande concerne une session terminée ; se reconnecter ne la réactivera pas.
 					</AlertDescription>
 				</Alert>
 			</FullPageCard>
@@ -68,9 +68,9 @@ function AuthorizePage() {
 
 	if (!search.client_id) {
 		return (
-			<FullPageCard title="Nothing to authorize" subtitle="Start the connection from your MCP client.">
+			<FullPageCard title="Rien à autoriser" subtitle="Lancez la connexion depuis votre client MCP.">
 				<Alert variant="destructive">
-					<AlertDescription>This link is missing the client it was meant to authorize.</AlertDescription>
+					<AlertDescription>Ce lien ne précise pas le client à autoriser.</AlertDescription>
 				</Alert>
 			</FullPageCard>
 		);
@@ -78,10 +78,10 @@ function AuthorizePage() {
 
 	if (!client) {
 		return (
-			<FullPageCard title="Connect to Elmo" subtitle="This client isn't registered with this instance.">
+			<FullPageCard title="Se connecter à Citexa" subtitle="Ce client n’est pas enregistré sur cette plateforme.">
 				<Alert variant="destructive">
 					<AlertDescription>
-						Continuing will not work — start the connection from your MCP client again.
+						Continuer ne fonctionnera pas : relancez la connexion depuis votre client MCP.
 					</AlertDescription>
 				</Alert>
 			</FullPageCard>
@@ -89,7 +89,7 @@ function AuthorizePage() {
 	}
 
 	return (
-		<FullPageCard title="Connect to Elmo" subtitle={`${label} is asking to read and manage your Elmo data.`}>
+		<FullPageCard title="Se connecter à Citexa" subtitle={`${label} demande à lire et gérer vos données Citexa.`}>
 			<div className="w-full space-y-4">
 				{error && (
 					<Alert variant="destructive">
@@ -102,16 +102,16 @@ function AuthorizePage() {
 						<dd className="font-medium break-all">{label}</dd>
 					</div>
 					<div className="flex flex-wrap items-baseline gap-x-2">
-						<dt className="text-muted-foreground">Identity</dt>
+						<dt className="text-muted-foreground">Identité</dt>
 						{client.publisherHost ? (
 							<dd className="font-mono text-xs break-all">{client.publisherHost}</dd>
 						) : (
-							<dd>Unverified — it named itself</dd>
+							<dd>Non vérifié : il s’est présenté comme</dd>
 						)}
 					</div>
 					{client.redirectHosts.length ? (
 						<div className="flex flex-wrap items-baseline gap-x-2">
-							<dt className="text-muted-foreground">Sends you back to</dt>
+							<dt className="text-muted-foreground">Vous renvoie vers</dt>
 							<dd className="font-mono text-xs break-all">{client.redirectHosts.join(", ")}</dd>
 						</div>
 					) : null}
@@ -119,24 +119,24 @@ function AuthorizePage() {
 				{client.loopbackOnly && (
 					<Alert>
 						<AlertDescription>
-							This client runs on your computer, so Elmo can't tell which program is asking. Continue only if you just
-							started this from a client you trust.
+							Ce client tourne sur votre ordinateur : Citexa ne peut pas savoir quel programme fait la demande.
+							Continuez seulement si vous venez de la lancer depuis un client de confiance.
 						</AlertDescription>
 					</Alert>
 				)}
 				<p className="text-sm text-muted-foreground">
 					{client.publisherHost
-						? `Its name and callback address come from a document it publishes at ${client.publisherHost}. `
+						? `Son nom et son adresse de retour proviennent d’un document publié à l’adresse ${client.publisherHost}. `
 						: null}
-					It will act as you, in the workspaces you belong to. Revoke it by signing out of the client or removing its
-					access from your account.
+					Il agira en votre nom dans vos espaces de travail. Révoquez-le en vous déconnectant du client ou en retirant
+					son accès depuis votre compte.
 				</p>
 				<div className="flex gap-2">
 					<Button className="flex-1" onClick={() => respond(true)} disabled={connecting}>
-						{connecting ? "Connecting…" : `Allow ${label}`}
+						{connecting ? "Connexion…" : `Allow ${label}`}
 					</Button>
 					<Button className="flex-1" variant="outline" onClick={() => respond(false)} disabled={connecting}>
-						Deny
+						Refuser
 					</Button>
 				</div>
 			</div>

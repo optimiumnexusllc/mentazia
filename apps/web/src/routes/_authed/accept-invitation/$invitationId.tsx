@@ -25,7 +25,7 @@ export const Route = createFileRoute("/_authed/accept-invitation/$invitationId")
 		} catch (err) {
 			return {
 				invitation: null,
-				error: err instanceof Error ? err.message : "This invitation could not be loaded",
+				error: err instanceof Error ? err.message : "Cette invitation n’a pas pu être chargée",
 			};
 		}
 	},
@@ -33,8 +33,8 @@ export const Route = createFileRoute("/_authed/accept-invitation/$invitationId")
 		const appName = getAppName(match);
 		return {
 			meta: [
-				{ title: buildTitle("Accept invitation", { appName }) },
-				{ name: "description", content: "Join your team." },
+				{ title: buildTitle("Accepter l’invitation", { appName }) },
+				{ name: "description", content: "Rejoignez votre équipe." },
 			],
 		};
 	},
@@ -52,16 +52,16 @@ function AcceptInvitationPage() {
 
 	if (loadError || !invitation) {
 		return (
-			<FullPageCard title="Invitation unavailable">
+			<FullPageCard title="Invitation indisponible">
 				<div className="space-y-4 w-full">
 					<Alert variant="destructive">
-						<AlertDescription>{loadError ?? "This invitation could not be loaded"}</AlertDescription>
+						<AlertDescription>{loadError ?? "Cette invitation n’a pas pu être chargée"}</AlertDescription>
 					</Alert>
 					<p className="text-sm text-muted-foreground text-center">
-						Make sure you're signed in with the email address that received this invitation.
+						Vérifiez que vous êtes connecté avec l’adresse e-mail qui a reçu cette invitation.
 					</p>
 					<Link to="/auth/logout" className={buttonVariants({ variant: "outline", className: "w-full" })}>
-						Switch account
+						Changer de compte
 					</Link>
 				</div>
 			</FullPageCard>
@@ -75,15 +75,15 @@ function AcceptInvitationPage() {
 			const { orgSlug } = await acceptInvitationFn({ data: { invitationId } });
 			await organizationsChanged(() => navigate({ to: "/app/org/$org", params: { org: orgSlug } }));
 		} catch (err) {
-			setAcceptError(writeError(err, "Failed to accept the invitation"));
+			setAcceptError(writeError(err, "Impossible d’accepter l’invitation"));
 			setAccepting(false);
 		}
 	}
 
 	return (
 		<FullPageCard
-			title={`You've been invited to join ${invitation.organizationName}`}
-			subtitle={`Invited by ${invitation.inviterEmail}`}
+			title={`Vous êtes invité à rejoindre ${invitation.organizationName}`}
+			subtitle={`Invité par ${invitation.inviterEmail}`}
 		>
 			<div className="space-y-4 w-full">
 				{acceptError && (
@@ -94,7 +94,7 @@ function AcceptInvitationPage() {
 					</Alert>
 				)}
 				<Button className="w-full" onClick={handleAccept} disabled={accepting}>
-					{accepting ? "Accepting..." : "Accept invitation"}
+					{accepting ? "Acceptation…" : "Accepter l’invitation"}
 				</Button>
 			</div>
 		</FullPageCard>

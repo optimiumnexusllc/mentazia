@@ -9,8 +9,7 @@ interface LogoProps extends ComponentPropsWithoutRef<"div"> {
 	textClassName?: string;
 }
 
-/** Whether the Titan One wordmark renders — drives the font preload in `__root.tsx`. */
-export function usesWordmarkFont(branding: { icon?: string; name?: string } | undefined) {
+function usesDefaultBranding(branding: { icon?: string; name?: string } | undefined) {
 	const hasCustomBranding =
 		Boolean(branding?.icon && branding?.name) &&
 		(branding?.icon !== DEFAULT_APP_ICON || branding?.name !== DEFAULT_APP_NAME);
@@ -21,10 +20,11 @@ export function Logo({ className, iconClassName, textClassName, ...props }: Logo
 	const context = useRouteContext({ strict: false }) as { clientConfig?: ClientConfig };
 	const branding = context.clientConfig?.branding;
 
-	if (usesWordmarkFont(branding)) {
+	if (usesDefaultBranding(branding)) {
 		return (
 			<div {...props} className={cn("flex items-center gap-2", className)}>
-				<span className={cn("font-titan-one text-3xl font-normal lowercase text-blue-600", textClassName)}>elmo</span>
+				<img src={DEFAULT_APP_ICON} alt="" className={cn("size-7", iconClassName)} />
+				<span className={cn("text-2xl font-bold tracking-tight text-[#1e1b4b]", textClassName)}>Citexa</span>
 			</div>
 		);
 	}

@@ -54,8 +54,8 @@ describe("paymentFailedEmail", () => {
 		expect(email.subject.length).toBeGreaterThan(0);
 		expect(email.html).toContain(URL);
 		expect(email.text).toContain(URL);
-		expect(email.html).toContain("9 days");
-		expect(email.text).toContain("9 days");
+		expect(email.html).toContain("9 jours");
+		expect(email.text).toContain("9 jours");
 	});
 
 	it("escapes the organization name in the html body", () => {

@@ -27,12 +27,13 @@ const FANOUT_TABS = ["fanout", "top-queries", "words"] as const;
 type FanoutTab = (typeof FANOUT_TABS)[number];
 
 export const Route = createFileRoute("/_authed/app/org/$org/brand/$brand/query-fan-out")({
-	staticData: { crumb: "Query Fan-Out" },
+	staticData: { crumb: "Requêtes générées" },
 	validateSearch: (search: Record<string, unknown>): { tab?: FanoutTab } => ({
 		tab: FANOUT_TABS.includes(search.tab as FanoutTab) ? (search.tab as FanoutTab) : undefined,
 	}),
 	head: pageHead({
-		description: "See the web searches AI engines run when answering your prompts, and how they rewrite your wording.",
+		description:
+			"Découvrez les recherches web lancées par les IA pour répondre à vos prompts, et comment elles reformulent vos questions.",
 	}),
 	component: QueryFanoutPage,
 });
@@ -64,9 +65,8 @@ function QueryFanoutPage() {
 
 	const infoContent = (
 		<p>
-			When an AI engine with web search capabilities responds to a prompt, it may choose to make a number of web
-			searches before creating its answer. These underlying web searches, or web queries, are only available for some
-			engines.
+			Quand un moteur IA doté de la recherche web répond à un prompt, il peut lancer plusieurs recherches avant de
+			rédiger sa réponse. Ces requêtes web sous-jacentes ne sont visibles que pour certains moteurs.
 		</p>
 	);
 
@@ -74,7 +74,7 @@ function QueryFanoutPage() {
 	if (isLoading && !data) {
 		content = <LoadingState />;
 	} else if (error && !data) {
-		content = <EmptyState message="Couldn't load query fan-out right now. Reload the page to try again." />;
+		content = <EmptyState message="Impossible de charger les requêtes générées. Rechargez la page pour réessayer." />;
 	} else if (!data || data.totalRuns === 0) {
 		// totalRuns counts only web-search-enabled runs — a brand whose models all
 		// run without web search lands here even with plenty of runs.
@@ -82,7 +82,7 @@ function QueryFanoutPage() {
 			<TooltipProvider delay={150}>
 				<div className="space-y-6">
 					<FanoutEngineStatusCard targets={trackedTargets} model={modelParam} />
-					<EmptyState message="No runs with web search enabled for the selected filters. Fan-out appears once your prompts have been run by an engine with web search." />
+					<EmptyState message="Aucune exécution avec recherche web pour ces filtres. Les requêtes apparaissent une fois vos prompts exécutés par un moteur doté de la recherche web." />
 				</div>
 			</TooltipProvider>
 		);
@@ -94,7 +94,7 @@ function QueryFanoutPage() {
 				<div className="space-y-6">
 					<StatRow data={data} />
 					<FanoutEngineStatusCard targets={trackedTargets} model={modelParam} />
-					<EmptyState message="No web queries in this period — the engines you track didn't expose any searches for these prompts and filters." />
+					<EmptyState message="Aucune requête web sur cette période : les moteurs suivis n’ont révélé aucune recherche pour ces prompts et filtres." />
 				</div>
 			</TooltipProvider>
 		);
@@ -109,13 +109,13 @@ function QueryFanoutPage() {
 					<Tabs value={tab} onValueChange={(v) => setTab(v as FanoutTab)} className="gap-4">
 						<TabsList className="max-w-full">
 							<TabsTrigger value="fanout" className="max-[380px]:text-xs">
-								Prompt Fan-Out
+								Requêtes générées par le prompt
 							</TabsTrigger>
 							<TabsTrigger value="top-queries" className="max-[380px]:text-xs">
-								Top Queries
+								Requêtes principales
 							</TabsTrigger>
 							<TabsTrigger value="words" className="max-[380px]:text-xs">
-								Query Words
+								Mots des requêtes
 							</TabsTrigger>
 						</TabsList>
 						<TabsContent value="fanout">
@@ -135,8 +135,8 @@ function QueryFanoutPage() {
 
 	return (
 		<PageHeader
-			title="Query Fan-Out"
-			subtitle="The web searches AI engines run when answering your prompts."
+			title="Requêtes générées"
+			subtitle="Les recherches web lancées par les IA pour répondre à vos prompts."
 			infoContent={infoContent}
 		>
 			<FilterSection>
@@ -167,8 +167,8 @@ function RunsTooltip({ breakdown }: { breakdown: FanoutData["byModel"] }) {
 	return (
 		<>
 			<p>
-				Prompt runs that produced at least one web search. Some engines do not expose web searches, so this number may
-				be lower than expected.
+				Exécutions ayant produit au moins une recherche web. Certains moteurs ne révèlent pas leurs recherches, ce
+				chiffre peut donc être plus bas que prévu.
 			</p>
 			{breakdown.length > 0 && (
 				<div className="border-border/60 mt-2 space-y-0.5 border-t pt-2">
@@ -192,8 +192,8 @@ function UnknownRunsTooltip({ byModel }: { byModel: FanoutData["byModel"] }) {
 	return (
 		<>
 			<p>
-				Search-enabled runs without known queries. The engine may have chosen not to search at all, searched with just
-				the prompt itself, or searched without revealing its queries.
+				Exécutions avec recherche activée mais sans requêtes connues. Le moteur a pu ne pas chercher, chercher avec le
+				prompt tel quel, ou chercher sans révéler ses requêtes.
 			</p>
 			{rows.length > 0 && (
 				<div className="border-border/60 mt-2 space-y-0.5 border-t pt-2">
@@ -217,24 +217,24 @@ function StatRow({ data }: { data: FanoutData }) {
 	return (
 		<div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
 			<StatCard
-				label="Search Prompt Runs"
+				label="Exécutions avec recherche"
 				value={data.totalRuns.toLocaleString()}
-				tip="How many times your prompts were run against engines configured with web search. An engine may still choose not to execute a search on a given run."
+				tip="Nombre d’exécutions de vos prompts sur des moteurs avec recherche web. Un moteur peut tout de même choisir de ne pas chercher lors d’une exécution."
 			/>
 			<StatCard
-				label="Prompt Runs w/ Unknown Queries"
+				label="Exécutions aux requêtes inconnues"
 				value={(data.totalRuns - data.fanoutRuns).toLocaleString()}
 				tip={<UnknownRunsTooltip byModel={data.byModel} />}
 			/>
 			<StatCard
-				label="Prompt Runs w/ Known Queries"
+				label="Exécutions aux requêtes connues"
 				value={data.fanoutRuns.toLocaleString()}
 				tip={<RunsTooltip breakdown={breakdown} />}
 			/>
 			<StatCard
-				label="Average Fan-Out"
+				label="Nombre moyen de requêtes"
 				value={data.avgQueriesPerFanoutRun.toLocaleString()}
-				tip="Average queries per run that had at least one web query."
+				tip="Nombre moyen de requêtes par exécution ayant au moins une recherche web."
 			/>
 		</div>
 	);
@@ -340,18 +340,18 @@ function Prompts({ prompts }: { prompts: PromptFanoutStat[] }) {
 						<CardTitle className="flex items-center gap-1.5 text-base">
 							Prompts
 							<InfoTip>
-								Each prompt's fan-out: how many searches it generates (Queries) and how many per run that searched
-								(Avg/Prompt Run). Expand a prompt to see the searches, with your prompt's keywords bolded.
+								Pour chaque prompt : le nombre de recherches générées (Requêtes) et la moyenne par exécution avec
+								recherche (Moy./exécution). Dépliez un prompt pour voir les recherches, avec ses mots-clés en gras.
 							</InfoTip>
 						</CardTitle>
-						<CardDescription>The web searches each prompt triggers.</CardDescription>
+						<CardDescription>Les recherches web déclenchées par chaque prompt.</CardDescription>
 					</div>
 					<div className="relative w-full shrink-0 sm:w-64">
 						<IconSearch className="text-muted-foreground pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2" />
 						<Input
 							value={search}
 							onChange={(e) => setSearch(e.target.value)}
-							placeholder="Search prompts..."
+							placeholder="Rechercher un prompt…"
 							className="h-8 pl-8 text-sm"
 						/>
 					</div>
@@ -362,10 +362,10 @@ function Prompts({ prompts }: { prompts: PromptFanoutStat[] }) {
 					<span />
 					<span className="uppercase tracking-wide">Prompt</span>
 					<span className="text-right">
-						<SortHead k="queries" label="Queries" sort={sort} setSort={setSort} />
+						<SortHead k="queries" label="Requêtes" sort={sort} setSort={setSort} />
 					</span>
 					<span className="text-right max-sm:hidden">
-						<SortHead k="avg" label="Avg/Prompt Run" sort={sort} setSort={setSort} />
+						<SortHead k="avg" label="Moy./exécution" sort={sort} setSort={setSort} />
 					</span>
 				</div>
 				<div className="divide-border divide-y">
@@ -387,7 +387,7 @@ function Prompts({ prompts }: { prompts: PromptFanoutStat[] }) {
 										<span className="line-clamp-2 text-sm font-medium sm:block sm:truncate" title={p.promptValue}>
 											{p.promptValue || "(untitled prompt)"}
 										</span>
-										<span className="text-muted-foreground text-xs">{p.uniqueQueries.toLocaleString()} variations</span>
+										<span className="text-muted-foreground text-xs">{p.uniqueQueries.toLocaleString()} variantes</span>
 									</span>
 									<span className="text-right text-sm tabular-nums">{p.totalQueries.toLocaleString()}</span>
 									<span className="text-right text-sm tabular-nums max-sm:hidden">
@@ -401,7 +401,7 @@ function Prompts({ prompts }: { prompts: PromptFanoutStat[] }) {
 										))}
 										{p.uniqueQueries > p.variations.length && (
 											<div className="text-muted-foreground text-xs">
-												Top {p.variations.length} of {p.uniqueQueries.toLocaleString()} variations shown
+												Top {p.variations.length} sur {p.uniqueQueries.toLocaleString()} variantes affichées
 											</div>
 										)}
 										<div className="pt-1">
@@ -413,7 +413,9 @@ function Prompts({ prompts }: { prompts: PromptFanoutStat[] }) {
 						);
 					})}
 					{rows.length === 0 && (
-						<div className="text-muted-foreground py-6 text-center text-sm">No prompts match your search.</div>
+						<div className="text-muted-foreground py-6 text-center text-sm">
+							Aucun prompt ne correspond à votre recherche.
+						</div>
 					)}
 				</div>
 			</CardContent>
@@ -443,23 +445,23 @@ function TopQueries({ data }: { data: FanoutData }) {
 		<Card className="gap-4">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-1.5 text-base">
-					Top Queries
+					Requêtes principales
 					<InfoTip>
-						The searches with the widest reach — sort by how many distinct prompts triggered them, or how many prompt
-						runs issued them. Expand a query to see the prompts behind it.
+						Les recherches à plus forte portée : triez par nombre de prompts distincts qui les déclenchent, ou par
+						nombre d’exécutions. Dépliez une requête pour voir les prompts associés.
 					</InfoTip>
 				</CardTitle>
-				<CardDescription>The searches that recur across your prompts.</CardDescription>
+				<CardDescription>Les recherches qui reviennent dans vos prompts.</CardDescription>
 			</CardHeader>
 			<CardContent>
 				<div className={cn(TOP_GRID, "text-muted-foreground/80 border-b py-2 text-[11px] font-medium")}>
 					<span />
-					<span className="uppercase tracking-wide">Query</span>
+					<span className="uppercase tracking-wide">Requête</span>
 					<span className="text-right">
 						<SortHead k="prompts" label="Prompts" sort={sort} setSort={setSort} />
 					</span>
 					<span className="text-right">
-						<SortHead k="runs" label="Prompt Runs" sort={sort} setSort={setSort} />
+						<SortHead k="runs" label="Exécutions" sort={sort} setSort={setSort} />
 					</span>
 				</div>
 				<div className="divide-border divide-y">
@@ -495,7 +497,7 @@ function TopQueries({ data }: { data: FanoutData }) {
 												</BrandPromptLink>
 												<span
 													className="text-muted-foreground shrink-0 text-sm tabular-nums"
-													title="Runs of this prompt that issued the search"
+													title="Exécutions de ce prompt ayant lancé la recherche"
 												>
 													{p.runs.toLocaleString()}×
 												</span>
@@ -507,7 +509,7 @@ function TopQueries({ data }: { data: FanoutData }) {
 						);
 					})}
 					{rows.length === 0 && (
-						<div className="text-muted-foreground py-6 text-center text-sm">No queries for this period.</div>
+						<div className="text-muted-foreground py-6 text-center text-sm">Aucune requête sur cette période.</div>
 					)}
 				</div>
 			</CardContent>

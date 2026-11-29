@@ -18,7 +18,7 @@ import { pageHead } from "@/lib/route-head";
 
 export const Route = createFileRoute("/_authed/app/org/$org/brand/$brand/citations")({
 	staticData: { crumb: "Citations" },
-	head: pageHead({ description: "See which sources LLMs cite in responses to your prompts." }),
+	head: pageHead({ description: "Découvrez les sources que les IA citent en réponse à vos prompts." }),
 	component: CitationsPage,
 });
 
@@ -55,15 +55,16 @@ function CitationsPage() {
 	const infoContent = (
 		<>
 			<p className="mb-2">
-				Citations are the links and sources that AI models include in their responses when answering your prompts. They
-				show which websites the AI considers authoritative or relevant to your topics.
+				Les citations sont les liens et sources que les modèles IA incluent dans leurs réponses à vos prompts. Elles
+				montrent quels sites l’IA juge fiables ou pertinents sur vos sujets.
 			</p>
 			<p>
-				<strong>Competitor</strong> domains are only those you&apos;ve added to your{" "}
+				<strong>Concurrent</strong> les domaines sont uniquement ceux que vous avez ajoutés à votre{" "}
 				<Link to="/app/org/$org/brand/$brand/settings/competitors" params={brandParams} className="underline">
-					tracked competitors list
+					liste de concurrents suivis
 				</Link>
-				. Other domains appear under their detected category (Google, Social Media, Institutional, or Other).
+				. Les autres domaines apparaissent dans leur catégorie détectée (Google, réseaux sociaux, institutionnel ou
+				autre).
 			</p>
 		</>
 	);
@@ -73,7 +74,7 @@ function CitationsPage() {
 	return (
 		<PageHeader
 			title="Citations"
-			subtitle="See which sources LLMs cite when responding to your prompts."
+			subtitle="Découvrez les sources que les IA citent pour répondre à vos prompts."
 			infoContent={infoContent}
 		>
 			<FilteredListShell
@@ -101,19 +102,20 @@ function CitationsPage() {
 					<Card>
 						<CardContent className="pt-6">
 							<div className="text-red-600 text-sm bg-red-50 p-3 rounded-md">
-								Failed to load citation data. Please try again.
+								Impossible de charger les citations. Veuillez réessayer.
 							</div>
 						</CardContent>
 					</Card>
 				}
 				totalCount={citationData?.totalCitations}
-				noMatchesTitle="No citations found for the selected filters."
-				noMatchesDescription="Try adjusting your filters or time period."
+				noMatchesTitle="Aucune citation pour ces filtres."
+				noMatchesDescription="Essayez de modifier vos filtres ou la période."
 				emptyState={
 					<Card>
 						<CardContent className="pt-6">
 							<div className="text-muted-foreground text-center py-8">
-								No citations found. Citations are only available from prompts evaluated with web search enabled.
+								Aucune citation trouvée. Les citations ne sont disponibles que pour les prompts analysés avec la
+								recherche web activée.
 							</div>
 						</CardContent>
 					</Card>

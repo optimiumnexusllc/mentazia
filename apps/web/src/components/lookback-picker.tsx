@@ -12,12 +12,12 @@ import {
 } from "@/lib/lookback";
 
 const PRESET_LABELS: Record<LookbackPreset, string> = {
-	"1w": "Last 7 days",
-	"1m": "Last 30 days",
-	"3m": "Last 3 months",
-	"6m": "Last 6 months",
-	"1y": "Last 12 months",
-	all: "All time",
+	"1w": "7 derniers jours",
+	"1m": "30 derniers jours",
+	"3m": "3 derniers mois",
+	"6m": "6 derniers mois",
+	"1y": "12 derniers mois",
+	all: "Depuis le début",
 };
 
 // Calendar days are bare dates: read and write them in UTC so the viewer's
@@ -83,7 +83,7 @@ export function CustomRangeFields({
 	return (
 		<div className="flex items-center gap-2">
 			<DateField
-				label="Start date"
+				label="Date de début"
 				align="start"
 				value={from}
 				onChange={(date) => commit({ from: date, to })}
@@ -93,7 +93,7 @@ export function CustomRangeFields({
 			/>
 			<ArrowRight aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
 			<DateField
-				label="End date"
+				label="Date de fin"
 				align="end"
 				value={to}
 				onChange={(date) => commit({ from, to: date })}
@@ -156,7 +156,7 @@ function DateField({
 				<button
 					type="button"
 					onClick={() => onChange(undefined)}
-					aria-label={`Clear ${label.toLowerCase()}`}
+					aria-label={`Effacer ${label.toLowerCase()}`}
 					className="absolute top-1/2 right-1.5 flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded text-muted-foreground hover:text-foreground"
 				>
 					<X className="size-3.5" />
@@ -189,7 +189,7 @@ export function LookbackPicker({
 		<Popover open={open} onOpenChange={setOpen}>
 			<PopoverTrigger render={trigger} />
 			<PopoverContent align={align} className="w-80 p-0">
-				<div role="listbox" aria-label="Date range" className="py-1">
+				<div role="listbox" aria-label="Période" className="py-1">
 					{LOOKBACK_PERIODS.map((period) => (
 						<button
 							key={period}

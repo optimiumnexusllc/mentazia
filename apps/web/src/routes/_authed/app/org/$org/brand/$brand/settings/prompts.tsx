@@ -68,7 +68,7 @@ export const Route = createFileRoute("/_authed/app/org/$org/brand/$brand/setting
 				: undefined,
 		};
 	},
-	head: pageHead({ description: "Add, edit, or remove tracked prompts." }),
+	head: pageHead({ description: "Ajoutez, modifiez ou supprimez les prompts suivis." }),
 	pendingComponent: PromptsSettingsSkeleton,
 	component: PromptsSettingsPage,
 });
@@ -82,7 +82,7 @@ function PromptsSettingsPage() {
 			initialPrompts={brandPrompts}
 			brandId={brandId}
 			pageTitle="Prompts"
-			pageDescription="Add, edit, or remove your brand tracking keywords and prompts"
+			pageDescription="Ajoutez, modifiez ou supprimez les prompts suivis pour votre marque."
 			premium={premium}
 		/>
 	);

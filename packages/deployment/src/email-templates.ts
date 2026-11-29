@@ -15,18 +15,19 @@ function escapeHtml(value: string): string {
 		.replaceAll("'", "&#39;");
 }
 
-function wrapHtml(heading: string, sentence: string, url: string, cta = "Continue"): string {
+function wrapHtml(heading: string, sentence: string, url: string, cta = "Continuer"): string {
 	return `
 		<div style="font-family: sans-serif; max-width: 480px; margin: 0 auto;">
+			<p style="font-size: 18px; font-weight: 700; color: #4338ca; margin: 0 0 16px;">Citexa</p>
 			<h1 style="font-size: 20px;">${heading}</h1>
 			<p>${sentence}</p>
 			<p>
-				<a href="${url}" style="display: inline-block; padding: 10px 20px; background-color: #111827; color: #ffffff; text-decoration: none; border-radius: 6px;">
+				<a href="${url}" style="display: inline-block; padding: 10px 20px; background-color: #4338ca; color: #ffffff; text-decoration: none; border-radius: 6px;">
 					${cta}
 				</a>
 			</p>
 			<p style="color: #6b7280; font-size: 13px;">
-				If the button doesn't work, copy and paste this link into your browser: ${url}
+				Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur : ${url}
 			</p>
 		</div>
 	`.trim();
@@ -35,22 +36,26 @@ function wrapHtml(heading: string, sentence: string, url: string, cta = "Continu
 export function verificationEmail(input: { url: string }): EmailContent {
 	const { url } = input;
 	return {
-		subject: "Verify your email address",
+		subject: "Vérifiez votre adresse e-mail",
 		html: wrapHtml(
-			"Verify your email address",
-			"Click the button below to verify your email and finish signing up.",
+			"Vérifiez votre adresse e-mail",
+			"Cliquez sur le bouton ci-dessous pour vérifier votre e-mail et finaliser votre inscription.",
 			url,
 		),
-		text: `Verify your email address by visiting this link: ${url}`,
+		text: `Vérifiez votre adresse e-mail en ouvrant ce lien : ${url}`,
 	};
 }
 
 export function passwordResetEmail(input: { url: string }): EmailContent {
 	const { url } = input;
 	return {
-		subject: "Reset your Elmo password",
-		html: wrapHtml("Reset your password", "Click the button below to choose a new password.", url),
-		text: `Reset your Elmo password by visiting this link: ${url}`,
+		subject: "Réinitialisez votre mot de passe Citexa",
+		html: wrapHtml(
+			"Réinitialisez votre mot de passe",
+			"Cliquez sur le bouton ci-dessous pour choisir un nouveau mot de passe.",
+			url,
+		),
+		text: `Réinitialisez votre mot de passe Citexa en ouvrant ce lien : ${url}`,
 	};
 }
 
@@ -59,13 +64,14 @@ export function invitationEmail(input: { inviterName: string; orgName: string; u
 	const safeInviterName = escapeHtml(inviterName);
 	const safeOrgName = escapeHtml(orgName);
 	return {
-		subject: `${inviterName} invited you to ${orgName} on Elmo`,
+		subject: `${inviterName} vous invite à rejoindre ${orgName} sur Citexa`,
 		html: wrapHtml(
-			`You've been invited to join ${safeOrgName}`,
-			`${safeInviterName} invited you to join ${safeOrgName} on Elmo. Click the button below to accept.`,
+			`Vous êtes invité à rejoindre ${safeOrgName}`,
+			`${safeInviterName} vous invite à rejoindre ${safeOrgName} sur Citexa. Cliquez sur le bouton ci-dessous pour accepter.`,
 			url,
+			"Accepter l’invitation",
 		),
-		text: `${inviterName} invited you to join ${orgName} on Elmo. Accept the invitation here: ${url}`,
+		text: `${inviterName} vous invite à rejoindre ${orgName} sur Citexa. Acceptez l’invitation ici : ${url}`,
 	};
 }
 
@@ -73,14 +79,14 @@ export function paymentFailedEmail(input: { orgName: string; graceDays: number; 
 	const { orgName, graceDays, url } = input;
 	const safeOrgName = escapeHtml(orgName);
 	return {
-		subject: `Payment failed for ${orgName} on Elmo`,
+		subject: `Échec du paiement pour ${orgName} sur Citexa`,
 		html: wrapHtml(
-			"Payment failed",
-			`We couldn't renew the subscription for the ${safeOrgName} organization. Tracking continues while Stripe retries, but it pauses after ${graceDays} days unless a payment succeeds — update your card in the billing portal to avoid an interruption.`,
+			"Échec du paiement",
+			`Nous n’avons pas pu renouveler l’abonnement de l’organisation ${safeOrgName}. Le suivi continue pendant que Stripe réessaie, mais il sera mis en pause après ${graceDays} jours sans paiement réussi. Mettez à jour votre carte dans le portail de facturation pour éviter une interruption.`,
 			url,
-			"Update payment method",
+			"Mettre à jour le moyen de paiement",
 		),
-		text: `We couldn't renew the subscription for the ${orgName} organization. Update your card within ${graceDays} days to keep tracking running: ${url}`,
+		text: `Nous n’avons pas pu renouveler l’abonnement de l’organisation ${orgName}. Mettez à jour votre carte sous ${graceDays} jours pour garder le suivi actif : ${url}`,
 	};
 }
 
@@ -88,14 +94,14 @@ export function paymentRecoveredEmail(input: { orgName: string; url: string }): 
 	const { orgName, url } = input;
 	const safeOrgName = escapeHtml(orgName);
 	return {
-		subject: `Payment received for ${orgName} on Elmo`,
+		subject: `Paiement reçu pour ${orgName} sur Citexa`,
 		html: wrapHtml(
-			"You're all set",
-			`Payment for the ${safeOrgName} organization went through and the subscription is active again. No further action is needed.`,
+			"Tout est en ordre",
+			`Le paiement de l’organisation ${safeOrgName} a bien été effectué et l’abonnement est de nouveau actif. Aucune action n’est nécessaire.`,
 			url,
-			"View billing",
+			"Voir la facturation",
 		),
-		text: `Payment for the ${orgName} organization went through and the subscription is active again. No further action is needed. View billing: ${url}`,
+		text: `Le paiement de l’organisation ${orgName} a bien été effectué et l’abonnement est de nouveau actif. Voir la facturation : ${url}`,
 	};
 }
 
@@ -103,13 +109,13 @@ export function subscriptionEndedEmail(input: { orgName: string; url: string }):
 	const { orgName, url } = input;
 	const safeOrgName = escapeHtml(orgName);
 	return {
-		subject: `Your Elmo subscription for ${orgName} has ended`,
+		subject: `Votre abonnement Citexa pour ${orgName} est terminé`,
 		html: wrapHtml(
-			"Subscription ended",
-			`The subscription for the ${safeOrgName} organization has ended, so prompt tracking is stopped. Your existing data stays viewable, and choosing a plan restarts tracking.`,
+			"Abonnement terminé",
+			`L’abonnement de l’organisation ${safeOrgName} est terminé : le suivi des prompts est arrêté. Vos données restent consultables, et choisir une offre relance le suivi.`,
 			url,
-			"View billing",
+			"Voir la facturation",
 		),
-		text: `The subscription for the ${orgName} organization has ended, so prompt tracking is stopped. Your existing data stays viewable, and choosing a plan restarts tracking. View billing: ${url}`,
+		text: `L’abonnement de l’organisation ${orgName} est terminé : le suivi des prompts est arrêté. Vos données restent consultables, et choisir une offre relance le suivi. Voir la facturation : ${url}`,
 	};
 }

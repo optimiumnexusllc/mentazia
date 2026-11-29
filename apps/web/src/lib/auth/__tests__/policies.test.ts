@@ -74,7 +74,7 @@ describe("evaluateDeploymentPolicy", () => {
 			expect(result).toMatchObject({
 				action: "block",
 				status: 403,
-				error: "Demo Mode",
+				error: "Mode démo",
 			});
 		});
 
@@ -115,32 +115,32 @@ describe("evaluateDeploymentPolicy", () => {
 
 		it("blocks POST /api/auth/change-password (not on the whitelist)", () => {
 			const result = evaluateDeploymentPolicy(features, req("POST", "/api/auth/change-password"));
-			expect(result).toMatchObject({ action: "block", status: 403, error: "Demo Mode" });
+			expect(result).toMatchObject({ action: "block", status: 403, error: "Mode démo" });
 		});
 
 		it("blocks POST /api/auth/change-email (not on the whitelist)", () => {
 			const result = evaluateDeploymentPolicy(features, req("POST", "/api/auth/change-email"));
-			expect(result).toMatchObject({ action: "block", status: 403, error: "Demo Mode" });
+			expect(result).toMatchObject({ action: "block", status: 403, error: "Mode démo" });
 		});
 
 		it("blocks POST /api/auth/update-user (not on the whitelist)", () => {
 			const result = evaluateDeploymentPolicy(features, req("POST", "/api/auth/update-user"));
-			expect(result).toMatchObject({ action: "block", status: 403, error: "Demo Mode" });
+			expect(result).toMatchObject({ action: "block", status: 403, error: "Mode démo" });
 		});
 
 		it("blocks POST /api/auth/delete-user (not on the whitelist)", () => {
 			const result = evaluateDeploymentPolicy(features, req("POST", "/api/auth/delete-user"));
-			expect(result).toMatchObject({ action: "block", status: 403, error: "Demo Mode" });
+			expect(result).toMatchObject({ action: "block", status: 403, error: "Mode démo" });
 		});
 
 		it("blocks POST /api/auth/forget-password (spam risk + not on whitelist)", () => {
 			const result = evaluateDeploymentPolicy(features, req("POST", "/api/auth/forget-password"));
-			expect(result).toMatchObject({ action: "block", status: 403, error: "Demo Mode" });
+			expect(result).toMatchObject({ action: "block", status: 403, error: "Mode démo" });
 		});
 
 		it("blocks POST /api/auth/admin/create-user (admin plugin)", () => {
 			const result = evaluateDeploymentPolicy(features, req("POST", "/api/auth/admin/create-user"));
-			expect(result).toMatchObject({ action: "block", status: 403, error: "Demo Mode" });
+			expect(result).toMatchObject({ action: "block", status: 403, error: "Mode démo" });
 		});
 
 		it("still allows GET /api/auth/get-session (reads are unaffected)", () => {
@@ -155,12 +155,12 @@ describe("evaluateDeploymentPolicy", () => {
 
 		it("blocks POST /_server/* analyze server fn (no LLM access via wizard either)", () => {
 			const result = evaluateDeploymentPolicy(features, req("POST", "/_server/startAnalyzeBrandFn"));
-			expect(result).toMatchObject({ action: "block", status: 403, error: "Demo Mode" });
+			expect(result).toMatchObject({ action: "block", status: 403, error: "Mode démo" });
 		});
 
 		it("blocks POST /_server/* analyze status poll (it is a POST, so demo mode rejects it)", () => {
 			const result = evaluateDeploymentPolicy(features, req("POST", "/_server/getAnalyzeBrandStatusFn"));
-			expect(result).toMatchObject({ action: "block", status: 403, error: "Demo Mode" });
+			expect(result).toMatchObject({ action: "block", status: 403, error: "Mode démo" });
 		});
 	});
 
@@ -335,7 +335,7 @@ describe("evaluateDeploymentPolicy", () => {
 			expect(result).toMatchObject({
 				action: "block",
 				status: 403,
-				error: "Demo Mode",
+				error: "Mode démo",
 			});
 		});
 	});

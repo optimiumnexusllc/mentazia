@@ -27,8 +27,8 @@ export const Route = createFileRoute("/auth/reset-password")({
 		const appName = getAppName(match);
 		return {
 			meta: [
-				{ title: buildTitle("Choose a new password", { appName }) },
-				{ name: "description", content: "Set a new password for your account." },
+				{ title: buildTitle("Nouveau mot de passe", { appName }) },
+				{ name: "description", content: "Définissez un nouveau mot de passe." },
 			],
 		};
 	},
@@ -69,7 +69,7 @@ export function ResetPasswordForm({
 		e.preventDefault();
 		setError(null);
 		if (newPassword !== confirmPassword) {
-			setError("Passwords do not match");
+			setError("Les mots de passe ne correspondent pas");
 			return;
 		}
 		setLoading(true);
@@ -77,13 +77,13 @@ export function ResetPasswordForm({
 		try {
 			const result = await authClient.resetPassword({ newPassword, token: token as string });
 			if (result.error) {
-				setError(result.error.message ?? "Failed to reset password");
+				setError(result.error.message ?? "Impossible de réinitialiser le mot de passe");
 				setLoading(false);
 				return;
 			}
 			navigate({ to: "/auth/login" });
 		} catch {
-			setError("Something went wrong. Please try again.");
+			setError("Une erreur est survenue. Veuillez réessayer.");
 			setLoading(false);
 		}
 	}
@@ -94,22 +94,22 @@ export function ResetPasswordForm({
 	if (linkError || !token) {
 		return (
 			<AuthSplitLayout
-				title="Reset link invalid or expired"
-				subtitle="Reset links are single-use and time-limited."
+				title="Lien de réinitialisation invalide ou expiré"
+				subtitle="Les liens de réinitialisation sont à usage unique et limités dans le temps."
 				pitch={panel}
 				footer={footer}
 			>
 				{/* The only thing to do from here, so it carries the weight the other
 				    pages give their submit button. */}
 				<Link to="/auth/forgot-password" className={buttonVariants({ className: "w-full" })}>
-					Request a new reset link
+					Demander un nouveau lien
 				</Link>
 			</AuthSplitLayout>
 		);
 	}
 
 	return (
-		<AuthSplitLayout title="Choose a new password" pitch={panel} footer={footer}>
+		<AuthSplitLayout title="Choisissez un nouveau mot de passe" pitch={panel} footer={footer}>
 			<form onSubmit={handleSubmit} className="space-y-4 w-full">
 				{error && (
 					<Alert variant="destructive">
@@ -117,11 +117,11 @@ export function ResetPasswordForm({
 					</Alert>
 				)}
 				<div className="space-y-2">
-					<Label htmlFor="new-password">New password</Label>
+					<Label htmlFor="new-password">Nouveau mot de passe</Label>
 					<Input
 						id="new-password"
 						type="password"
-						placeholder="New password"
+						placeholder="Nouveau mot de passe"
 						value={newPassword}
 						onChange={(e) => setNewPassword(e.target.value)}
 						required
@@ -131,11 +131,11 @@ export function ResetPasswordForm({
 					/>
 				</div>
 				<div className="space-y-2">
-					<Label htmlFor="confirm-password">Confirm password</Label>
+					<Label htmlFor="confirm-password">Confirmer le mot de passe</Label>
 					<Input
 						id="confirm-password"
 						type="password"
-						placeholder="Confirm password"
+						placeholder="Confirmer le mot de passe"
 						value={confirmPassword}
 						onChange={(e) => setConfirmPassword(e.target.value)}
 						required
@@ -144,7 +144,7 @@ export function ResetPasswordForm({
 					/>
 				</div>
 				<Button type="submit" className="w-full" disabled={loading}>
-					{loading ? "Resetting..." : "Reset password"}
+					{loading ? "Réinitialisation…" : "Réinitialiser le mot de passe"}
 				</Button>
 			</form>
 		</AuthSplitLayout>

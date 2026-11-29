@@ -10,7 +10,7 @@ import { type McpTool, toolsFor } from "./tools";
 
 export const MCP_SERVER_INFO = {
 	name: "elmo",
-	title: "Elmo AI visibility",
+	title: "Citexa, visibilité IA",
 	version: __APP_VERSION__,
 } as const;
 

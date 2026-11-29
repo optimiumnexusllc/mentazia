@@ -29,7 +29,10 @@ export const Route = createFileRoute("/_authed/app/")({
 		}
 		return (await context.queryClient.ensureQueryData(organizationsQuery)).organizations;
 	},
-	head: pageHead({ title: "Organizations and Brands", description: "Modify organizations or navigate to brands." }),
+	head: pageHead({
+		title: "Organisations et marques",
+		description: "Modifiez vos organisations ou accédez à vos marques.",
+	}),
 	component: OrganizationPickerPage,
 });
 
@@ -38,14 +41,16 @@ function OrganizationPickerPage() {
 
 	if (organizations.length === 0) {
 		return (
-			<FullPageCard title="No organizations" subtitle="Your account isn't a member of an organization yet.">
-				<p className="text-center text-muted-foreground">Ask an admin to invite you, then reload this page.</p>
+			<FullPageCard title="Aucune organisation" subtitle="Votre compte n’appartient encore à aucune organisation.">
+				<p className="text-center text-muted-foreground">
+					Demandez à un administrateur de vous inviter, puis rechargez cette page.
+				</p>
 			</FullPageCard>
 		);
 	}
 
 	return (
-		<FullPageCard title="Organizations and Brands" subtitle="Modify organizations or navigate to brands.">
+		<FullPageCard title="Organisations et marques" subtitle="Modifiez vos organisations ou accédez à vos marques.">
 			<OrganizationDirectory organizations={organizations} />
 		</FullPageCard>
 	);

@@ -20,7 +20,7 @@ export function ImpersonationBanner() {
 		setError(null);
 		const result = await authClient.admin.stopImpersonating();
 		if (result.error) {
-			setError(result.error.message || "Couldn't stop impersonating");
+			setError(result.error.message || "Impossible d’arrêter l’emprunt d’identité");
 			setStopping(false);
 			return;
 		}
@@ -36,7 +36,7 @@ export function ImpersonationBanner() {
 			<span className={error ? "truncate" : "hidden truncate sm:inline"}>
 				{error ?? (
 					<>
-						Viewing as <strong className="font-medium">{label}</strong>
+						Vous voyez l’application en tant que <strong className="font-medium">{label}</strong>
 					</>
 				)}
 			</span>
@@ -48,7 +48,7 @@ export function ImpersonationBanner() {
 				className="shrink-0 cursor-pointer rounded-full bg-white"
 			>
 				{stopping && <Spinner />}
-				Stop Impersonating
+				Arrêter l’emprunt d’identité
 			</Button>
 		</div>
 	);

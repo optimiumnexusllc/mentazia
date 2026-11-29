@@ -44,14 +44,14 @@ export function CitationStatsCards({
 	return (
 		<div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
 			<StatCard
-				title="Brand Citation Share"
+				title="Part de citations de la marque"
 				className="col-span-2 sm:col-span-1"
-				tooltip="The percentage of all citations that link to your brand's domain. A higher share means AI models are more likely to reference your content."
+				tooltip="Le pourcentage de citations qui renvoient vers le domaine de votre marque. Plus la part est élevée, plus les modèles IA ont tendance à citer votre contenu."
 				value={`${brandShare}%`}
 			/>
 			<StatCard
-				title="Unique Domains"
-				tooltip="The number of distinct domains cited across all prompt evaluations in this period."
+				title="Domaines uniques"
+				tooltip="Le nombre de domaines distincts cités dans toutes les analyses de prompts sur cette période."
 				value={uniqueDomains.toLocaleString()}
 			/>
 			{/* Kept deliberately simple: the user doesn't need the Google AI Mode
@@ -60,8 +60,8 @@ export function CitationStatsCards({
 			    results, not an external domain w.r.t. the model), so they're
 			    excluded from this count and broken out in the Google Shopping card. */}
 			<StatCard
-				title="Total Citations"
-				tooltip="The total external websites cited by AI models across prompt evaluations."
+				title="Total des citations"
+				tooltip="Le nombre total de sites externes cités par les modèles IA dans les analyses de prompts."
 				value={totalCitations.toLocaleString()}
 			/>
 		</div>

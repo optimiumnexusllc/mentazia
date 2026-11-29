@@ -33,7 +33,7 @@ import { getModelPickerStateFn, type ModelPickerState, updateEnabledModelsFn } f
 import { getPremiumPoolFn, type PremiumPool } from "@/server/premium-tracking";
 
 export const Route = createFileRoute("/_authed/app/org/$org/brand/$brand/settings/llms")({
-	staticData: { crumb: "LLMs" },
+	staticData: { crumb: "Moteurs IA" },
 	loader: async ({ context }): Promise<{ picker: ModelPickerState; premium: PremiumPool }> => {
 		const [picker, premium] = await Promise.all([
 			getModelPickerStateFn({ data: { brandId: context.brandId } }),
@@ -41,7 +41,7 @@ export const Route = createFileRoute("/_authed/app/org/$org/brand/$brand/setting
 		]);
 		return { picker, premium };
 	},
-	head: pageHead({ description: "Choose which AI models this brand is tracked against." }),
+	head: pageHead({ description: "Choisissez les modèles IA sur lesquels cette marque est suivie." }),
 	component: LlmsSettingsPage,
 });
 
@@ -51,10 +51,10 @@ function LlmsSettingsPage() {
 	return (
 		<div className="max-w-6xl space-y-8">
 			<div>
-				<h1 className="text-3xl font-bold">LLMs</h1>
+				<h1 className="text-3xl font-bold">Moteurs IA</h1>
 				<p className="text-muted-foreground">
-					Your prompts are evaluated against these AI models to track how your brand appears across different types of
-					AI search.
+					Vos prompts sont analysés sur ces modèles IA pour suivre la présence de votre marque dans différents types de
+					recherche IA.
 				</p>
 			</div>
 
@@ -72,16 +72,16 @@ function RetiredTargetsAlert({ targets }: { targets: ModelPickerState["retiredTa
 	return (
 		<Alert>
 			<IconAlertTriangle />
-			<AlertTitle>Some Scrape Targets No Longer Run</AlertTitle>
+			<AlertTitle>Certaines cibles de collecte ne tournent plus</AlertTitle>
 			<AlertDescription>
 				<p>
-					Elmo skips these <code className="font-mono text-xs">SCRAPE_TARGETS</code> entries, so they collect no new
-					data. Update the variable and restart to track them again.
+					Citexa ignore ces entrées <code className="font-mono text-xs">SCRAPE_TARGETS</code> qui ne collectent donc
+					plus de données. Mettez à jour la variable et redémarrez pour les suivre à nouveau.
 				</p>
 				<ul className="list-disc space-y-1 pl-5">
 					{targets.map(({ target, reason, replacements }) => (
 						<li key={target}>
-							<code className="font-mono text-xs">{target}</code>: {reason} Replace it with{" "}
+							<code className="font-mono text-xs">{target}</code>: {reason} Remplacez-la par{" "}
 							{replacements.map((replacement, index) => (
 								<Fragment key={replacement}>
 									{index > 0 && " or "}
@@ -93,7 +93,7 @@ function RetiredTargetsAlert({ targets }: { targets: ModelPickerState["retiredTa
 					))}
 				</ul>
 				<a href={PROVIDERS_DOCS_URL} target="_blank" rel="noopener noreferrer" className="underline">
-					Provider setup guide
+					Guide de configuration des fournisseurs
 				</a>
 			</AlertDescription>
 		</Alert>
@@ -104,10 +104,10 @@ function NoPlatformsCard() {
 	return (
 		<Card>
 			<CardHeader>
-				<CardTitle>Tracked platforms</CardTitle>
+				<CardTitle>Plateformes suivies</CardTitle>
 			</CardHeader>
 			<CardContent>
-				<p className="text-sm text-muted-foreground">This brand is not tracked on any platform yet.</p>
+				<p className="text-sm text-muted-foreground">Cette marque n’est encore suivie sur aucune plateforme.</p>
 			</CardContent>
 		</Card>
 	);
@@ -181,7 +181,7 @@ function PlatformGroups({ picker }: { picker: ModelPickerState }) {
 			await updateEnabledModelsFn({ data: { brandId, models: [...selected] } });
 			await router.invalidate();
 		} catch (err) {
-			setError(writeError(err, "Could not save platform picks"));
+			setError(writeError(err, "Impossible d’enregistrer les plateformes choisies"));
 		} finally {
 			setSaving(false);
 		}
@@ -194,11 +194,12 @@ function PlatformGroups({ picker }: { picker: ModelPickerState }) {
 			{spend && costBasis && (
 				<div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-muted/30 px-4 py-3">
 					<p className="text-sm text-muted-foreground">
-						Estimated provider spend for this brand: {costBasis.enabledPrompts} tracked prompt
-						{costBasis.enabledPrompts === 1 ? "" : "s"} sampled {costBasis.runsPerDay}×/day across the platforms below.
+						Coût fournisseur estimé pour cette marque : {costBasis.enabledPrompts} prompt suivi
+						{costBasis.enabledPrompts === 1 ? "" : "s"} échantillonné {costBasis.runsPerDay}×/jour sur les plateformes
+						ci-dessous.
 					</p>
 					<Badge variant="secondary" className="font-mono tabular-nums">
-						≈{formatUsd(spend.saved)}/mo
+						≈{formatUsd(spend.saved)}/mois
 					</Badge>
 				</div>
 			)}
@@ -206,11 +207,11 @@ function PlatformGroups({ picker }: { picker: ModelPickerState }) {
 			{limit !== null && (
 				<div className="flex items-center justify-between gap-3 rounded-md border bg-muted/30 px-4 py-3">
 					<p className="text-sm text-muted-foreground">
-						Your plan tracks up to {limit} platform{limit === 1 ? "" : "s"} for this brand, in any combination below.
-						Changes apply from the next sampling cycle.
+						Votre abonnement suit jusqu’à {limit} plateforme{limit === 1 ? "" : "s"} pour cette marque, dans la
+						combinaison de votre choix. Les changements s’appliquent dès le prochain cycle.
 					</p>
 					<Badge variant={overLimit ? "destructive" : "secondary"}>
-						{selected.size} / {limit} picks
+						{selected.size} / {limit} choix
 					</Badge>
 				</div>
 			)}
@@ -232,13 +233,16 @@ function PlatformGroups({ picker }: { picker: ModelPickerState }) {
 
 			{selected.size === 0 && (
 				<Alert variant="destructive">
-					<AlertDescription>Pick at least one platform — a brand with none is not tracked.</AlertDescription>
+					<AlertDescription>
+						Choisissez au moins une plateforme : une marque sans plateforme n’est pas suivie.
+					</AlertDescription>
 				</Alert>
 			)}
 			{overLimit && (
 				<Alert variant="destructive">
 					<AlertDescription>
-						That is {selected.size - (limit ?? 0)} more than your plan allows. Clear some, or upgrade.
+						C’est {selected.size - (limit ?? 0)} de plus que ce que permet votre abonnement. Retirez-en, ou passez à
+						l’offre supérieure.
 					</AlertDescription>
 				</Alert>
 			)}
@@ -275,7 +279,7 @@ function UpgradePanel({ options }: { options: ModelPickerState["upgradeOptions"]
 	const organizationParams = useOrganizationParams();
 	return (
 		<div className="space-y-3 rounded-md border border-dashed p-4">
-			<p className="text-sm font-medium">Upgrade to track more platforms</p>
+			<p className="text-sm font-medium">Passez à l’offre supérieure pour suivre plus de plateformes</p>
 			<div className="space-y-2.5">
 				{groupPlatformOptions(options).map((group) => (
 					<div key={group.id} className="space-y-1.5">
@@ -299,7 +303,7 @@ function UpgradePanel({ options }: { options: ModelPickerState["upgradeOptions"]
 				params={organizationParams}
 				className={buttonVariants({ variant: "outline", size: "sm" })}
 			>
-				Compare plans
+				Comparer les offres
 				<IconArrowUpRight className="h-4 w-4" />
 			</Link>
 		</div>
@@ -324,7 +328,7 @@ function PremiumApiPool({ premium }: { premium: PremiumPool }) {
 				<CardTitle className="flex items-center justify-between gap-3">
 					<span>{copy.title}</span>
 					<Badge variant={remaining === 0 ? "destructive" : "secondary"}>
-						{premium.assigned} / {premium.total} pairings
+						{premium.assigned} / {premium.total} associations
 					</Badge>
 				</CardTitle>
 				<CardDescription>{copy.description}</CardDescription>
@@ -336,7 +340,7 @@ function PremiumApiPool({ premium }: { premium: PremiumPool }) {
 							<ModelIcon iconId={getModelMeta(model).iconId} className="size-5" />
 							<span className="flex-1 text-sm font-medium">{premiumModelLabel(model)}</span>
 							<span className="font-mono text-[10px] text-muted-foreground tabular-nums">
-								{PREMIUM_RUNS_PER_DAY}×/day
+								{PREMIUM_RUNS_PER_DAY}×/jour
 							</span>
 						</div>
 					))}
@@ -345,7 +349,7 @@ function PremiumApiPool({ premium }: { premium: PremiumPool }) {
 				<p className="text-sm text-muted-foreground">
 					{remaining > 0
 						? `${remaining} of ${premium.total} pairings still available, shared across every brand in this organization. A prompt spends one for each model you track it on.`
-						: `All ${premium.total} pairings are in use. Free one up or buy more to add another.`}
+						: `All ${premium.total} associations sont utilisées. Libérez-en une ou achetez-en plus pour en ajouter.`}
 				</p>
 
 				<div className="flex flex-wrap gap-2">
@@ -354,14 +358,14 @@ function PremiumApiPool({ premium }: { premium: PremiumPool }) {
 						params={brandParams}
 						className={buttonVariants({ variant: "outline", size: "sm" })}
 					>
-						Choose prompts
+						Choisir les prompts
 					</Link>
 					<Link
 						to="/app/org/$org/settings/billing"
 						params={organizationParams}
 						className={buttonVariants({ variant: "ghost", size: "sm" })}
 					>
-						Change how many
+						Changer le nombre
 						<IconArrowUpRight className="h-4 w-4" />
 					</Link>
 				</div>
@@ -381,7 +385,7 @@ function PremiumApiPool({ premium }: { premium: PremiumPool }) {
  */
 const PROVIDER_COLUMNS = [
 	{ access: "scraped", header: "Scrapers" },
-	{ access: "api", header: "Direct APIs" },
+	{ access: "api", header: "API directes" },
 ] as const;
 
 const PROVIDER_GRID = "grid grid-cols-[minmax(7rem,1fr)_1.5fr_1fr] gap-x-4";
@@ -390,16 +394,16 @@ function AddPlatformsCard({ platforms }: { platforms: ModelPickerState["unconfig
 	return (
 		<Card>
 			<CardHeader>
-				<CardTitle>Track more platforms</CardTitle>
+				<CardTitle>Suivre plus de plateformes</CardTitle>
 				<CardDescription>
-					Add these to <code className="font-mono text-xs">SCRAPE_TARGETS</code> to start tracking them. One account is
-					enough, but which kind you pick changes the data: a scraper reads the product a visitor uses, an API asks the
-					model directly.
+					Ajoutez-les à <code className="font-mono text-xs">SCRAPE_TARGETS</code> pour commencer à les suivre. Un seul
+					compte suffit, mais son type change les données : un scraper lit le produit tel qu’un visiteur le voit, une
+					API interroge directement le modèle.
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="space-y-3">
 				<div className={`${PROVIDER_GRID} gap-y-2 border-b pb-2 text-xs font-medium text-muted-foreground`}>
-					<span>Platform</span>
+					<span>Plateforme</span>
 					{PROVIDER_COLUMNS.map((column) => (
 						<span key={column.access}>{column.header}</span>
 					))}
@@ -426,7 +430,7 @@ function AddPlatformsCard({ platforms }: { platforms: ModelPickerState["unconfig
 					rel="noopener noreferrer"
 					className={buttonVariants({ variant: "outline", size: "sm" })}
 				>
-					Provider setup guide
+					Guide de configuration des fournisseurs
 					<IconExternalLink className="h-4 w-4" />
 				</a>
 			</CardContent>

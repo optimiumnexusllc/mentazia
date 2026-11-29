@@ -186,7 +186,7 @@ export function premiumPlanNames(): string {
 	const names = Object.values(PLANS)
 		.filter(sellsPremium)
 		.map((plan) => plan.name);
-	return new Intl.ListFormat("en", { type: "conjunction" }).format(names);
+	return new Intl.ListFormat("fr", { type: "conjunction" }).format(names);
 }
 
 export function isPremiumAddonAvailable(planKey: PlanKey | "custom" | null): boolean {
@@ -196,7 +196,7 @@ export function isPremiumAddonAvailable(planKey: PlanKey | "custom" | null): boo
 
 export function planDisplayName(planKey: PlanKey | "custom" | null): string {
 	if (planKey === "custom") return "Custom";
-	return planKey === null ? "None" : PLANS[planKey].name;
+	return planKey === null ? "Aucune" : PLANS[planKey].name;
 }
 
 /** Resolved to a price ID at checkout, so one key works in any bootstrapped Stripe account. */
@@ -212,9 +212,9 @@ export const PREMIUM_ADDON_LOOKUP_KEYS: Record<BillingInterval, string> = {
 export type PlanPlatformGroupId = "scraped" | "api" | "premium";
 
 export const PLATFORM_TIER_LABELS: Record<PlanPlatformGroupId, string> = {
-	scraped: "Scraped Engines",
-	api: "LLM APIs",
-	premium: "Premium LLM APIs",
+	scraped: "Moteurs réels (interface)",
+	api: "API des modèles IA",
+	premium: "API IA premium (avec recherche web)",
 };
 
 export interface PlanPlatformMember {
@@ -227,7 +227,7 @@ export interface PlanPlatformMember {
 }
 
 function premiumVersionLabel(version: string | undefined): string | undefined {
-	return version && `${version} + native web search`;
+	return version && `${version} + recherche web native`;
 }
 
 function tierMember(model: string, tier: PlanPlatformGroupId): PlanPlatformMember {

@@ -15,8 +15,8 @@ import { useWriteErrorMessage } from "@/lib/write-errors";
 import { updateCompetitors } from "@/server/brands";
 
 export const Route = createFileRoute("/_authed/app/org/$org/brand/$brand/settings/competitors")({
-	staticData: { crumb: "Competitors" },
-	head: pageHead({ description: "Manage your tracked competitors." }),
+	staticData: { crumb: "Concurrents" },
+	head: pageHead({ description: "Gérez les concurrents suivis." }),
 	component: CompetitorsSettingsPage,
 });
 
@@ -74,8 +74,8 @@ function CompetitorsSettingsPage() {
 	if (isLoading || competitorsLoading) {
 		return (
 			<div className="space-y-6">
-				<h1 className="text-3xl font-bold">Competitors</h1>
-				<p className="text-muted-foreground">Loading...</p>
+				<h1 className="text-3xl font-bold">Concurrents</h1>
+				<p className="text-muted-foreground">Chargement…</p>
 			</div>
 		);
 	}
@@ -83,8 +83,8 @@ function CompetitorsSettingsPage() {
 	if (!brand) {
 		return (
 			<div className="space-y-6">
-				<h1 className="text-3xl font-bold">Competitors</h1>
-				<p className="text-destructive">Brand not found</p>
+				<h1 className="text-3xl font-bold">Concurrents</h1>
+				<p className="text-destructive">Marque introuvable</p>
 			</div>
 		);
 	}
@@ -99,7 +99,7 @@ function CompetitorsSettingsPage() {
 			queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
 			await refetchCompetitors();
 		} catch (err) {
-			setError(writeError(err, "Failed to save competitors."));
+			setError(writeError(err, "Échec de l’enregistrement des concurrents."));
 		} finally {
 			setIsSaving(false);
 		}
@@ -108,16 +108,16 @@ function CompetitorsSettingsPage() {
 	return (
 		<div className="max-w-2xl space-y-6">
 			<div>
-				<h1 className="text-3xl font-bold">Competitors</h1>
-				<p className="text-muted-foreground">Manage your competitive landscape for reputation tracking.</p>
+				<h1 className="text-3xl font-bold">Concurrents</h1>
+				<p className="text-muted-foreground">Gérez votre paysage concurrentiel pour le suivi de réputation.</p>
 			</div>
 
 			<Alert variant="default" className="border-yellow-200 bg-yellow-50 text-yellow-800">
 				<AlertTriangle className="h-4 w-4 text-yellow-600" />
-				<AlertTitle>Warning</AlertTitle>
+				<AlertTitle>Attention</AlertTitle>
 				<AlertDescription className="text-yellow-700">
-					Updating competitors will only apply to future prompt evaluations. Citation categorization updates
-					retroactively.
+					Modifier les concurrents ne s’applique qu’aux prochaines analyses. La catégorisation des citations, elle, est
+					mise à jour rétroactivement.
 				</AlertDescription>
 			</Alert>
 

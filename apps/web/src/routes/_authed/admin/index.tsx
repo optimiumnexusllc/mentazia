@@ -103,11 +103,11 @@ function DelayOverrideDialog({ brand, onUpdate }: { brand: BrandStats; onUpdate:
 		setError(null);
 		const totalHours = timeUnitsToHours(timeUnits);
 		if (totalHours === 0) {
-			setError("Please enter a delay value");
+			setError("Veuillez saisir un délai");
 			return;
 		}
 		if (totalHours < 1) {
-			setError("Delay must be at least 1 hour");
+			setError("Le délai doit être d’au moins 1 heure");
 			return;
 		}
 		setIsUpdating(true);
@@ -143,18 +143,19 @@ function DelayOverrideDialog({ brand, onUpdate }: { brand: BrandStats; onUpdate:
 			</DialogTrigger>
 			<DialogContent className="max-w-2xl">
 				<DialogHeader>
-					<DialogTitle>Configure Job Delay for {brand.name}</DialogTitle>
+					<DialogTitle>Configurer le délai des tâches pour {brand.name}</DialogTitle>
 					<DialogDescription>
-						Set a custom delay for how often prompt jobs run. Default is {formatDelayHours(defaultDelayHours)}.
+						Définissez un délai personnalisé entre deux exécutions de prompts. Par défaut :{" "}
+						{formatDelayHours(defaultDelayHours)}.
 					</DialogDescription>
 				</DialogHeader>
 				<div className="space-y-4 py-4">
 					<div className="space-y-3">
-						<Label>Custom Delay</Label>
+						<Label>Délai personnalisé</Label>
 						<div className="grid grid-cols-3 gap-4">
 							<div className="space-y-2">
 								<Label htmlFor="weeks" className="text-xs text-muted-foreground">
-									Weeks
+									Semaines
 								</Label>
 								<Input
 									id="weeks"
@@ -168,7 +169,7 @@ function DelayOverrideDialog({ brand, onUpdate }: { brand: BrandStats; onUpdate:
 							</div>
 							<div className="space-y-2">
 								<Label htmlFor="days" className="text-xs text-muted-foreground">
-									Days
+									Jours
 								</Label>
 								<Input
 									id="days"
@@ -182,7 +183,7 @@ function DelayOverrideDialog({ brand, onUpdate }: { brand: BrandStats; onUpdate:
 							</div>
 							<div className="space-y-2">
 								<Label htmlFor="hours" className="text-xs text-muted-foreground">
-									Hours
+									Heures
 								</Label>
 								<Input
 									id="hours"
@@ -196,12 +197,12 @@ function DelayOverrideDialog({ brand, onUpdate }: { brand: BrandStats; onUpdate:
 							</div>
 						</div>
 						<p className="text-sm text-muted-foreground">
-							Current: <strong>{formatDelayHours(currentDelay)}</strong>
+							Actuel : <strong>{formatDelayHours(currentDelay)}</strong>
 							{brand.delayOverrideHours !== null && " (custom)"}
 							{brand.delayOverrideHours === null && " (default)"}
 						</p>
 						<p className="text-sm text-muted-foreground">
-							Total: <strong>{formatDelayHours(timeUnitsToHours(timeUnits))}</strong>
+							Total : <strong>{formatDelayHours(timeUnitsToHours(timeUnits))}</strong>
 						</p>
 					</div>
 					{error && <p className="text-sm text-destructive">{error}</p>}
@@ -210,15 +211,15 @@ function DelayOverrideDialog({ brand, onUpdate }: { brand: BrandStats; onUpdate:
 					<div className="flex justify-between w-full">
 						{brand.delayOverrideHours !== null && (
 							<Button variant="outline" onClick={handleClearOverride} disabled={isUpdating} className="cursor-pointer">
-								Clear Override
+								Supprimer la personnalisation
 							</Button>
 						)}
 						<div className="flex gap-2 ml-auto">
 							<Button variant="outline" onClick={() => setOpen(false)} disabled={isUpdating} className="cursor-pointer">
-								Cancel
+								Annuler
 							</Button>
 							<Button onClick={handleUpdate} disabled={isUpdating} className="cursor-pointer">
-								{isUpdating ? "Updating..." : "Update"}
+								{isUpdating ? "Mise à jour…" : "Mettre à jour"}
 							</Button>
 						</div>
 					</div>
@@ -300,14 +301,14 @@ function BrandStatsRow({ brand, onUpdate }: { brand: BrandStats; onUpdate: () =>
 						{new Date(brand.lastPromptRunAt).toLocaleDateString()}
 					</span>
 				) : (
-					<span className="text-muted-foreground">Never</span>
+					<span className="text-muted-foreground">Jamais</span>
 				)}
 			</TableCell>
 			<TableCell>
 				<div className="space-y-1">
 					<div className="font-medium">{formatDelayHours(currentDelayHours)}</div>
 					<span className="text-xs text-muted-foreground">
-						{brand.delayOverrideHours !== null ? "Custom" : "Default"}
+						{brand.delayOverrideHours !== null ? "Personnalisé" : "Par défaut"}
 					</span>
 				</div>
 			</TableCell>
@@ -319,8 +320,8 @@ function BrandStatsRow({ brand, onUpdate }: { brand: BrandStats; onUpdate: () =>
 }
 
 export const Route = createFileRoute("/_authed/admin/")({
-	staticData: { crumb: "Brands" },
-	head: pageHead({ title: "Admin", description: "Monitor and manage brands, prompts, and scheduling." }),
+	staticData: { crumb: "Marques" },
+	head: pageHead({ title: "Admin", description: "Surveillez et gérez les marques, les prompts et la planification." }),
 	component: AdminDashboard,
 });
 
@@ -379,7 +380,7 @@ function AdminDashboard() {
 		return (
 			<Card>
 				<CardHeader>
-					<CardTitle className="text-destructive">Error</CardTitle>
+					<CardTitle className="text-destructive">Erreur</CardTitle>
 				</CardHeader>
 				<CardContent>
 					<p>{error}</p>
@@ -407,32 +408,34 @@ function AdminDashboard() {
 
 	const dateFormatter = (value: string) => {
 		const date = new Date(value);
-		return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+		return date.toLocaleDateString("fr-FR", { month: "short", day: "numeric" });
 	};
 
 	const tooltipLabelFormatter = (value: ReactNode) => {
 		const date = new Date(String(value));
-		return date.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+		return date.toLocaleDateString("fr-FR", { month: "long", day: "numeric", year: "numeric" });
 	};
 
 	return (
 		<div className="space-y-8">
 			<div className="flex items-center justify-between">
 				<div className="space-y-2">
-					<h1 className="text-3xl font-bold tracking-tight">Admin Dashboard</h1>
-					<p className="text-muted-foreground">Monitor and manage brands, prompts, and job scheduling</p>
+					<h1 className="text-3xl font-bold tracking-tight">Tableau de bord admin</h1>
+					<p className="text-muted-foreground">
+						Surveillez et gérez les marques, les prompts et la planification des tâches
+					</p>
 				</div>
 			</div>
 
 			<div className="grid gap-4 sm:grid-cols-2">
 				<Card>
 					<CardHeader>
-						<CardTitle>All Brands</CardTitle>
-						<CardDescription>Total: {totals.totalBrands} brands</CardDescription>
+						<CardTitle>Toutes les marques</CardTitle>
+						<CardDescription>Total : {totals.totalBrands} marques</CardDescription>
 					</CardHeader>
 					<CardContent className="p-0 pb-4">
 						<ChartContainer
-							config={{ count: { label: "Total Brands", color: "#3b82f6" } }}
+							config={{ count: { label: "Total des marques", color: "#3b82f6" } }}
 							className="h-[120px] w-full px-4"
 						>
 							<ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 1, height: 1 }}>
@@ -466,14 +469,15 @@ function AdminDashboard() {
 
 				<Card>
 					<CardHeader>
-						<CardTitle>Active Brands</CardTitle>
+						<CardTitle>Marques actives</CardTitle>
 						<CardDescription>
-							With runs in last 30 days: {activeBrandsOverTime[activeBrandsOverTime.length - 1]?.count ?? 0}
+							Avec des exécutions sur les 30 derniers jours :{" "}
+							{activeBrandsOverTime[activeBrandsOverTime.length - 1]?.count ?? 0}
 						</CardDescription>
 					</CardHeader>
 					<CardContent className="p-0 pb-4">
 						<ChartContainer
-							config={{ count: { label: "Active Brands", color: "#22c55e" } }}
+							config={{ count: { label: "Marques actives", color: "#22c55e" } }}
 							className="h-[120px] w-full px-4"
 						>
 							<ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 1, height: 1 }}>
@@ -515,14 +519,14 @@ function AdminDashboard() {
 					<CardHeader>
 						<CardTitle>Prompts</CardTitle>
 						<CardDescription>
-							Active: {totals.activePrompts} | Total: {totals.totalPrompts}
+							Actives : {totals.activePrompts} | Total : {totals.totalPrompts}
 						</CardDescription>
 					</CardHeader>
 					<CardContent className="p-0 pb-4">
 						<ChartContainer
 							config={{
-								enabled: { label: "Enabled", color: "#10b981" },
-								disabled: { label: "Disabled", color: "#ef4444" },
+								enabled: { label: "Activé", color: "#10b981" },
+								disabled: { label: "Désactivé", color: "#ef4444" },
 							}}
 							className="h-[120px] w-full px-4"
 						>
@@ -590,13 +594,16 @@ function AdminDashboard() {
 
 				<Card>
 					<CardHeader>
-						<CardTitle>Runs</CardTitle>
+						<CardTitle>Exécutions</CardTitle>
 						<CardDescription>
 							7d: {totals.promptRuns7Days.toLocaleString()} | 30d: {totals.promptRuns30Days.toLocaleString()}
 						</CardDescription>
 					</CardHeader>
 					<CardContent className="p-0 pb-4">
-						<ChartContainer config={{ count: { label: "Runs", color: "#8b5cf6" } }} className="h-[120px] w-full px-4">
+						<ChartContainer
+							config={{ count: { label: "Exécutions", color: "#8b5cf6" } }}
+							className="h-[120px] w-full px-4"
+						>
 							<ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 1, height: 1 }}>
 								<BarChart data={runsOverTime}>
 									<CartesianGrid strokeDasharray="3 3" vertical={false} />
@@ -623,22 +630,22 @@ function AdminDashboard() {
 
 			<Card>
 				<CardHeader>
-					<CardTitle>Brand Statistics</CardTitle>
-					<CardDescription>Detailed statistics and configuration for each brand</CardDescription>
+					<CardTitle>Statistiques des marques</CardTitle>
+					<CardDescription>Statistiques détaillées et configuration de chaque marque</CardDescription>
 				</CardHeader>
 				<CardContent>
 					<div className="overflow-x-auto">
 						<Table>
 							<TableHeader>
 								<TableRow>
-									<TableHead>Brand</TableHead>
+									<TableHead>Marque</TableHead>
 									<TableHead className="text-right">Prompts</TableHead>
-									<TableHead className="text-right">Prompts (7d)</TableHead>
-									<TableHead className="text-right">Prompts (30d)</TableHead>
-									<TableHead className="text-right">Runs (7d)</TableHead>
-									<TableHead className="text-right">Runs (30d)</TableHead>
-									<TableHead>Last Run</TableHead>
-									<TableHead>Run Delay</TableHead>
+									<TableHead className="text-right">Prompts (7 j)</TableHead>
+									<TableHead className="text-right">Prompts (30 j)</TableHead>
+									<TableHead className="text-right">Exécutions (7 j)</TableHead>
+									<TableHead className="text-right">Exécutions (30 j)</TableHead>
+									<TableHead>Dernière exécution</TableHead>
+									<TableHead>Délai d’exécution</TableHead>
 									<TableHead>Actions</TableHead>
 								</TableRow>
 							</TableHeader>

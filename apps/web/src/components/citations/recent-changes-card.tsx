@@ -18,10 +18,10 @@ type Change =
 	| ({ type: "dropped_domains" } & WhatsChanged["droppedDomains"][number]);
 
 const CHANGE_TYPE_TABS: { key: ChangeType; label: string }[] = [
-	{ key: "new_pages", label: "New Pages" },
-	{ key: "dropped_pages", label: "Dropped Pages" },
-	{ key: "new_domains", label: "New Domains" },
-	{ key: "dropped_domains", label: "Dropped Domains" },
+	{ key: "new_pages", label: "Nouvelles pages" },
+	{ key: "dropped_pages", label: "Pages disparues" },
+	{ key: "new_domains", label: "Nouveaux domaines" },
+	{ key: "dropped_domains", label: "Domaines disparus" },
 ];
 
 const CHANGE_ICONS: Record<ChangeType, ReactNode> = {
@@ -102,16 +102,16 @@ export function RecentChangesCard({ whatsChanged, days }: { whatsChanged: WhatsC
 		<Card className="h-full flex flex-col">
 			<CardHeader>
 				<CardTitle className="flex items-center gap-1.5">
-					Recent Changes
+					Changements récents
 					<Tooltip>
 						<TooltipTrigger render={<IconInfoCircle className="h-3.5 w-3.5 text-muted-foreground cursor-help" />} />
 						<TooltipContent className="max-w-xs text-sm font-normal">
-							Compares this {formatPeriodLabel(days)} with the {formatPeriodLabel(days)} before it. Shows new and
-							dropped pages and domains.
+							Compare cette période de {formatPeriodLabel(days)} avec la période de {formatPeriodLabel(days)}{" "}
+							précédente. Affiche les pages et domaines apparus ou disparus.
 						</TooltipContent>
 					</Tooltip>
 				</CardTitle>
-				<CardDescription>How AI citations have shifted over the past {formatPeriodLabel(days)}</CardDescription>
+				<CardDescription>Évolution des citations IA sur les derniers {formatPeriodLabel(days)}</CardDescription>
 			</CardHeader>
 			<Separator />
 			<CardContent className="flex-1">
@@ -127,7 +127,7 @@ export function RecentChangesCard({ whatsChanged, days }: { whatsChanged: WhatsC
 					})}
 					{visibleChanges.length === 0 && (
 						<p className="text-sm text-muted-foreground text-center py-4">
-							No {activeTabLabel ?? changeTypeFilter} changes in this period.
+							Aucun {activeTabLabel ?? changeTypeFilter} changement sur cette période.
 						</p>
 					)}
 				</div>

@@ -37,7 +37,7 @@ function AnalyzeBrandDialog() {
 
 	const handleAnalyze = async () => {
 		if (!website.trim()) {
-			setError("Please enter a website URL");
+			setError("Veuillez saisir l’URL d’un site web");
 			return;
 		}
 		setError(null);
@@ -84,18 +84,18 @@ function AnalyzeBrandDialog() {
 		<Dialog open={open} onOpenChange={(o) => (o ? setOpen(true) : handleClose())}>
 			<DialogTrigger render={<Button variant="outline" className="cursor-pointer w-full" />}>
 				<Sparkles className="h-4 w-4 mr-2" />
-				Analyze brand
+				Analyser la marque
 			</DialogTrigger>
 			<DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
 				<DialogHeader>
-					<DialogTitle>Analyze brand</DialogTitle>
-					<DialogDescription>Run the onboarding analysis for any website.</DialogDescription>
+					<DialogTitle>Analyser la marque</DialogTitle>
+					<DialogDescription>Lancez l’analyse d’onboarding sur n’importe quel site web.</DialogDescription>
 				</DialogHeader>
 
 				<div className="space-y-4 py-4">
 					<div className="grid grid-cols-2 gap-4">
 						<div className="space-y-2">
-							<Label htmlFor="analyze-website">Website URL</Label>
+							<Label htmlFor="analyze-website">URL du site web</Label>
 							<Input
 								id="analyze-website"
 								placeholder="https://example.com"
@@ -105,10 +105,10 @@ function AnalyzeBrandDialog() {
 							/>
 						</div>
 						<div className="space-y-2">
-							<Label htmlFor="analyze-brand">Brand name (optional)</Label>
+							<Label htmlFor="analyze-brand">Nom de la marque (facultatif)</Label>
 							<Input
 								id="analyze-brand"
-								placeholder="Auto-detected from URL"
+								placeholder="Détecté automatiquement depuis l’URL"
 								value={brandName}
 								onChange={(e) => setBrandName(e.target.value)}
 								disabled={isLoading}
@@ -120,10 +120,10 @@ function AnalyzeBrandDialog() {
 						{isLoading ? (
 							<>
 								<Spinner className="mr-2" />
-								Analyzing… (this may take a minute)
+								Analyse en cours… (cela peut prendre une minute)
 							</>
 						) : (
-							"Analyze"
+							"Analyser"
 						)}
 					</Button>
 
@@ -137,22 +137,22 @@ function AnalyzeBrandDialog() {
 									<Button variant="ghost" size="sm" onClick={handleCopyPrompts} className="cursor-pointer">
 										{copied === "prompts" ? (
 											<>
-												<Check className="h-4 w-4 mr-1" /> Copied
+												<Check className="h-4 w-4 mr-1" /> Copié
 											</>
 										) : (
 											<>
-												<Copy className="h-4 w-4 mr-1" /> Copy prompts
+												<Copy className="h-4 w-4 mr-1" /> Copier les prompts
 											</>
 										)}
 									</Button>
 									<Button variant="ghost" size="sm" onClick={handleCopy} className="cursor-pointer">
 										{copied === "json" ? (
 											<>
-												<Check className="h-4 w-4 mr-1" /> Copied
+												<Check className="h-4 w-4 mr-1" /> Copié
 											</>
 										) : (
 											<>
-												<Copy className="h-4 w-4 mr-1" /> Copy JSON
+												<Copy className="h-4 w-4 mr-1" /> Copier le JSON
 											</>
 										)}
 									</Button>
@@ -160,18 +160,18 @@ function AnalyzeBrandDialog() {
 							</div>
 
 							<div className="grid grid-cols-2 gap-4 text-sm">
-								<Stat label="Competitors" value={result.competitors.length} />
+								<Stat label="Concurrents" value={result.competitors.length} />
 								<Stat label="Prompts" value={result.suggestedPrompts.length} />
 							</div>
 
 							{result.additionalDomains.length > 0 && (
-								<TagSection title="Additional domains" items={result.additionalDomains} />
+								<TagSection title="Domaines supplémentaires" items={result.additionalDomains} />
 							)}
-							{result.aliases.length > 0 && <TagSection title="Aliases" items={result.aliases} />}
+							{result.aliases.length > 0 && <TagSection title="Alias" items={result.aliases} />}
 
 							{result.competitors.length > 0 && (
 								<div className="space-y-2">
-									<Label className="text-muted-foreground">Competitors</Label>
+									<Label className="text-muted-foreground">Concurrents</Label>
 									<div className="space-y-1 text-sm">
 										{result.competitors.map((c) => (
 											<div key={c.name} className="flex items-center gap-2">
@@ -236,8 +236,8 @@ function TagSection({ title, items }: { title: string; items: string[] }) {
 }
 
 export const Route = createFileRoute("/_authed/admin/tools")({
-	staticData: { crumb: "Tools" },
-	head: pageHead({ description: "Brand onboarding analysis." }),
+	staticData: { crumb: "Outils" },
+	head: pageHead({ description: "Analyse d’onboarding de marque." }),
 	component: ToolsPage,
 });
 
@@ -245,9 +245,9 @@ function ToolsPage() {
 	return (
 		<div className="space-y-8">
 			<div className="space-y-2">
-				<h1 className="text-3xl font-bold tracking-tight">Tools</h1>
+				<h1 className="text-3xl font-bold tracking-tight">Outils</h1>
 				<p className="text-muted-foreground">
-					Run the onboarding analysis for any brand without creating it. Same pipeline as the wizard and
+					Lancez l’analyse d’onboarding sur n’importe quelle marque sans la créer. Même traitement que l’assistant et
 					<code className="mx-1 rounded bg-muted px-1">POST /api/v1/tools/analyze</code>.
 				</p>
 			</div>
@@ -257,11 +257,11 @@ function ToolsPage() {
 					<CardHeader>
 						<CardTitle className="flex items-center gap-2">
 							<Sparkles className="h-5 w-5" />
-							Brand analysis
+							Analyse de marque
 						</CardTitle>
 						<CardDescription>
-							Analyze a website to discover its competitors, additional brand domains, aliases, and suggested AI
-							tracking prompts. Works with any configured LLM provider.
+							Analysez un site pour découvrir ses concurrents, ses domaines et alias supplémentaires, et des suggestions
+							de prompts IA à suivre. Fonctionne avec n’importe quel fournisseur d’IA configuré.
 						</CardDescription>
 					</CardHeader>
 					<CardContent>

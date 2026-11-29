@@ -11,7 +11,7 @@ import { pageHead } from "@/lib/route-head";
 import { viewerTimezone } from "@/lib/viewer-timezone";
 
 export const Route = createFileRoute("/_authed/app/org/$org/brand/$brand/visibility")({
-	staticData: { crumb: "Visibility" },
+	staticData: { crumb: "Visibilité" },
 	validateSearch: (search: Record<string, unknown>): { order?: PromptOrder } => {
 		const order = coercePromptOrder(search.order);
 		return order === DEFAULT_PROMPT_ORDER ? {} : { order };
@@ -29,7 +29,7 @@ export const Route = createFileRoute("/_authed/app/org/$org/brand/$brand/visibil
 		void context.queryClient.prefetchQuery(promptsSummaryQuery(context.brandId, filters, timezone));
 		void context.queryClient.prefetchQuery(batchChartDataQuery(context.brandId, filters, timezone));
 	},
-	head: pageHead({ description: "Track how LLMs respond to prompts about your brand." }),
+	head: pageHead({ description: "Suivez comment les IA répondent aux prompts sur votre marque." }),
 	component: VisibilityPage,
 });
 
@@ -38,9 +38,9 @@ function VisibilityPage() {
 
 	const infoContent = (
 		<>
-			Track how different LLMs respond to prompts related to your brand, products, and{" "}
+			Suivez comment les différentes IA répondent aux prompts liés à votre marque, vos produits et vos{" "}
 			<Link to="/app/org/$org/brand/$brand/settings/competitors" params={params} className="underline">
-				competitors
+				concurrents
 			</Link>
 			.
 		</>
@@ -48,8 +48,8 @@ function VisibilityPage() {
 
 	return (
 		<PromptsDisplay
-			pageTitle="Visibility"
-			pageDescription="See how LLMs are evaluating prompts related to your brand."
+			pageTitle="Visibilité"
+			pageDescription="Découvrez comment les IA répondent aux prompts liés à votre marque."
 			pageInfoContent={infoContent}
 		/>
 	);

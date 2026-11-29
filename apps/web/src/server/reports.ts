@@ -52,7 +52,7 @@ export const createReportFn = createServerFn({ method: "POST" })
 			brandWebsite: z
 				.string()
 				.min(1)
-				.refine((website) => cleanOnboardingUrl(website) !== "", "Enter a valid domain or http(s) website URL"),
+				.refine((website) => cleanOnboardingUrl(website) !== "", "Saisissez un domaine ou une URL http(s) valide"),
 			manualPrompts: z.string().optional(),
 		}),
 	)

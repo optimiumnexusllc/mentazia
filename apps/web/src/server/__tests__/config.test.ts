@@ -4,10 +4,18 @@ import { resolveCrispWebsiteId } from "../config";
 afterEach(() => vi.unstubAllEnvs());
 
 describe("resolveCrispWebsiteId", () => {
-	it.each(["cloud", "demo"])("returns a website ID in %s mode", (mode) => {
+	it.each(["cloud", "demo"])("returns the configured website ID in %s mode", (mode) => {
 		vi.stubEnv("DEPLOYMENT_MODE", mode);
+		vi.stubEnv("VITE_CRISP_WEBSITE_ID", "website-id");
 
-		expect(resolveCrispWebsiteId()).toBeTruthy();
+		expect(resolveCrispWebsiteId()).toBe("website-id");
+	});
+
+	it("returns nothing in cloud mode until a website ID is configured", () => {
+		vi.stubEnv("DEPLOYMENT_MODE", "cloud");
+		vi.stubEnv("VITE_CRISP_WEBSITE_ID", "");
+
+		expect(resolveCrispWebsiteId()).toBeUndefined();
 	});
 
 	it.each(["local", "whitelabel"])("returns nothing in %s mode", (mode) => {

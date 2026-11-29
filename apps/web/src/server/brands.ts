@@ -257,7 +257,7 @@ export const createBrandInOrgFn = createServerFn({ method: "POST" })
 
 		const trimmedName = data.brandName.trim();
 		if (!trimmedName) {
-			throw new Error("Brand name must be a non-empty string");
+			throw new Error("Le nom de la marque ne peut pas être vide");
 		}
 
 		const orgId = data.organizationId;

@@ -17,13 +17,13 @@ export function LegalConsentNotice({ action, className }: { action: string; clas
 
 	return (
 		<p className={cn("text-center text-xs text-muted-foreground", className)}>
-			By {action} you agree to Elmo's{" "}
+			En {action} vous acceptez les{" "}
 			<a href={legalUrl("terms")} target="_blank" rel="noreferrer" className={linkClass}>
-				Terms of Service
+				Conditions d’utilisation
 			</a>{" "}
-			and{" "}
+			et la{" "}
 			<a href={legalUrl("privacy")} target="_blank" rel="noreferrer" className={linkClass}>
-				Privacy Policy
+				Politique de confidentialité
 			</a>
 			.
 		</p>

@@ -164,15 +164,15 @@ export const CachedPromptChart = memo(function CachedPromptChart({
 										<div className="h-2 w-2 rounded-full bg-muted-foreground/30 animate-pulse [animation-delay:0.2s]" />
 										<div className="h-2 w-2 rounded-full bg-muted-foreground/30 animate-pulse [animation-delay:0.4s]" />
 									</div>
-									<p className="text-sm font-medium text-muted-foreground">Evaluating for the first time</p>
-									<p className="text-xs text-muted-foreground/70 mt-1">Results will appear here shortly.</p>
+									<p className="text-sm font-medium text-muted-foreground">Première analyse en cours</p>
+									<p className="text-xs text-muted-foreground/70 mt-1">Les résultats apparaîtront ici sous peu.</p>
 								</>
 							) : (
 								<>
 									<PlaceholderBars heights={[20, 35, 15, 45, 25, 40, 30, 50, 20, 35, 45, 28]} />
-									<p className="text-sm font-medium text-muted-foreground">No data in selected time range</p>
+									<p className="text-sm font-medium text-muted-foreground">Aucune donnée sur la période sélectionnée</p>
 									<p className="text-xs text-muted-foreground/70 mt-1">
-										Try selecting a longer time period to see historical data.
+										Sélectionnez une période plus longue pour voir l’historique.
 									</p>
 								</>
 							)}
@@ -196,9 +196,9 @@ export const CachedPromptChart = memo(function CachedPromptChart({
 						<div className="h-[250px] flex items-center justify-center">
 							<div className="flex flex-col items-center text-center max-w-xs">
 								<PlaceholderBars heights={[10, 15, 8, 12, 10, 14, 8, 12, 10, 15, 12, 9]} />
-								<p className="text-sm font-medium text-muted-foreground">No brands found in responses</p>
+								<p className="text-sm font-medium text-muted-foreground">Aucune marque trouvée dans les réponses</p>
 								<p className="text-xs text-muted-foreground/70 mt-1">
-									Your brand and competitors weren't mentioned in the evaluated responses for this prompt.
+									Ni votre marque ni vos concurrents ne sont mentionnés dans les réponses analysées pour ce prompt.
 								</p>
 							</div>
 						</div>
@@ -231,7 +231,7 @@ export const CachedPromptChart = memo(function CachedPromptChart({
 							variant={visibilityBadgeProps(lastBrandVisibility).variant}
 							className={visibilityBadgeProps(lastBrandVisibility).className}
 						>
-							{lastBrandVisibility}% Visibility
+							{lastBrandVisibility}% de visibilité
 						</Badge>
 					)}
 				</CardHeader>

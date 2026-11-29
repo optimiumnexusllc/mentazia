@@ -19,13 +19,13 @@ import { useSiteIcons } from "@/hooks/use-site-icons";
 import { pageHead } from "@/lib/route-head";
 
 export const Route = createFileRoute("/_authed/app/org/$org/brand/$brand/responses")({
-	staticData: { crumb: "Responses" },
+	staticData: { crumb: "Réponses" },
 	// Comma-joined IDs, like `tags`, so a filtered view stays linkable.
 	validateSearch: (search: Record<string, unknown>): ResponsesSearch => ({
 		prompts: typeof search.prompts === "string" && search.prompts ? search.prompts : undefined,
 		...validateSentimentSearch(search),
 	}),
-	head: pageHead({ description: "Read and search every AI answer to your prompts." }),
+	head: pageHead({ description: "Lisez et recherchez dans toutes les réponses IA à vos prompts." }),
 	component: ResponsesPage,
 });
 
@@ -79,8 +79,8 @@ function ResponsesPage() {
 
 	const infoContent = (
 		<p>
-			Every answer the AI engines gave to your prompts. Search finds responses containing the exact text you type,
-			ignoring case.
+			Toutes les réponses des moteurs IA à vos prompts. La recherche trouve les réponses contenant exactement le texte
+			saisi, sans tenir compte de la casse.
 		</p>
 	);
 
@@ -126,13 +126,13 @@ function ResponsesPage() {
 	}
 
 	return (
-		<PageHeader title="Responses" subtitle="Every AI answer to your prompts." infoContent={infoContent}>
+		<PageHeader title="Réponses" subtitle="Toutes les réponses IA à vos prompts." infoContent={infoContent}>
 			<FilterSection>
 				<FilterBar
 					availableTags={availableTags}
 					trackedTargets={trackedTargets}
 					showSearch
-					searchPlaceholder="Search responses..."
+					searchPlaceholder="Rechercher dans les réponses…"
 					showModelSelector
 					extraControls={
 						<PromptsFilterDropdown
@@ -168,14 +168,14 @@ function emptyMessage(
 	/** Answers the search finds before the sentiment filter; with some, it's the filter that left none. */
 	searchMatches: number | undefined,
 ): string | null {
-	if (error && !data) return "Couldn't load responses right now. Reload the page to try again.";
+	if (error && !data) return "Impossible de charger les réponses. Rechargez la page pour réessayer.";
 	if (!data || data.totalRuns === 0) {
-		return "No responses for the selected filters yet. Responses appear once your prompts have been run.";
+		return "Aucune réponse pour ces filtres. Les réponses apparaissent une fois vos prompts exécutés.";
 	}
 	if (data.matches.length > 0) return null;
 	return data.query && !searchMatches
-		? `No responses contain "${data.query}" in this period.`
-		: "No responses match the selected filters in this period.";
+		? `Aucune réponse ne contient « ${data.query}" in this period.`
+		: "Aucune réponse ne correspond à ces filtres sur cette période.";
 }
 
 function EmptyState({ message }: { message: string }) {

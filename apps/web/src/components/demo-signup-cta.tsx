@@ -16,7 +16,7 @@ export function DemoSignupCta() {
 			className={buttonVariants({ variant: "secondary", size: "sm" })}
 		>
 			<IconCloud />
-			Track Your Brand
+			Suivre votre marque
 			<IconArrowRight />
 		</a>
 	);

@@ -17,9 +17,9 @@ export function DemoModePill() {
 				}
 			>
 				<IconInfoCircle className="size-3" />
-				Demo
+				Démo
 			</TooltipTrigger>
-			<TooltipContent>This is a read-only demo. Any edits will fail.</TooltipContent>
+			<TooltipContent>Ceci est une démo en lecture seule. Les modifications ne seront pas enregistrées.</TooltipContent>
 		</Tooltip>
 	);
 }

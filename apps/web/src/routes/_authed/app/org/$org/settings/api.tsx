@@ -20,8 +20,8 @@ const OPENAPI_PATH = "/api/v1/openapi.json";
 const ApiReference = lazy(() => import("@/components/api-reference"));
 
 export const Route = createFileRoute("/_authed/app/org/$org/settings/api")({
-	staticData: { crumb: "API Docs" },
-	head: pageHead({ description: "Browse the REST API this deployment serves." }),
+	staticData: { crumb: "Documentation API" },
+	head: pageHead({ description: "Parcourez l’API REST de cette plateforme." }),
 	component: ApiSettingsPage,
 });
 
@@ -34,15 +34,15 @@ function ApiSettingsPage() {
 	return (
 		<div className="space-y-6">
 			<header className="space-y-1">
-				<h1 className="text-3xl font-bold">API Docs</h1>
-				<p className="max-w-2xl text-muted-foreground">Programmatic interface for {appName}.</p>
+				<h1 className="text-3xl font-bold">Documentation API</h1>
+				<p className="max-w-2xl text-muted-foreground">Interface programmatique pour {appName}.</p>
 			</header>
 
-			<DemoModeAlert>API access is disabled in demo mode.</DemoModeAlert>
+			<DemoModeAlert>L’accès API est désactivé en mode démo.</DemoModeAlert>
 
 			<div className="max-w-xl space-y-2">
-				<span className="text-sm font-medium">Base URL</span>
-				<CopyField value={baseUrl} label="Base URL" />
+				<span className="text-sm font-medium">URL de base</span>
+				<CopyField value={baseUrl} label="URL de base" />
 			</div>
 
 			{/* The SDKs are published under Elmo's name, so a whitelabel deployment doesn't advertise them. */}
@@ -94,7 +94,7 @@ function SdkSection({ baseUrl }: { baseUrl: string }) {
 			<div className="space-y-1">
 				<h2 className="text-lg font-semibold">SDKs</h2>
 				<p className="text-sm text-muted-foreground">
-					Typed clients for this API. Set the base URL — the SDKs can't know which deployment to call.
+					Clients typés pour cette API. Indiquez l’URL de base : les SDK ne peuvent pas la deviner.
 				</p>
 			</div>
 			<Tabs defaultValue={sdks[0].value}>

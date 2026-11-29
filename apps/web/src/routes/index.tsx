@@ -42,7 +42,7 @@ function HomePage() {
 	return (
 		<FullPageCard className="">
 			<a href={signInUrl} className={buttonVariants({})}>
-				Sign In
+				Se connecter
 			</a>
 		</FullPageCard>
 	);

@@ -4,8 +4,8 @@ import FullPageCard from "@/components/full-page-card";
 import { OrganizationDirectory } from "@/components/organization-directory";
 import { organizationsQuery } from "@/lib/organizations/queries";
 
-const TITLE = "404 Not Found";
-const SUBTITLE = "That page doesn't exist or moved.";
+const TITLE = "404 · Page introuvable";
+const SUBTITLE = "Cette page n’existe pas ou a été déplacée.";
 
 export function NotFoundPage() {
 	const { data, isLoading } = useQuery(organizationsQuery);

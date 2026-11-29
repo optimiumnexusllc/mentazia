@@ -33,7 +33,7 @@ const searchSchema = z.object({
 });
 
 export const Route = createFileRoute("/_authed/choose-plan")({
-	staticData: { crumb: "Choose a plan", shell: "account" },
+	staticData: { crumb: "Choisir une offre", shell: "account" },
 	validateSearch: searchSchema,
 	loaderDeps: ({ search }) => ({ status: search.status, org: search.org }),
 	// The explicit return type breaks the type-inference cycle created by this
@@ -48,7 +48,7 @@ export const Route = createFileRoute("/_authed/choose-plan")({
 		}
 		return paywall;
 	},
-	head: pageHead({ description: "Pick a plan to start tracking how AI answer engines talk about your brand." }),
+	head: pageHead({ description: "Choisissez une offre pour suivre ce que les IA disent de votre marque." }),
 	component: ChoosePlanPage,
 });
 
@@ -110,8 +110,8 @@ function ActivatingOrganization({ organizationId }: { organizationId?: string })
 	return (
 		<div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 p-8 text-center">
 			<Spinner className="size-8 text-muted-foreground" />
-			<h1 className="text-2xl font-bold">Activating your organization…</h1>
-			<p className="text-muted-foreground">Payment received — finishing setup. This takes a few seconds.</p>
+			<h1 className="text-2xl font-bold">Activation de votre organisation…</h1>
+			<p className="text-muted-foreground">Paiement reçu, finalisation en cours. Cela prend quelques secondes.</p>
 		</div>
 	);
 }
@@ -144,7 +144,7 @@ function PlanPicker({ paywall }: { paywall: PaywallRequired }) {
 			disableRedirect: false,
 		});
 		if (upgradeError) {
-			setError(upgradeError.message ?? "Could not start checkout");
+			setError(upgradeError.message ?? "Impossible de lancer le paiement");
 			setSubscribing(null);
 		}
 	};
@@ -152,13 +152,13 @@ function PlanPicker({ paywall }: { paywall: PaywallRequired }) {
 	return (
 		<div className="mx-auto max-w-6xl space-y-8 p-8">
 			<div className="space-y-2 text-center">
-				<h1 className="text-3xl font-bold">Choose your plan</h1>
-				<p className="text-muted-foreground">Start tracking how AI answer engines talk about your brand.</p>
+				<h1 className="text-3xl font-bold">Choisissez votre offre</h1>
+				<p className="text-muted-foreground">Commencez à suivre ce que les IA disent de votre marque.</p>
 				<div className="flex items-center justify-center gap-3 pt-2">
-					<span className={annual ? "text-muted-foreground" : "font-medium"}>Monthly</span>
-					<Switch checked={annual} onCheckedChange={setAnnual} aria-label="Annual billing" />
+					<span className={annual ? "text-muted-foreground" : "font-medium"}>Mensuel</span>
+					<Switch checked={annual} onCheckedChange={setAnnual} aria-label="Facturation annuelle" />
 					<span className={annual ? "font-medium" : "text-muted-foreground"}>
-						Annual <Badge variant="secondary">2 months free</Badge>
+						Annuel <Badge variant="secondary">2 mois offerts</Badge>
 					</span>
 				</div>
 			</div>
@@ -166,7 +166,7 @@ function PlanPicker({ paywall }: { paywall: PaywallRequired }) {
 			{!isAdmin && (
 				<Alert>
 					<AlertDescription>
-						Only an organization admin can choose a plan. Ask the person who created this organization.
+						Seul un administrateur peut choisir une offre. Demandez à la personne qui a créé cette organisation.
 					</AlertDescription>
 				</Alert>
 			)}
@@ -185,21 +185,22 @@ function PlanPicker({ paywall }: { paywall: PaywallRequired }) {
 						size="sm"
 						// The column header carries the plan name; a screen reader
 						// reaching the button on its own would hear four of "Subscribe".
-						aria-label={`Subscribe to ${plan.name}`}
+						aria-label={`S’abonner à ${plan.name}`}
 						disabled={!isAdmin || subscribing !== null}
 						onClick={() => subscribe(plan.key)}
 					>
-						{subscribing === plan.key ? <Spinner /> : "Subscribe"}
+						{subscribing === plan.key ? <Spinner /> : "S’abonner"}
 					</Button>
 				)}
 			/>
 
-			<LegalConsentNotice action="subscribing" />
+			<LegalConsentNotice action="vous abonnant," />
 
 			<p className="text-center text-sm text-muted-foreground">
-				Need more brands, any other models, higher numbers of samples, SSO, white label, or custom limits?{" "}
-				<a className="underline" href="mailto:hello@elmohq.com?subject=Elmo%20Cloud%20custom%20plan">
-					Talk to us about a custom plan
+				Besoin de plus de marques, d’autres modèles, de plus d’échantillons, du SSO, de la marque blanche ou de limites
+				sur mesure ?{" "}
+				<a className="underline" href="mailto:contact@citexa.com?subject=Offre%20sur%20mesure%20Citexa">
+					Parlons d’une offre sur mesure
 				</a>
 				.
 			</p>

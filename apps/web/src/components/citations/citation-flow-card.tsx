@@ -142,7 +142,7 @@ function EngineLegend({
 	onHover: (focus: Focus | null) => void;
 }) {
 	return (
-		<ul className="flex flex-wrap gap-1" aria-label="Engines">
+		<ul className="flex flex-wrap gap-1" aria-label="Moteurs">
 			{flow.engines.map(({ model }) => (
 				<li key={model}>
 					<button
@@ -229,7 +229,7 @@ function FlowView({
 						className="h-7 text-xs text-muted-foreground"
 						onClick={() => onExpandedChange(false)}
 					>
-						Show Top {DEFAULT_FLOW_LIMITS.maxPages} Pages
+						Afficher le top {DEFAULT_FLOW_LIMITS.maxPages} Pages
 					</Button>
 				</div>
 			)}
@@ -253,12 +253,13 @@ function FlowBody({
 	expanded: boolean;
 	onExpandedChange: (expanded: boolean) => void;
 }) {
-	if (error && !flow) return <Placeholder>The Citation Flow couldn't load. Try again in a moment.</Placeholder>;
+	if (error && !flow)
+		return <Placeholder>Le flux de citations n’a pas pu se charger. Réessayez dans un instant.</Placeholder>;
 	if (!domain && isLoadingDomains) return <Skeleton className="h-72 w-full" />;
-	if (!domain) return <Placeholder>No domains were cited under the current filters.</Placeholder>;
+	if (!domain) return <Placeholder>Aucun domaine cité avec les filtres actuels.</Placeholder>;
 	if (!flow) return <Skeleton className="h-72 w-full" />;
 	if (flow.totalCitations === 0) {
-		return <Placeholder>No AI answers cited {domain} under the current filters.</Placeholder>;
+		return <Placeholder>Aucune réponse IA n’a cité {domain} avec les filtres actuels.</Placeholder>;
 	}
 	return <FlowView flow={flow} {...view} />;
 }
@@ -314,22 +315,22 @@ export function CitationFlowCard({
 				<div className="flex flex-col gap-3 @xl/card-header:flex-row @xl/card-header:items-center @xl/card-header:justify-between">
 					<div className="min-w-0 space-y-1">
 						<CardTitle className="flex items-center gap-1.5">
-							Citation Flow
+							Flux de citations
 							<Tooltip>
 								<TooltipTrigger render={<IconInfoCircle className="h-3.5 w-3.5 cursor-help text-muted-foreground" />} />
 								<TooltipContent className="max-w-xs text-sm font-normal">
 									<p className="mb-2">
-										Every citation of one domain, followed from the AI engine that cited it, through the part of the
-										site it points into, to the exact page. Pick your own site, a competitor or any source.
+										Chaque citation d’un domaine, suivie depuis le moteur IA qui l’a citée, en passant par la section du
+										site visée, jusqu’à la page exacte. Choisissez votre site, un concurrent ou n’importe quelle source.
 									</p>
 									<p>
-										Subdomains are their own section; on the domain itself each top-level folder is one. Respects the
-										filters at the top of the page.
+										Chaque sous-domaine forme une section ; sur le domaine principal, chaque dossier de premier niveau
+										en forme une. Respecte les filtres en haut de page.
 									</p>
 								</TooltipContent>
 							</Tooltip>
 						</CardTitle>
-						<CardDescription>Which engines cite a domain, and which of its pages they cite</CardDescription>
+						<CardDescription>Quels moteurs citent un domaine, et quelles pages ils citent</CardDescription>
 					</div>
 					<DomainPicker
 						domains={domains}

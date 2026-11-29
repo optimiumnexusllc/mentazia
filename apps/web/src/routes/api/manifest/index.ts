@@ -38,35 +38,35 @@ function buildManifest(): object {
 		// Elmo-only assets — never reference these from the whitelabel branch.
 		icons = [
 			{
-				src: "/icons/elmo-icon.svg",
+				src: "/icons/citexa-icon.svg",
 				sizes: "any",
 				type: "image/svg+xml",
 			},
 			{
-				src: "/icons/elmo-icon-maskable.svg",
+				src: "/icons/citexa-icon-maskable.svg",
 				sizes: "any",
 				type: "image/svg+xml",
 				purpose: "maskable",
 			},
 			// PWA installers on Android/Chrome require concrete PNG sizes.
 			{
-				src: "/icons/elmo-icon-192.png",
+				src: "/icons/citexa-icon-192.png",
 				sizes: "192x192",
 				type: "image/png",
 			},
 			{
-				src: "/icons/elmo-icon-512.png",
+				src: "/icons/citexa-icon-512.png",
 				sizes: "512x512",
 				type: "image/png",
 			},
 			{
-				src: "/icons/elmo-icon-maskable-192.png",
+				src: "/icons/citexa-icon-maskable-192.png",
 				sizes: "192x192",
 				type: "image/png",
 				purpose: "maskable",
 			},
 			{
-				src: "/icons/elmo-icon-maskable-512.png",
+				src: "/icons/citexa-icon-maskable-512.png",
 				sizes: "512x512",
 				type: "image/png",
 				purpose: "maskable",
@@ -78,7 +78,7 @@ function buildManifest(): object {
 
 	return {
 		short_name: branding.name,
-		name: `${branding.name} - AI Search Optimization`,
+		name: `${branding.name} · Visibilité IA`,
 		icons,
 		start_url: "/",
 		scope: "/",

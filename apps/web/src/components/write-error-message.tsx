@@ -10,9 +10,9 @@ export function WriteErrorMessage({ message }: { message: string }) {
 
 	return (
 		<span>
-			The demo is read-only. Track your own brand with{" "}
+			La démo est en lecture seule. Suivez votre propre marque avec{" "}
 			<a href={SIGNUP_URL} target="_blank" rel="noopener" className="font-medium underline underline-offset-4">
-				Elmo Cloud
+				Citexa
 			</a>
 			.
 		</span>

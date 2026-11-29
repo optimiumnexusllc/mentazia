@@ -28,17 +28,19 @@ import { pageHead } from "@/lib/route-head";
 import type { ShareOfVoiceEntry } from "@/server/analysis";
 
 export const Route = createFileRoute("/_authed/app/org/$org/brand/$brand/share-of-voice")({
-	staticData: { crumb: "Share of Voice" },
-	head: pageHead({ description: "See how often AI engines mention you versus your competitors." }),
+	staticData: { crumb: "Part de voix" },
+	head: pageHead({
+		description: "Découvrez à quelle fréquence les IA vous mentionnent par rapport à vos concurrents.",
+	}),
 	component: ShareOfVoicePage,
 });
 
 const formatPct = (share: number) => `${Math.round(share * 100)}%`;
 
 const TIPS = {
-	mentions: "Number of runs in which this brand was mentioned in the AI answer.",
-	share: "This brand's share of all brand + competitor mentions.",
-	prompts: "Number of distinct prompts this brand appeared in.",
+	mentions: "Nombre d’exécutions où cette marque est mentionnée dans la réponse IA.",
+	share: "Part de cette marque dans l’ensemble des mentions (marque + concurrents).",
+	prompts: "Nombre de prompts distincts où cette marque apparaît.",
 };
 
 function ShareOfVoiceOverview({
@@ -58,7 +60,7 @@ function ShareOfVoiceOverview({
 		<div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
 			<Card>
 				<CardHeader>
-					<CardTitle>Share of Voice</CardTitle>
+					<CardTitle>Part de voix</CardTitle>
 				</CardHeader>
 				<CardContent>
 					<ShareOfVoiceDonut entries={entries} colors={colors} domainFor={domainFor} />
@@ -67,7 +69,7 @@ function ShareOfVoiceOverview({
 
 			<Card>
 				<CardHeader>
-					<CardTitle>Share of Voice Trends</CardTitle>
+					<CardTitle>Évolution de la part de voix</CardTitle>
 				</CardHeader>
 				<CardContent>
 					{landscape ? (
@@ -83,7 +85,9 @@ function ShareOfVoiceOverview({
 							height={220}
 						/>
 					) : landscapeFailed ? (
-						<p className="py-8 text-center text-sm text-muted-foreground">Couldn't load the trends right now.</p>
+						<p className="py-8 text-center text-sm text-muted-foreground">
+							Impossible de charger les tendances pour le moment.
+						</p>
 					) : (
 						<Skeleton className="h-[250px] w-full" />
 					)}
@@ -116,10 +120,14 @@ function ShareOfVoicePage() {
 	const infoContent = (
 		<>
 			<p className="mb-2">
-				Share of voice is how often each brand is mentioned in the AI answers to your prompts. Mentions are counted per
-				run, so the brand and competitor figures use the same unit and are directly comparable.
+				La part de voix mesure à quelle fréquence chaque marque est mentionnée dans les réponses IA à vos prompts. Les
+				mentions sont comptées par exécution : les chiffres de votre marque et des concurrents sont donc directement
+				comparables.
 			</p>
-			<p>Competitors are the ones you track in settings. Switch the model filter to compare engines.</p>
+			<p>
+				Les concurrents sont ceux que vous suivez dans les paramètres. Changez le filtre de modèle pour comparer les
+				moteurs.
+			</p>
 		</>
 	);
 
@@ -144,7 +152,7 @@ function ShareOfVoicePage() {
 			<Card>
 				<CardContent className="pt-6">
 					<div className="text-muted-foreground text-center py-8">
-						No mention data yet for the selected filters. Mentions appear once your prompts have been run.
+						Aucune mention pour l’instant avec ces filtres. Les mentions apparaissent une fois vos prompts exécutés.
 					</div>
 				</CardContent>
 			</Card>
@@ -162,19 +170,19 @@ function ShareOfVoicePage() {
 
 				<Card>
 					<CardHeader>
-						<CardTitle>Share of Voice Leaderboard</CardTitle>
+						<CardTitle>Classement de la part de voix</CardTitle>
 					</CardHeader>
 					<CardContent>
 						<Table>
 							<TableHeader>
 								<TableRow>
 									<TableHead className="w-10 max-sm:w-8">#</TableHead>
-									<TableHead>Brand</TableHead>
+									<TableHead>Marque</TableHead>
 									<TableHead className="text-right max-sm:hidden">
 										<ColHead label="Mentions" tip={TIPS.mentions} right />
 									</TableHead>
 									<TableHead className="w-[34%] max-sm:w-24">
-										<ColHead label="Share" tip={TIPS.share} />
+										<ColHead label="Part" tip={TIPS.share} />
 									</TableHead>
 									<TableHead className="text-right max-sm:hidden">
 										<ColHead label="Prompts" tip={TIPS.prompts} right />
@@ -192,7 +200,7 @@ function ShareOfVoicePage() {
 												<span className="truncate max-sm:max-w-24">{e.name}</span>
 												{e.isBrand && (
 													<Badge variant="secondary" className="text-xs">
-														You
+														Vous
 													</Badge>
 												)}
 											</span>
@@ -231,8 +239,8 @@ function ShareOfVoicePage() {
 
 	return (
 		<PageHeader
-			title="Share of Voice"
-			subtitle="How often AI engines mention you versus your competitors."
+			title="Part de voix"
+			subtitle="À quelle fréquence les IA vous mentionnent par rapport à vos concurrents."
 			infoContent={infoContent}
 		>
 			<FilterSection>

@@ -12,6 +12,7 @@ import { z } from "zod";
 import { brandDetailQuery } from "@/hooks/use-brands";
 import { validateBrandFilterSearch } from "@/hooks/use-list-filters";
 import { requireAuthSession, requireOrgAccess } from "@/lib/auth/helpers";
+import { organizationsQuery } from "@/lib/organizations/queries";
 import { getAppName } from "@/lib/route-head";
 
 interface BrandData {
@@ -61,9 +62,15 @@ function BrandLayoutSkeleton() {
 export const Route = createFileRoute("/_authed/app/org/$org/brand/$brand")({
 	staticData: { shell: "brand" },
 	validateSearch: validateBrandFilterSearch,
-	beforeLoad: ({ params, location, context }): { brandId: string } => {
-		const { brands: owned } = context.organization;
-		const brand = resolveSegment(owned, params.brand);
+	beforeLoad: async ({ params, location, context }): Promise<{ brandId: string }> => {
+		let brand = resolveSegment(context.organization.brands, params.brand);
+		// A brand created a moment ago can be missing from the organization list
+		// the parent route resolved, so re-read it once before calling it a 404.
+		if (!brand) {
+			const { organizations } = await context.queryClient.fetchQuery({ ...organizationsQuery, staleTime: 0 });
+			const fresh = organizations.find((organization) => organization.id === context.organization.id);
+			brand = fresh ? resolveSegment(fresh.brands, params.brand) : undefined;
+		}
 		if (!brand) throw notFound();
 
 		const canonical = brandSegment(brand);

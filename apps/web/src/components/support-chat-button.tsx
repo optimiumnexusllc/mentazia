@@ -13,7 +13,7 @@ export function SupportChatButton() {
 			variant="ghost"
 			size="sm"
 			onClick={openCrispChat}
-			aria-label={unread > 0 ? `Support chat, ${unread} unread` : "Support chat"}
+			aria-label={unread > 0 ? `Support chat, ${unread} unread` : "Chat d’assistance"}
 			className="relative cursor-pointer text-muted-foreground hover:text-foreground"
 		>
 			<IconMessageCircle />

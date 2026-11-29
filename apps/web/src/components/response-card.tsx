@@ -64,7 +64,7 @@ export function ResponseCard({
 				)}
 				<div className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-3">
 					<div>
-						<span className="text-muted-foreground block text-xs mb-0.5">Model</span>
+						<span className="text-muted-foreground block text-xs mb-0.5">Modèle</span>
 						<span>{getModelDisplayName(run.model)}</span>
 					</div>
 					<div>
@@ -72,7 +72,7 @@ export function ResponseCard({
 						<span>{run.version}</span>
 					</div>
 					<div className="col-span-2 sm:col-span-1">
-						<span className="text-muted-foreground block text-xs mb-0.5">Evaluated</span>
+						<span className="text-muted-foreground block text-xs mb-0.5">Analysé le</span>
 						<span>{formatDate(run.createdAt)}</span>
 					</div>
 				</div>
@@ -81,7 +81,7 @@ export function ResponseCard({
 			<CardContent className="space-y-5">
 				{run.webQueries && run.webQueries.length > 0 && (
 					<div>
-						<span className="text-xs text-muted-foreground block mb-1.5">Web Queries</span>
+						<span className="text-xs text-muted-foreground block mb-1.5">Requêtes web</span>
 						<div className="flex flex-wrap gap-1.5">
 							{[...new Set<string>(run.webQueries)].map((query) => (
 								<Badge
@@ -97,12 +97,12 @@ export function ResponseCard({
 				)}
 
 				<div>
-					<span className="text-xs text-muted-foreground block mb-1.5">Brands Mentioned</span>
+					<span className="text-xs text-muted-foreground block mb-1.5">Marques mentionnées</span>
 					<MentionedBrands companies={companies} selected={selected} onSelect={setSelected} domainFor={domainFor} />
 				</div>
 
 				<div>
-					<span className="text-xs text-muted-foreground block mb-1.5">LLM Response</span>
+					<span className="text-xs text-muted-foreground block mb-1.5">Réponse de l’IA</span>
 					<div ref={answerRef} className="rounded-md border bg-muted/30 p-4 max-h-64 overflow-auto">
 						<ResponseMarkdown highlight={highlight} markRange={markRange}>
 							{text}
@@ -111,7 +111,7 @@ export function ResponseCard({
 				</div>
 
 				<div>
-					<span className="text-xs text-muted-foreground block mb-1.5">Raw Output</span>
+					<span className="text-xs text-muted-foreground block mb-1.5">Sortie brute</span>
 					<div className="rounded-md border bg-muted/20 p-4 max-h-64 overflow-auto">
 						<pre className="text-xs font-mono leading-relaxed whitespace-pre-wrap">
 							<Highlighted
@@ -160,7 +160,7 @@ const ordinal = (n: number) => {
 function badgeTip(company: MentionedCompany): string {
 	const parts: string[] = [];
 	if (company.record?.position) parts.push(`Named ${ordinal(company.record.position)} among the tracked companies.`);
-	if (company.passage) parts.push("Click to mark the passage this rests on.");
+	if (company.passage) parts.push("Cliquez pour surligner le passage concerné.");
 	return parts.join(" ");
 }
 
@@ -179,7 +179,7 @@ function MentionedBrands({
 	onSelect: (name: string | null) => void;
 	domainFor: (name: string) => string | undefined;
 }) {
-	if (companies.length === 0) return <span className="text-xs text-muted-foreground">None</span>;
+	if (companies.length === 0) return <span className="text-xs text-muted-foreground">Aucune</span>;
 	return (
 		<div className="flex flex-wrap items-center gap-1.5">
 			{companies.map((company) => {

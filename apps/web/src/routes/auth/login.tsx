@@ -64,8 +64,8 @@ export const Route = createFileRoute("/auth/login")({
 		const appName = getAppName(match);
 		return {
 			meta: [
-				{ title: buildTitle("Sign in", { appName }) },
-				{ name: "description", content: "Sign in to your account." },
+				{ title: buildTitle("Connexion", { appName }) },
+				{ name: "description", content: "Connectez-vous à votre compte." },
 			],
 		};
 	},
@@ -123,12 +123,12 @@ export function SSOLogin({ destination = "/app" }: { destination?: string }) {
 			.then((result) => {
 				if (cancelled) return;
 				if (result.error) {
-					setError(result.error.message ?? "Failed to start sign-in");
+					setError(result.error.message ?? "Impossible de lancer la connexion");
 				}
 			})
 			.catch(() => {
 				if (!cancelled) {
-					setError("Something went wrong. Please try again.");
+					setError("Une erreur est survenue. Veuillez réessayer.");
 				}
 			});
 
@@ -139,7 +139,7 @@ export function SSOLogin({ destination = "/app" }: { destination?: string }) {
 
 	if (error) return <SignInFailed error={error} />;
 
-	return <FullPageCard title="Signing in..." subtitle="Redirecting to your identity provider" />;
+	return <FullPageCard title="Connexion…" subtitle="Redirection vers votre fournisseur d’identité" />;
 }
 
 export function DemoLogin({ destination = "/app" }: { destination?: string }) {
@@ -149,17 +149,17 @@ export function DemoLogin({ destination = "/app" }: { destination?: string }) {
 		let cancelled = false;
 
 		authClient.signIn
-			.email({ email: "demo@elmohq.com", password: "demo" })
+			.email({ email: "demo@citexa.com", password: "demo" })
 			.then((result) => {
 				if (cancelled) return;
 				if (result.error) {
-					setError(result.error.message ?? "Invalid email or password");
+					setError(result.error.message ?? "E-mail ou mot de passe incorrect");
 					return;
 				}
 				window.location.href = destination;
 			})
 			.catch(() => {
-				if (!cancelled) setError("Something went wrong. Please try again.");
+				if (!cancelled) setError("Une erreur est survenue. Veuillez réessayer.");
 			});
 
 		return () => {
@@ -169,18 +169,18 @@ export function DemoLogin({ destination = "/app" }: { destination?: string }) {
 
 	if (error) return <SignInFailed error={error} />;
 
-	return <FullPageCard title="Signing in..." subtitle="Opening the demo account" />;
+	return <FullPageCard title="Connexion…" subtitle="Ouverture du compte de démo" />;
 }
 
 function SignInFailed({ error }: { error: string }) {
 	return (
-		<FullPageCard title="Sign in">
+		<FullPageCard title="Se connecter">
 			<div className="w-full space-y-4">
 				<Alert variant="destructive">
 					<AlertDescription>{error}</AlertDescription>
 				</Alert>
 				<Button className="w-full" onClick={() => window.location.reload()}>
-					Try Again
+					Réessayer
 				</Button>
 			</div>
 		</FullPageCard>
@@ -189,10 +189,10 @@ function SignInFailed({ error }: { error: string }) {
 
 function signInErrorMessage(error: { code?: string; message?: string }, isCloud?: boolean) {
 	if (isCloud && error.code === "EMAIL_NOT_VERIFIED") {
-		return "Please verify your email first — we just sent you a new verification link.";
+		return "Vérifiez d’abord votre e-mail : nous venons de vous renvoyer un lien de vérification.";
 	}
 	if (isCaptchaRejection(error)) return CAPTCHA_FAILED_MESSAGE;
-	return error.message ?? "Invalid email or password";
+	return error.message ?? "E-mail ou mot de passe incorrect";
 }
 
 function LastUsedBadge() {
@@ -201,7 +201,7 @@ function LastUsedBadge() {
 		<>
 			{" "}
 			<Badge variant="secondary" className="pointer-events-none absolute -top-3 right-3">
-				Last Used
+				Dernière utilisation
 			</Badge>
 		</>
 	);
@@ -251,7 +251,7 @@ export function EmailPasswordLogin({
 				if ((result.error as { error?: string }).error === "invalid_signature") {
 					// Through the router, so `destination` is recomputed.
 					navigate({ to: "/auth/login", search: {}, replace: true });
-					setError("That connection request expired. Sign in again, then start the connection from your MCP client.");
+					setError("Cette demande de connexion a expiré. Reconnectez-vous, puis relancez-la depuis votre client MCP.");
 					setLoading(false);
 					return;
 				}
@@ -262,15 +262,15 @@ export function EmailPasswordLogin({
 
 			window.location.href = destination;
 		} catch (err) {
-			setError(err instanceof CaptchaError ? err.message : "Something went wrong. Please try again.");
+			setError(err instanceof CaptchaError ? err.message : "Une erreur est survenue. Veuillez réessayer.");
 			setLoading(false);
 		}
 	}
 
 	return (
 		<AuthSplitLayout
-			title="Welcome back"
-			subtitle={isCloud ? "Check in on your AI visibility." : "Sign in to your Elmo instance."}
+			title="Bon retour parmi nous"
+			subtitle={isCloud ? "Faites le point sur votre visibilité IA." : "Connectez-vous à votre espace Citexa."}
 			pitch={<SalesPanel variant={isCloud ? "cloud" : "self-hosted"} source={source} />}
 			footer={<SalesFooterLinks source={source} />}
 		>
@@ -283,13 +283,13 @@ export function EmailPasswordLogin({
 						onClick={() => authClient.signIn.social({ provider: "google", callbackURL: destination })}
 					>
 						<IconBrandGoogle className="size-4" />
-						Continue with Google
+						Continuer avec Google
 						{lastLoginMethod === "google" && <LastUsedBadge />}
 					</Button>
-					<LegalConsentNotice action="continuing with Google" />
+					<LegalConsentNotice action="continuant avec Google," />
 					<div className="flex items-center gap-3">
 						<Separator className="flex-1" />
-						<span className="text-xs text-muted-foreground">or</span>
+						<span className="text-xs text-muted-foreground">ou</span>
 						<Separator className="flex-1" />
 					</div>
 				</div>
@@ -301,11 +301,11 @@ export function EmailPasswordLogin({
 					</Alert>
 				)}
 				<div className="space-y-2">
-					<Label htmlFor="email">Email</Label>
+					<Label htmlFor="email">E-mail</Label>
 					<Input
 						id="email"
 						type="email"
-						placeholder="you@example.com"
+						placeholder="vous@exemple.com"
 						value={email}
 						onChange={(e) => setEmail(e.target.value)}
 						required
@@ -315,17 +315,17 @@ export function EmailPasswordLogin({
 				</div>
 				<div className="space-y-2">
 					<div className="flex items-center justify-between">
-						<Label htmlFor="password">Password</Label>
+						<Label htmlFor="password">Mot de passe</Label>
 						{isCloud && (
 							<Link to="/auth/forgot-password" className="text-xs text-primary hover:underline">
-								Forgot password?
+								Mot de passe oublié ?
 							</Link>
 						)}
 					</div>
 					<Input
 						id="password"
 						type="password"
-						placeholder="Password"
+						placeholder="Mot de passe"
 						value={password}
 						onChange={(e) => setPassword(e.target.value)}
 						required
@@ -334,19 +334,19 @@ export function EmailPasswordLogin({
 				</div>
 				{turnstile.widget}
 				<Button type="submit" className="relative w-full" disabled={loading}>
-					{loading ? "Signing in..." : "Sign In"}
+					{loading ? "Connexion…" : "Se connecter"}
 					{lastLoginMethod === "email" && <LastUsedBadge />}
 				</Button>
 			</form>
 			{canRegister && (
 				<p className="text-sm text-muted-foreground pt-4">
-					Don't have an account?{" "}
+					Pas encore de compte ?{" "}
 					<Link
 						to="/auth/register"
 						search={{ ...(returnTo ? { returnTo } : {}), ...attribution }}
 						className="text-primary hover:underline font-medium"
 					>
-						Create one
+						Créer un compte
 					</Link>
 				</p>
 			)}

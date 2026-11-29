@@ -24,10 +24,10 @@ export interface PlatformGroup {
 }
 
 const GROUP_DESCRIPTIONS: Record<PlanPlatformGroupId, string> = {
-	scraped: "Captures the response of an LLM within an actual UI. You track what a real visitor sees.",
-	api: "LLMs called without web-search tools, so answers show what the model was trained on.",
+	scraped: "Capture la réponse d’une IA dans sa vraie interface : vous suivez ce que voit réellement un visiteur.",
+	api: "Modèles IA interrogés sans recherche web : les réponses reflètent ce que le modèle a appris.",
 	premium:
-		"LLMs called with their native web-search tools, so answers are grounded using recent updates to their web index.",
+		"Modèles IA interrogés avec leur recherche web native : les réponses s’appuient sur les dernières mises à jour de leur index.",
 };
 
 /** Which group an option belongs to. The one place that rule is decided. */

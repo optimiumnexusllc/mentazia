@@ -22,8 +22,8 @@ import { pageHead } from "@/lib/route-head";
 import { createReportFn, getReportsFn } from "@/server/reports";
 
 export const Route = createFileRoute("/_authed/reports/")({
-	staticData: { crumb: "Reports", shell: "admin" },
-	head: pageHead({ description: "Generate and view one-time brand reports." }),
+	staticData: { crumb: "Rapports", shell: "admin" },
+	head: pageHead({ description: "Générez et consultez des rapports ponctuels sur une marque." }),
 	beforeLoad: ({ context }) => {
 		if (!context.isAdmin && !context.hasReportAccess) throw notFound();
 	},
@@ -60,7 +60,7 @@ function ReportsPage() {
 				has_manual_prompts: Boolean(variables.manualPrompts),
 				brand_alias_count: variables.brandAliases.length,
 			});
-			setSuccess("Report request submitted successfully!");
+			setSuccess("Demande de rapport envoyée !");
 			setFormData({ brandName: "", brandAliases: [], brandWebsite: "", manualPrompts: "" });
 			queryClient.invalidateQueries({ queryKey: ["reports"] });
 		},
@@ -100,21 +100,21 @@ function ReportsPage() {
 	return (
 		<div className="space-y-8">
 			<div className="space-y-2">
-				<h1 className="text-3xl font-bold tracking-tight">Reports</h1>
-				<p className="text-muted-foreground">Generate one-time brand reports.</p>
+				<h1 className="text-3xl font-bold tracking-tight">Rapports</h1>
+				<p className="text-muted-foreground">Générez des rapports ponctuels sur une marque.</p>
 			</div>
 			<div className="space-y-6 max-w-4xl">
 				<div className="space-y-4">
-					<h2 className="text-2xl font-semibold">Create New Report</h2>
+					<h2 className="text-2xl font-semibold">Créer un rapport</h2>
 
 					<form onSubmit={handleSubmit} className="space-y-4">
 						<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 							<div className="space-y-2">
-								<Label htmlFor="brandName">Brand Name</Label>
+								<Label htmlFor="brandName">Nom de la marque</Label>
 								<Input
 									id="brandName"
 									type="text"
-									placeholder="Enter brand name"
+									placeholder="Saisissez le nom de la marque"
 									value={formData.brandName}
 									onChange={(e) => setFormData({ ...formData, brandName: e.target.value })}
 									required
@@ -122,7 +122,7 @@ function ReportsPage() {
 								/>
 							</div>
 							<div className="space-y-2">
-								<Label htmlFor="brandWebsite">Brand Website</Label>
+								<Label htmlFor="brandWebsite">Site de la marque</Label>
 								<Input
 									id="brandWebsite"
 									type="url"
@@ -137,29 +137,29 @@ function ReportsPage() {
 
 						<div className="space-y-2">
 							<Label>
-								Other Brand Names <span className="text-muted-foreground font-normal">(Optional)</span>
+								Autres noms de la marque <span className="text-muted-foreground font-normal">(Facultatif)</span>
 							</Label>
 							<TagsInput
 								value={formData.brandAliases}
 								onValueChange={(brandAliases) => setFormData({ ...formData, brandAliases })}
-								placeholder="Add a name variant..."
-								searchPlaceholder="Add a name variant..."
+								placeholder="Ajouter une variante du nom…"
+								searchPlaceholder="Ajouter une variante du nom…"
 								maxItems={10}
 								disabled={createMutation.isPending}
 							/>
 							<p className="text-xs text-muted-foreground">
-								Spellings, abbreviations, or product names the brand also goes by. A mention of any of them counts as a
-								brand mention.
+								Orthographes, abréviations ou noms de produits sous lesquels la marque est aussi connue. Chacun compte
+								comme une mention de la marque.
 							</p>
 						</div>
 
 						<div className="space-y-2">
 							<Label htmlFor="manualPrompts">
-								Manual Prompts <span className="text-muted-foreground font-normal">(Optional)</span>
+								Prompts manuels <span className="text-muted-foreground font-normal">(Facultatif)</span>
 							</Label>
 							<Textarea
 								id="manualPrompts"
-								placeholder="Enter one prompt per line, up to 50"
+								placeholder="Un prompt par ligne, 50 maximum"
 								value={formData.manualPrompts}
 								onChange={(e) => setFormData({ ...formData, manualPrompts: e.target.value })}
 								disabled={createMutation.isPending}
@@ -169,14 +169,14 @@ function ReportsPage() {
 							<p className="text-xs text-muted-foreground">
 								{formData.manualPrompts.trim() ? (
 									<>
-										<strong>Note:</strong> Prompts will NOT be auto-generated. Using your{" "}
+										<strong>Remarque :</strong> Les prompts ne seront PAS générés automatiquement. Utilisation de vos{" "}
 										{
 											formData.manualPrompts
 												.trim()
 												.split("\n")
 												.filter((line) => line.trim()).length
 										}{" "}
-										manual prompt
+										prompts manuels
 										{formData.manualPrompts
 											.trim()
 											.split("\n")
@@ -186,7 +186,7 @@ function ReportsPage() {
 										.
 									</>
 								) : (
-									"Leave empty to auto-generate prompts based on website analysis, competitors, and keywords."
+									"Laissez vide pour générer automatiquement des prompts à partir de l’analyse du site, des concurrents et des mots-clés."
 								)}
 							</p>
 						</div>
@@ -195,18 +195,20 @@ function ReportsPage() {
 						{success && <p className="text-sm text-green-600">{success}</p>}
 
 						<Button type="submit" disabled={createMutation.isPending} className="cursor-pointer">
-							{createMutation.isPending ? "Creating Report..." : "Create Report"}
+							{createMutation.isPending ? "Création du rapport…" : "Créer le rapport"}
 						</Button>
 					</form>
 				</div>
 
 				<div className="space-y-4">
-					<h2 className="text-2xl font-semibold">Report History</h2>
+					<h2 className="text-2xl font-semibold">Historique des rapports</h2>
 
 					{error && (
 						<Card>
 							<CardContent className="py-8 text-center">
-								<p className="text-destructive">{error instanceof Error ? error.message : "Failed to load reports"}</p>
+								<p className="text-destructive">
+									{error instanceof Error ? error.message : "Impossible de charger les rapports"}
+								</p>
 							</CardContent>
 						</Card>
 					)}
@@ -215,13 +217,13 @@ function ReportsPage() {
 						<div className="flex items-center justify-center py-8">
 							<div className="flex items-center space-x-2">
 								<Spinner className="size-6 text-primary" />
-								<span>Loading reports...</span>
+								<span>Chargement des rapports…</span>
 							</div>
 						</div>
 					) : !error && reports.length === 0 ? (
 						<Card>
 							<CardContent className="py-8 text-center">
-								<p className="text-muted-foreground">No reports found.</p>
+								<p className="text-muted-foreground">Aucun rapport trouvé.</p>
 							</CardContent>
 						</Card>
 					) : (
@@ -247,7 +249,7 @@ function ReportsPage() {
 													>
 														<Button variant="default" size="sm" className="cursor-pointer h-6 px-2 text-xs">
 															<ExternalLink className="size-3 mr-0.5" />
-															View Report
+															Voir le rapport
 														</Button>
 													</Link>
 												) : (

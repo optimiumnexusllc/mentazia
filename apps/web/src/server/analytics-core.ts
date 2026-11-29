@@ -200,7 +200,7 @@ export async function getBrandShareOfVoice(
 		db.select({ name: brands.name }).from(brands).where(eq(brands.id, brandId)).limit(1),
 		resolveScope(brandId, filters),
 	]);
-	const brandName = brandRow[0]?.name ?? "Your brand";
+	const brandName = brandRow[0]?.name ?? "Votre marque";
 	if (resolved.promptIds.length === 0) {
 		return { brandName, brandShare: null, totalRuns: 0, entries: [], series: [] };
 	}
@@ -449,7 +449,7 @@ export async function getBrandQueryFanout(
 		db.select({ name: brands.name }).from(brands).where(eq(brands.id, brandId)).limit(1),
 		resolveScope(brandId, filters),
 	]);
-	const brandName = brandRow[0]?.name ?? "Your brand";
+	const brandName = brandRow[0]?.name ?? "Votre marque";
 
 	const promptIds = options.promptId ? resolved.promptIds.filter((id) => id === options.promptId) : resolved.promptIds;
 	if (promptIds.length === 0) return { brandName, ...emptyFanout() };
@@ -613,7 +613,10 @@ export async function getCompetitiveLandscape(
 	]);
 	const bounds = windowInstants(window);
 	const dates = generateDateRange(bounds.start, new Date(bounds.end.getTime() - 1));
-	const brand = { name: brandRow[0]?.name ?? "Your brand", domain: extractDomain(brandRow[0]?.website ?? "") || null };
+	const brand = {
+		name: brandRow[0]?.name ?? "Votre marque",
+		domain: extractDomain(brandRow[0]?.website ?? "") || null,
+	};
 	const tracked = competitorRows.map((c) => ({
 		name: c.name,
 		domain: c.domains[0] ? extractDomain(c.domains[0]) : null,

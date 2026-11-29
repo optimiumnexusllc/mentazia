@@ -65,7 +65,9 @@ export function LookbackSelector({ defaultPeriod, onLookbackChange }: LookbackSe
 						<button
 							type="button"
 							className={`${segmentClass(customRange !== null)} flex items-center gap-1.5`}
-							aria-label={customRange ? `Custom range: ${formatLookbackLabel(selectedLookback)}` : "Custom range"}
+							aria-label={
+								customRange ? `Custom range: ${formatLookbackLabel(selectedLookback)}` : "Période personnalisée"
+							}
 						>
 							<CalendarRange className="size-3.5" />
 							{customRange && formatLookbackLabel(selectedLookback)}

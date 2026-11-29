@@ -73,7 +73,7 @@ export function BaseChartPrint({
 					</div>
 				)}
 				<div className="h-[200px] print:h-[150px] flex items-center justify-center text-muted-foreground text-sm print:text-xs">
-					No data available
+					Aucune donnée disponible
 				</div>
 			</div>
 		);

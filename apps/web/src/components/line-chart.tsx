@@ -180,7 +180,7 @@ export function LineChart({
 	return (
 		<Chart
 			definition={definitionFor(data, series, activeSeries)}
-			ariaLabel="Visibility over time"
+			ariaLabel="Visibilité dans le temps"
 			className="min-h-0 w-full flex-1 text-muted-foreground"
 			style={BARE_TOOLTIP}
 			renderTooltipBody={({ points }) => (

@@ -20,8 +20,8 @@ function openrouterHeaders(): Record<string, string> {
 	return {
 		Authorization: `Bearer ${getCredential("OPENROUTER_API_KEY")}`,
 		"Content-Type": "application/json",
-		"HTTP-Referer": process.env.APP_URL ?? "https://github.com/elmohq/elmo",
-		"X-Title": "Elmo AEO",
+		"HTTP-Referer": process.env.APP_URL ?? "https://www.citexa.com",
+		"X-Title": "Citexa",
 	};
 }
 

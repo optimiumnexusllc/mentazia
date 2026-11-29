@@ -41,7 +41,7 @@ function groupDomains(domains: readonly FlowDomainOption[]) {
 	const nested = new Set<FlowDomainOption>();
 	const groups: DomainGroup[] = [
 		{
-			value: "Your Brand",
+			value: "Votre marque",
 			items: nestSubdomains(
 				domains.filter((d) => d.category === "brand"),
 				nested,
@@ -55,7 +55,7 @@ function groupDomains(domains: readonly FlowDomainOption[]) {
 			),
 		},
 		{
-			value: "Other Sources",
+			value: "Autres sources",
 			items: nestSubdomains(
 				domains.filter((d) => !isBrandOrCompetitor(d)),
 				nested,
@@ -103,18 +103,18 @@ export function DomainPicker({
 						variant="outline"
 						size="sm"
 						className="w-full min-w-0 justify-between gap-2 font-normal @xl/card-header:w-64"
-						aria-label="Domain to analyze"
+						aria-label="Domaine à analyser"
 					/>
 				}
 			>
 				<span className="flex min-w-0 items-center gap-2">
 					<SiteIcon domain={value} size="xs" />
-					<span className="truncate font-medium">{value ?? "Choose a Domain"}</span>
+					<span className="truncate font-medium">{value ?? "Choisir un domaine"}</span>
 				</span>
 			</ComboboxTrigger>
 			<ComboboxContent align="end" className="w-80">
-				<ComboboxInput showTrigger={false} placeholder="Search domains…" />
-				<ComboboxEmpty>No cited domains match.</ComboboxEmpty>
+				<ComboboxInput showTrigger={false} placeholder="Rechercher un domaine…" />
+				<ComboboxEmpty>Aucun domaine cité ne correspond.</ComboboxEmpty>
 				<ComboboxList>
 					{(group: DomainGroup) => (
 						<ComboboxGroup key={group.value} items={group.items}>

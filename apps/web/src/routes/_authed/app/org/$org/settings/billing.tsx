@@ -27,14 +27,14 @@ import { useWriteErrorMessage } from "@/lib/write-errors";
 import { type BillingState, getBillingStateFn, setPremiumAddonQuantityFn } from "@/server/billing";
 
 export const Route = createFileRoute("/_authed/app/org/$org/settings/billing")({
-	staticData: { crumb: "Billing" },
+	staticData: { crumb: "Facturation" },
 	loader: async ({ params, context }): Promise<BillingState> => {
 		if (!context.clientConfig?.features.billing) {
 			throw redirect({ to: "/app/org/$org", params: { org: params.org } });
 		}
 		return getBillingStateFn({ data: { organizationId: context.organization.id } });
 	},
-	head: pageHead({ description: "Manage your plan, usage, and billing." }),
+	head: pageHead({ description: "Gérez votre abonnement, votre consommation et votre facturation." }),
 	component: BillingSettingsPage,
 });
 
@@ -60,7 +60,7 @@ function BillingSettingsPage() {
 			returnUrl: window.location.href,
 		});
 		if (portalError) {
-			setError(portalError.message ?? "Could not open the billing portal");
+			setError(portalError.message ?? "Impossible d’ouvrir le portail de facturation");
 			setBusy(null);
 		}
 	};
@@ -80,7 +80,7 @@ function BillingSettingsPage() {
 			disableRedirect: false,
 		});
 		if (upgradeError) {
-			setError(upgradeError.message ?? "Could not change the plan");
+			setError(upgradeError.message ?? "Impossible de changer d’offre");
 		}
 		setBusy(null);
 		router.invalidate();
@@ -93,8 +93,8 @@ function BillingSettingsPage() {
 	return (
 		<div className="max-w-6xl space-y-8">
 			<div>
-				<h1 className="text-3xl font-bold">Billing</h1>
-				<p className="text-muted-foreground">Your plan, what it costs, and how much of it you're using.</p>
+				<h1 className="text-3xl font-bold">Facturation</h1>
+				<p className="text-muted-foreground">Votre abonnement, son coût et votre consommation.</p>
 			</div>
 
 			<StandingAlerts state={state} error={error} />
@@ -143,33 +143,33 @@ function StandingAlerts({ state, error }: { state: BillingState; error: string |
 		<div className="space-y-3">
 			{entitlements.standing === "grace" && (
 				<Alert variant="destructive">
-					<AlertTitle>Payment failed</AlertTitle>
+					<AlertTitle>Échec du paiement</AlertTitle>
 					<AlertDescription>
-						We couldn't renew your subscription. Tracking continues for a few more days while Stripe retries — update
-						your card in the billing portal to avoid a pause.
+						Nous n’avons pas pu renouveler votre abonnement. Le suivi continue quelques jours pendant que Stripe
+						réessaie : mettez à jour votre carte dans le portail de facturation pour éviter une interruption.
 					</AlertDescription>
 				</Alert>
 			)}
 			{entitlements.standing === "paused" && (
 				<Alert variant="destructive">
-					<AlertTitle>Tracking paused</AlertTitle>
+					<AlertTitle>Suivi en pause</AlertTitle>
 					<AlertDescription>
-						Payment is more than a week overdue, so prompt tracking is paused. Your data stays readable; fix the payment
-						in the billing portal and tracking resumes automatically.
+						Le paiement a plus d’une semaine de retard, le suivi est donc en pause. Vos données restent consultables ;
+						régularisez le paiement dans le portail de facturation et le suivi reprendra automatiquement.
 					</AlertDescription>
 				</Alert>
 			)}
 			{entitlements.standing === "none" && (
 				<Alert variant="destructive">
-					<AlertTitle>No active subscription</AlertTitle>
-					<AlertDescription>Tracking is stopped until a plan is chosen.</AlertDescription>
+					<AlertTitle>Aucun abonnement actif</AlertTitle>
+					<AlertDescription>Le suivi est arrêté jusqu’au choix d’une offre.</AlertDescription>
 				</Alert>
 			)}
 			{cancelling && (
 				<Alert>
 					<AlertDescription>
-						Your subscription is set to cancel on {formatDate(subscription.periodEnd)}. You can restore it from the
-						billing portal.
+						Votre abonnement sera résilié le {formatDate(subscription.periodEnd)}. Vous pouvez le réactiver depuis le
+						portail de facturation.
 					</AlertDescription>
 				</Alert>
 			)}
@@ -197,9 +197,9 @@ function resolveSubscriptionCost(state: BillingState, annual: boolean) {
 
 function billingCadenceLine(state: BillingState, annual: boolean): string {
 	const { entitlements, subscription } = state;
-	if (subscription) return `${annual ? "Annual" : "Monthly"} billing · renews ${formatDate(subscription.periodEnd)}`;
-	if (entitlements.planKey === "custom") return "Custom agreement billed outside self-serve.";
-	return "No subscription on file.";
+	if (subscription) return `${annual ? "Annuel" : "Mensuel"} billing · renews ${formatDate(subscription.periodEnd)}`;
+	if (entitlements.planKey === "custom") return "Contrat sur mesure facturé hors abonnement en ligne.";
+	return "Aucun abonnement enregistré.";
 }
 
 function BillingAction({
@@ -224,13 +224,13 @@ function BillingAction({
 		<div className="flex flex-wrap gap-2">
 			{canChoosePlan && (
 				<Button size="sm" onClick={onChoosePlan}>
-					Choose a plan
+					Choisir une offre
 				</Button>
 			)}
 			{hasBillingAccount && (
 				<Button variant="outline" size="sm" onClick={onOpenPortal} disabled={busy !== null}>
 					{busy === "portal" ? <Spinner /> : <IconExternalLink className="h-4 w-4" />}
-					Manage billing
+					Gérer la facturation
 				</Button>
 			)}
 		</div>
@@ -260,7 +260,7 @@ function SubscriptionSummary({
 			<div className="space-y-1">
 				<div className="flex flex-wrap items-center gap-2">
 					<h2 className="font-semibold">
-						{entitlements.planKey === null ? "No plan" : `${planDisplayName(entitlements.planKey)} plan`}
+						{entitlements.planKey === null ? "Aucune offre" : `${planDisplayName(entitlements.planKey)} plan`}
 					</h2>
 					{subscription && (
 						<Badge variant={entitlements.standing === "active" ? "secondary" : "destructive"}>
@@ -297,7 +297,9 @@ function SubscriptionSummary({
 					/>
 				</div>
 			) : (
-				<p className="text-sm text-muted-foreground">Only organization admins can change the plan.</p>
+				<p className="text-sm text-muted-foreground">
+					Seuls les administrateurs de l’organisation peuvent changer d’offre.
+				</p>
 			)}
 		</div>
 	);
@@ -311,15 +313,15 @@ function UsagePanel({ state }: { state: BillingState }) {
 	const { entitlements } = state;
 	return (
 		<div className="flex flex-col gap-5 border-t p-6 md:border-t-0 md:border-l">
-			<h2 className="font-semibold">Usage</h2>
-			<UsageMeter label="Brands" used={state.usage.brands} limit={entitlements.maxBrands} />
-			<UsageMeter label="Tracked prompts" used={state.usage.enabledPrompts} limit={entitlements.maxPrompts} />
+			<h2 className="font-semibold">Consommation</h2>
+			<UsageMeter label="Marques" used={state.usage.brands} limit={entitlements.maxBrands} />
+			<UsageMeter label="Prompts suivis" used={state.usage.enabledPrompts} limit={entitlements.maxPrompts} />
 			{entitlements.premiumPool > 0 && (
 				<UsageMeter
 					label={
 						state.premiumAddonQuantity > 0
 							? `Premium pairings (${state.premiumAddonQuantity} purchased)`
-							: "Premium pairings"
+							: "Associations premium"
 					}
 					used={state.usage.premiumAssigned}
 					limit={entitlements.premiumPool}
@@ -379,7 +381,7 @@ function PremiumAddonSection({
 			await setPremiumAddonQuantityFn({ data: { organizationId, quantity: parsed } });
 			router.invalidate();
 		} catch (err) {
-			setError(writeError(err, "Could not update the add-on"));
+			setError(writeError(err, "Impossible de mettre à jour l’option"));
 		} finally {
 			setSaving(false);
 		}
@@ -389,16 +391,16 @@ function PremiumAddonSection({
 		<div className="space-y-4 border-t p-6">
 			<div className="flex flex-wrap items-center justify-between gap-3">
 				<div>
-					<h2 className="font-semibold">Extra premium pairings</h2>
+					<h2 className="font-semibold">Associations premium supplémentaires</h2>
 					<p className="text-sm text-muted-foreground">
 						{hasSubscription
 							? `$${PREMIUM_ADDON_MONTHLY_USD} per pairing per month, beyond what your plan includes.`
-							: "An active subscription is required to buy the add-on."}
+							: "Un abonnement actif est nécessaire pour acheter l’option."}
 					</p>
 				</div>
 				<div className="flex items-center gap-2">
 					<Input
-						aria-label="Purchased pairings"
+						aria-label="Associations achetées"
 						type="number"
 						min={0}
 						max={1000}
@@ -408,7 +410,7 @@ function PremiumAddonSection({
 						onChange={(event) => setValue(event.target.value)}
 					/>
 					<Button variant="outline" onClick={save} disabled={!isAdmin || !hasSubscription || !changed || saving}>
-						{saving ? <Spinner /> : "Update"}
+						{saving ? <Spinner /> : "Mettre à jour"}
 					</Button>
 				</div>
 			</div>
@@ -440,9 +442,9 @@ function PlanPicker({
 	return (
 		<section className="space-y-4">
 			<div>
-				<h2 className="text-lg font-semibold">Plans</h2>
+				<h2 className="text-lg font-semibold">Offres</h2>
 				<p className="text-sm text-muted-foreground">
-					Switching takes effect immediately; Stripe prorates the difference.
+					Le changement est immédiat ; Stripe calcule la différence au prorata.
 				</p>
 			</div>
 			<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -461,7 +463,7 @@ function PlanPicker({
 				<CollapsibleTrigger
 					className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "group -ml-2 text-muted-foreground")}
 				>
-					Compare all features
+					Comparer toutes les fonctionnalités
 					<IconChevronDown className="h-4 w-4 transition-transform group-data-[panel-open]:rotate-180" />
 				</CollapsibleTrigger>
 				<CollapsibleContent className="pt-2">
@@ -490,7 +492,7 @@ function PlanCard({
 			<CardHeader className="px-4">
 				<CardTitle className="flex items-center gap-1.5 text-base">
 					{plan.name}
-					{active && <Badge>Current</Badge>}
+					{active && <Badge>Actuel</Badge>}
 				</CardTitle>
 			</CardHeader>
 			<CardContent className="space-y-3 px-4">
@@ -508,7 +510,7 @@ function PlanCard({
 			<CardFooter className="px-4">
 				{active ? (
 					<Button className="w-full" size="sm" variant="outline" disabled>
-						Your plan
+						Votre offre
 					</Button>
 				) : (
 					<Button
@@ -517,11 +519,11 @@ function PlanCard({
 						variant="secondary"
 						// The card title carries the plan name; on its own the button
 						// would just be one of three reading "Switch".
-						aria-label={`Switch to ${plan.name}`}
+						aria-label={`Passer à ${plan.name}`}
 						disabled={busy !== null}
 						onClick={() => onSwitch(plan.key)}
 					>
-						{busy === `plan-${plan.key}` ? <Spinner /> : "Switch"}
+						{busy === `plan-${plan.key}` ? <Spinner /> : "Changer"}
 					</Button>
 				)}
 			</CardFooter>
@@ -533,16 +535,16 @@ function CustomPlanCallout() {
 	return (
 		<div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-dashed p-4">
 			<div>
-				<p className="text-sm font-medium">Need a custom plan?</p>
+				<p className="text-sm font-medium">Besoin d’une offre sur mesure ?</p>
 				<p className="text-sm text-muted-foreground">
-					More brands, any other models, higher numbers of samples, SSO, white label, or custom limits.
+					Plus de marques, d’autres modèles, plus d’échantillons, SSO, marque blanche ou limites personnalisées.
 				</p>
 			</div>
 			<a
 				className={buttonVariants({ variant: "outline", size: "sm" })}
-				href="mailto:hello@elmohq.com?subject=Elmo%20Cloud%20custom%20plan"
+				href="mailto:contact@citexa.com?subject=Offre%20sur%20mesure%20Citexa"
 			>
-				Talk to us
+				Contactez-nous
 				<IconArrowUpRight className="h-4 w-4" />
 			</a>
 		</div>

@@ -14,7 +14,7 @@ export type WebsiteValidationResult = { isValid: true; formattedUrl: string } | 
  */
 export function validateWebsiteUrl(input: string): WebsiteValidationResult {
 	if (!input || input.trim() === "") {
-		return { isValid: false, error: "Website URL is required" };
+		return { isValid: false, error: "L’URL du site est requise" };
 	}
 	let candidate = input.trim();
 	if (!candidate.startsWith("http://") && !candidate.startsWith("https://")) {
@@ -24,10 +24,10 @@ export function validateWebsiteUrl(input: string): WebsiteValidationResult {
 	try {
 		urlObj = new URL(candidate);
 	} catch {
-		return { isValid: false, error: "Please enter a valid website URL or domain" };
+		return { isValid: false, error: "Veuillez saisir une URL ou un domaine valide" };
 	}
 	if (!cleanAndValidateDomain(urlObj.hostname)) {
-		return { isValid: false, error: "Website URL must have a valid domain name" };
+		return { isValid: false, error: "L’URL doit contenir un nom de domaine valide" };
 	}
 	urlObj.username = "";
 	urlObj.password = "";

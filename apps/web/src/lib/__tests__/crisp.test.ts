@@ -88,9 +88,9 @@ describe("the demo next steps", () => {
 		const [, nextSteps] = (shown[1]?.[2] ?? []) as [string, string];
 		const linked = [...String(nextSteps).matchAll(/\]\((https?:[^)]+)\)/g)].map((match) => match[1]);
 		expect(linked).toEqual([
-			"https://www.elmohq.com/demo?ref=demo-chat",
-			"https://app.elmohq.com/auth/register?ref=demo-chat",
-			"https://www.elmohq.com/docs/getting-started",
+			"https://www.citexa.com/demo?ref=demo-chat",
+			"https://app.citexa.com/auth/register?ref=demo-chat",
+			"https://www.citexa.com/docs?ref=demo-chat",
 		]);
 	});
 

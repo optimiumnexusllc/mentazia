@@ -26,7 +26,7 @@ import { BRAND_ROUTE_ID } from "@/lib/route-subject";
 import type { DashboardSummaryResponse } from "@/server/dashboard";
 
 function formatRelativeTime(dateString: string | null): string {
-	if (!dateString) return "Never";
+	if (!dateString) return "Jamais";
 
 	const date = new Date(dateString);
 	const now = new Date();
@@ -35,12 +35,12 @@ function formatRelativeTime(dateString: string | null): string {
 	const diffHours = Math.floor(diffMs / 3600000);
 	const diffDays = Math.floor(diffMs / 86400000);
 
-	if (diffMins < 1) return "Just now";
-	if (diffMins < 60) return `${diffMins}m ago`;
-	if (diffHours < 24) return `${diffHours}h ago`;
-	if (diffDays < 7) return `${diffDays}d ago`;
+	if (diffMins < 1) return "À l’instant";
+	if (diffMins < 60) return `il y a ${diffMins} min`;
+	if (diffHours < 24) return `il y a ${diffHours} h`;
+	if (diffDays < 7) return `il y a ${diffDays} j`;
 
-	return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+	return date.toLocaleDateString("fr-FR", { month: "short", day: "numeric" });
 }
 
 function formatRunFrequency(hours: number): string {
@@ -49,16 +49,16 @@ function formatRunFrequency(hours: number): string {
 	const remainingHours = hours % 24;
 
 	const parts: string[] = [];
-	if (weeks > 0) parts.push(`${weeks}w`);
-	if (days > 0) parts.push(`${days}d`);
-	if (remainingHours > 0) parts.push(`${remainingHours}h`);
+	if (weeks > 0) parts.push(`${weeks} sem.`);
+	if (days > 0) parts.push(`${days} j`);
+	if (remainingHours > 0) parts.push(`${remainingHours} h`);
 
-	return parts.length > 0 ? `~${parts.join(" ")}` : "~1h";
+	return parts.length > 0 ? `~${parts.join(" ")}` : "~1 h";
 }
 
 export const Route = createFileRoute("/_authed/app/org/$org/brand/$brand/")({
-	staticData: { crumb: "Overview" },
-	head: pageHead({ description: "How AI answers talk about your brand and your competitors." }),
+	staticData: { crumb: "Vue d’ensemble" },
+	head: pageHead({ description: "Comment les réponses des IA parlent de votre marque et de vos concurrents." }),
 	component: DashboardPage,
 });
 
@@ -88,10 +88,10 @@ function StatWithTooltip({
 }
 
 const STAT_PLACEHOLDERS = [
-	{ label: "prompts tracked", icon: IconList },
-	{ label: "evaluations", icon: IconActivity },
-	{ label: "run frequency", icon: IconClock },
-	{ label: "last updated", icon: IconRefresh },
+	{ label: "prompts suivis", icon: IconList },
+	{ label: "analyses", icon: IconActivity },
+	{ label: "fréquence d’analyse", icon: IconClock },
+	{ label: "dernière mise à jour", icon: IconRefresh },
 ];
 
 function TrackingStats({
@@ -126,12 +126,12 @@ function TrackingStats({
 		<div className="flex flex-wrap justify-center items-center gap-x-8 gap-y-3 text-sm text-muted-foreground">
 			<StatWithTooltip
 				icon={IconList}
-				label="prompts tracked"
+				label="prompts suivis"
 				value={totalPrompts.toLocaleString()}
 				tooltip={
 					trackedTargets.length > 0 ? (
 						<>
-							<p>Prompts monitored for AI visibility, each evaluated on:</p>
+							<p>Prompts surveillés pour la visibilité IA, chacun analysé sur :</p>
 							<ul className="mt-1 space-y-0.5">
 								{trackedTargets.map((target) => (
 									<li key={target.value}>{labelForModelFilter(target.value)}</li>
@@ -139,19 +139,19 @@ function TrackingStats({
 							</ul>
 						</>
 					) : (
-						"Prompts monitored for AI visibility. No platforms are configured for this brand yet."
+						"Prompts surveillés pour la visibilité IA. Aucune plateforme n’est encore configurée pour cette marque."
 					)
 				}
 			/>
 			<StatWithTooltip
 				icon={IconActivity}
-				label="evaluations"
+				label="analyses"
 				value={totalRuns.toLocaleString()}
-				tooltip="Total number of times we have evaluated prompts against LLMs in the selected period. Each prompt is evaluated multiple times across different AI models."
+				tooltip="Nombre total d’analyses de prompts auprès des IA sur la période. Chaque prompt est analysé plusieurs fois sur différents modèles."
 			/>
 			<StatWithTooltip
 				icon={IconClock}
-				label="run frequency"
+				label="fréquence d’analyse"
 				value={formatRunFrequency(delayHours)}
 				tooltip={
 					trackedTargets.length > 0 ? (
@@ -159,7 +159,7 @@ function TrackingStats({
 							{/* One rate for the brand is a summary, not the truth: a
 							    grounded call samples far less often than a scraped one,
 							    and self-hosted repeats every sample. */}
-							<p>How often each platform is sampled:</p>
+							<p>Fréquence d’échantillonnage de chaque plateforme :</p>
 							<ul className="mt-1 space-y-0.5">
 								{trackedTargets.map((target) => (
 									<li key={target.value}>{describeTargetSchedule(target)}</li>
@@ -167,18 +167,18 @@ function TrackingStats({
 							</ul>
 						</>
 					) : (
-						"No platforms are configured for this brand yet."
+						"Aucune plateforme n’est encore configurée pour cette marque."
 					)
 				}
 			/>
 			<StatWithTooltip
 				icon={IconRefresh}
-				label="last updated"
+				label="dernière mise à jour"
 				value={formatRelativeTime(lastUpdatedAt)}
 				tooltip={
 					lastUpdatedAt
-						? `The last prompts we evaluated for your brand were run on ${new Date(lastUpdatedAt).toLocaleString()}`
-						: "No evaluations have been run yet."
+						? `Les derniers prompts analysés pour votre marque datent du ${new Date(lastUpdatedAt).toLocaleString()}`
+						: "Aucune analyse n’a encore été effectuée."
 				}
 			/>
 		</div>
@@ -193,24 +193,26 @@ function AwaitingFirstEvaluation({ totalPrompts, hasPrompts }: { totalPrompts: n
 	const params = useBrandParams();
 	const hasEnabledPrompts = totalPrompts > 0;
 	const message = hasEnabledPrompts
-		? "You are ready to track your AI visibility. We're currently running the first evaluation against AI models. This usually takes a few minutes."
+		? "Tout est prêt pour suivre votre visibilité IA. Nous lançons la première analyse auprès des modèles IA ; cela prend généralement quelques minutes."
 		: hasPrompts
-			? "You have prompts configured but none are currently enabled. Add or enable some prompts to start tracking your AI visibility."
-			: "Set up prompts to start tracking your AI visibility. Once configured, we'll evaluate them against AI models automatically.";
+			? "Vous avez des prompts configurés mais aucun n’est activé. Ajoutez ou activez des prompts pour commencer le suivi."
+			: "Configurez vos prompts pour commencer à suivre votre visibilité IA. Nous les analyserons ensuite automatiquement auprès des modèles IA.";
 
 	return (
 		<div className="flex flex-1 flex-col items-center justify-center p-8 max-w-xl mx-auto text-center">
 			<div className="rounded-full bg-muted p-4 mb-6">
 				<IconClock className="h-10 w-10 text-muted-foreground" />
 			</div>
-			<h2 className="text-2xl font-bold mb-3">{hasEnabledPrompts ? "Waiting for First Evaluation" : "No Data Yet"}</h2>
+			<h2 className="text-2xl font-bold mb-3">
+				{hasEnabledPrompts ? "En attente de la première analyse" : "Pas encore de données"}
+			</h2>
 			<p className="text-muted-foreground mb-6 text-balance">{message}</p>
 			<div className="flex flex-col gap-3 w-full">
 				{hasEnabledPrompts && (
 					<div className="flex items-center justify-between p-4 bg-muted/50 rounded-lg">
 						<div className="flex items-center gap-2">
 							<IconList className="h-5 w-5 text-muted-foreground" />
-							<span className="text-sm">Prompts configured and enabled</span>
+							<span className="text-sm">Prompts configurés et activés</span>
 						</div>
 						<span className="font-semibold">{totalPrompts.toLocaleString()}</span>
 					</div>
@@ -220,13 +222,13 @@ function AwaitingFirstEvaluation({ totalPrompts, hasPrompts }: { totalPrompts: n
 					params={params}
 					className={buttonVariants({ variant: "outline", className: "w-full" })}
 				>
-					{hasEnabledPrompts ? "View Your Prompts" : hasPrompts ? "Edit Prompts" : "Set Up Prompts"}{" "}
+					{hasEnabledPrompts ? "Voir vos prompts" : hasPrompts ? "Modifier les prompts" : "Configurer les prompts"}{" "}
 					<IconArrowRight className="h-4 w-4 ml-1" />
 				</Link>
 			</div>
 			{hasEnabledPrompts && (
 				<p className="text-xs text-muted-foreground mt-6">
-					Refresh this page in a few minutes to see your AI visibility data.
+					Actualisez cette page dans quelques minutes pour voir vos données de visibilité IA.
 				</p>
 			)}
 		</div>
@@ -237,10 +239,10 @@ function ResearchBrandData({ brandId, clientConfig }: { brandId: string; clientC
 	return (
 		<div className="space-y-6 max-w-2xl p-4">
 			<div className="space-y-2">
-				<h2 className="text-2xl font-bold">Research Brand Data</h2>
+				<h2 className="text-2xl font-bold">Analyser la marque</h2>
 				<p className="text-muted-foreground text-balance">
-					We will analyze your website and find the best generative AI prompts to track. This process may take a couple
-					of minutes.
+					Nous allons analyser votre site et trouver les meilleurs prompts IA à suivre. Cela peut prendre quelques
+					minutes.
 				</p>
 			</div>
 			<PromptWizard
@@ -272,7 +274,7 @@ function OverviewFigures({
 	if (failed) {
 		return (
 			<p className="py-8 text-center text-sm text-muted-foreground">
-				Couldn't load the overview right now. Reload the page to try again.
+				Impossible de charger la vue d’ensemble pour le moment. Rechargez la page pour réessayer.
 			</p>
 		);
 	}
@@ -340,12 +342,12 @@ function DashboardPage() {
 			    landscape instead of the page. */}
 			<div className="flex w-full max-w-[1600px] flex-col gap-4 xl:h-[max(40rem,calc(100svh-8rem-2px))]">
 				<PageHeader
-					title="Overview"
-					subtitle="How AI answers talk about your brand and your competitors."
+					title="Vue d’ensemble"
+					subtitle="Comment les réponses des IA parlent de votre marque et de vos concurrents."
 					infoContent={
 						<p>
-							Each figure counts every prompt's latest answers, as of the end of the selected period, for the selected
-							models and tags. The change beside it is from the start of the period to its end.
+							Chaque chiffre porte sur les dernières réponses de chaque prompt à la fin de la période, pour les modèles
+							et tags sélectionnés. L’évolution indiquée compare le début et la fin de la période.
 						</p>
 					}
 				>

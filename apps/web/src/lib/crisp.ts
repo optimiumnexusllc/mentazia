@@ -1,6 +1,6 @@
 // Crisp replays anything pushed onto `window.$crisp` once its script loads, so
 // nothing here has to wait for a ready signal.
-import { bookDemoUrl, cloudSignupUrl } from "@workspace/config/referrals";
+import { bookDemoUrl, cloudSignupUrl, marketingUrl } from "@workspace/config/referrals";
 import type { DeploymentMode } from "@workspace/config/types";
 
 type CrispCommand = unknown[];
@@ -17,18 +17,18 @@ const CRISP_SCRIPT_URL = "https://client.crisp.chat/l.js";
 
 const DEMO_WALKTHROUGH_URL = bookDemoUrl("demo-chat");
 const DEMO_CLOUD_SIGNUP_URL = cloudSignupUrl("demo-chat");
-const SELF_HOST_DOCS_URL = "https://www.elmohq.com/docs/getting-started";
+const SELF_HOST_DOCS_URL = marketingUrl("/docs", "demo-chat");
 
 const DEMO_GREETING =
-	"👋 You're in the Elmo demo — it's read-only sample data, so click around freely. Ask me anything as you go.";
+	"👋 Bienvenue dans la démo Citexa : ce sont des données d’exemple en lecture seule, explorez librement. Posez-moi vos questions au fil de la visite.";
 
 // Not a carousel: at chatbox width its track shows one card at a time, which
 // left the last option off screen.
 const DEMO_NEXT_STEPS = [
-	"Whenever you're ready:",
-	`• [Book a walkthrough](${DEMO_WALKTHROUGH_URL}) — 30 minutes on your own brand's data`,
-	`• [Start with Elmo Cloud](${DEMO_CLOUD_SIGNUP_URL}) — the managed version, nothing to deploy`,
-	`• [Self-host it free](${SELF_HOST_DOCS_URL}) — open source, running in about five minutes`,
+	"Quand vous êtes prêt :",
+	`• [Réserver une démo](${DEMO_WALKTHROUGH_URL}) : 30 minutes sur les données de votre marque`,
+	`• [Démarrer avec Citexa](${DEMO_CLOUD_SIGNUP_URL}) : rien à installer, prêt en 2 minutes`,
+	`• [Lire le guide](${SELF_HOST_DOCS_URL}) : comment fonctionne la mesure`,
 ].join("\n");
 
 // So an operator picking up the thread points at the same three places.

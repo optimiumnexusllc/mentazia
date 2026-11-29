@@ -34,7 +34,7 @@ export const Route = createFileRoute("/auth/register")({
 	head: ({ match }) => {
 		const appName = getAppName(match);
 		return {
-			meta: [{ title: buildTitle("Sign up", { appName }) }, { name: "description", content: "Create an account." }],
+			meta: [{ title: buildTitle("Inscription", { appName }) }, { name: "description", content: "Créez un compte." }],
 		};
 	},
 	component: RegisterPage,
@@ -99,7 +99,9 @@ export function RegisterForm({
 
 			if (result.error) {
 				setError(
-					isCaptchaRejection(result.error) ? CAPTCHA_FAILED_MESSAGE : (result.error.message ?? "Registration failed"),
+					isCaptchaRejection(result.error)
+						? CAPTCHA_FAILED_MESSAGE
+						: (result.error.message ?? "L’inscription a échoué"),
 				);
 				setLoading(false);
 				return;
@@ -113,7 +115,7 @@ export function RegisterForm({
 
 			navigate({ to: returnTo ?? "/app" });
 		} catch (err) {
-			setError(err instanceof CaptchaError ? err.message : "Something went wrong. Please try again.");
+			setError(err instanceof CaptchaError ? err.message : "Une erreur est survenue. Veuillez réessayer.");
 			setLoading(false);
 		}
 	}
@@ -124,11 +126,11 @@ export function RegisterForm({
 
 	return (
 		<AuthSplitLayout
-			title={isCloud ? "Start tracking your AI visibility" : "Create your admin account"}
+			title={isCloud ? "Commencez à suivre votre visibilité IA" : "Créez votre compte administrateur"}
 			subtitle={
 				isCloud
-					? `Plans start at $${CLOUD_ENTRY_PRICE_USD}/mo. Cancel any time.`
-					: "This is the owner account for your self-hosted instance."
+					? `Offres à partir de ${CLOUD_ENTRY_PRICE_USD} $/mois. Sans engagement.`
+					: "C’est le compte propriétaire de votre plateforme."
 			}
 			pitch={<SalesPanel variant={isCloud ? "cloud" : "self-hosted"} source={source} />}
 			footer={<SalesFooterLinks source={source} />}
@@ -142,12 +144,12 @@ export function RegisterForm({
 						onClick={() => authClient.signIn.social({ provider: "google", callbackURL: safeReturnTo(returnTo) })}
 					>
 						<IconBrandGoogle className="size-4" />
-						Continue with Google
+						Continuer avec Google
 					</Button>
-					<LegalConsentNotice action="continuing with Google" />
+					<LegalConsentNotice action="continuant avec Google," />
 					<div className="flex items-center gap-3">
 						<Separator className="flex-1" />
-						<span className="text-xs text-muted-foreground">or</span>
+						<span className="text-xs text-muted-foreground">ou</span>
 						<Separator className="flex-1" />
 					</div>
 				</div>
@@ -159,11 +161,11 @@ export function RegisterForm({
 					</Alert>
 				)}
 				<div className="space-y-2">
-					<Label htmlFor="name">Name</Label>
+					<Label htmlFor="name">Nom</Label>
 					<Input
 						id="name"
 						type="text"
-						placeholder="Your name"
+						placeholder="Votre nom"
 						value={name}
 						onChange={(e) => setName(e.target.value)}
 						required
@@ -172,11 +174,11 @@ export function RegisterForm({
 					/>
 				</div>
 				<div className="space-y-2">
-					<Label htmlFor="email">Email</Label>
+					<Label htmlFor="email">E-mail</Label>
 					<Input
 						id="email"
 						type="email"
-						placeholder="you@example.com"
+						placeholder="vous@exemple.com"
 						value={email}
 						onChange={(e) => setEmail(e.target.value)}
 						required
@@ -184,11 +186,11 @@ export function RegisterForm({
 					/>
 				</div>
 				<div className="space-y-2">
-					<Label htmlFor="password">Password</Label>
+					<Label htmlFor="password">Mot de passe</Label>
 					<Input
 						id="password"
 						type="password"
-						placeholder="Create a password"
+						placeholder="Créez un mot de passe"
 						value={password}
 						onChange={(e) => setPassword(e.target.value)}
 						required
@@ -198,19 +200,19 @@ export function RegisterForm({
 				</div>
 				{turnstile.widget}
 				<Button type="submit" className="w-full" disabled={loading}>
-					{loading ? "Creating account..." : "Create account"}
+					{loading ? "Création du compte…" : "Créer mon compte"}
 				</Button>
-				<LegalConsentNotice action="creating an account" />
+				<LegalConsentNotice action="créant un compte," />
 			</form>
 			{hasUsers && (
 				<p className="text-sm text-muted-foreground pt-4">
-					Already have an account?{" "}
+					Déjà un compte ?{" "}
 					<Link
 						to="/auth/login"
 						search={{ ...(returnTo ? { returnTo } : {}), ...attribution }}
 						className="text-primary hover:underline font-medium"
 					>
-						Sign in
+						Se connecter
 					</Link>
 				</p>
 			)}
@@ -233,19 +235,20 @@ function CheckYourEmail({ email, returnTo }: { email: string; returnTo?: string 
 				fetchOptions: { headers: await turnstile.getCaptchaHeaders() },
 			});
 			if (isCaptchaRejection(result.error)) setResendError(CAPTCHA_FAILED_MESSAGE);
-			else if (result.error) setResendError(result.error.message ?? "Couldn't resend the email. Please try again.");
+			else if (result.error)
+				setResendError(result.error.message ?? "Impossible de renvoyer l’e-mail. Veuillez réessayer.");
 		} catch (err) {
-			setResendError(err instanceof CaptchaError ? err.message : "Something went wrong. Please try again.");
+			setResendError(err instanceof CaptchaError ? err.message : "Une erreur est survenue. Veuillez réessayer.");
 		} finally {
 			setResending(false);
 		}
 	}
 
 	return (
-		<FullPageCard title="Check your email" subtitle={`We sent a verification link to ${email}`}>
+		<FullPageCard title="Vérifiez vos e-mails" subtitle={`Nous avons envoyé un lien de vérification à ${email}`}>
 			<div className="space-y-4 w-full">
 				<p className="text-sm text-muted-foreground text-center">
-					Click the link in the email to verify your address and get started. The link expires, so verify soon.
+					Cliquez sur le lien reçu pour vérifier votre adresse et commencer. Le lien expire, ne tardez pas.
 				</p>
 				{resendError && (
 					<Alert variant="destructive">
@@ -254,7 +257,7 @@ function CheckYourEmail({ email, returnTo }: { email: string; returnTo?: string 
 				)}
 				{turnstile.widget}
 				<Button type="button" variant="outline" className="w-full" onClick={handleResend} disabled={resending}>
-					{resending ? "Sending..." : "Resend verification email"}
+					{resending ? "Envoi…" : "Renvoyer l’e-mail de vérification"}
 				</Button>
 			</div>
 		</FullPageCard>

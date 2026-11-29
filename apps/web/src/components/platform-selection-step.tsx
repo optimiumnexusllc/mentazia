@@ -39,8 +39,8 @@ export function PlatformSelectionStep({
 		<div className="space-y-4">
 			<p className="text-sm text-muted-foreground">
 				{locked && onlyOption
-					? `Your plan includes ${getModelMeta(onlyOption.model).label} tracking. You can change platforms anytime in settings.`
-					: `Your plan tracks up to ${limit} platform${limit === 1 ? "" : "s"} for this brand. You can change these anytime in settings.`}
+					? `Votre offre inclut ${getModelMeta(onlyOption.model).label} en suivi. Vous pouvez changer de plateforme à tout moment dans les paramètres.`
+					: `Votre offre suit jusqu’à ${limit} platform${limit === 1 ? "" : "s"} pour cette marque. Vous pouvez les modifier à tout moment dans les paramètres.`}
 			</p>
 
 			<PlatformPicker
@@ -54,7 +54,7 @@ export function PlatformSelectionStep({
 
 			{!locked && (
 				<p className="text-xs text-muted-foreground">
-					{selected.size === 0 ? "Pick at least one platform." : `${selected.size} of ${limit} selected`}
+					{selected.size === 0 ? "Choisissez au moins une plateforme." : `${selected.size} of ${limit} selected`}
 				</p>
 			)}
 
@@ -66,7 +66,7 @@ export function PlatformSelectionStep({
 
 			<div className="flex gap-2">
 				<Button type="button" variant="outline" onClick={onBack} disabled={disabled}>
-					Back
+					Retour
 				</Button>
 				<Button type="button" className="flex-1" onClick={onSubmit} disabled={disabled || selected.size === 0}>
 					{submitLabel}

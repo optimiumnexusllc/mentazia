@@ -34,7 +34,7 @@ export function PlatformTier({
 		<div>
 			<p className="flex items-baseline justify-between gap-2 text-[11px] font-medium">
 				<span>{label}</span>
-				<span className="font-mono font-normal text-muted-foreground tabular-nums">{runsPerDay}×/day</span>
+				<span className="font-mono font-normal text-muted-foreground tabular-nums">{runsPerDay}×/jour</span>
 			</p>
 			<ul className="mt-1 space-y-0.5">
 				{models.map((model) => (

@@ -169,7 +169,7 @@ export function PromptsEditor({ initialPrompts, brandId, pageTitle, pageDescript
 			invalidatePromptsSummary(brandId);
 		} catch (err) {
 			console.error("Error saving prompts:", err);
-			setError(writeError(err, "Failed to save prompts."));
+			setError(writeError(err, "Échec de l’enregistrement des prompts."));
 		} finally {
 			setIsSaving(false);
 			saveInProgress.current = false;
@@ -190,7 +190,7 @@ export function PromptsEditor({ initialPrompts, brandId, pageTitle, pageDescript
 					disabled={suggestions.running || filledValues.length >= MAX_PROMPTS || suggestions.remaining === 0}
 					className="flex shrink-0 items-center gap-2 cursor-pointer"
 				>
-					<Sparkles className="h-4 w-4" /> Suggest Prompts
+					<Sparkles className="h-4 w-4" /> Suggérer des prompts
 				</Button>
 			</div>
 

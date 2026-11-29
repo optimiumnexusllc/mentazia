@@ -9,6 +9,7 @@
 		"docs:fanout": "tsx scripts/write-fanout-docs.ts"
 	},
 	"exports": {
+		"./brand": "./src/brand.ts",
 		"./constants": "./src/constants.ts",
 		"./entitlements": "./src/entitlements.ts",
 		"./env": "./src/env.ts",

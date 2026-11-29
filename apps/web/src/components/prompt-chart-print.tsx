@@ -160,11 +160,11 @@ export function PromptChartPrint({
 
 	const hasVisibilityData = hasAnyVisibility(chartData, [brand.id, ...selectedCompetitors.map((c) => c.id)]);
 	const badgeValue = resolveBadgeValue(sovChartData, chartData, brand, isReportContext);
-	const badgeLabel = isReportContext ? "SoV" : "Visibility";
+	const badgeLabel = isReportContext ? "SoV" : "Visibilité";
 	const placeholderProps = { promptName, chartRef, isDownloading, onDownload: handleDownload };
 
 	if (hasNoRuns) {
-		const message = hasEverBeenEvaluated ? "No data in selected time range" : "Evaluating for the first time...";
+		const message = hasEverBeenEvaluated ? "Aucune donnée sur la période sélectionnée" : "Première analyse en cours…";
 
 		return (
 			<PlaceholderCard {...placeholderProps}>
@@ -182,9 +182,11 @@ export function PromptChartPrint({
 			<PlaceholderCard {...placeholderProps}>
 				<div className="h-[250px] flex items-center justify-center">
 					<div className="flex flex-col items-center text-center max-w-xs">
-						<p className="text-sm font-medium text-muted-foreground print:text-xs">No brands found in responses</p>
+						<p className="text-sm font-medium text-muted-foreground print:text-xs">
+							Aucune marque trouvée dans les réponses
+						</p>
 						<p className="text-xs text-muted-foreground/70 mt-1 print:text-[10px]">
-							Your brand and competitors weren't mentioned in the evaluated responses for this prompt.
+							Ni votre marque ni vos concurrents ne sont mentionnés dans les réponses analysées pour ce prompt.
 						</p>
 					</div>
 				</div>

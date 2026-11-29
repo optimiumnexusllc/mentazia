@@ -9,10 +9,10 @@ const SKILL_URL = "https://github.com/elmohq/elmo/tree/main/skills/aeo";
 const LAUNCH_POST_URL = "https://www.elmohq.com/blog/aeo-skill";
 
 const EXAMPLE_ASKS = [
-	"How's our brand doing in AI search this week?",
-	"Why did our Google AI Overviews visibility drop last month?",
-	"Audit our site's access for AI crawlers and fix what's blocking them.",
-	"Which pages do the engines cite when we lose, and how do we get onto them?",
+	"Comment se porte notre marque dans la recherche IA cette semaine ?",
+	"Pourquoi notre visibilité dans Google AI Overviews a-t-elle baissé le mois dernier ?",
+	"Audite l’accès de notre site pour les robots IA et corrige ce qui les bloque.",
+	"Quelles pages les moteurs citent-ils quand nous perdons, et comment y figurer ?",
 ];
 
 export const Route = createFileRoute("/_authed/app/org/$org/settings/skill")({
@@ -22,7 +22,7 @@ export const Route = createFileRoute("/_authed/app/org/$org/settings/skill")({
 			throw notFound();
 		}
 	},
-	head: pageHead({ description: "Install the aeo skill for Claude Code, Cursor, Codex, and other agents." }),
+	head: pageHead({ description: "Installez le skill aeo pour Claude Code, Cursor, Codex et d’autres agents." }),
 	component: SkillPage,
 });
 
@@ -34,37 +34,39 @@ function SkillPage() {
 			<header className="space-y-1">
 				<h1 className="text-3xl font-bold">Skill</h1>
 				<p className="max-w-2xl text-muted-foreground">
-					The <InlineCode>aeo</InlineCode> skill teaches Claude Code, Cursor, Codex, and other coding agents an
-					evidence-based answer engine optimization workflow: measure, diagnose, fix, then measure again.
+					Le skill <InlineCode>aeo</InlineCode> apprend à Claude Code, Cursor, Codex et d’autres agents une méthode
+					d’optimisation pour les moteurs de réponse fondée sur les données : mesurer, diagnostiquer, corriger, puis
+					mesurer à nouveau.
 				</p>
 			</header>
 
 			<section className="space-y-3">
-				<h2 className="text-lg font-semibold">Install</h2>
+				<h2 className="text-lg font-semibold">Installer</h2>
 				<CodeBlock code={INSTALL_COMMAND} />
 				<p className="text-sm text-muted-foreground">
-					The skills CLI finds the agents on your machine and installs the skill for each. To install by hand, copy{" "}
+					La CLI skills détecte les agents de votre machine et installe le skill pour chacun. Pour l’installer à la
+					main, copiez{" "}
 					<a href={SKILL_URL} target="_blank" rel="noreferrer" className="underline underline-offset-4">
 						skills/aeo
 					</a>{" "}
-					into your agent's skills directory.
+					dans le dossier skills de votre agent.
 				</p>
 			</section>
 
 			<section className="space-y-3">
-				<h2 className="text-lg font-semibold">Connect It to Your Data</h2>
+				<h2 className="text-lg font-semibold">Connectez-le à vos données</h2>
 				<p className="text-sm text-muted-foreground">
-					With this deployment connected over{" "}
+					Avec cette plateforme connectée via{" "}
 					<Link to="/app/org/$org/settings/mcp" params={linkParams} className="underline underline-offset-4">
 						MCP
 					</Link>
-					, the agent reads your tracked visibility, citations, and fan-out queries instead of guessing. Without it, the
-					skill falls back to sampling answers by hand.
+					, l’agent lit votre visibilité, vos citations et vos requêtes suivies au lieu de deviner. Sinon, le skill
+					échantillonne les réponses à la main.
 				</p>
 			</section>
 
 			<section className="space-y-3">
-				<h2 className="text-lg font-semibold">Try Asking</h2>
+				<h2 className="text-lg font-semibold">Essayez de demander</h2>
 				<ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
 					{EXAMPLE_ASKS.map((ask) => (
 						<li key={ask}>{ask}</li>
@@ -73,9 +75,9 @@ function SkillPage() {
 			</section>
 
 			<p className="text-sm text-muted-foreground">
-				The skill is MIT-licensed.{" "}
+				Le skill est sous licence MIT.{" "}
 				<a href={LAUNCH_POST_URL} target="_blank" rel="noreferrer" className="underline underline-offset-4">
-					Read how it compares with other AEO skills
+					Comparer avec d’autres skills AEO
 				</a>
 				.
 			</p>

@@ -46,7 +46,7 @@ export interface CitationFlowLimits {
 
 export const DEFAULT_FLOW_LIMITS: CitationFlowLimits = { maxSections: 6, maxPages: 12 };
 
-const OTHER_SECTIONS = "Other Sections";
+const OTHER_SECTIONS = "Autres sections";
 /** The section for pages directly under the domain (/pricing), which have no folder to name them. */
 const TOP_LEVEL = "Top-Level Pages";
 

@@ -3,9 +3,9 @@ import { useRouteContext } from "@tanstack/react-router";
 import type { ClientConfig } from "@workspace/config/types";
 import { useCallback, useMemo, useRef } from "react";
 
-export const CAPTCHA_FAILED_MESSAGE = "Bot check failed. Please try again.";
-const CAPTCHA_UNAVAILABLE_MESSAGE = "Bot check couldn't load. Check your blockers.";
-const CAPTCHA_INTERACTIVE_MESSAGE = "Complete the bot check, then try again.";
+export const CAPTCHA_FAILED_MESSAGE = "La vérification anti-robot a échoué. Veuillez réessayer.";
+const CAPTCHA_UNAVAILABLE_MESSAGE = "La vérification anti-robot n’a pas pu se charger. Vérifiez vos bloqueurs.";
+const CAPTCHA_INTERACTIVE_MESSAGE = "Complétez la vérification anti-robot, puis réessayez.";
 
 const SOLVE_TIMEOUT_MS = 10_000;
 

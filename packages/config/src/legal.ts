@@ -1,7 +1,8 @@
 /** Shared by the product and the marketing site so the two can't drift apart on a policy URL. */
+import { BRAND } from "./brand";
 import type { DeploymentMode } from "./types";
 
-const LEGAL_SITE_URL = "https://www.elmohq.com";
+const LEGAL_SITE_URL = BRAND.siteUrl;
 
 interface LegalDocument {
 	slug: string;
@@ -9,11 +10,11 @@ interface LegalDocument {
 }
 
 export const LEGAL_DOCUMENTS: readonly LegalDocument[] = [
-	{ slug: "terms", title: "Terms of Service" },
-	{ slug: "privacy", title: "Privacy Policy" },
-	{ slug: "cookies", title: "Cookie Policy" },
-	{ slug: "subprocessors", title: "Subprocessors" },
-	{ slug: "acceptable-use", title: "Acceptable Use" },
+	{ slug: "terms", title: "Conditions d’utilisation" },
+	{ slug: "privacy", title: "Politique de confidentialité" },
+	{ slug: "cookies", title: "Politique de cookies" },
+	{ slug: "subprocessors", title: "Sous-traitants" },
+	{ slug: "acceptable-use", title: "Usage acceptable" },
 ];
 
 export function legalUrl(slug: string): string {

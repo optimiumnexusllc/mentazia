@@ -1,21 +1,23 @@
+import { BRAND } from "./brand";
+
 /** Whitelabel never falls back to these; it must set its own branding. */
-export const DEFAULT_APP_NAME = "Elmo";
-export const DEFAULT_APP_ICON = "/icons/elmo-icon.svg";
+export const DEFAULT_APP_NAME = BRAND.name;
+export const DEFAULT_APP_ICON = "/icons/citexa-icon.svg";
 export const DEFAULT_APP_URL = "http://localhost:3000/";
 
 /** Per-provider anchors are appended, so this must stay the page itself, not the docs index. */
-export const PROVIDERS_DOCS_URL = "https://www.elmohq.com/docs/user-guide/providers";
+export const PROVIDERS_DOCS_URL = `${BRAND.siteUrl}/docs/user-guide/providers`;
 
 /** The public docs, for the hosted product. In the app itself the API and MCP
  * pages document the deployment the viewer is signed in to. */
-export const API_DOCS_URL = "https://www.elmohq.com/docs/api";
+export const API_DOCS_URL = `${BRAND.siteUrl}/docs/api`;
 
-/** Public identifier for the support chat, shared by the app and the marketing site. */
-export const CRISP_WEBSITE_ID = "2f79a110-4e29-41a8-b45d-4993df6ff487";
+/** Support chat (Crisp). Empty disables the widget; set VITE_CRISP_WEBSITE_ID to enable it. */
+export const CRISP_WEBSITE_ID = "";
 
-export const ELMO_BRAND_COLOR = "#2563eb"; // blue-600
-export const ELMO_BRAND_FONT = "Titan One";
-export const ELMO_THEME_COLOR = "#2563eb";
+export const ELMO_BRAND_COLOR = BRAND.color;
+export const ELMO_BRAND_FONT = "Geist";
+export const ELMO_THEME_COLOR = BRAND.color;
 export const ELMO_BACKGROUND_COLOR = "#ffffff";
 
 /**
@@ -25,7 +27,7 @@ export const ELMO_BACKGROUND_COLOR = "#ffffff";
  */
 export const DEFAULT_CHART_COLORS = [
 	// Base
-	"#2563eb",
+	"#4338ca",
 	"#efb118",
 	"#ff8ab7",
 	"#9c6b4e",

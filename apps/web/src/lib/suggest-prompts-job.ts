@@ -11,7 +11,7 @@ const SUGGEST_PROMPTS_QUEUE = "suggest-prompts";
 const SUGGESTIONS_PER_RUN = 5;
 const WINDOW_MS = 24 * 60 * 60 * 1000;
 
-const GENERIC_FAILURE = "Couldn't suggest prompts. Please try again.";
+const GENERIC_FAILURE = "Impossible de suggérer des prompts. Veuillez réessayer.";
 
 export type PromptSuggestionsStatus =
 	| { status: "pending" }

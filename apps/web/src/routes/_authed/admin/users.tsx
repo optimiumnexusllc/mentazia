@@ -24,8 +24,8 @@ import { pageHead } from "@/lib/route-head";
 import { type AdminUser, listAdminUsersFn } from "@/server/admin";
 
 export const Route = createFileRoute("/_authed/admin/users")({
-	staticData: { crumb: "Users" },
-	head: pageHead({ title: "Users", description: "Find a user and view the app as they see it." }),
+	staticData: { crumb: "Utilisateurs" },
+	head: pageHead({ title: "Utilisateurs", description: "Trouvez un utilisateur et voyez l’application comme lui." }),
 	component: AdminUsers,
 });
 
@@ -46,22 +46,23 @@ function AdminUsers() {
 	return (
 		<div className="space-y-8">
 			<div className="space-y-2">
-				<h1 className="text-3xl font-bold tracking-tight">Users</h1>
-				<p className="text-muted-foreground">Find a user and view the app as they see it</p>
+				<h1 className="text-3xl font-bold tracking-tight">Utilisateurs</h1>
+				<p className="text-muted-foreground">Trouvez un utilisateur et voyez l’application comme lui</p>
 			</div>
 
 			<Card>
 				<CardHeader>
-					<CardTitle>All Users</CardTitle>
+					<CardTitle>Tous les utilisateurs</CardTitle>
 					<CardDescription>
-						Impersonating signs you in as that user for up to an hour. Administrators can't be impersonated.
+						L’emprunt d’identité vous connecte en tant que cet utilisateur pendant une heure maximum. Les
+						administrateurs ne peuvent pas être empruntés.
 					</CardDescription>
 				</CardHeader>
 				<CardContent className="space-y-4">
 					<Input
 						type="search"
-						aria-label="Search users"
-						placeholder="Search by name or email"
+						aria-label="Rechercher des utilisateurs"
+						placeholder="Rechercher par nom ou e-mail"
 						value={search}
 						onChange={(e) => {
 							setSearch(e.target.value);
@@ -81,17 +82,19 @@ function AdminUsers() {
 							))}
 						</div>
 					) : data.users.length === 0 ? (
-						<p className="py-8 text-center text-sm text-muted-foreground">No users match that search.</p>
+						<p className="py-8 text-center text-sm text-muted-foreground">
+							Aucun utilisateur ne correspond à cette recherche.
+						</p>
 					) : (
 						<div className={isPlaceholderData ? "opacity-60 transition-opacity" : "transition-opacity"}>
 							<div className="overflow-x-auto">
 								<Table>
 									<TableHeader>
 										<TableRow>
-											<TableHead>User</TableHead>
-											<TableHead>Organizations</TableHead>
-											<TableHead>Role</TableHead>
-											<TableHead>Joined</TableHead>
+											<TableHead>Utilisateur</TableHead>
+											<TableHead>Organisations</TableHead>
+											<TableHead>Rôle</TableHead>
+											<TableHead>Inscrit le</TableHead>
 											<TableHead className="text-right">Actions</TableHead>
 										</TableRow>
 									</TableHeader>
@@ -134,22 +137,22 @@ function UserRow({ user, isViewer, onImpersonate }: { user: AdminUser; isViewer:
 				{user.organizations.length > 0 ? (
 					user.organizations.map((organization) => organization.name).join(", ")
 				) : (
-					<span className="text-muted-foreground">None</span>
+					<span className="text-muted-foreground">Aucune</span>
 				)}
 			</TableCell>
 			<TableCell>
 				<div className="flex gap-1.5">
-					<Badge variant={isAdmin ? "default" : "secondary"}>{isAdmin ? "Admin" : "User"}</Badge>
-					{user.banned && <Badge variant="destructive">Banned</Badge>}
+					<Badge variant={isAdmin ? "default" : "secondary"}>{isAdmin ? "Admin" : "Utilisateur"}</Badge>
+					{user.banned && <Badge variant="destructive">Banni</Badge>}
 				</div>
 			</TableCell>
 			<TableCell className="text-sm">{new Date(user.createdAt).toLocaleDateString()}</TableCell>
 			<TableCell className="text-right">
 				{isViewer ? (
-					<span className="text-sm text-muted-foreground">You</span>
+					<span className="text-sm text-muted-foreground">Vous</span>
 				) : (
 					<Button variant="outline" size="sm" disabled={isAdmin} onClick={onImpersonate} className="cursor-pointer">
-						Impersonate
+						Emprunter l’identité
 					</Button>
 				)}
 			</TableCell>
@@ -183,10 +186,10 @@ function ImpersonateDialog({ user, open, onClose }: { user: AdminUser | null; op
 		<Dialog open={open} onOpenChange={(next) => !next && !starting && close()}>
 			<DialogContent>
 				<DialogHeader>
-					<DialogTitle>Impersonate {user?.name || user?.email}?</DialogTitle>
+					<DialogTitle>Emprunter l’identité {user?.name || user?.email}?</DialogTitle>
 					<DialogDescription>
-						You'll be signed in as {user?.email} and anything you change is changed for them. Use the bar at the top of
-						the page to return to your own account.
+						Vous serez connecté en tant que {user?.email} et toute modification s’appliquera à son compte. Utilisez la
+						barre en haut de page pour revenir à votre compte.
 					</DialogDescription>
 				</DialogHeader>
 				{error && (
@@ -196,11 +199,11 @@ function ImpersonateDialog({ user, open, onClose }: { user: AdminUser | null; op
 				)}
 				<DialogFooter>
 					<Button variant="outline" onClick={close} disabled={starting} className="cursor-pointer">
-						Cancel
+						Annuler
 					</Button>
 					<Button onClick={start} disabled={starting} className="cursor-pointer">
 						{starting && <Spinner />}
-						Impersonate
+						Emprunter l’identité
 					</Button>
 				</DialogFooter>
 			</DialogContent>

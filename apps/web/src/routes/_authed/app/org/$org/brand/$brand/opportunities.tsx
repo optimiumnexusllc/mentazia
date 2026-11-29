@@ -18,8 +18,8 @@ import { useOpportunities } from "@/hooks/use-opportunities";
 import { pageHead } from "@/lib/route-head";
 
 export const Route = createFileRoute("/_authed/app/org/$org/brand/$brand/opportunities")({
-	staticData: { crumb: "Opportunities" },
-	head: pageHead({ description: "AI-generated opportunities to earn more AI citations." }),
+	staticData: { crumb: "Opportunités" },
+	head: pageHead({ description: "Opportunités générées par IA pour obtenir plus de citations." }),
 	component: OpportunitiesPage,
 });
 
@@ -27,18 +27,21 @@ function OpportunitiesPage() {
 	const brandId = useBrandId();
 	const { data, isLoading, error } = useOpportunities(brandId);
 
-	const infoContent = "Recommendations based on your visibility and citation metrics. Refreshed weekly.";
+	const infoContent =
+		"Recommandations fondées sur vos indicateurs de visibilité et de citations. Mises à jour chaque semaine.";
 
 	let content: React.ReactNode;
 	if (isLoading) {
 		content = <LoadingState />;
 	} else if (error) {
-		content = <EmptyCard>Couldn't generate recommendations right now. Reload the page to try again.</EmptyCard>;
+		content = (
+			<EmptyCard>Impossible de générer des recommandations pour le moment. Rechargez la page pour réessayer.</EmptyCard>
+		);
 	} else if (!data || data.reason === "insufficient-data" || !data.report) {
 		content = (
 			<EmptyCard>
-				We need a bit more tracking data before we can recommend opportunities — check back once your prompts have run
-				for a few days.
+				Il nous faut un peu plus de données avant de recommander des opportunités. Revenez quand vos prompts auront
+				tourné quelques jours.
 			</EmptyCard>
 		);
 	} else {
@@ -47,8 +50,8 @@ function OpportunitiesPage() {
 
 	return (
 		<PageHeader
-			title="Opportunities"
-			subtitle="What to create, pitch, and seed to earn more AI citations — generated from your tracked answer data."
+			title="Opportunités"
+			subtitle="Quoi créer, proposer et diffuser pour obtenir plus de citations IA, d’après vos données de réponses suivies."
 			infoContent={infoContent}
 		>
 			<div className="space-y-6">
@@ -63,7 +66,7 @@ function LastEvaluatedAt({ date }: { date: string }) {
 	return (
 		<p className="flex items-center gap-1.5 text-sm text-muted-foreground">
 			<IconClock className="size-4" aria-hidden />
-			Last evaluated{" "}
+			Dernière analyse{" "}
 			<time dateTime={date}>
 				{new Date(date).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}
 			</time>
@@ -84,7 +87,7 @@ function LoadingState() {
 		<div className="space-y-6">
 			<div className="flex items-center gap-2 text-sm text-muted-foreground">
 				<Spinner />
-				Analyzing your citation landscape and drafting your opportunities…
+				Analyse de vos citations et rédaction de vos opportunités…
 			</div>
 			<div className="space-y-2">
 				<Skeleton className="h-6 w-2/3" />

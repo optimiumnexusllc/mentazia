@@ -6,11 +6,11 @@
  *  the visibility route's own `validateSearch`. The label is used both in the menu and (for a chosen
  *  order) on the bar button. */
 export const PROMPT_ORDER_OPTIONS = [
-	{ value: "default", label: "Default" },
-	{ value: "brand-desc", label: "Brand Visibility ↓" },
-	{ value: "brand-asc", label: "Brand Visibility ↑" },
-	{ value: "competitor-desc", label: "Competitor Visibility ↓" },
-	{ value: "competitor-asc", label: "Competitor Visibility ↑" },
+	{ value: "default", label: "Par défaut" },
+	{ value: "brand-desc", label: "Visibilité de la marque ↓" },
+	{ value: "brand-asc", label: "Visibilité de la marque ↑" },
+	{ value: "competitor-desc", label: "Visibilité des concurrents ↓" },
+	{ value: "competitor-asc", label: "Visibilité des concurrents ↑" },
 	{ value: "prompt-asc", label: "Prompt A–Z" },
 	{ value: "prompt-desc", label: "Prompt Z–A" },
 ] as const;

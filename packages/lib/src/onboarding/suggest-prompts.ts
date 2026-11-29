@@ -54,7 +54,7 @@ function buildPrompt(args: {
 
 	return `Suggest ${args.count} more AI tracking prompts for ${args.brandName} (${args.analysisUrl}).
 ${excerptBlock}${competitorsLine}${tagsLine}${existingBlock}
-Each prompt is something a real person would type into ChatGPT where an answer could plausibly mention ${args.brandName} or its competitors. Use web search to understand what the brand sells and who buys it, then cover angles the existing prompts miss: other product categories, audiences, use cases, price points, regions, or buying stages.`;
+Each prompt is something a real person would type into ChatGPT where an answer could plausibly mention ${args.brandName} or its competitors. Use web search to understand what the brand sells and who buys it, then cover angles the existing prompts miss: other product categories, audiences, use cases, price points, regions, or buying stages.\n\nWrite the prompts and tags in the same language as the existing prompts, or in the language of the brand's market; when unsure, use French.`;
 }
 
 export async function suggestPrompts(options: SuggestPromptsOptions): Promise<OnboardingPrompt[]> {

@@ -32,7 +32,7 @@ import type { PromptSentiment, SentimentQuote } from "@/server/analytics-core";
 
 export const Route = createFileRoute("/_authed/app/org/$org/brand/$brand/sentiment")({
 	staticData: { crumb: "Sentiment" },
-	head: pageHead({ description: "See how AI answers describe your brand when they mention it." }),
+	head: pageHead({ description: "Découvrez comment les IA décrivent votre marque lorsqu’elles la mentionnent." }),
 	component: SentimentPage,
 });
 
@@ -45,7 +45,7 @@ function TitleWithInfo({ title, children }: { title: string; children: React.Rea
 			{title}
 			<Tooltip>
 				<TooltipTrigger
-					aria-label={`About ${title}`}
+					aria-label={`À propos de ${title}`}
 					render={<IconInfoCircle className="size-3.5 cursor-help text-muted-foreground" />}
 				/>
 				<TooltipContent className="max-w-xs text-sm font-normal">{children}</TooltipContent>
@@ -62,8 +62,9 @@ function SentimentOverview({ landscape, colors }: { landscape: Landscape; colors
 			<Card>
 				<CardHeader>
 					<TitleWithInfo title="Sentiment">
-						How AI answers that mention you describe you, from each prompt's latest answers. The number in the middle is
-						your score out of 100: 50 is neutral, higher means more praise than criticism.
+						Comment les réponses IA qui vous mentionnent vous décrivent, d’après les dernières réponses de chaque
+						prompt. Le chiffre central est votre score sur 100 : 50 est neutre, au-dessus il y a plus d’éloges que de
+						critiques.
 					</TitleWithInfo>
 				</CardHeader>
 				<CardContent>
@@ -80,9 +81,9 @@ function SentimentOverview({ landscape, colors }: { landscape: Landscape; colors
 			</Card>
 			<Card>
 				<CardHeader>
-					<TitleWithInfo title="Sentiment Trends">
-						Your sentiment score each day beside your closest competitors'. A company only has a score on days when an
-						answer mentions it.
+					<TitleWithInfo title="Évolution du sentiment">
+						Votre score de sentiment chaque jour, à côté de celui de vos principaux concurrents. Une entreprise n’a de
+						score que les jours où une réponse la mentionne.
 					</TitleWithInfo>
 				</CardHeader>
 				<CardContent>
@@ -104,9 +105,9 @@ function SentimentOverview({ landscape, colors }: { landscape: Landscape; colors
 }
 
 const QUOTE_SIDES = {
-	praise: "No positive answers in this period.",
-	mixed: "No mixed answers in this period.",
-	criticism: "No negative answers in this period.",
+	praise: "Aucune réponse positive sur cette période.",
+	mixed: "Aucune réponse mitigée sur cette période.",
+	criticism: "Aucune réponse négative sur cette période.",
 } as const;
 
 type QuoteSide = keyof typeof QUOTE_SIDES;
@@ -117,9 +118,9 @@ function Quotes({ quotesBySide }: { quotesBySide: Record<QuoteSide, SentimentQuo
 	return (
 		<Card>
 			<CardHeader className={`${ROW_HEADER} flex-wrap justify-between gap-4`}>
-				<TitleWithInfo title="What AI Says About You">
-					The passages from this period where AI speaks of you most clearly, at most one per prompt. Click a prompt to
-					see the full answer.
+				<TitleWithInfo title="Ce que l’IA dit de vous">
+					Les passages de la période où l’IA parle de vous le plus clairement, un par prompt au maximum. Cliquez sur un
+					prompt pour voir la réponse complète.
 				</TitleWithInfo>
 				<div role="tablist" aria-label="Sentiment" className="inline-flex rounded-lg bg-muted p-0.5 text-sm">
 					{(Object.keys(QUOTE_SIDES) as QuoteSide[]).map((value) => (
@@ -270,14 +271,17 @@ function PromptTable({ prompts }: { prompts: PromptSentiment[] }) {
 	return (
 		<Card>
 			<CardHeader>
-				<TitleWithInfo title="Sentiment by Prompt">
-					Every answer in the period that mentions you, grouped by prompt. Mentions counts those answers, the score is
-					out of 100 as above, and the bar splits them into positive, neutral, mixed and negative.
+				<TitleWithInfo title="Sentiment par prompt">
+					Toutes les réponses de la période qui vous mentionnent, regroupées par prompt. « Mentions » compte ces
+					réponses, le score est sur 100 comme ci-dessus, et la barre les répartit entre positif, neutre, mitigé et
+					négatif.
 				</TitleWithInfo>
 			</CardHeader>
 			<CardContent>
 				{prompts.length === 0 ? (
-					<p className="py-8 text-center text-sm text-muted-foreground">No prompt mentions you yet.</p>
+					<p className="py-8 text-center text-sm text-muted-foreground">
+						Aucun prompt ne vous mentionne pour l’instant.
+					</p>
 				) : (
 					<Table>
 						<TableHeader>
@@ -295,14 +299,14 @@ function PromptTable({ prompts }: { prompts: PromptSentiment[] }) {
 								<SortableHead
 									className="max-sm:hidden"
 									sortKey="positive"
-									label="Positive"
+									label="Positif"
 									sort={sort}
 									onSort={onSort}
 								/>
 								<SortableHead
 									className="max-sm:hidden"
 									sortKey="negative"
-									label="Negative"
+									label="Négatif"
 									sort={sort}
 									onSort={onSort}
 								/>
@@ -359,12 +363,15 @@ function SentimentPage() {
 
 	const infoContent = (
 		<div className="space-y-2">
-			<p>When an AI answer mentions your brand, it's read as positive, neutral, mixed or negative toward you.</p>
 			<p>
-				The score turns those into a number out of 100: positive answers count 100, neutral and mixed 50, negative 0. So
-				50 means neutral overall, and above 50 means more praise than criticism.
+				Quand une réponse IA mentionne votre marque, elle est classée comme positive, neutre, mitigée ou négative à
+				votre égard.
 			</p>
-			<p>Answers that don't mention you aren't counted.</p>
+			<p>
+				Le score les convertit en note sur 100 : une réponse positive compte 100, neutre ou mitigée 50, négative 0. 50
+				signifie donc neutre, et au-dessus de 50 il y a plus d’éloges que de critiques.
+			</p>
+			<p>Les réponses qui ne vous mentionnent pas ne sont pas comptées.</p>
 		</div>
 	);
 
@@ -373,7 +380,7 @@ function SentimentPage() {
 		content = (
 			<Card>
 				<CardContent className="py-8 text-center text-muted-foreground">
-					Couldn't load sentiment right now. Reload the page to try again.
+					Impossible de charger le sentiment pour le moment. Rechargez la page pour réessayer.
 				</CardContent>
 			</Card>
 		);
@@ -383,7 +390,7 @@ function SentimentPage() {
 		content = (
 			<Card>
 				<CardContent className="py-8 text-center text-muted-foreground">
-					No answers mention you for the selected filters yet.
+					Aucune réponse ne vous mentionne encore avec ces filtres.
 				</CardContent>
 			</Card>
 		);
@@ -395,9 +402,9 @@ function SentimentPage() {
 						<SentimentOverview landscape={landscape} colors={colors} />
 						<Card>
 							<CardHeader className={ROW_HEADER}>
-								<TitleWithInfo title="Sentiment by Model">
-									Each company's sentiment score in each AI model's latest answers. "All" combines every model. A dash
-									means that model hasn't mentioned the company.
+								<TitleWithInfo title="Sentiment par modèle">
+									Le score de sentiment de chaque entreprise dans les dernières réponses de chaque modèle IA. « Tous »
+									combine tous les modèles. Un tiret signifie que ce modèle n’a pas mentionné l’entreprise.
 								</TitleWithInfo>
 							</CardHeader>
 							{/* A long field of competitors scrolls in place rather than stretching the page. */}
@@ -416,7 +423,7 @@ function SentimentPage() {
 	return (
 		<PageHeader
 			title="Sentiment"
-			subtitle="How AI answers describe your brand when they mention it."
+			subtitle="Comment les IA décrivent votre marque quand elles la mentionnent."
 			infoContent={infoContent}
 		>
 			<FilterSection>

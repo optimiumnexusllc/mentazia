@@ -52,7 +52,7 @@ const EditableTagsInput = memo(
 	({
 		items,
 		onValueChange,
-		placeholder = "Add item...",
+		placeholder = "Ajouter un élément…",
 		maxItems = 10,
 		normalizeValue,
 		pasteSplitter,
@@ -81,7 +81,7 @@ const EditableTagsInput = memo(
 				<strong>
 					{items.length}/{maxItems}
 				</strong>{" "}
-				{items.length >= maxItems ? "items added. Remove an item to add a new one." : "items entered."}
+				{items.length >= maxItems ? "éléments ajoutés. Retirez-en un pour en ajouter un nouveau." : "éléments saisis."}
 			</p>
 		</div>
 	),
@@ -145,8 +145,8 @@ export default function PromptWizard({ onComplete }: PromptWizardProps) {
 			});
 		},
 		onError: setError,
-		startErrorFallback: "Analysis failed",
-		timeoutMessage: "Brand analysis timed out. Please try again.",
+		startErrorFallback: "L’analyse a échoué",
+		timeoutMessage: "L’analyse de la marque a expiré. Veuillez réessayer.",
 	});
 
 	const handleAnalyze = () => {
@@ -224,7 +224,7 @@ export default function PromptWizard({ onComplete }: PromptWizardProps) {
 
 			onComplete();
 		} catch (err) {
-			setSubmitError(writeError(err, "Failed to save"));
+			setSubmitError(writeError(err, "Échec de l’enregistrement"));
 		} finally {
 			setIsSaving(false);
 		}
@@ -234,8 +234,8 @@ export default function PromptWizard({ onComplete }: PromptWizardProps) {
 		return (
 			<div className="max-w-2xl mx-auto space-y-3">
 				<p className="text-sm text-muted-foreground">
-					We'll analyze <strong>{brand?.website}</strong> using web search to suggest competitors, additional
-					domains/aliases, and a starter set of AI prompts to track.
+					Nous allons analyser <strong>{brand?.website}</strong> grâce à la recherche web pour vous suggérer des
+					concurrents, des domaines et alias supplémentaires, et une première série de prompts IA à suivre.
 				</p>
 				{error && (
 					<div className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 p-2 text-sm text-red-800">
@@ -253,17 +253,17 @@ export default function PromptWizard({ onComplete }: PromptWizardProps) {
 					>
 						{analysis.running ? (
 							<>
-								<Spinner /> Analyzing brand…
+								<Spinner /> Analyse de la marque…
 							</>
 						) : (
 							<>
-								<Play className="h-4 w-4" /> Analyze brand
+								<Play className="h-4 w-4" /> Analyser la marque
 							</>
 						)}
 					</Button>
 					{analysis.running && (
 						<Button variant="outline" onClick={analysis.cancel} className="cursor-pointer">
-							Cancel
+							Annuler
 						</Button>
 					)}
 				</div>
@@ -274,17 +274,21 @@ export default function PromptWizard({ onComplete }: PromptWizardProps) {
 	return (
 		<div className="max-w-2xl mx-auto space-y-6">
 			<div className="space-y-2">
-				<h2 className="text-2xl font-bold">Brand details</h2>
+				<h2 className="text-2xl font-bold">Détails de la marque</h2>
 				<p className="text-muted-foreground">
-					Confirm the brand identity, additional domains, and aliases used for tracking.
+					Confirmez l’identité de la marque, les domaines supplémentaires et les alias utilisés pour le suivi.
 				</p>
 				<div className="space-y-3">
 					<div>
-						<p className="text-xs text-muted-foreground">Brand name</p>
-						<Input value={data.brandName} onChange={(e) => updateBrandName(e.target.value)} placeholder="Brand name" />
+						<p className="text-xs text-muted-foreground">Nom de la marque</p>
+						<Input
+							value={data.brandName}
+							onChange={(e) => updateBrandName(e.target.value)}
+							placeholder="Nom de la marque"
+						/>
 					</div>
 					<div>
-						<p className="text-xs text-muted-foreground">Website URL</p>
+						<p className="text-xs text-muted-foreground">URL du site web</p>
 						<Input
 							type="url"
 							value={data.website}
@@ -293,11 +297,11 @@ export default function PromptWizard({ onComplete }: PromptWizardProps) {
 						/>
 					</div>
 					<div>
-						<p className="text-xs text-muted-foreground">Additional domains</p>
+						<p className="text-xs text-muted-foreground">Domaines supplémentaires</p>
 						<EditableTagsInput
 							items={data.additionalDomains}
 							onValueChange={updateAdditionalDomains}
-							placeholder="Add domain..."
+							placeholder="Ajouter un domaine…"
 							maxItems={10}
 							normalizeValue={normalizeDomain}
 							pasteSplitter={DOMAIN_PASTE_SPLITTER}
@@ -305,11 +309,11 @@ export default function PromptWizard({ onComplete }: PromptWizardProps) {
 						/>
 					</div>
 					<div>
-						<p className="text-xs text-muted-foreground">Aliases</p>
+						<p className="text-xs text-muted-foreground">Alias</p>
 						<EditableTagsInput
 							items={data.aliases}
 							onValueChange={updateAliases}
-							placeholder="Add alias..."
+							placeholder="Ajouter un alias…"
 							maxItems={10}
 						/>
 					</div>
@@ -320,8 +324,8 @@ export default function PromptWizard({ onComplete }: PromptWizardProps) {
 
 			<div className="space-y-3">
 				<div>
-					<h2 className="text-2xl font-bold">Competitors</h2>
-					<p className="text-muted-foreground">Companies you want tracked alongside your brand.</p>
+					<h2 className="text-2xl font-bold">Concurrents</h2>
+					<p className="text-muted-foreground">Les entreprises à suivre en parallèle de votre marque.</p>
 				</div>
 				<CompetitorsEditor competitors={data.competitors} onChange={updateCompetitors} disabled={isSaving} />
 			</div>
@@ -332,8 +336,8 @@ export default function PromptWizard({ onComplete }: PromptWizardProps) {
 				<div>
 					<h2 className="text-2xl font-bold">Prompts</h2>
 					<p className="text-muted-foreground">
-						Pick which AI tracking prompts to start with. Untick any you don't want, edit tags, or add your own at the
-						bottom.
+						Choisissez les prompts à suivre pour commencer. Décochez ceux dont vous ne voulez pas, modifiez les tags ou
+						ajoutez les vôtres en bas.
 					</p>
 				</div>
 				<PromptsListEditor prompts={data.prompts} onChange={updatePrompts} showSystemTags={false} />
@@ -355,11 +359,11 @@ export default function PromptWizard({ onComplete }: PromptWizardProps) {
 			>
 				{isSaving ? (
 					<>
-						<Spinner /> Saving…
+						<Spinner /> Enregistrement…
 					</>
 				) : (
 					<>
-						<Rocket className="h-4 w-4" /> Start tracking ({previewCounts.totalNew} new prompts)
+						<Rocket className="h-4 w-4" /> Lancer le suivi ({previewCounts.totalNew} nouveaux prompts)
 					</>
 				)}
 			</Button>

@@ -49,9 +49,9 @@ export function UnknownQueriesNote({ byModel }: { byModel: ModelFanoutStat[] }) 
 	if (hidden.length === 0) return null;
 	return (
 		<div className="text-muted-foreground text-xs">
-			{hidden.map((m) => getModelDisplayName(m.model)).join(", ")} ran with web search enabled but the queries are
-			unknown — the engine may not have searched, searched with just the prompt itself, or searched without revealing
-			its queries.
+			{hidden.map((m) => getModelDisplayName(m.model)).join(", ")} a tourné avec la recherche web activée mais les
+			requêtes sont inconnues : le moteur n’a peut-être pas cherché, a cherché avec le prompt tel quel, ou a cherché
+			sans révéler ses requêtes.
 		</div>
 	);
 }
@@ -93,12 +93,15 @@ export function VariationLine({
 			{modelCounts?.length ? (
 				<span
 					className="text-muted-foreground shrink-0 text-right text-xs tabular-nums leading-6"
-					title="Times each engine ran this search"
+					title="Nombre de fois où chaque moteur a lancé cette recherche"
 				>
 					{modelCounts.map((mc) => `${mc.count.toLocaleString()}× ${getModelDisplayName(mc.model)}`).join(" · ")}
 				</span>
 			) : (
-				<span className="text-muted-foreground shrink-0 text-sm tabular-nums" title="Times engines ran this search">
+				<span
+					className="text-muted-foreground shrink-0 text-sm tabular-nums"
+					title="Nombre de fois où les moteurs ont lancé cette recherche"
+				>
 					{variation.count.toLocaleString()}×
 				</span>
 			)}
@@ -120,7 +123,7 @@ export function VariationsList({
 	modelCounts?: Map<string, VariationModelCount[]>;
 }) {
 	if (variations.length === 0) {
-		return <div className="text-muted-foreground py-4 text-sm">No web queries for this selection.</div>;
+		return <div className="text-muted-foreground py-4 text-sm">Aucune requête web pour cette sélection.</div>;
 	}
 	return (
 		<div className="space-y-2">
@@ -129,7 +132,7 @@ export function VariationsList({
 			))}
 			{totalUnique !== undefined && totalUnique > variations.length && (
 				<div className="text-muted-foreground text-xs">
-					Top {variations.length} of {totalUnique.toLocaleString()} variations shown
+					Top {variations.length} sur {totalUnique.toLocaleString()} variantes affichées
 				</div>
 			)}
 		</div>
@@ -139,9 +142,10 @@ export function VariationsList({
 type WordTab = "added" | "preserved" | "dropped";
 
 const WORD_TAB_HELP: Record<WordTab, string> = {
-	added: "Words engines add that weren't in your prompt — the intent they layer on (e.g. “best”, “2026”, “vs”).",
-	preserved: "Words from your prompt engines keep in their searches.",
-	dropped: "Words from your prompt engines leave out of their searches.",
+	added:
+		"Mots ajoutés par les moteurs qui n’étaient pas dans votre prompt : l’intention qu’ils y ajoutent (ex. « meilleur », « 2026 », « vs »).",
+	preserved: "Mots de votre prompt que les moteurs gardent dans leurs recherches.",
+	dropped: "Mots de votre prompt que les moteurs retirent de leurs recherches.",
 };
 
 export function QueryWordsSection({ terms, wordChanges }: { terms: TermStat[]; wordChanges: WordChanges }) {
@@ -169,23 +173,23 @@ export function QueryWordsSection({ terms, wordChanges }: { terms: TermStat[]; w
 					<div className="flex flex-wrap items-center justify-between gap-3">
 						<div>
 							<CardTitle className="flex items-center gap-1.5 text-base">
-								Word Changes
+								Changements de mots
 								<InfoTip>{WORD_TAB_HELP[tab]}</InfoTip>
 							</CardTitle>
-							<CardDescription>How engines rewrite your prompt wording.</CardDescription>
+							<CardDescription>Comment les moteurs reformulent votre prompt.</CardDescription>
 						</div>
 						<div className="flex items-center gap-4">
 							<div className="flex items-center gap-2">
 								<Switch id="qf-hide-stop" checked={hideStop} onCheckedChange={setHideStop} />
 								<label htmlFor="qf-hide-stop" className="text-muted-foreground cursor-pointer text-sm">
-									Hide stop words
+									Masquer les mots vides
 								</label>
 							</div>
 							<Tabs value={tab} onValueChange={(v) => setTab(v as WordTab)}>
 								<TabsList>
-									<TabsTrigger value="added">Added</TabsTrigger>
-									<TabsTrigger value="preserved">Preserved</TabsTrigger>
-									<TabsTrigger value="dropped">Dropped</TabsTrigger>
+									<TabsTrigger value="added">Ajoutés</TabsTrigger>
+									<TabsTrigger value="preserved">Conservés</TabsTrigger>
+									<TabsTrigger value="dropped">Supprimés</TabsTrigger>
 								</TabsList>
 							</Tabs>
 						</div>
@@ -197,7 +201,7 @@ export function QueryWordsSection({ terms, wordChanges }: { terms: TermStat[]; w
 						<ProgressBarChart items={items} defaultColor={FANOUT_PURPLE} />
 					) : (
 						<div className="text-muted-foreground py-6 text-center text-sm">
-							No {tab} words{hideStop ? " (try showing stop words)" : ""}.
+							Aucun {tab} mots{hideStop ? " (try showing stop words)" : ""}.
 						</div>
 					)}
 				</CardContent>

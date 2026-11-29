@@ -1,0 +1,114 @@
+# Citexa : guide de lancement
+
+Citexa mesure la visibilité d'une marque dans les réponses des IA (ChatGPT, Google AI Mode, AI Overviews, Gemini, Bing, Claude, Mistral, Perplexity…) et dit quoi faire pour être cité davantage.
+
+Cette base est un fork d'[Elmo](https://github.com/elmohq/elmo) (licence MIT), rebrandé, traduit en français et adapté. La licence MIT impose seulement de conserver le fichier `LICENSE.md` d'origine dans le code ; elle autorise l'usage commercial, la modification et la revente.
+
+---
+
+## 1. Ce qui a été fait
+
+| Domaine | Changement |
+|---|---|
+| Marque | Nom **Citexa**, logo octogone (8 côtés), couleur indigo `#4338ca` + accent or `#f5b301`. Tout est centralisé dans `packages/config/src/brand.ts`. |
+| Langue | Interface entièrement en français (≈1 400 textes), dates et nombres au format français, e-mails transactionnels en français. |
+| IA en français | L'analyse d'onboarding propose des prompts dans la langue du marché de la marque (français par défaut) ; le rapport d'opportunités est rédigé en français. |
+| Nettoyage | Supprimé : clé PostHog d'Elmo (vos données partaient chez eux), identifiants Google Ads / Meta Pixel d'Elmo, chat Crisp d'Elmo, témoignage client, note G2, liens GitHub. Tout est désormais piloté par vos propres variables d'environnement. |
+| Pages d'inscription | Nouvel argumentaire commercial en français, axé sur la **transparence des chiffres** (la première objection des acheteurs dans cette catégorie). |
+| Corrections | Identifiants d'URL avec accents (« Société Générale » → `societe-generale`) ; la page d'une marque fraîchement créée n'affiche plus de 404. |
+| Données | Configuration prête pour **cloro** (vraies interfaces ChatGPT/Google/Gemini/Bing) + **OpenRouter** (Claude, Mistral, DeepSeek, Qwen, Kimi, Perplexity, Grok + juge de mentions). |
+| Déploiement | `.env.citexa.example` commenté et `docker-compose.citexa.yml` prêt pour un VPS. |
+
+Vérifications : lint et typage OK, 1 925 tests unitaires au vert.
+
+---
+
+## 2. Avant de lancer : la checklist
+
+1. **Nom de domaine.** Vérifiez et achetez `citexa.com` (ou `.io`, `.ai`, `.fr`). Si le domaine diffère, modifiez **un seul fichier** : `packages/config/src/brand.ts`.
+2. **Marque déposée.** Faites une recherche INPI / EUIPO / OAPI (Afrique francophone) sur « Citexa » avant d'investir dans le marketing.
+3. **Pages légales.** L'application pointe vers `https://www.citexa.com/legal/terms`, `/privacy`, `/cookies`, `/subprocessors` et `/acceptable-use`. Rédigez-les (CGU, politique de confidentialité RGPD / loi ivoirienne 2013-450, cookies, sous-traitants : cloro, OpenRouter, Stripe, Resend…).
+4. **Site vitrine.** Le dossier `apps/www` contient encore le site marketing d'Elmo : **ne le déployez pas tel quel**. Créez une landing page Citexa (ou demandez-la-moi).
+
+---
+
+## 3. Les comptes à ouvrir
+
+| Service | Rôle | Coût indicatif |
+|---|---|---|
+| [cloro](https://cloro.dev) | Lit les vraies réponses de ChatGPT, Google AI Mode, AI Overviews, Gemini, Bing | Abonnement à crédits, à partir de ~30 $/mois |
+| [OpenRouter](https://openrouter.ai) | Claude, Mistral, DeepSeek, Perplexity… + juge de mentions + onboarding | À l'usage |
+| [Stripe](https://stripe.com) | Abonnements | % par transaction |
+| [Resend](https://resend.com) | E-mails (vérification, mot de passe, factures) | Gratuit au départ |
+| Google Cloud | Bouton « Continuer avec Google » | Gratuit |
+| Cloudflare Turnstile | Anti-robots à l'inscription | Gratuit |
+| PostgreSQL | Base de données (Neon, Supabase, ou dans Docker) | Gratuit → 20 $/mois |
+
+> Avec cloro, compter environ 0,65 $ par prompt suivi et par mois sur les moteurs « réels » (estimation de la doc d'Elmo). Exemple : un client à 50 prompts coûte ~30 $/mois en données pour 99 $ facturés.
+
+---
+
+## 4. Démarrer en local
+
+```bash
+pnpm install
+cp .env.citexa.example .env      # ou une config locale, voir ci-dessous
+cp .env apps/web/.env
+pnpm --filter @workspace/lib exec drizzle-kit migrate
+pnpm --filter @workspace/web dev       # http://localhost:3000
+pnpm --filter @workspace/worker dev    # dans un 2e terminal
+```
+
+Pour tester sans aucune clé API, utilisez `DEPLOYMENT_MODE=local`, `SCRAPE_TARGETS=stub:stub`, `ONBOARDING_LLM_TARGET=stub:stub`, `TYPESAFE_API_KEY=stub` : l'application fonctionne avec des réponses factices.
+
+---
+
+## 5. Mettre en production (VPS + Docker)
+
+```bash
+cp .env.citexa.example .env   # remplissez toutes les valeurs
+docker compose -f docker-compose.citexa.yml up -d --build
+```
+
+Puis :
+
+1. **Reverse proxy HTTPS** devant le port 3000 (Caddy est le plus simple : `app.citexa.com { reverse_proxy localhost:3000 }`).
+2. **Créer les offres Stripe** (une seule fois, puis après chaque changement de prix) :
+   ```bash
+   STRIPE_SECRET_KEY=sk_live_... pnpm -C packages/deployment exec tsx scripts/bootstrap-stripe.ts
+   ```
+3. **Webhook Stripe** : URL `https://app.citexa.com/api/auth/stripe/webhook`, événements `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`. Activez Stripe Tax et les relances intelligentes.
+4. **Google OAuth** : URI de redirection `https://app.citexa.com/api/auth/callback/google`.
+5. **Vous donner les droits admin** (pages `/admin` : utilisateurs, files de tâches, outils) après votre inscription :
+   ```sql
+   UPDATE "user" SET role = 'admin' WHERE email = 'vous@citexa.com';
+   ```
+
+---
+
+## 6. Tarifs
+
+Les offres sont définies dans `packages/config/src/plans.ts` (actuellement en USD) :
+
+| Offre | Prix/mois | Marques | Prompts | Moteurs par marque |
+|---|---|---|---|---|
+| Starter | 29 $ | 1 | 50 | 1 (ChatGPT) |
+| Basic | 99 $ | 1 | 50 | 4 |
+| Pro | 299 $ | 2 | 150 | 4 + 20 prompts premium |
+| Business | 649 $ | 5 | 350 | 4 + 30 prompts premium |
+
+Pour passer en euros ou en FCFA, ou changer les noms (ex. « Agence »), modifiez ce fichier et relancez le script Stripe.
+
+---
+
+## 7. Où modifier quoi
+
+| Je veux changer… | Fichier |
+|---|---|
+| Nom, domaine, e-mail de contact, couleurs | `packages/config/src/brand.ts` |
+| Logo | `apps/web/public/icons/citexa-icon*.svg/png` |
+| Couleurs de l'interface | `apps/web/src/styles.css` (variables `--primary`, `--accent`) |
+| Argumentaire des pages de connexion | `apps/web/src/components/auth/sales-panel.tsx` |
+| Textes des e-mails | `packages/deployment/src/email-templates.ts` |
+| Moteurs IA suivis | variable `SCRAPE_TARGETS` dans `.env` |
+| Offres et prix | `packages/config/src/plans.ts` |

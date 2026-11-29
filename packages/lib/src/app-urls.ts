@@ -93,7 +93,11 @@ export function isValidSlug(slug: string): boolean {
  * handles it linearly.
  */
 export function slugify(name: string, fallback: string): string {
-	const cleaned = name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+	const cleaned = name
+		.normalize("NFD")
+		.replace(/[\u0300-\u036f]/g, "")
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, "-");
 	let start = 0;
 	while (start < cleaned.length && cleaned[start] === "-") start++;
 	let end = Math.min(cleaned.length, start + MAX_SLUG_LENGTH);

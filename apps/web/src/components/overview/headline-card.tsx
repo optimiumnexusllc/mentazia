@@ -20,7 +20,7 @@ function Change({ metric, change, className }: { metric: LandscapeMetric; change
 	return (
 		<span
 			className={cn("inline-flex items-center text-sm font-medium", className)}
-			title="Change over the selected period"
+			title="Évolution sur la période sélectionnée"
 		>
 			<Icon className="size-4" />
 			{meta.formatChange(change)}
@@ -67,7 +67,7 @@ export function HeadlineCard({
 		<Link
 			to={meta.page}
 			params={params}
-			aria-label={`${meta.label}: view details`}
+			aria-label={`${meta.label} : voir le détail`}
 			className="group block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 		>
 			<Card
@@ -81,7 +81,7 @@ export function HeadlineCard({
 						<span className={cn("text-sm font-semibold", style?.text ?? "text-muted-foreground")}>{meta.label}</span>
 						<Tooltip>
 							<TooltipTrigger
-								aria-label={`About ${meta.label}`}
+								aria-label={`À propos de ${meta.label}`}
 								className={cn("opacity-60 hover:opacity-100", style?.text ?? "text-muted-foreground")}
 							>
 								<IconInfoCircle className="size-3.5" />

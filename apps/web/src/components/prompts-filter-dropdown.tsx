@@ -55,7 +55,7 @@ export function PromptsFilterDropdown({
 							onClick={() => onChange([])}
 							className="text-xs text-muted-foreground hover:text-foreground cursor-pointer"
 						>
-							Clear
+							Effacer
 						</button>
 					)}
 				</div>
@@ -63,12 +63,12 @@ export function PromptsFilterDropdown({
 					<Input
 						value={search}
 						onChange={(e) => setSearch(e.target.value)}
-						placeholder="Search prompts..."
+						placeholder="Rechercher un prompt…"
 						className="h-8 text-sm"
 					/>
 				</div>
 				{visible.length === 0 ? (
-					<p className="text-sm text-muted-foreground py-6 text-center">No prompts match</p>
+					<p className="text-sm text-muted-foreground py-6 text-center">Aucun prompt ne correspond</p>
 				) : (
 					<div className="py-1 max-h-72 overflow-y-auto">
 						{visible.map((prompt) => {

@@ -107,13 +107,13 @@ export const listApiKeysFn = createServerFn({ method: "GET" })
 
 const createInput = z.object({
 	organizationId: z.string(),
-	name: z.string().trim().min(1, "Give the key a name"),
+	name: z.string().trim().min(1, "Donnez un nom à la clé"),
 	access: z.enum(["read", "write"]),
 	/** Null is every brand; `[]` is rejected rather than read as "all", which is
 	 * the reading that fails open. */
 	brandIds: z
 		.array(z.string())
-		.min(1, "Choose at least one brand, or leave the key unrestricted")
+		.min(1, "Choisissez au moins une marque, ou laissez la clé sans restriction")
 		.nullable()
 		.default(null),
 	expiresInDays: z

@@ -193,7 +193,7 @@ export function TagsInput({
                     <button
                       type="button"
                       tabIndex={-1}
-                      aria-label={`Remove ${v}`}
+                      aria-label={`Retirer ${v}`}
                       onClick={(e) => {
                         e.stopPropagation();
                         remove(v);
@@ -240,7 +240,7 @@ export function TagsInput({
               )}
               {showHint && (
                 <div className="px-3 py-3 text-center text-xs text-muted-foreground">
-                  Type or paste to add a value
+                  Saisissez ou collez une valeur
                 </div>
               )}
               {(showCreate || filteredOptions.length > 0) && (
@@ -249,7 +249,7 @@ export function TagsInput({
                     <CommandItem value={`__create__:${candidate}`} onSelect={handleCreate}>
                       <Plus className="size-4 opacity-60" />
                       <span className="truncate">
-                        Add <span className="font-medium">&ldquo;{candidate}&rdquo;</span>
+                        Ajouter <span className="font-medium">&ldquo;{candidate}&rdquo;</span>
                       </span>
                     </CommandItem>
                   )}

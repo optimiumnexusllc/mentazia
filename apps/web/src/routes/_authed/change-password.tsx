@@ -15,8 +15,8 @@ export const Route = createFileRoute("/_authed/change-password")({
 		const appName = getAppName(match);
 		return {
 			meta: [
-				{ title: buildTitle("Change Password", { appName }) },
-				{ name: "description", content: "Change the password for your account." },
+				{ title: buildTitle("Changer le mot de passe", { appName }) },
+				{ name: "description", content: "Changez le mot de passe de votre compte." },
 			],
 		};
 	},
@@ -29,11 +29,11 @@ function ChangePasswordPage() {
 	if (clientConfig?.mode === "demo" || clientConfig?.mode === "whitelabel") {
 		return (
 			<FullPageCard
-				title="Change Password"
+				title="Changer le mot de passe"
 				subtitle={
 					clientConfig.mode === "demo"
-						? "Password changes are disabled for the demo."
-						: "Change your password with your provider."
+						? "Le changement de mot de passe est désactivé dans la démo."
+						: "Changez votre mot de passe auprès de votre fournisseur d’identité."
 				}
 				showBackButton
 			/>
@@ -57,9 +57,9 @@ function PasswordAccountGate() {
 
 	if (accounts.data && !accounts.data.some((account) => account.providerId === "credential")) {
 		return (
-			<FullPageCard title="Change Password" subtitle="You don't have a password yet." showBackButton>
+			<FullPageCard title="Changer le mot de passe" subtitle="Vous n’avez pas encore de mot de passe." showBackButton>
 				<Link to="/auth/forgot-password" className={buttonVariants({ className: "w-full" })}>
-					Set a Password
+					Définir un mot de passe
 				</Link>
 			</FullPageCard>
 		);
@@ -80,7 +80,7 @@ function ChangePasswordForm() {
 		e.preventDefault();
 		setError(null);
 		if (newPassword !== confirmPassword) {
-			setError("Passwords do not match");
+			setError("Les mots de passe ne correspondent pas");
 			return;
 		}
 		setLoading(true);
@@ -88,29 +88,32 @@ function ChangePasswordForm() {
 		try {
 			const result = await authClient.changePassword({ currentPassword, newPassword, revokeOtherSessions: true });
 			if (result.error) {
-				setError(result.error.message ?? "Failed to change password");
+				setError(result.error.message ?? "Impossible de changer le mot de passe");
 				setLoading(false);
 				return;
 			}
 			setUpdated(true);
 		} catch {
-			setError("Something went wrong. Please try again.");
+			setError("Une erreur est survenue. Veuillez réessayer.");
 			setLoading(false);
 		}
 	}
 
 	if (updated) {
 		return (
-			<FullPageCard title="Password Updated" subtitle="Your password has been changed.">
+			<FullPageCard title="Mot de passe mis à jour" subtitle="Votre mot de passe a été modifié.">
 				<Link to="/app" className={buttonVariants({ className: "w-full" })}>
-					Continue
+					Continuer
 				</Link>
 			</FullPageCard>
 		);
 	}
 
 	return (
-		<FullPageCard title="Change Password" subtitle="Enter your current password and choose a new one.">
+		<FullPageCard
+			title="Changer le mot de passe"
+			subtitle="Saisissez votre mot de passe actuel et choisissez-en un nouveau."
+		>
 			<form onSubmit={handleSubmit} className="space-y-4 w-full">
 				{error && (
 					<Alert variant="destructive">
@@ -118,11 +121,11 @@ function ChangePasswordForm() {
 					</Alert>
 				)}
 				<div className="space-y-2">
-					<Label htmlFor="current-password">Current Password</Label>
+					<Label htmlFor="current-password">Mot de passe actuel</Label>
 					<Input
 						id="current-password"
 						type="password"
-						placeholder="Current password"
+						placeholder="Mot de passe actuel"
 						value={currentPassword}
 						onChange={(e) => setCurrentPassword(e.target.value)}
 						required
@@ -131,11 +134,11 @@ function ChangePasswordForm() {
 					/>
 				</div>
 				<div className="space-y-2">
-					<Label htmlFor="new-password">New Password</Label>
+					<Label htmlFor="new-password">Nouveau mot de passe</Label>
 					<Input
 						id="new-password"
 						type="password"
-						placeholder="New password"
+						placeholder="Nouveau mot de passe"
 						value={newPassword}
 						onChange={(e) => setNewPassword(e.target.value)}
 						required
@@ -144,11 +147,11 @@ function ChangePasswordForm() {
 					/>
 				</div>
 				<div className="space-y-2">
-					<Label htmlFor="confirm-password">Confirm New Password</Label>
+					<Label htmlFor="confirm-password">Confirmer le nouveau mot de passe</Label>
 					<Input
 						id="confirm-password"
 						type="password"
-						placeholder="Confirm new password"
+						placeholder="Confirmer le nouveau mot de passe"
 						value={confirmPassword}
 						onChange={(e) => setConfirmPassword(e.target.value)}
 						required
@@ -157,7 +160,7 @@ function ChangePasswordForm() {
 					/>
 				</div>
 				<Button type="submit" className="w-full" disabled={loading}>
-					{loading ? "Changing..." : "Change Password"}
+					{loading ? "Modification…" : "Changer le mot de passe"}
 				</Button>
 			</form>
 		</FullPageCard>

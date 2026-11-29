@@ -22,13 +22,13 @@ export function RedditCard({ subreddits }: { subreddits: Subreddit[] }) {
 					<Tooltip>
 						<TooltipTrigger render={<IconInfoCircle className="h-3.5 w-3.5 text-muted-foreground cursor-help" />} />
 						<TooltipContent className="max-w-xs text-sm font-normal">
-							Reddit communities most frequently cited by AI models. Extracted from all reddit.com URLs in your citation
-							data.
+							Communautés Reddit les plus citées par les modèles IA, extraites de toutes les URL reddit.com de vos
+							citations.
 						</TooltipContent>
 					</Tooltip>
 				</CardTitle>
 				<CardDescription>
-					Top cited subreddits — which Reddit communities AI models reference when answering your prompts
+					Subreddits les plus cités : les communautés Reddit auxquelles les IA se réfèrent pour répondre à vos prompts
 				</CardDescription>
 			</CardHeader>
 			<Separator />
@@ -52,13 +52,15 @@ export function RedditCard({ subreddits }: { subreddits: Subreddit[] }) {
 										</span>
 										{sub.allNew && (
 											<Badge className="text-[10px] px-1.5 py-0 h-[18px] border-0 shadow-none bg-green-100 text-green-700">
-												NEW
+												NOUVEAU
 											</Badge>
 										)}
 										{!sub.allNew && sub.newPages > 0 && (
-											<span className="text-[10px] text-green-600 whitespace-nowrap">+{sub.newPages} new</span>
+											<span className="text-[10px] text-green-600 whitespace-nowrap">+{sub.newPages} nouveau</span>
 										)}
-										{sub.hasDropped && <span className="text-[10px] text-red-500 whitespace-nowrap">some dropped</span>}
+										{sub.hasDropped && (
+											<span className="text-[10px] text-red-500 whitespace-nowrap">certains disparus</span>
+										)}
 									</button>
 									<div className="flex items-center gap-2 shrink-0 ml-3">
 										<span className="text-sm font-semibold tabular-nums">{sub.count.toLocaleString()}</span>
@@ -87,7 +89,7 @@ export function RedditCard({ subreddits }: { subreddits: Subreddit[] }) {
 													{u.title || formatUrlForDisplay(u.url)}
 													{u.isNew && (
 														<Badge className="text-[9px] px-1 py-0 h-[14px] border-0 shadow-none bg-green-100 text-green-700 shrink-0">
-															NEW
+															NOUVEAU
 														</Badge>
 													)}
 												</span>

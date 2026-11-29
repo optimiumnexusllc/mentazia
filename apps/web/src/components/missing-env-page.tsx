@@ -11,10 +11,16 @@ export default function MissingEnvPage({ mode, missing }: MissingEnvPageProps) {
 	const sortedMissing = [...missing].sort((a, b) => a.label.localeCompare(b.label));
 
 	const localHint =
-		mode === "local" ? "Set these via the CLI." : "Set these in the deployment environment, then redeploy or restart.";
+		mode === "local"
+			? "Définissez-les via la CLI."
+			: "Définissez-les dans l’environnement de déploiement, puis redéployez ou redémarrez.";
 
 	return (
-		<FullPageCard title="Missing environment configuration" subtitle={`Deployment mode: ${mode}`} className="max-w-2xl">
+		<FullPageCard
+			title="Configuration d’environnement manquante"
+			subtitle={`Mode de déploiement : ${mode}`}
+			className="max-w-2xl"
+		>
 			<div className="space-y-4 text-sm">
 				<p>{localHint}</p>
 				<ul className="space-y-3 rounded-md border bg-background p-4">

@@ -21,8 +21,8 @@ import { useWriteErrorMessage } from "@/lib/write-errors";
 import { updateBrandFn } from "@/server/brands";
 
 export const Route = createFileRoute("/_authed/app/org/$org/brand/$brand/settings/brand")({
-	staticData: { crumb: "Brand" },
-	head: pageHead({ title: "Brand Settings", description: "Manage your brand name and website." }),
+	staticData: { crumb: "Marque" },
+	head: pageHead({ title: "Paramètres de la marque", description: "Gérez le nom et le site web de votre marque." }),
 	component: BrandSettingsPage,
 });
 
@@ -61,8 +61,8 @@ function BrandSettingsPage() {
 		return (
 			<div className="space-y-6">
 				<div>
-					<h1 className="text-3xl font-bold">Brand</h1>
-					<p className="text-muted-foreground">Loading...</p>
+					<h1 className="text-3xl font-bold">Marque</h1>
+					<p className="text-muted-foreground">Chargement…</p>
 				</div>
 			</div>
 		);
@@ -72,8 +72,8 @@ function BrandSettingsPage() {
 		return (
 			<div className="space-y-6">
 				<div>
-					<h1 className="text-3xl font-bold">Brand</h1>
-					<p className="text-destructive">Brand not found</p>
+					<h1 className="text-3xl font-bold">Marque</h1>
+					<p className="text-destructive">Marque introuvable</p>
 				</div>
 			</div>
 		);
@@ -107,7 +107,7 @@ function BrandSettingsPage() {
 			queryClient.invalidateQueries({ queryKey: citationKeys.all });
 			queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
 
-			setSuccess("Brand details updated successfully!");
+			setSuccess("Marque mise à jour !");
 			await refetchBrand();
 			await organizationsChanged(
 				slugMoved
@@ -120,7 +120,7 @@ function BrandSettingsPage() {
 					: undefined,
 			);
 		} catch (err) {
-			setError(writeError(err, "Failed to save the brand."));
+			setError(writeError(err, "Échec de l’enregistrement de la marque."));
 		} finally {
 			setIsSubmitting(false);
 		}
@@ -129,29 +129,29 @@ function BrandSettingsPage() {
 	return (
 		<div className="space-y-6 max-w-2xl">
 			<div>
-				<h1 className="text-3xl font-bold">Brand</h1>
-				<p className="text-muted-foreground">Manage your brand name and website</p>
+				<h1 className="text-3xl font-bold">Marque</h1>
+				<p className="text-muted-foreground">Gérez le nom et le site web de votre marque</p>
 			</div>
 
 			<form action={handleSubmit} className="space-y-6">
 				<div className="space-y-4">
 					<div className="space-y-2">
-						<Label htmlFor="name">Brand Name</Label>
+						<Label htmlFor="name">Nom de la marque</Label>
 						<Input
 							id="name"
 							name="name"
 							type="text"
-							placeholder="Brand Name"
+							placeholder="Nom de la marque"
 							defaultValue={brand.name}
 							required
 							disabled={isSubmitting}
 						/>
-						<p className="text-xs text-muted-foreground">Enter your brand&apos;s name</p>
+						<p className="text-xs text-muted-foreground">Saisissez le nom de votre marque</p>
 					</div>
 
 					<SlugField
 						id="brand-slug"
-						label="Brand Slug"
+						label="Identifiant de la marque"
 						prefix={brandSlugPrefix(organization)}
 						value={slug}
 						onChange={setSlug}
@@ -159,7 +159,7 @@ function BrandSettingsPage() {
 					/>
 
 					<div className="space-y-2">
-						<Label htmlFor="website">Website</Label>
+						<Label htmlFor="website">Site web</Label>
 						<Input
 							id="website"
 							name="website"
@@ -169,26 +169,26 @@ function BrandSettingsPage() {
 							required
 							disabled={isSubmitting}
 						/>
-						<p className="text-xs text-muted-foreground">Your brand&apos;s primary website</p>
+						<p className="text-xs text-muted-foreground">Le site principal de votre marque</p>
 					</div>
 
 					<div className="space-y-2">
 						<Label className="flex items-center gap-1.5">
-							Additional Domains
+							Domaines supplémentaires
 							<Tooltip>
 								<TooltipTrigger render={<IconInfoCircle className="h-3.5 w-3.5 text-muted-foreground cursor-help" />} />
 								<TooltipContent className="max-w-xs text-xs font-normal">
-									Other domains your brand owns, like example.co.uk. Subdomains are covered automatically. Changes apply
-									to existing citations too.
+									Autres domaines appartenant à votre marque, comme exemple.ci. Les sous-domaines sont inclus
+									automatiquement. Les modifications s’appliquent aussi aux citations existantes.
 								</TooltipContent>
 							</Tooltip>
 						</Label>
 						<TagsInput
 							value={additionalDomains}
 							onValueChange={setAdditionalDomains}
-							placeholder="Add domain..."
+							placeholder="Ajouter un domaine…"
 							pasteSplitter={/[\n,\t]+/}
-							searchPlaceholder="Add domain..."
+							searchPlaceholder="Ajouter un domaine…"
 							maxItems={10}
 							normalizeValue={(raw) => cleanAndValidateDomain(raw) ?? raw.trim()}
 							onValidate={validateDomain}
@@ -197,21 +197,21 @@ function BrandSettingsPage() {
 
 					<div className="space-y-2">
 						<Label className="flex items-center gap-1.5">
-							Brand Aliases
+							Alias de la marque
 							<Tooltip>
 								<TooltipTrigger render={<IconInfoCircle className="h-3.5 w-3.5 text-muted-foreground cursor-help" />} />
 								<TooltipContent className="max-w-xs text-xs font-normal">
-									Alternative names for your brand (sub-brands, product lines, abbreviations). Used for mention
-									detection in <strong>future</strong> prompt runs only &mdash; does not apply retroactively to past
-									results.
+									Noms alternatifs de votre marque (sous-marques, gammes, abréviations). Utilisés pour détecter les
+									mentions lors des <strong>prochaines</strong> exécutions de prompts uniquement, sans effet rétroactif
+									sur les résultats passés.
 								</TooltipContent>
 							</Tooltip>
 						</Label>
 						<TagsInput
 							value={aliases}
 							onValueChange={handleAliasesChange}
-							placeholder="Add alias..."
-							searchPlaceholder="Add alias..."
+							placeholder="Ajouter un alias…"
+							searchPlaceholder="Ajouter un alias…"
 							maxItems={10}
 						/>
 					</div>
@@ -226,7 +226,7 @@ function BrandSettingsPage() {
 
 				<div className="flex gap-2">
 					<Button type="submit" disabled={isSubmitting} className="cursor-pointer">
-						{isSubmitting ? "Saving..." : "Save Changes"}
+						{isSubmitting ? "Enregistrement…" : "Enregistrer"}
 					</Button>
 				</div>
 			</form>

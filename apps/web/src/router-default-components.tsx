@@ -27,8 +27,8 @@ export function DefaultErrorComponent({ error }: ErrorComponentProps) {
 
 	return (
 		<FullPageCard
-			title="Something went wrong"
-			subtitle="An unexpected error occurred while loading this page."
+			title="Une erreur est survenue"
+			subtitle="Une erreur inattendue s’est produite lors du chargement de cette page."
 			showBackButton={true}
 		/>
 	);

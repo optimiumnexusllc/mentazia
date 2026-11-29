@@ -36,19 +36,19 @@ const PLATFORM_BY_DOMAIN = new Map(
 const PLATFORM_DOMAINS = new Set(PLATFORM_BY_DOMAIN.keys());
 
 const CATEGORY_CHANNEL_LABELS: Record<string, string> = {
-	reviews: "Review Sites",
+	reviews: "Sites d’avis",
 	editorial: "Editorial",
 	pr: "PR Wires",
 	ecommerce: "Marketplaces & Retail",
 	social: "Forums & Communities",
-	developer: "Developer Sites",
+	developer: "Sites pour développeurs",
 	reference: "Reference",
 	institutional: "Institutional",
-	other: "Other Websites",
+	other: "Autres sites",
 };
 
 const CHANNEL_LABELS: Record<string, string> = {
-	[OWNED_CHANNEL]: "Own Website",
+	[OWNED_CHANNEL]: "Site propre",
 	...Object.fromEntries(PLATFORM_CHANNELS.map((channel) => [channel.key, channel.label])),
 	...CATEGORY_CHANNEL_LABELS,
 };

@@ -1,5 +1,6 @@
-import { IconBrandGithub, IconScale, IconWorld } from "@tabler/icons-react";
+import { IconMail, IconScale, IconWorld } from "@tabler/icons-react";
 import { useRouteContext } from "@tanstack/react-router";
+import { BRAND } from "@workspace/config/brand";
 import { isElmoHosted, LEGAL_DOCUMENTS, legalUrl, showsLegalLinks } from "@workspace/config/legal";
 import type { ClientConfig } from "@workspace/config/types";
 import {
@@ -24,26 +25,17 @@ export function NavAppInfo() {
 
 	return (
 		<div className="mx-2 mt-1 flex items-center gap-2 border-t border-sidebar-border/60 px-1 pt-2">
-			<a
-				href={`https://github.com/elmohq/elmo/releases/tag/v${__APP_VERSION__}`}
-				target="_blank"
-				rel="noreferrer"
-				className="flex-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
-			>
-				v{__APP_VERSION__}
-			</a>
+			<span className="flex-1 text-xs font-medium text-muted-foreground">v{__APP_VERSION__}</span>
 			<div className="flex items-center gap-1">
 				<Tooltip>
-					<TooltipTrigger
-						render={<a href="https://www.elmohq.com/" target="_blank" className={linkClass} rel="noopener" />}
-					>
+					<TooltipTrigger render={<a href={BRAND.siteUrl} target="_blank" className={linkClass} rel="noopener" />}>
 						<IconWorld className="size-4" />
 					</TooltipTrigger>
-					<TooltipContent>elmohq.com</TooltipContent>
+					<TooltipContent>{BRAND.siteUrl.replace(/^https?:\/\/(www\.)?/, "")}</TooltipContent>
 				</Tooltip>
 				{showsLegalLinks(mode) && (
 					<DropdownMenu>
-						<DropdownMenuTrigger className={linkClass} aria-label="Legal" title="Legal">
+						<DropdownMenuTrigger className={linkClass} aria-label="Mentions légales" title="Mentions légales">
 							<IconScale className="size-4" />
 						</DropdownMenuTrigger>
 						<DropdownMenuContent align="start" side="top" className="w-48">
@@ -59,19 +51,17 @@ export function NavAppInfo() {
 							{isElmoHosted(mode) && (
 								<>
 									<DropdownMenuSeparator />
-									<DropdownMenuItem onClick={openCookiePreferences}>Cookie Preferences</DropdownMenuItem>
+									<DropdownMenuItem onClick={openCookiePreferences}>Préférences cookies</DropdownMenuItem>
 								</>
 							)}
 						</DropdownMenuContent>
 					</DropdownMenu>
 				)}
 				<Tooltip>
-					<TooltipTrigger
-						render={<a href="https://github.com/elmohq/elmo" target="_blank" rel="noreferrer" className={linkClass} />}
-					>
-						<IconBrandGithub className="size-4" />
+					<TooltipTrigger render={<a href={`mailto:${BRAND.supportEmail}`} className={linkClass} />}>
+						<IconMail className="size-4" />
 					</TooltipTrigger>
-					<TooltipContent>View on GitHub</TooltipContent>
+					<TooltipContent>Nous contacter</TooltipContent>
 				</Tooltip>
 			</div>
 		</div>

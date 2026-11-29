@@ -69,7 +69,7 @@ export default function FullPageCard({
 	children = undefined,
 	showBackButton = false,
 	backButtonHref = "/app",
-	backButtonText = "Go Back",
+	backButtonText = "Retour",
 	customBackButton,
 	className = "w-md",
 }: FullPageCardProps) {
@@ -81,7 +81,7 @@ export default function FullPageCard({
 			<div className={`mx-auto ${className}`}>
 				<div className="flex items-center justify-center space-x-3">
 					{markHref ? (
-						<Link to={markHref} aria-label="Go to your organizations">
+						<Link to={markHref} aria-label="Aller à vos organisations">
 							<Logo />
 						</Link>
 					) : (

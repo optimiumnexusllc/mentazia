@@ -1,3 +1,3 @@
-export const READ_ONLY_ERROR = "Demo Mode";
-export const READ_ONLY_MESSAGE = "Write operations are disabled in demo mode";
-export const READ_ONLY_REFUSED = "Edits are not allowed in demo mode.";
+export const READ_ONLY_ERROR = "Mode démo";
+export const READ_ONLY_MESSAGE = "Les modifications sont désactivées en mode démo";
+export const READ_ONLY_REFUSED = "Les modifications ne sont pas autorisées en mode démo.";

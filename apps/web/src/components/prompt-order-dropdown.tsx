@@ -37,7 +37,7 @@ export function PromptOrderDropdown() {
 	// chosen order's menu label (arrows and all).
 	const label =
 		selected === DEFAULT_PROMPT_ORDER
-			? "Sort"
+			? "Trier"
 			: (PROMPT_ORDER_OPTIONS.find((o) => o.value === selected)?.label ?? "Sort");
 
 	return (

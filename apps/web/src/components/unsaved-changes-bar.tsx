@@ -57,7 +57,7 @@ export function UnsavedChangesBar({ isDirty, isSaving, summary, error, onSave, o
 									<span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-500 opacity-75" />
 									<span className="relative inline-flex h-2 w-2 rounded-full bg-amber-500" />
 								</span>
-								<span className="font-medium text-amber-700">Unsaved changes</span>
+								<span className="font-medium text-amber-700">Modifications non enregistrées</span>
 								{summary && <span className="text-muted-foreground">{summary}</span>}
 							</div>
 
@@ -70,7 +70,7 @@ export function UnsavedChangesBar({ isDirty, isSaving, summary, error, onSave, o
 									onClick={() => setConfirmingDiscard(true)}
 									className="cursor-pointer"
 								>
-									Discard
+									Annuler
 								</Button>
 								<Button
 									type="button"
@@ -81,11 +81,11 @@ export function UnsavedChangesBar({ isDirty, isSaving, summary, error, onSave, o
 								>
 									{isSaving ? (
 										<>
-											<Spinner /> Saving…
+											<Spinner /> Enregistrement…
 										</>
 									) : (
 										<>
-											<Save className="h-4 w-4" /> Save changes
+											<Save className="h-4 w-4" /> Enregistrer
 										</>
 									)}
 								</Button>
@@ -104,14 +104,15 @@ export function UnsavedChangesBar({ isDirty, isSaving, summary, error, onSave, o
 			<Dialog open={confirmingDiscard} onOpenChange={setConfirmingDiscard}>
 				<DialogContent>
 					<DialogHeader>
-						<DialogTitle>Discard changes?</DialogTitle>
+						<DialogTitle>Annuler les modifications ?</DialogTitle>
 						<DialogDescription>
-							{summary ? `${summary} will be reverted.` : "Your changes will be reverted."} This can&apos;t be undone.
+							{summary ? `${summary} will be reverted.` : "Vos modifications seront annulées."} Cette action est
+							irréversible.
 						</DialogDescription>
 					</DialogHeader>
 					<DialogFooter>
 						<Button variant="outline" onClick={() => setConfirmingDiscard(false)} className="cursor-pointer">
-							Keep editing
+							Continuer à modifier
 						</Button>
 						<Button
 							variant="destructive"
@@ -121,7 +122,7 @@ export function UnsavedChangesBar({ isDirty, isSaving, summary, error, onSave, o
 							}}
 							className="cursor-pointer"
 						>
-							Discard changes
+							Annuler les modifications
 						</Button>
 					</DialogFooter>
 				</DialogContent>
@@ -130,18 +131,20 @@ export function UnsavedChangesBar({ isDirty, isSaving, summary, error, onSave, o
 			<Dialog open={blocker.status === "blocked"} onOpenChange={(open) => !open && blocker.reset?.()}>
 				<DialogContent>
 					<DialogHeader>
-						<DialogTitle>Leave without saving?</DialogTitle>
+						<DialogTitle>Quitter sans enregistrer ?</DialogTitle>
 						<DialogDescription>
-							{summary ? `You have unsaved changes (${summary}).` : "You have unsaved changes."} They&apos;ll be lost if
-							you leave this page.
+							{summary
+								? `Vous avez des modifications non enregistrées (${summary}).`
+								: "Vous avez des modifications non enregistrées."}{" "}
+							Elles seront perdues si vous quittez cette page.
 						</DialogDescription>
 					</DialogHeader>
 					<DialogFooter>
 						<Button variant="outline" onClick={() => blocker.reset?.()} className="cursor-pointer">
-							Stay on page
+							Rester sur la page
 						</Button>
 						<Button variant="destructive" onClick={() => blocker.proceed?.()} className="cursor-pointer">
-							Leave without saving
+							Quitter sans enregistrer
 						</Button>
 					</DialogFooter>
 				</DialogContent>

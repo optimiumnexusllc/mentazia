@@ -1,2 +1,2 @@
-export const INVALID_SLUG = "Use lowercase letters, numbers, and hyphens.";
-export const TAKEN_SLUG = "That URL Slug is already taken.";
+export const INVALID_SLUG = "Utilisez des minuscules, des chiffres et des tirets.";
+export const TAKEN_SLUG = "Cet identifiant d’URL est déjà pris.";

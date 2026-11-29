@@ -185,12 +185,12 @@ function TagsDropdown({ availableTags }: { availableTags: readonly string[] }) {
 							onClick={() => commit([])}
 							className="text-xs text-muted-foreground hover:text-foreground cursor-pointer"
 						>
-							Clear
+							Effacer
 						</button>
 					)}
 				</div>
 				{availableTags.length === 0 ? (
-					<p className="text-sm text-muted-foreground py-6 text-center">No tags available</p>
+					<p className="text-sm text-muted-foreground py-6 text-center">Aucun tag disponible</p>
 				) : (
 					<div className="py-1 max-h-64 overflow-y-auto">
 						{availableTags.map((tag) => {
@@ -222,7 +222,7 @@ function TagsDropdown({ availableTags }: { availableTags: readonly string[] }) {
 }
 
 function SearchInput({
-	placeholder = "Search prompts...",
+	placeholder = "Rechercher un prompt…",
 	searching = false,
 	debounceMs = SEARCH_DEBOUNCE_MS,
 }: {
@@ -283,11 +283,11 @@ function SearchInput({
 				className="h-8 text-sm"
 			/>
 			<InputGroupAddon className="pl-2.5">
-				{searching ? <Spinner className="size-3.5" aria-label="Searching" /> : <Search className="size-3.5" />}
+				{searching ? <Spinner className="size-3.5" aria-label="Recherche" /> : <Search className="size-3.5" />}
 			</InputGroupAddon>
 			{local && (
 				<InputGroupAddon align="inline-end" className="pr-1.5">
-					<InputGroupButton size="icon-xs" onClick={clear} className="cursor-pointer" aria-label="Clear search">
+					<InputGroupButton size="icon-xs" onClick={clear} className="cursor-pointer" aria-label="Effacer la recherche">
 						<X className="size-3.5" />
 					</InputGroupButton>
 				</InputGroupAddon>

@@ -3,11 +3,11 @@ import { validateWebsiteUrl } from "@/lib/brand-website";
 
 describe("validateWebsiteUrl", () => {
 	it("rejects empty input", () => {
-		expect(validateWebsiteUrl("")).toEqual({ isValid: false, error: "Website URL is required" });
+		expect(validateWebsiteUrl("")).toEqual({ isValid: false, error: "L’URL du site est requise" });
 	});
 
 	it("rejects whitespace-only input", () => {
-		expect(validateWebsiteUrl("   ")).toEqual({ isValid: false, error: "Website URL is required" });
+		expect(validateWebsiteUrl("   ")).toEqual({ isValid: false, error: "L’URL du site est requise" });
 	});
 
 	it("accepts a bare domain and prepends https", () => {

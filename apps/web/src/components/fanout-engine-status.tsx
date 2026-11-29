@@ -25,7 +25,7 @@ const PILL: Record<Status, { pill: string; status: string }> = {
 };
 
 const formatDay = (day: string, year = true) =>
-	new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", {
+	new Date(`${day}T00:00:00Z`).toLocaleDateString("fr-FR", {
 		month: "short",
 		day: "numeric",
 		...(year ? { year: "numeric" } : {}),
@@ -35,13 +35,13 @@ const formatDay = (day: string, year = true) =>
 function label(support: FanoutSupport): string {
 	switch (support.status) {
 		case "supported":
-			return "Available";
+			return "Disponible";
 		case "discontinued":
 			return `Stopped ${formatDay(support.since, false)}`;
 		case "never":
-			return "Not exposed";
+			return "Non visible";
 		case "unknown":
-			return "Unknown";
+			return "Inconnu";
 	}
 }
 
@@ -50,7 +50,7 @@ function detail(name: string, support: FanoutSupport): string {
 		case "supported":
 			return `${name} reveals the web searches behind its answers.`;
 		case "discontinued":
-			return `${name} stopped revealing its web searches on ${formatDay(support.since)}. Earlier periods still show theirs.`;
+			return `${name} stopped revealing its web searches on ${formatDay(support.since)}. Les périodes précédentes affichent toujours les leurs.`;
 		case "never":
 			return `${name} doesn't reveal the web searches behind its answers.`;
 		case "unknown":
@@ -75,8 +75,11 @@ export function FanoutEngineStatusCard({ targets, model }: { targets: TrackedTar
 		<Card className="gap-3 py-4">
 			<CardHeader className="max-sm:px-4">
 				<CardTitle className="flex items-center gap-1 text-base">
-					Query Availability
-					<InfoTip>Not every engine reveals the web searches it runs. Hover an engine for details.</InfoTip>
+					Disponibilité des requêtes
+					<InfoTip>
+						Tous les moteurs ne révèlent pas les recherches web qu’ils effectuent. Survolez un moteur pour en savoir
+						plus.
+					</InfoTip>
 				</CardTitle>
 			</CardHeader>
 			<CardContent className="flex flex-wrap gap-2 text-sm max-sm:px-4">

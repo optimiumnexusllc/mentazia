@@ -16,7 +16,7 @@ export function CopyButton({ value, label, className }: { value: string; label?:
 		<InputGroupButton
 			size="icon-xs"
 			className={className}
-			aria-label={copied ? "Copied" : label ? `Copy ${label}` : "Copy"}
+			aria-label={copied ? "Copié" : label ? `Copy ${label}` : "Copier"}
 			onClick={() => {
 				navigator.clipboard.writeText(value);
 				setCopied(true);

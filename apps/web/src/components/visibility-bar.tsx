@@ -103,7 +103,7 @@ export function VisibilityBar({
 			{/* Left side: visibility + chart + info */}
 			<div className="flex items-center gap-2 min-w-0 shrink-0">
 				<span className={`text-base sm:text-lg font-semibold whitespace-nowrap ${colors.text}`}>
-					{currentVisibilityPct}% <span className="font-normal">Visibility</span>
+					{currentVisibilityPct}% <span className="font-normal">Visibilité</span>
 				</span>
 
 				{showChart && (
@@ -138,9 +138,9 @@ export function VisibilityBar({
 				<Tooltip>
 					<TooltipTrigger render={<IconInfoCircle className={`h-3.5 w-3.5 shrink-0 ${colors.muted} cursor-help`} />} />
 					<TooltipContent side="bottom" className="max-w-xs text-sm">
-						AI visibility for the {totalPrompts.toLocaleString()} prompt{totalPrompts !== 1 ? "s" : ""} shown below,
-						calculated as the percentage of AI responses that mention your brand over the time period for the selected
-						filters.
+						Visibilité IA pour les {totalPrompts.toLocaleString()} prompt{totalPrompts !== 1 ? "s" : ""} affichés
+						ci-dessous : le pourcentage de réponses IA qui mentionnent votre marque sur la période, selon les filtres
+						sélectionnés.
 					</TooltipContent>
 				</Tooltip>
 			</div>
@@ -151,7 +151,7 @@ export function VisibilityBar({
 					<span className="font-medium">{totalPrompts.toLocaleString()}</span> prompts
 				</span>
 				<span>
-					<span className="font-medium">{totalRuns.toLocaleString()}</span> runs
+					<span className="font-medium">{totalRuns.toLocaleString()}</span> exécutions
 				</span>
 				<span>
 					<span className="font-medium">{totalCitations.toLocaleString()}</span> citations
@@ -180,7 +180,9 @@ export function VisibilityBarSkeleton() {
 export function VisibilityBarEmpty() {
 	return (
 		<div className="flex items-center min-h-10 px-3 py-2 rounded-lg border border-border/60 bg-muted/20">
-			<span className="text-sm text-muted-foreground">No visibility data for the selected time range and filters.</span>
+			<span className="text-sm text-muted-foreground">
+				Aucune donnée de visibilité pour cette période et ces filtres.
+			</span>
 		</div>
 	);
 }

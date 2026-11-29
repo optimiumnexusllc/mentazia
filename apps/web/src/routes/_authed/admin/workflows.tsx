@@ -142,7 +142,7 @@ function formatDuration(ms: number): string {
 }
 
 function formatRelativeTime(dateStr: string | null): string {
-	if (!dateStr) return "Never";
+	if (!dateStr) return "Jamais";
 	const date = new Date(dateStr);
 	const now = new Date();
 	const diffMs = now.getTime() - date.getTime();
@@ -150,10 +150,10 @@ function formatRelativeTime(dateStr: string | null): string {
 }
 
 function formatFutureTime(timestamp: number | null): string {
-	if (!timestamp) return "Unknown";
+	if (!timestamp) return "Inconnu";
 	const now = Date.now();
 	const diffMs = timestamp - now;
-	if (diffMs < 0) return "Overdue";
+	if (diffMs < 0) return "En retard";
 	return `in ${formatDuration(diffMs)}`;
 }
 
@@ -167,32 +167,32 @@ function QueueStatsCard({ stats, title }: { stats: QueueStats; title: string }) 
 					<Server className="h-4 w-4" />
 					{title}
 				</CardTitle>
-				<CardDescription>pg-boss Job Queue Status</CardDescription>
+				<CardDescription>État de la file de tâches (pg-boss)</CardDescription>
 			</CardHeader>
 			<CardContent>
 				<div className="grid grid-cols-3 gap-4 text-sm">
-					<div title="Jobs waiting to be picked up by a worker">
-						<p className="text-muted-foreground">Created</p>
+					<div title="Tâches en attente d’un worker">
+						<p className="text-muted-foreground">Créées</p>
 						<p className="text-xl font-semibold text-blue-600">{stats.created}</p>
 					</div>
-					<div title="Jobs currently being processed">
-						<p className="text-muted-foreground">Active</p>
+					<div title="Tâches en cours de traitement">
+						<p className="text-muted-foreground">Actives</p>
 						<p className="text-xl font-semibold text-emerald-600">{stats.active}</p>
 					</div>
-					<div title="Jobs waiting to be retried after failure">
-						<p className="text-muted-foreground">Retry</p>
+					<div title="Tâches en attente de nouvelle tentative après échec">
+						<p className="text-muted-foreground">Réessayer</p>
 						<p className="text-xl font-semibold text-amber-600">{stats.retry}</p>
 					</div>
 					<div>
-						<p className="text-muted-foreground">Completed</p>
+						<p className="text-muted-foreground">Terminées</p>
 						<p className="text-xl font-semibold">{stats.completed.toLocaleString()}</p>
 					</div>
 					<div>
-						<p className="text-muted-foreground">Failed</p>
+						<p className="text-muted-foreground">Échouées</p>
 						<p className={`text-xl font-semibold ${stats.failed > 0 ? "text-red-600" : ""}`}>{stats.failed}</p>
 					</div>
 					<div>
-						<p className="text-muted-foreground">Total Pending</p>
+						<p className="text-muted-foreground">Total en attente</p>
 						<p className="text-xl font-semibold text-violet-600">{stats.totalPending}</p>
 					</div>
 				</div>
@@ -205,10 +205,10 @@ function SchedulerCell({ info }: { info: SchedulerInfo }) {
 	if (!info.exists) {
 		return <span className="text-muted-foreground text-xs">&mdash;</span>;
 	}
-	const nextText = info.nextRunAt ? formatFutureTime(info.nextRunAt) : "Unknown";
+	const nextText = info.nextRunAt ? formatFutureTime(info.nextRunAt) : "Inconnu";
 	return (
 		<div className="flex flex-col gap-0.5">
-			<span className="text-xs font-medium">Next: {nextText}</span>
+			<span className="text-xs font-medium">Suivant : {nextText}</span>
 		</div>
 	);
 }
@@ -222,7 +222,7 @@ function TargetStatus({ status }: { status?: TargetRunStatus }) {
 	if (!status) {
 		return <span className="text-muted-foreground">-</span>;
 	}
-	const lastRunText = status.lastRunAt ? formatRelativeTime(status.lastRunAt) : "Never";
+	const lastRunText = status.lastRunAt ? formatRelativeTime(status.lastRunAt) : "Jamais";
 
 	if (status.isOverdue) {
 		return (
@@ -270,7 +270,7 @@ function RetryButton({ promptId, onSuccess }: { promptId?: string; jobId?: strin
 		return (
 			<Button size="sm" variant="outline" disabled className="cursor-default">
 				<CheckCircle2 className="h-3 w-3 mr-1 text-emerald-500" />
-				{success === "recreated" ? "Scheduler Reset" : "Queued"}
+				{success === "recreated" ? "Scheduler Reset" : "En file"}
 			</Button>
 		);
 	}
@@ -279,7 +279,7 @@ function RetryButton({ promptId, onSuccess }: { promptId?: string; jobId?: strin
 		<div className="flex flex-col gap-1">
 			<Button size="sm" variant="outline" onClick={handleRetry} disabled={isLoading} className="cursor-pointer text-xs">
 				{isLoading ? <Spinner className="mr-1 size-3" /> : <Play className="h-3 w-3 mr-1" />}
-				Retry
+				Réessayer
 			</Button>
 			{error && <span className="text-xs text-red-500">{error}</span>}
 		</div>
@@ -310,18 +310,18 @@ function JobLogsPanel({ logs, loading, error }: { logs: string[]; loading: boole
 		return (
 			<div className="flex items-center gap-2 text-sm text-muted-foreground">
 				<Spinner />
-				Loading logs...
+				Chargement des journaux…
 			</div>
 		);
 	}
 	if (error) {
 		return (
 			<div className="bg-red-50 border border-red-200 rounded p-3 text-sm text-red-800">
-				Error loading logs: {error}
+				Erreur de chargement des journaux : {error}
 			</div>
 		);
 	}
-	if (logs.length === 0) return <p className="text-sm text-muted-foreground italic">No logs available</p>;
+	if (logs.length === 0) return <p className="text-sm text-muted-foreground italic">Aucun journal disponible</p>;
 
 	return (
 		<pre className="bg-muted rounded p-3 text-xs overflow-x-auto max-h-80 whitespace-pre-wrap">{logs.join("\n")}</pre>
@@ -368,13 +368,13 @@ function RetryJobFooter({
 			{succeeded ? (
 				<div className="flex items-center gap-2 text-emerald-600">
 					<CheckCircle2 className="h-4 w-4" />
-					<span>Job queued for retry</span>
+					<span>Tâche remise en file d’attente</span>
 				</div>
 			) : (
 				<>
 					<Button onClick={handleRetry} disabled={isLoading} className="cursor-pointer">
 						{isLoading ? <Spinner className="mr-2" /> : <Play className="h-4 w-4 mr-2" />}
-						Retry This Job
+						Relancer cette tâche
 					</Button>
 					{error && <span className="text-sm text-red-600">{error}</span>}
 				</>
@@ -399,7 +399,7 @@ function JobDetailsDialog({ job, onRetrySuccess }: { job: RecentJob; onRetrySucc
 					/>
 				}
 			>
-				View Logs
+				Voir les journaux
 			</DialogTrigger>
 			<DialogContent className="max-w-[90vw] sm:max-w-[90vw] w-full max-h-[80vh] overflow-y-auto">
 				<DialogHeader>
@@ -411,31 +411,31 @@ function JobDetailsDialog({ job, onRetrySuccess }: { job: RecentJob; onRetrySucc
 						)}
 						{isFailed ? "Failed Job Details" : "Completed Job Details"}
 					</DialogTitle>
-					<DialogDescription>Job ID: {job.id}</DialogDescription>
+					<DialogDescription>ID de la tâche : {job.id}</DialogDescription>
 				</DialogHeader>
 				<div className="space-y-4">
 					<div className="grid grid-cols-2 gap-4 text-sm">
 						<div>
-							<p className="text-muted-foreground">Status</p>
+							<p className="text-muted-foreground">Statut</p>
 							<Badge className={isFailed ? "bg-red-500" : "bg-emerald-600"}>{job.status}</Badge>
 						</div>
 						<div>
-							<p className="text-muted-foreground">Prompt ID</p>
+							<p className="text-muted-foreground">ID du prompt</p>
 							<p className="font-mono text-xs">{job.data?.promptId || "N/A"}</p>
 						</div>
 						<div>
-							<p className="text-muted-foreground">Finished At</p>
-							<p>{job.finishedOn ? new Date(job.finishedOn).toLocaleString() : "Unknown"}</p>
+							<p className="text-muted-foreground">Terminée le</p>
+							<p>{job.finishedOn ? new Date(job.finishedOn).toLocaleString() : "Inconnu"}</p>
 						</div>
 					</div>
 					{isFailed && job.failedReason && (
 						<div>
-							<p className="text-muted-foreground mb-1">Error Message</p>
+							<p className="text-muted-foreground mb-1">Message d’erreur</p>
 							<div className="bg-red-50 border border-red-200 rounded p-3 text-sm text-red-800">{job.failedReason}</div>
 						</div>
 					)}
 					<div>
-						<p className="text-muted-foreground mb-1">Execution Logs</p>
+						<p className="text-muted-foreground mb-1">Journaux d’exécution</p>
 						<JobLogsPanel logs={logs} loading={logsLoading} error={logsError} />
 					</div>
 					{isFailed && <RetryJobFooter job={job} onClose={() => setIsOpen(false)} onRetrySuccess={onRetrySuccess} />}
@@ -505,11 +505,11 @@ function BrandRow({
 				<TableCell className="text-center">
 					{brand.overduePrompts > 0 ? (
 						<Badge variant="destructive" className="bg-amber-500">
-							{brand.overduePrompts} overdue
+							{brand.overduePrompts} en retard
 						</Badge>
 					) : (
 						<Badge variant="secondary" className="bg-emerald-100 text-emerald-700">
-							All on schedule
+							Tout est à l’heure
 						</Badge>
 					)}
 				</TableCell>
@@ -522,14 +522,14 @@ function BrandRow({
 								<TableHeader>
 									<TableRow>
 										<TableHead className="w-[250px]">Prompt</TableHead>
-										<TableHead className="text-center">Status</TableHead>
+										<TableHead className="text-center">Statut</TableHead>
 										{brand.targetColumns.map((column) => (
 											<TableHead key={column.key} className="text-center">
 												{column.label}
 											</TableHead>
 										))}
-										<TableHead className="text-center">Prod Scheduler</TableHead>
-										<TableHead className="text-center">Last Job</TableHead>
+										<TableHead className="text-center">Planificateur</TableHead>
+										<TableHead className="text-center">Dernière tâche</TableHead>
 										<TableHead className="text-center">Actions</TableHead>
 									</TableRow>
 								</TableHeader>
@@ -562,25 +562,25 @@ function BrandRow({
 													</TableCell>
 													<TableCell className="text-center">
 														{!prompt.enabled ? (
-															<Badge variant="outline">Disabled</Badge>
+															<Badge variant="outline">Désactivé</Badge>
 														) : (
 															<div className="flex flex-col items-center gap-1">
 																<Badge variant="secondary" className="bg-emerald-100 text-emerald-700">
-																	Enabled
+																	Activé
 																</Badge>
 																{prompt.jobStatus === "active" && (
 																	<Badge variant="secondary" className="bg-emerald-100 text-emerald-700">
-																		Active
+																		Actives
 																	</Badge>
 																)}
 																{prompt.jobStatus === "created" && (
 																	<Badge variant="secondary" className="bg-blue-100 text-blue-700">
-																		Queued
+																		En file
 																	</Badge>
 																)}
 																{prompt.jobStatus === "retry" && (
 																	<Badge variant="secondary" className="bg-amber-100 text-amber-700">
-																		Retry
+																		Réessayer
 																	</Badge>
 																)}
 															</div>
@@ -602,13 +602,13 @@ function BrandRow({
 													<TableCell className="text-center">
 														{showRetry && <RetryButton promptId={prompt.promptId} onSuccess={onRefresh} />}
 														{prompt.jobStatus === "active" && (
-															<span className="text-xs text-muted-foreground">Processing...</span>
+															<span className="text-xs text-muted-foreground">Traitement…</span>
 														)}
 														{prompt.jobStatus === "created" && (
-															<span className="text-xs text-muted-foreground">In queue</span>
+															<span className="text-xs text-muted-foreground">En file d’attente</span>
 														)}
 														{prompt.jobStatus === "retry" && (
-															<span className="text-xs text-muted-foreground">Retrying soon</span>
+															<span className="text-xs text-muted-foreground">Nouvelle tentative bientôt</span>
 														)}
 													</TableCell>
 												</TableRow>
@@ -625,8 +625,8 @@ function BrandRow({
 }
 
 export const Route = createFileRoute("/_authed/admin/workflows")({
-	staticData: { crumb: "Workflows" },
-	head: pageHead({ description: "Monitor prompt scheduling and job execution." }),
+	staticData: { crumb: "Tâches" },
+	head: pageHead({ description: "Surveillez la planification des prompts et l’exécution des tâches." }),
 	component: WorkflowsPage,
 });
 
@@ -704,7 +704,7 @@ function WorkflowsPage() {
 		return (
 			<Card>
 				<CardHeader>
-					<CardTitle className="text-destructive">Error</CardTitle>
+					<CardTitle className="text-destructive">Erreur</CardTitle>
 				</CardHeader>
 				<CardContent>
 					<p>{error}</p>
@@ -733,13 +733,15 @@ function WorkflowsPage() {
 		<div className="space-y-8">
 			<div className="flex items-center justify-between">
 				<div className="space-y-2">
-					<h1 className="text-3xl font-bold tracking-tight">Workflows</h1>
-					<p className="text-muted-foreground">Monitor prompt scheduling, job execution, and worker health</p>
+					<h1 className="text-3xl font-bold tracking-tight">Tâches</h1>
+					<p className="text-muted-foreground">
+						Surveillez la planification des prompts, l’exécution des tâches et la santé des workers
+					</p>
 				</div>
 				<div className="flex items-center gap-2">
 					<Button variant="outline" onClick={() => fetchData(true)} disabled={isRefreshing} className="cursor-pointer">
 						<RefreshCw className={`h-4 w-4 mr-2 ${isRefreshing ? "animate-spin" : ""}`} />
-						Refresh
+						Actualiser
 					</Button>
 				</div>
 			</div>
@@ -749,7 +751,7 @@ function WorkflowsPage() {
 					<CardHeader className="pb-2">
 						<CardTitle className="text-sm font-medium flex items-center gap-2">
 							<Activity className="h-4 w-4" />
-							Schedule Health
+							Santé de la planification
 						</CardTitle>
 					</CardHeader>
 					<CardContent>
@@ -759,7 +761,7 @@ function WorkflowsPage() {
 							>
 								{data.summary.percentOnSchedule}%
 							</span>
-							<span className="text-muted-foreground text-sm">on schedule</span>
+							<span className="text-muted-foreground text-sm">à l’heure</span>
 						</div>
 						<Progress value={data.summary.percentOnSchedule} className="mt-2" />
 					</CardContent>
@@ -768,8 +770,7 @@ function WorkflowsPage() {
 				<Card>
 					<CardHeader className="pb-2">
 						<CardTitle className="text-sm font-medium flex items-center gap-2">
-							<CheckCircle2 className="h-4 w-4 text-emerald-500" />
-							On Schedule
+							<CheckCircle2 className="h-4 w-4 text-emerald-500" />À l’heure
 						</CardTitle>
 					</CardHeader>
 					<CardContent>
@@ -777,7 +778,7 @@ function WorkflowsPage() {
 							<span className="text-3xl font-bold text-emerald-600">{data.summary.totalOnSchedule}</span>
 							<span className="text-muted-foreground text-sm">prompts</span>
 						</div>
-						<p className="text-xs text-muted-foreground mt-1">of {data.summary.totalEnabled} enabled</p>
+						<p className="text-xs text-muted-foreground mt-1">sur {data.summary.totalEnabled} activés</p>
 					</CardContent>
 				</Card>
 
@@ -789,7 +790,7 @@ function WorkflowsPage() {
 					<CardHeader className="pb-2">
 						<CardTitle className="text-sm font-medium flex items-center gap-2">
 							<AlertTriangle className={`h-4 w-4 ${overdueBreakdown.severe > 0 ? "text-red-500" : "text-amber-500"}`} />
-							Overdue &gt;30min
+							En retard de plus de 30 min
 						</CardTitle>
 					</CardHeader>
 					<CardContent>
@@ -802,7 +803,7 @@ function WorkflowsPage() {
 							<span className="text-muted-foreground text-sm">prompts</span>
 						</div>
 						<p className="text-xs text-muted-foreground mt-1">
-							{overdueBreakdown.total - overdueBreakdown.severe} additional recently expired
+							{overdueBreakdown.total - overdueBreakdown.severe} autres récemment expirés
 						</p>
 					</CardContent>
 				</Card>
@@ -811,35 +812,35 @@ function WorkflowsPage() {
 					<CardHeader className="pb-2">
 						<CardTitle className="text-sm font-medium flex items-center gap-2">
 							<Clock className="h-4 w-4" />
-							Total Brands
+							Total des marques
 						</CardTitle>
 					</CardHeader>
 					<CardContent>
 						<div className="flex items-baseline gap-2">
 							<span className="text-3xl font-bold">{data.summary.totalBrands}</span>
-							<span className="text-muted-foreground text-sm">brands</span>
+							<span className="text-muted-foreground text-sm">marques</span>
 						</div>
-						<p className="text-xs text-muted-foreground mt-1">{data.summary.totalPrompts} total prompts</p>
+						<p className="text-xs text-muted-foreground mt-1">{data.summary.totalPrompts} prompts au total</p>
 					</CardContent>
 				</Card>
 			</div>
 
-			<QueueStatsCard stats={data.queue} title="Prompt Queue" />
+			<QueueStatsCard stats={data.queue} title="File des prompts" />
 
 			<Card>
 				<CardHeader>
-					<CardTitle>Brand Workflow Status</CardTitle>
-					<CardDescription>Click on a brand to expand and see individual prompt status</CardDescription>
+					<CardTitle>État des tâches par marque</CardTitle>
+					<CardDescription>Cliquez sur une marque pour voir l’état de chaque prompt</CardDescription>
 				</CardHeader>
 				<CardContent>
 					<Table>
 						<TableHeader>
 							<TableRow>
-								<TableHead>Brand</TableHead>
+								<TableHead>Marque</TableHead>
 								<TableHead className="text-center">Prompts</TableHead>
-								<TableHead className="text-center">Run Frequency</TableHead>
-								<TableHead className="text-center">Health</TableHead>
-								<TableHead className="text-center">Status</TableHead>
+								<TableHead className="text-center">Fréquence d’exécution</TableHead>
+								<TableHead className="text-center">Santé</TableHead>
+								<TableHead className="text-center">Statut</TableHead>
 							</TableRow>
 						</TableHeader>
 						<TableBody>

@@ -64,9 +64,9 @@ export function SentimentBar({
 }
 
 const SORT_LABELS: Record<ResponseSort, string> = {
-	newest: "Newest first",
-	negative: "Most negative first",
-	positive: "Most positive first",
+	newest: "Plus récentes d’abord",
+	negative: "Plus négatives d’abord",
+	positive: "Plus positives d’abord",
 };
 
 export function ResponseSortDropdown({
@@ -157,9 +157,9 @@ export function SentimentFilterCard({
 						{clear > 0 ? (
 							<span className="font-semibold tabular-nums">{formatPercent(counts.positive, clear)} positive</span>
 						) : (
-							<span className="font-semibold">No sentiment yet</span>
+							<span className="font-semibold">Pas encore de sentiment</span>
 						)}
-						<span className="text-muted-foreground"> across {counts.all.toLocaleString()} answers</span>
+						<span className="text-muted-foreground"> sur {counts.all.toLocaleString()} réponses</span>
 					</div>
 					<ResponseSortDropdown value={sort} onChange={onSortChange} />
 				</div>
@@ -182,7 +182,7 @@ export function SentimentFilterCard({
 						dimmed={Boolean(value) && value !== "unmentioned"}
 						onClick={() => toggle("unmentioned")}
 						dot={<span className="size-2 rounded-full border border-muted-foreground/60" />}
-						label="Doesn't mention you"
+						label="Ne vous mentionne pas"
 						count={counts.unmentioned}
 					/>
 				</div>

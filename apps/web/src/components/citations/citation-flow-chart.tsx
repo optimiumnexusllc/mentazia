@@ -173,7 +173,7 @@ function FlowTooltip({
 				</div>
 				<div className="tabular-nums">
 					<span className="font-medium">{link.value.toLocaleString()}</span> citations · {pct(link.value, target.value)}{" "}
-					of this {target.kind === "section" ? "section" : "page"}
+					de cette {target.kind === "section" ? "section" : "page"}
 				</div>
 			</>
 		);
@@ -188,16 +188,20 @@ function FlowTooltip({
 			<div className="font-medium break-words">{nodeHeading(node)}</div>
 			{node.url && <div className="text-muted-foreground break-all">{node.url.replace(/^https?:\/\//, "")}</div>}
 			{node.kind === "section" && node.hiddenCount && (
-				<div className="text-muted-foreground">{node.hiddenCount} smaller sections</div>
+				<div className="text-muted-foreground">{node.hiddenCount} petites sections</div>
 			)}
 			<div className="tabular-nums">
 				<span className="font-medium">{node.value.toLocaleString()}</span> citations ·{" "}
-				{pct(node.value, flow.totalCitations)} of {flow.domain}
+				{pct(node.value, flow.totalCitations)} sur {flow.domain}
 			</div>
 			{node.kind !== "engine" && <EngineBreakdown byModel={node.byModel} engines={flow.engines} colors={colors} />}
-			{node.kind === "page" && <div className="text-muted-foreground">Click to open the page</div>}
-			{node.kind === "engine" && <div className="text-muted-foreground">Click to highlight its citations</div>}
-			{node.kind === "more" && canExpand && <div className="text-muted-foreground">Click to show all pages</div>}
+			{node.kind === "page" && <div className="text-muted-foreground">Cliquez pour ouvrir la page</div>}
+			{node.kind === "engine" && (
+				<div className="text-muted-foreground">Cliquez pour mettre en évidence ses citations</div>
+			)}
+			{node.kind === "more" && canExpand && (
+				<div className="text-muted-foreground">Cliquez pour afficher toutes les pages</div>
+			)}
 		</>
 	);
 }
@@ -368,7 +372,7 @@ function FlowNodeMark({
 		<NodeGroup
 			index={index}
 			lit={lit}
-			button={node.kind === "more" && canExpand ? { label: "Show all pages" } : undefined}
+			button={node.kind === "more" && canExpand ? { label: "Afficher toutes les pages" } : undefined}
 		>
 			<PageMark positioned={positioned} labelWidth={pageLabelWidth} />
 		</NodeGroup>
@@ -543,7 +547,7 @@ export function FlowChart({
 					activate(target);
 				}}
 			>
-				<title>{`${flow.totalCitations} citations to ${flow.domain} from ${flow.engines.length} engines across ${flow.pageCount} pages`}</title>
+				<title>{`${flow.totalCitations} citations vers ${flow.domain} depuis ${flow.engines.length} moteurs sur ${flow.pageCount} pages`}</title>
 				<g>
 					<FlowBands flow={flow} layout={layout} colors={colors} emphasis={emphasis} />
 					{layout.nodes.map((positioned) => (

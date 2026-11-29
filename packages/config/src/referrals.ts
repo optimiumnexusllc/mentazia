@@ -1,8 +1,10 @@
 /** Links back to our sites carry a `ref` naming the surface clicked, since each wants different things. */
 
-export const MARKETING_SITE_URL = "https://www.elmohq.com";
-export const CLOUD_APP_URL = "https://app.elmohq.com";
-const DEMO_SITE_URL = "https://demo.elmohq.com";
+import { BRAND } from "./brand";
+
+export const MARKETING_SITE_URL = BRAND.siteUrl;
+export const CLOUD_APP_URL = BRAND.appUrl;
+const DEMO_SITE_URL = BRAND.demoUrl;
 
 /** A closed set: in analytics a typo is indistinguishable from a real source. */
 export type ReferralSource =

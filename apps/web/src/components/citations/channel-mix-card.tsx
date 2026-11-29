@@ -25,7 +25,7 @@ const formatShare = (count: number, total: number) => {
 	return share > 0 && share < 1 ? "<1%" : `${Math.round(share)}%`;
 };
 
-const subjectLabel = (subject: Subject) => (subject.kind === "brand" ? "You" : subject.name);
+const subjectLabel = (subject: Subject) => (subject.kind === "brand" ? "Vous" : subject.name);
 
 const ZERO = <span className="text-muted-foreground/60">0</span>;
 
@@ -44,7 +44,7 @@ function RateCell({ subject, channel }: { subject: Subject; channel: Channel }) 
 				</TooltipTrigger>
 				<TooltipContent className="max-w-xs text-xs font-normal">
 					{channel.key === OWNED_CHANNEL
-						? `${counts} Own Website citations point to ${subject.kind === "brand" ? "your" : `${subject.name}'s`} domains`
+						? `${counts} Les citations « Site propre » pointent vers ${subject.kind === "brand" ? "your" : `${subject.name}'s`} domains`
 						: `${counts} ${channel.label} citations came from answers that mention ${subject.kind === "brand" ? "you" : subject.name}`}
 				</TooltipContent>
 			</Tooltip>
@@ -88,19 +88,20 @@ function ChannelMixCard({ channelMix }: { channelMix: ChannelMix }) {
 		<Card>
 			<CardHeader>
 				<CardTitle className="flex items-center gap-1.5">
-					Channels
+					Canaux
 					<Tooltip>
 						<TooltipTrigger render={<IconInfoCircle className="h-3.5 w-3.5 text-muted-foreground cursor-help" />} />
 						<TooltipContent className="max-w-xs text-sm font-normal">
-							Each cell is the share of a channel&apos;s citations that came from answers mentioning that company.
-							Compare a row with All Channels to see where a company shows up more or less than usual. Own Website is
-							the share of citations pointing to each company&apos;s own domains. Use the model filter to see one AI
-							ecosystem at a time.
+							Chaque cellule indique la part des citations d’un canal provenant de réponses qui mentionnent cette
+							entreprise. Comparez une ligne avec « Tous les canaux » pour voir où une entreprise apparaît plus ou moins
+							que d’habitude. « Site propre » est la part des citations pointant vers les domaines de chaque entreprise.
+							Utilisez le filtre de modèle pour voir un écosystème IA à la fois.
 						</TooltipContent>
 					</Tooltip>
 				</CardTitle>
 				<CardDescription>
-					How often answers citing each channel mention you and your competitors, compared with all channels
+					À quelle fréquence les réponses citant chaque canal vous mentionnent, vous et vos concurrents, par rapport à
+					l’ensemble des canaux
 				</CardDescription>
 			</CardHeader>
 			<Separator />
@@ -116,15 +117,15 @@ function ChannelMixCard({ channelMix }: { channelMix: ChannelMix }) {
 						</colgroup>
 						<thead>
 							<tr className="text-xs text-muted-foreground">
-								<th className="pb-2 pl-2 text-left font-medium">Channel</th>
+								<th className="pb-2 pl-2 text-left font-medium">Canal</th>
 								<th className="pb-2 pr-3 text-right font-medium whitespace-nowrap">
 									<span className="inline-flex items-center gap-1">
-										Channel Total
+										Total du canal
 										<Tooltip>
 											<TooltipTrigger render={<IconInfoCircle className="h-3 w-3 cursor-help" />} />
 											<TooltipContent className="max-w-xs text-xs font-normal">
-												Every citation to a source in this channel, whether or not the answer mentions a tracked
-												company, and its share of all citations.
+												Toutes les citations d’une source de ce canal, que la réponse mentionne ou non une entreprise
+												suivie, et leur part dans l’ensemble des citations.
 											</TooltipContent>
 										</Tooltip>
 									</span>
@@ -141,7 +142,7 @@ function ChannelMixCard({ channelMix }: { channelMix: ChannelMix }) {
 						</thead>
 						<tbody>
 							<tr className="font-semibold [&>td]:bg-muted">
-								<td className="rounded-l-md py-2 pr-3 pl-2 whitespace-nowrap">All Channels</td>
+								<td className="rounded-l-md py-2 pr-3 pl-2 whitespace-nowrap">Tous les canaux</td>
 								<td className="py-2 pr-3 text-right whitespace-nowrap tabular-nums">
 									{totalCitations.toLocaleString()}
 									<span className="ml-1.5 inline-block w-9" />

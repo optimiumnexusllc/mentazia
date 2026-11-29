@@ -35,7 +35,7 @@ export function organizationTree(organization: OrganizationSummary): Organizatio
 			kind: "new-brand",
 			key: "new-brand",
 			link: { to: "/app/org/$org/new", params },
-			label: organization.brands.length > 0 ? "New Brand" : "Create Your First Brand",
+			label: organization.brands.length > 0 ? "Nouvelle marque" : "Créer votre première marque",
 		});
 	} else if (needsSetup(organization)) {
 		children.push({

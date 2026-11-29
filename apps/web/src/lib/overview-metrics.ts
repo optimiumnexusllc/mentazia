@@ -25,19 +25,19 @@ const score = (value: number) => `${Math.round(value * 100)}`;
 
 export const METRIC_META: Record<LandscapeMetric, MetricMeta> = {
 	visibility: {
-		label: "AI Visibility",
-		short: "Visibility",
-		info: "The share of AI answers to your prompts that mention your brand.",
+		label: "Visibilité IA",
+		short: "Visibilité",
+		info: "La part des réponses IA à vos prompts qui mentionnent votre marque.",
 		format: percent,
 		formatChange: points,
 		grade: (value) => (value > 0.75 ? "good" : value > 0.45 ? "fair" : "poor"),
 		page: "/app/org/$org/brand/$brand/visibility",
 	},
 	share: {
-		label: "Share of Voice",
-		short: "Share of Voice",
+		label: "Part de voix",
+		short: "Part de voix",
 		abbr: "SoV",
-		info: "Your brand's share of every mention of you and your tracked competitors.",
+		info: "La part de votre marque dans l’ensemble des mentions de vous et de vos concurrents suivis.",
 		format: percent,
 		formatChange: points,
 		// A raw share depends on how many competitors are tracked, so it's judged by standing instead.
@@ -47,7 +47,7 @@ export const METRIC_META: Record<LandscapeMetric, MetricMeta> = {
 	sentiment: {
 		label: "Sentiment",
 		short: "Sentiment",
-		info: "How favorably AI talks about your brand when it mentions you, from 0 to 100. 50 is neutral; higher means more praise than criticism, lower means more criticism than praise.",
+		info: "À quel point l’IA parle favorablement de votre marque quand elle la mentionne, de 0 à 100. 50 est neutre ; au-dessus, plus d’éloges que de critiques ; en dessous, l’inverse.",
 		format: score,
 		formatChange: (change) => `${Math.abs(Math.round(change * 100))}`,
 		// Neutral answers alone score 50: fair, since only criticism outweighing praise is poor.
@@ -57,7 +57,7 @@ export const METRIC_META: Record<LandscapeMetric, MetricMeta> = {
 	position: {
 		label: "Position",
 		short: "Position",
-		info: "Where your brand comes among the tracked companies an answer names, averaged over each prompt's latest answers. 1 means named first.",
+		info: "Le rang moyen de votre marque parmi les entreprises citées dans une réponse, sur les dernières réponses de chaque prompt. 1 signifie citée en premier.",
 		format: (value) => value.toFixed(1),
 		formatChange: (change) => Math.abs(change).toFixed(1),
 		grade: (value) => (value <= 1.5 ? "good" : value <= 2.5 ? "fair" : "poor"),

@@ -39,7 +39,7 @@ function SeriesLegend({
 	return (
 		<div
 			role="toolbar"
-			aria-label="Chart series"
+			aria-label="Séries du graphique"
 			className="flex shrink-0 flex-wrap items-center justify-center gap-x-4 gap-y-1 pt-2"
 			onMouseLeave={() => onHover(null)}
 		>

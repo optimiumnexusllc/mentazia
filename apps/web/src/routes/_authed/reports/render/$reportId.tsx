@@ -83,7 +83,7 @@ export const Route = createFileRoute("/_authed/reports/render/$reportId")({
 		return { report };
 	},
 	head: () => ({
-		meta: [{ title: "AI Share of Voice Report" }, { name: "robots", content: "noindex, nofollow" }],
+		meta: [{ title: "Rapport de part de voix IA" }, { name: "robots", content: "noindex, nofollow" }],
 	}),
 	component: ReportRenderPage,
 });
@@ -357,7 +357,9 @@ function OpportunitiesTable({
 	if (opportunities.length === 0) {
 		return (
 			<div className="border border-slate-200 rounded-lg p-6 text-center">
-				<p className="text-slate-500 text-sm">{brandName} leads or matches competitors across all tested prompts.</p>
+				<p className="text-slate-500 text-sm">
+					{brandName} devance ou égale ses concurrents sur tous les prompts testés.
+				</p>
 			</div>
 		);
 	}
@@ -368,10 +370,10 @@ function OpportunitiesTable({
 				<thead>
 					<tr className="bg-slate-50 border-b border-slate-200">
 						<TH align="left">Prompt</TH>
-						<TH align="center">Current SoV</TH>
-						<TH align="center">Top Competitor SoV</TH>
-						<TH align="center">Goal SoV</TH>
-						<TH align="left">Recommendation</TH>
+						<TH align="center">Part de voix actuelle</TH>
+						<TH align="center">Part de voix du 1er concurrent</TH>
+						<TH align="center">Part de voix visée</TH>
+						<TH align="left">Recommandation</TH>
 					</tr>
 				</thead>
 				<tbody className="divide-y divide-slate-100">
@@ -386,7 +388,7 @@ function OpportunitiesTable({
 							<td className="py-2.5 px-4 text-center text-xs font-semibold text-slate-600">{o.maxCompSoV}%</td>
 							<td className="py-2.5 px-4 text-center text-xs font-semibold text-emerald-600">{o.goalSoV}%</td>
 							<td className="py-2.5 px-4 text-xs text-slate-600">
-								Write {o.articleCount} LLM-friendly articles on &ldquo;{o.promptValue}&rdquo;
+								Rédiger {o.articleCount} des articles optimisés pour les IA sur « {o.promptValue}&rdquo;
 							</td>
 						</tr>
 					))}
@@ -417,13 +419,13 @@ function CoverPage({
 				<div className="flex items-center justify-between mb-16">
 					<Logo iconClassName="!size-5" textClassName="text-sm font-semibold text-slate-400" />
 					<span className="text-xs tracking-wide text-slate-400">
-						{new Date(report.createdAt).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}
+						{new Date(report.createdAt).toLocaleDateString("fr-FR", { year: "numeric", month: "long", day: "numeric" })}
 					</span>
 				</div>
 
 				<div className="flex-1 flex flex-col justify-center">
 					<div className="text-[10px] font-semibold tracking-[0.25em] uppercase text-slate-400 mb-4">
-						AI Share of Voice Report
+						Rapport de part de voix IA
 					</div>
 					<h1 className="text-4xl font-bold tracking-tight mb-2">{report.brandName}</h1>
 					<div className="w-16 h-[2px] bg-slate-800 mb-12" />
@@ -434,7 +436,7 @@ function CoverPage({
 								{overallSoV !== null ? `${overallSoV}%` : "N/A"}
 							</span>
 							<div>
-								<div className="text-sm font-semibold">Share of Voice</div>
+								<div className="text-sm font-semibold">Part de voix</div>
 								<div className="text-xs text-slate-500">
 									{sovLevel.label} &mdash; {sovLevel.description}
 								</div>
@@ -449,9 +451,9 @@ function CoverPage({
 					</div>
 
 					<div className="grid grid-cols-3 gap-6 max-w-lg">
-						<CoverStat value={String(totalPrompts)} label="Prompts Tested" />
-						<CoverStat value={String(promptsWithMentions)} label="Brand Mentions" />
-						<CoverStat value={String(filteredCompetitors.length)} label="Competitors" />
+						<CoverStat value={String(totalPrompts)} label="Prompts testés" />
+						<CoverStat value={String(promptsWithMentions)} label="Mentions de la marque" />
+						<CoverStat value={String(filteredCompetitors.length)} label="Concurrents" />
 					</div>
 				</div>
 
@@ -488,8 +490,8 @@ function CompetitiveOverviewPage({
 				<RunningHeader brand={report.brandName} />
 
 				<Section
-					title="AI Engine Performance"
-					subtitle={`Brand mention rate across ${engineBreakdown.reduce((s, e) => s + e.totalRuns, 0)} evaluations`}
+					title="Performance par moteur IA"
+					subtitle={`Taux de mention de la marque sur ${engineBreakdown.reduce((s, e) => s + e.totalRuns, 0)} analyses`}
 				/>
 				<div className="grid grid-cols-3 gap-3 mb-8">
 					{engineBreakdown.map((eng) => (
@@ -497,7 +499,7 @@ function CompetitiveOverviewPage({
 							<div className="text-[11px] font-medium text-slate-500 mb-2">{eng.engine}</div>
 							<div className={`text-3xl font-bold ${getSoVColor(eng.mentionRate)}`}>{eng.mentionRate}%</div>
 							<div className="text-[10px] text-slate-400 mt-1">
-								{eng.brandMentions} of {eng.totalRuns} runs
+								{eng.brandMentions} sur {eng.totalRuns} exécutions
 							</div>
 							<div className="mt-2.5 w-full bg-slate-100 rounded-full h-1.5">
 								<div
@@ -509,17 +511,17 @@ function CompetitiveOverviewPage({
 					))}
 				</div>
 
-				<Section title="Competitive Landscape" subtitle="Share of voice comparison across all tested prompts" />
+				<Section title="Paysage concurrentiel" subtitle="Comparaison de la part de voix sur tous les prompts testés" />
 				<div className="border border-slate-200 rounded-lg overflow-hidden mb-8 print:pb-px">
 					<table className="w-full">
 						<thead>
 							<tr className="bg-slate-50 border-b border-slate-200">
-								<TH align="left">Brand</TH>
+								<TH align="left">Marque</TH>
 								<TH align="right" className="w-16">
-									SoV
+									PdV
 								</TH>
 								<TH align="left" className="w-[40%]">
-									Share
+									Part
 								</TH>
 							</tr>
 						</thead>
@@ -554,16 +556,16 @@ function CompetitiveOverviewPage({
 				{competitorFreq.length > 0 && (
 					<>
 						<Section
-							title="Mention Rate"
-							subtitle="Each prompt is evaluated multiple times across AI engines — mentions show total appearances, unique prompts show how many distinct prompts include the brand"
+							title="Taux de mention"
+							subtitle="Chaque prompt est analysé plusieurs fois sur différents moteurs : les mentions indiquent le total des apparitions, les prompts uniques le nombre de prompts distincts qui citent la marque"
 						/>
 						<div className="border border-slate-200 rounded-lg overflow-hidden print:pb-px">
 							<table className="w-full">
 								<thead>
 									<tr className="bg-slate-50 border-b border-slate-200">
-										<TH align="left">Brand</TH>
+										<TH align="left">Marque</TH>
 										<TH align="center">Mentions</TH>
-										<TH align="center">Unique Prompts</TH>
+										<TH align="center">Prompts uniques</TH>
 									</tr>
 								</thead>
 								<tbody className="divide-y divide-slate-100">
@@ -633,11 +635,11 @@ function PromptChartPages({
 
 					{pageIndex === 0 ? (
 						<Section
-							title="Prompt Analysis"
-							subtitle="Share of voice for representative prompts — strengths and growth opportunities"
+							title="Analyse des prompts"
+							subtitle="Part de voix sur des prompts représentatifs : points forts et axes de progression"
 						/>
 					) : (
-						<div className="text-xs text-slate-400 italic mb-4">Prompt Analysis (continued)</div>
+						<div className="text-xs text-slate-400 italic mb-4">Analyse des prompts (suite)</div>
 					)}
 
 					<div className="flex-1 flex flex-col gap-5">
@@ -686,8 +688,8 @@ function OpportunitiesPage({
 				<RunningHeader brand={report.brandName} />
 
 				<Section
-					title="Content Gaps"
-					subtitle={`Prompts where competitors appear but ${report.brandName} does not — highest-value opportunities`}
+					title="Lacunes de contenu"
+					subtitle={`Prompts où les concurrents apparaissent mais pas ${report.brandName} : les opportunités les plus précieuses`}
 				/>
 
 				{contentGaps.length > 0 ? (
@@ -697,7 +699,7 @@ function OpportunitiesPage({
 								<tr className="bg-slate-50 border-b border-slate-200">
 									<TH align="left">Prompt</TH>
 									<TH align="left" className="w-[50%]">
-										Competitors Found
+										Concurrents détectés
 									</TH>
 								</tr>
 							</thead>
@@ -730,7 +732,7 @@ function OpportunitiesPage({
 				) : (
 					<div className="border border-slate-200 rounded-lg p-6 text-center mb-8">
 						<p className="text-slate-500 text-sm">
-							{report.brandName} appears in all prompts where competitors are mentioned.
+							{report.brandName} apparaît dans tous les prompts où des concurrents sont mentionnés.
 						</p>
 					</div>
 				)}
@@ -738,19 +740,19 @@ function OpportunitiesPage({
 				{topSearchQueries.length > 0 && (
 					<>
 						<Section
-							title="Top AI Search Queries"
-							subtitle="Common web search queries AI models run when answering prompts in your category"
+							title="Principales requêtes de recherche IA"
+							subtitle="Les recherches web courantes lancées par les IA pour répondre aux prompts de votre secteur"
 						/>
 						<div className="border border-slate-200 rounded-lg overflow-hidden">
 							<table className="w-full">
 								<thead>
 									<tr className="bg-slate-50 border-b border-slate-200">
-										<TH align="left">Query</TH>
+										<TH align="left">Requête</TH>
 										<TH align="center" className="w-28">
-											Competitors Found
+											Concurrents détectés
 										</TH>
 										<TH align="center" className="w-24">
-											Brand Mentioned
+											Marque mentionnée
 										</TH>
 									</tr>
 								</thead>
@@ -788,22 +790,22 @@ function sovOpportunity(overallSoV: number | null) {
 	const sov = overallSoV ?? 0;
 	if (sov < 20) {
 		return {
-			label: "High",
+			label: "Élevé",
 			badgeClass: "bg-rose-50 text-rose-700",
-			recommendation: "Prioritize content creation to establish AI presence",
+			recommendation: "Priorité à la création de contenu pour exister dans les IA",
 		};
 	}
 	if (sov < 40) {
 		return {
-			label: "Medium",
+			label: "Moyen",
 			badgeClass: "bg-amber-50 text-amber-700",
-			recommendation: "Expand content to increase brand share of voice",
+			recommendation: "Enrichir le contenu pour augmenter la part de voix",
 		};
 	}
 	return {
-		label: "Low",
+		label: "Faible",
 		badgeClass: "bg-emerald-50 text-emerald-700",
-		recommendation: "Maintain leadership and defend competitive position",
+		recommendation: "Conserver le leadership et défendre sa position",
 	};
 }
 
@@ -825,19 +827,19 @@ function NextStepsPage({
 				<RunningHeader brand={report.brandName} />
 
 				<Section
-					title="Share of Voice Opportunity"
-					subtitle="Overview of your current AI share of voice and growth potential"
+					title="Potentiel de part de voix"
+					subtitle="Votre part de voix IA actuelle et votre potentiel de croissance"
 				/>
 
 				<div className="border border-slate-200 rounded-lg overflow-hidden mb-8">
 					<table className="w-full">
 						<thead>
 							<tr className="bg-slate-50 border-b border-slate-200">
-								<TH align="center">Prompts With Mentions</TH>
-								<TH align="center">Total Prompts Tested</TH>
-								<TH align="center">Overall SoV</TH>
-								<TH align="center">Opportunity</TH>
-								<TH align="left">Recommendation</TH>
+								<TH align="center">Prompts avec mentions</TH>
+								<TH align="center">Total des prompts testés</TH>
+								<TH align="center">Part de voix globale</TH>
+								<TH align="center">Opportunité</TH>
+								<TH align="left">Recommandation</TH>
 							</tr>
 						</thead>
 						<tbody>
@@ -861,8 +863,8 @@ function NextStepsPage({
 				</div>
 
 				<Section
-					title="What Should I Do Next?"
-					subtitle={`Prompts where competitors outperform ${report.brandName} — your biggest growth opportunities`}
+					title="Que faire maintenant ?"
+					subtitle={`Prompts où les concurrents font mieux que ${report.brandName} : vos plus grosses opportunités de croissance`}
 				/>
 
 				<OpportunitiesTable promptSoVs={promptSoVs} promptMap={promptMap} brandName={report.brandName} />
@@ -881,9 +883,9 @@ function CallToActionPage({ branding }: { branding?: ClientConfig["branding"] })
 			{/* ===== CTA ===== */}
 			<div className="print:break-before-page print:h-[9.5in] print:flex print:flex-col print:justify-center p-10 print:p-0">
 				<div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-xl p-10 text-center">
-					<h2 className="text-2xl font-bold text-slate-800 mb-2">Ready to Optimize Your AI Visibility?</h2>
+					<h2 className="text-2xl font-bold text-slate-800 mb-2">Prêt à optimiser votre visibilité dans les IA ?</h2>
 					<p className="text-slate-600 text-base mb-8">
-						Take your brand's AI presence to the next level with {branding?.name || "Elmo"}
+						Faites passer la présence de votre marque dans les IA au niveau supérieur avec {branding?.name || "Citexa"}
 					</p>
 
 					<div className="grid grid-cols-3 gap-6 mb-8">
@@ -891,36 +893,38 @@ function CallToActionPage({ branding }: { branding?: ClientConfig["branding"] })
 							<div className="flex justify-center mb-3">
 								<Target className="h-8 w-8 text-slate-600" />
 							</div>
-							<h3 className="font-semibold text-slate-800 mb-2">Strategic Optimization</h3>
+							<h3 className="font-semibold text-slate-800 mb-2">Optimisation stratégique</h3>
 							<p className="text-sm text-slate-600 leading-relaxed">
-								Develop content strategies that increase your brand's share of voice in AI responses
+								Des stratégies de contenu qui augmentent la part de voix de votre marque dans les réponses IA
 							</p>
 						</div>
 						<div className="text-center p-4">
 							<div className="flex justify-center mb-3">
 								<BarChart3 className="h-8 w-8 text-slate-600" />
 							</div>
-							<h3 className="font-semibold text-slate-800 mb-2">Continuous Monitoring</h3>
+							<h3 className="font-semibold text-slate-800 mb-2">Suivi continu</h3>
 							<p className="text-sm text-slate-600 leading-relaxed">
-								Track your AI share of voice across hundreds of relevant prompts and topics
+								Suivez votre part de voix IA sur des centaines de prompts et de sujets pertinents
 							</p>
 						</div>
 						<div className="text-center p-4">
 							<div className="flex justify-center mb-3">
 								<Rocket className="h-8 w-8 text-slate-600" />
 							</div>
-							<h3 className="font-semibold text-slate-800 mb-2">Competitive Advantage</h3>
+							<h3 className="font-semibold text-slate-800 mb-2">Avantage concurrentiel</h3>
 							<p className="text-sm text-slate-600 leading-relaxed">
-								Stay ahead of competitors in the rapidly evolving AI search landscape
+								Gardez une longueur d’avance dans une recherche IA en pleine évolution
 							</p>
 						</div>
 					</div>
 
 					<div className="pt-6 border-t border-blue-200">
-						<p className="text-slate-800 font-medium mb-2">Get started with {branding?.name || "Elmo"} today</p>
+						<p className="text-slate-800 font-medium mb-2">
+							Lancez-vous avec {branding?.name || "Citexa"} dès aujourd’hui
+						</p>
 						<p className="text-slate-600 text-sm text-balance">
-							Visit <strong>{branding?.url || "elmo.chat"}</strong> to learn more about our AI visibility platform and
-							services.
+							Rendez-vous sur <strong>{branding?.url || "elmo.chat"}</strong> pour découvrir notre plateforme et nos
+							services de visibilité IA.
 						</p>
 					</div>
 				</div>
@@ -938,7 +942,7 @@ function ReportRenderPage() {
 		return (
 			<div className="max-w-3xl mx-auto p-8 text-center">
 				<p className="text-slate-500">
-					Report status: <span className="font-medium">{report.status}</span>
+					Statut du rapport : <span className="font-medium">{report.status}</span>
 				</p>
 			</div>
 		);
@@ -967,7 +971,7 @@ function RunningHeader({ brand }: { brand: string }) {
 	return (
 		<div className="flex items-center justify-between mb-6 pb-3 border-b border-slate-100">
 			<span className="text-[10px] font-semibold tracking-[0.2em] uppercase text-slate-400">
-				AI Share of Voice Report
+				Rapport de part de voix IA
 			</span>
 			<span className="text-[10px] font-medium text-slate-400">{brand}</span>
 		</div>
@@ -1026,7 +1030,7 @@ function Badge({ category }: { category: PromptCategory }) {
 			: "bg-amber-50 text-amber-700 border-amber-200";
 	return (
 		<span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold border ${cls}`}>
-			{category === "strength" ? "Strength" : "Opportunity"}
+			{category === "strength" ? "Point fort" : "Opportunité"}
 		</span>
 	);
 }

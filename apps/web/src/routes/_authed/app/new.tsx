@@ -11,15 +11,15 @@ import { useWriteErrorMessage } from "@/lib/write-errors";
 import { createOrganizationFn } from "@/server/organizations";
 
 export const Route = createFileRoute("/_authed/app/new")({
-	staticData: { crumb: "New Organization" },
+	staticData: { crumb: "Nouvelle organisation" },
 	beforeLoad: ({ context }) => {
 		if (!context.clientConfig?.features.canCreateOrganizations) {
 			throw redirect({ to: "/app" });
 		}
 	},
 	head: pageHead({
-		title: "New Organization",
-		description: "Create an organization to hold its own brands, team, and plan.",
+		title: "Nouvelle organisation",
+		description: "Créez une organisation avec ses propres marques, son équipe et son abonnement.",
 	}),
 	component: NewOrganizationPage,
 });
@@ -43,20 +43,20 @@ function NewOrganizationPage() {
 			const { slug } = await createOrganizationFn({ data: { name: trimmed } });
 			await organizationsChanged(() => navigate({ to: "/app/org/$org/settings", params: { org: slug } }));
 		} catch (err) {
-			setError(writeError(err, "Could not create the organization."));
+			setError(writeError(err, "Impossible de créer l’organisation."));
 			setIsLoading(false);
 		}
 	}
 
 	return (
 		<FullPageCard
-			title="Create an organization"
-			subtitle="An organization holds its own brands, team, and plan."
+			title="Créer une organisation"
+			subtitle="Une organisation regroupe ses propres marques, son équipe et son abonnement."
 			showBackButton
 		>
 			<form onSubmit={handleSubmit} className="space-y-4">
 				<div className="space-y-2">
-					<Label htmlFor="organization-name">Organization Name</Label>
+					<Label htmlFor="organization-name">Nom de l’organisation</Label>
 					<Input
 						id="organization-name"
 						value={name}
@@ -74,7 +74,7 @@ function NewOrganizationPage() {
 				)}
 
 				<Button type="submit" className="w-full" disabled={isLoading || trimmed.length === 0}>
-					{isLoading ? "Creating..." : "Create organization"}
+					{isLoading ? "Création…" : "Créer l’organisation"}
 				</Button>
 			</form>
 		</FullPageCard>

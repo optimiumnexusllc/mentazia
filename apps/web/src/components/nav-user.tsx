@@ -67,7 +67,7 @@ export function NavUser({
 						render={
 							<SidebarMenuButton
 								size="lg"
-								aria-label={showOrganizations ? "Account and organizations" : "Account"}
+								aria-label={showOrganizations ? "Compte et organisations" : "Compte"}
 								className="data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground cursor-pointer"
 							/>
 						}
@@ -80,7 +80,7 @@ export function NavUser({
 						</Avatar>
 						<div className="grid flex-1 text-left text-sm leading-tight">
 							<span className="truncate font-medium">{user.name}</span>
-							<span className="truncate text-xs">{isNameEmailSame ? "Your Account" : user.email}</span>
+							<span className="truncate text-xs">{isNameEmailSame ? "Votre compte" : user.email}</span>
 						</div>
 						<IconSelector className="ml-auto size-4" />
 					</DropdownMenuTrigger>
@@ -102,7 +102,7 @@ export function NavUser({
 									</Avatar>
 									<div className="grid flex-1 text-left text-sm leading-tight">
 										<span className="truncate font-medium">{user.name}</span>
-										<span className="truncate text-xs">{isNameEmailSame ? "Your Account" : user.email}</span>
+										<span className="truncate text-xs">{isNameEmailSame ? "Votre compte" : user.email}</span>
 									</div>
 								</div>
 							</DropdownMenuLabel>
@@ -116,7 +116,7 @@ export function NavUser({
 										<DropdownMenuSeparator />
 										<DropdownMenuItem render={<Link to="/app/new" onClick={close} />} className="cursor-pointer">
 											<IconPlus />
-											New Organization
+											Nouvelle organisation
 										</DropdownMenuItem>
 									</>
 								)}
@@ -151,7 +151,7 @@ export function NavUser({
 										className="cursor-pointer"
 									>
 										<IconExternalLink />
-										{parentDashboard.name} Dashboard
+										{parentDashboard.name} Tableau de bord
 									</DropdownMenuItem>
 								</DropdownMenuGroup>
 							</>
@@ -175,7 +175,7 @@ function AccountActions({ onNavigate }: { onNavigate: () => void }) {
 			{canChangePassword && (
 				<DropdownMenuItem render={<Link to="/change-password" onClick={onNavigate} />} className="cursor-pointer">
 					<IconKey />
-					Change Password
+					Changer le mot de passe
 				</DropdownMenuItem>
 			)}
 			{canLogOut && (
@@ -194,7 +194,7 @@ function AccountActions({ onNavigate }: { onNavigate: () => void }) {
 					}}
 				>
 					<IconLogout />
-					Log Out
+					Se déconnecter
 				</DropdownMenuItem>
 			)}
 		</>
@@ -211,7 +211,7 @@ function OrganizationSwitcher({ onNavigate }: { onNavigate: () => void }) {
 				<DropdownMenuSeparator />
 				<DropdownMenuItem render={<Link to="/app" onClick={onNavigate} />} className="cursor-pointer">
 					<IconStatusChange />
-					Switch Brand
+					Changer de marque
 				</DropdownMenuItem>
 			</>
 		);
@@ -231,7 +231,7 @@ function OrganizationSwitcher({ onNavigate }: { onNavigate: () => void }) {
 			{(isLoading || error) && <DropdownMenuSeparator />}
 			{isLoading && (
 				<DropdownMenuItem disabled>
-					<span className="text-muted-foreground">Loading organizations…</span>
+					<span className="text-muted-foreground">Chargement des organisations…</span>
 				</DropdownMenuItem>
 			)}
 			{error && (
@@ -243,7 +243,7 @@ function OrganizationSwitcher({ onNavigate }: { onNavigate: () => void }) {
 					}}
 				>
 					<IconRefresh className={isFetching ? "animate-spin" : undefined} />
-					{isFetching ? "Retrying…" : "Couldn't load your organizations — retry"}
+					{isFetching ? "Nouvelle tentative…" : "Impossible de charger vos organisations, réessayer"}
 				</DropdownMenuItem>
 			)}
 		</>

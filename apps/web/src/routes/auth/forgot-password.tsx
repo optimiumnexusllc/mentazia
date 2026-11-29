@@ -27,8 +27,8 @@ export const Route = createFileRoute("/auth/forgot-password")({
 		const appName = getAppName(match);
 		return {
 			meta: [
-				{ title: buildTitle("Reset password", { appName }) },
-				{ name: "description", content: "Request a password reset link." },
+				{ title: buildTitle("Mot de passe oublié", { appName }) },
+				{ name: "description", content: "Demandez un lien de réinitialisation du mot de passe." },
 			],
 		};
 	},
@@ -86,9 +86,9 @@ export function ForgotPasswordForm({ isCloud, submitted: initiallySubmitted = fa
 	if (submitted) {
 		return (
 			<AuthSplitLayout
-				title="Check your email"
+				title="Vérifiez vos e-mails"
 				subtitle={
-					email ? `If an account exists for ${email}, a reset link is on its way.` : "A reset link is on its way."
+					email ? `Si un compte existe pour ${email}, a reset link is on its way.` : "A reset link is on its way."
 				}
 				pitch={panel}
 				footer={<SalesFooterLinks source={source} />}
@@ -100,8 +100,8 @@ export function ForgotPasswordForm({ isCloud, submitted: initiallySubmitted = fa
 
 	return (
 		<AuthSplitLayout
-			title="Reset your password"
-			subtitle="Enter your email and we'll send you a reset link."
+			title="Réinitialiser votre mot de passe"
+			subtitle="Saisissez votre e-mail, nous vous enverrons un lien de réinitialisation."
 			pitch={panel}
 			footer={<SalesFooterLinks source={source} />}
 		>
@@ -112,11 +112,11 @@ export function ForgotPasswordForm({ isCloud, submitted: initiallySubmitted = fa
 					</Alert>
 				)}
 				<div className="space-y-2">
-					<Label htmlFor="email">Email</Label>
+					<Label htmlFor="email">E-mail</Label>
 					<Input
 						id="email"
 						type="email"
-						placeholder="you@example.com"
+						placeholder="vous@exemple.com"
 						value={email}
 						onChange={(e) => setEmail(e.target.value)}
 						required
@@ -126,7 +126,7 @@ export function ForgotPasswordForm({ isCloud, submitted: initiallySubmitted = fa
 				</div>
 				{turnstile.widget}
 				<Button type="submit" className="w-full" disabled={loading}>
-					{loading ? "Sending..." : "Send reset link"}
+					{loading ? "Envoi…" : "Envoyer le lien"}
 				</Button>
 			</form>
 			<div className="pt-4">
@@ -146,7 +146,7 @@ export function BackToSignIn() {
 	return (
 		<p className="text-sm text-muted-foreground">
 			<Link to="/auth/login" className="text-primary hover:underline font-medium">
-				Back to sign in
+				Retour à la connexion
 			</Link>
 		</p>
 	);

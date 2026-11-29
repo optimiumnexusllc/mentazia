@@ -13,13 +13,14 @@ import { useEffect, useState } from "react";
 const CATEGORIES: { key: keyof CookieConsent; label: string; description: string }[] = [
 	{
 		key: "analytics",
-		label: "Analytics",
-		description: "How people find and use the product. Our main web analytics is cookieless either way.",
+		label: "Statistiques",
+		description:
+			"Comment les visiteurs trouvent et utilisent le produit. Nos statistiques principales fonctionnent sans cookies dans tous les cas.",
 	},
 	{
 		key: "marketing",
-		label: "Advertising",
-		description: "Whether an ad we paid for actually led somewhere.",
+		label: "Publicité",
+		description: "Savoir si nos publicités mènent réellement à quelque chose.",
 	},
 ];
 
@@ -67,15 +68,15 @@ export function CookieConsentBanner({ consentRequired, policyHref }: { consentRe
 
 	return (
 		<section
-			aria-label="Cookie consent"
+			aria-label="Consentement aux cookies"
 			className="fixed inset-x-3 bottom-3 z-50 animate-in fade-in slide-in-from-bottom-2 duration-200 sm:inset-x-auto sm:bottom-4 sm:left-4 sm:max-w-sm"
 		>
 			<div className="rounded-lg border bg-popover p-4 text-popover-foreground shadow-lg">
 				<p className="text-[13px] leading-relaxed">
-					We'd like to set analytics and advertising cookies to see how people find Elmo. Essential cookies are always
-					on.{" "}
+					Nous aimerions utiliser des cookies de statistiques et de publicité pour savoir comment vous avez découvert
+					Citexa. Les cookies essentiels sont toujours actifs.{" "}
 					<a href={policyHref} className="underline underline-offset-2 hover:text-primary">
-						Cookie Policy
+						Politique de cookies
 					</a>
 				</p>
 
@@ -104,10 +105,10 @@ export function CookieConsentBanner({ consentRequired, policyHref }: { consentRe
 						onClick={() => commit(ACCEPT_ALL)}
 						className={`${buttonBase} bg-primary text-primary-foreground hover:bg-primary/90`}
 					>
-						Accept
+						Accepter
 					</button>
 					<button type="button" onClick={() => commit(REJECT_ALL)} className={`${buttonBase} border hover:bg-accent`}>
-						Reject
+						Refuser
 					</button>
 					{expanded ? (
 						<button
@@ -115,7 +116,7 @@ export function CookieConsentBanner({ consentRequired, policyHref }: { consentRe
 							onClick={() => commit(choice)}
 							className={`${buttonBase} ml-auto text-muted-foreground hover:text-foreground`}
 						>
-							Save choices
+							Enregistrer mes choix
 						</button>
 					) : (
 						<button
@@ -123,7 +124,7 @@ export function CookieConsentBanner({ consentRequired, policyHref }: { consentRe
 							onClick={() => setExpanded(true)}
 							className={`${buttonBase} ml-auto text-muted-foreground hover:text-foreground`}
 						>
-							Choose
+							Choisir
 						</button>
 					)}
 				</div>

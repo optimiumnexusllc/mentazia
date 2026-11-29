@@ -72,18 +72,18 @@ export function GoogleShoppingCard({
 					<Tooltip>
 						<TooltipTrigger render={<IconInfoCircle className="h-3.5 w-3.5 text-muted-foreground cursor-help" />} />
 						<TooltipContent className="max-w-xs text-sm font-normal">
-							Product cards Google AI Mode showed when answering your prompts. The number next to each is how many times
-							that card appeared across results (card inclusions, not unique products). Kept separate from the citation
-							mix above.
+							Fiches produits affichées par Google AI Mode en réponse à vos prompts. Le nombre à côté de chacune indique
+							combien de fois la fiche est apparue dans les résultats (apparitions, pas produits uniques). Séparé de la
+							répartition des citations ci-dessus.
 						</TooltipContent>
 					</Tooltip>
 				</CardTitle>
 				<CardDescription>
-					Products Google AI Mode surfaced —{" "}
+					Produits mis en avant par Google AI Mode —{" "}
 					<span className="font-medium text-emerald-600">{googleModule.shopping.brandCount.toLocaleString()}</span>{" "}
-					appearances for yours vs{" "}
-					<span className="font-medium text-red-600">{googleModule.shopping.competitorCount.toLocaleString()}</span> for
-					competitors
+					apparitions pour les vôtres contre{" "}
+					<span className="font-medium text-red-600">{googleModule.shopping.competitorCount.toLocaleString()}</span>{" "}
+					pour les concurrents
 				</CardDescription>
 			</CardHeader>
 			<Separator />
@@ -91,13 +91,13 @@ export function GoogleShoppingCard({
 				{productCounts.all > 0 && (
 					<div>
 						<div className="flex items-center justify-between mb-2 gap-2">
-							<h4 className="text-sm font-medium shrink-0">Products</h4>
+							<h4 className="text-sm font-medium shrink-0">Produits</h4>
 							<div className="flex items-center gap-1">
 								{(
 									[
-										["all", "All"],
-										["brand", "Yours"],
-										["competitor", "Competitors"],
+										["all", "Tous"],
+										["brand", "Les vôtres"],
+										["competitor", "Concurrents"],
 									] as const
 								).map(([key, label]) => (
 									<button
@@ -157,7 +157,7 @@ export function GoogleShoppingCard({
 
 				{googleModule.search.queryCount > 0 && (
 					<div>
-						<h4 className="text-sm font-medium mb-2">Search queries</h4>
+						<h4 className="text-sm font-medium mb-2">Requêtes de recherche</h4>
 						<div className={`divide-y divide-border/50 transition-opacity ${queries.isFetching ? "opacity-60" : ""}`}>
 							{queries.items.map((q) => {
 								const isExpanded = expandedQuery === q.query;
