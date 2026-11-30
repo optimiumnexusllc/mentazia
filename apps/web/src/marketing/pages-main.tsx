@@ -106,7 +106,13 @@ export function HomePage() {
 						})}
 					</p>
 					<div className="mt-9 flex flex-wrap justify-center gap-3">
-						<a href={l(PAGES.aiCheck)} className={buttonVariants({ size: "lg" })}>
+						<a
+							href={l(PAGES.aiCheck)}
+							className={cn(
+								buttonVariants({ size: "lg" }),
+								"h-auto max-w-full whitespace-normal py-2.5 text-center leading-snug",
+							)}
+						>
 							{l({
 								fr: "Les IA vous recommandent-elles ? Testez gratuitement",
 								en: "Does AI recommend you? Check for free",

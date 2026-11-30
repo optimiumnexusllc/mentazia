@@ -27,10 +27,10 @@ const NAV: Array<{ path: Localized; label: Localized }> = [
 ];
 
 /** Switching language opens the same page's other-language URL, so each version keeps its own address. */
-function LanguageLinks({ alternate }: { alternate: Localized }) {
+function LanguageLinks({ alternate, className }: { alternate: Localized; className?: string }) {
 	const current = getLocale();
 	return (
-		<span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+		<span className={cn("inline-flex items-center gap-1 text-xs text-muted-foreground", className)}>
 			{(["fr", "en"] as const).map((locale, index) => (
 				<span key={locale} className="inline-flex items-center gap-1">
 					{index > 0 && <span aria-hidden>·</span>}
@@ -59,8 +59,8 @@ function LanguageLinks({ alternate }: { alternate: Localized }) {
 function SiteHeader({ alternate }: { alternate: Localized }) {
 	return (
 		<header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur">
-			<div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-3">
-				<a href={l(PAGES.home)} aria-label={BRAND.name}>
+			<div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+				<a href={l(PAGES.home)} aria-label={BRAND.name} className="shrink-0">
 					<Logo />
 				</a>
 				<nav
@@ -73,8 +73,8 @@ function SiteHeader({ alternate }: { alternate: Localized }) {
 						</a>
 					))}
 				</nav>
-				<div className="flex items-center gap-3">
-					<LanguageLinks alternate={alternate} />
+				<div className="flex items-center gap-2 sm:gap-3">
+					<LanguageLinks alternate={alternate} className="hidden sm:inline-flex" />
 					<a
 						href={`${APP_URL}/auth/login`}
 						className="hidden text-sm text-muted-foreground hover:text-foreground sm:inline"
@@ -97,6 +97,9 @@ function SiteHeader({ alternate }: { alternate: Localized }) {
 							<a href={`${APP_URL}/auth/login`} className="block rounded px-3 py-2 text-sm hover:bg-muted">
 								{l({ fr: "Se connecter", en: "Sign in" })}
 							</a>
+							<div className="mt-1 border-t px-3 pt-2 pb-1">
+								<LanguageLinks alternate={alternate} className="text-sm" />
+							</div>
 						</div>
 					</details>
 				</div>
