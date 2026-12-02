@@ -283,3 +283,38 @@ Les comptes administrateurs (`sudo ./deploy/mentazia.sh admin vous@mentazia.com`
 
 En ligne de commande, si l’interface n’est pas accessible : `sudo ./deploy/mentazia.sh maintenance on "Mise à jour en cours, retour à 15 h"`, puis `maintenance off`.
 
+### Page « Comment ça marche » (site vitrine)
+**/comment-ca-marche** (et /en/how-it-works) explique honnêtement comment Mentazia fait recommander une marque par les IA : les 4 signaux que les IA regardent, la méthode en 5 étapes (mise en place, mesure quotidienne, diagnostic, action, vérification) avec pour chacune ce que fait Mentazia et ce que fait le client, des délais réalistes et une FAQ. Données structurées HowTo et FAQ incluses, page présente dans le sitemap et le llms.txt.
+
+### Accompagnement GEO (services en plus de l’abonnement)
+Mentazia dit quoi faire ; l’accompagnement le fait pour le client : rédaction de pages, relations presse, fiches sur les sites que les IA citent, avis clients, corrections d’informations, corrections techniques.
+
+**Les offres** (prix mensuels hors abonnement, modifiables dans `packages/config/src/geo-services.ts`) :
+
+| Offre | EUR / USD | FCFA | Engagement |
+|---|---|---|---|
+| Essentiel | 490 | 290 000 | 3 mois |
+| Croissance | 1 290 | 790 000 | 3 mois |
+| Entreprise | sur devis | sur devis | 12 mois |
+
+**Côté prospect** : la page **/accompagnement-geo** (et /en/geo-services) présente les offres dans la devise du visiteur et un formulaire de devis (protégé contre les robots et limité par adresse IP et par e-mail). Le prospect reçoit un accusé de réception ; votre équipe reçoit la demande par e-mail.
+
+**Côté client** : menu **Accompagnement GEO** dans chaque marque.
+- Avant toute demande, il voit le **plan d’action proposé**, calculé à partir de ses données : corrections techniques de l’audit, pages à créer pour les questions où il est absent, sites que les IA citent pour ses concurrents (presse, annuaires, réseaux).
+- Il demande une offre en un clic.
+- Ensuite, il suit sa mission : progression, livrables, échanges avec l’équipe.
+- **Rien n’est publié sans son accord** : chaque texte lui est soumis, il le valide ou demande des modifications (avec un commentaire obligatoire).
+
+**Côté équipe** : **Admin → Accompagnement**.
+- Toutes les missions, avec un filtre par statut.
+- Le statut d’une mission avance : demande reçue → proposition envoyée → en cours → en pause / terminée. Le client est prévenu par e-mail à la proposition et au démarrage.
+- Prix convenu dans la devise du client, et notes internes jamais visibles par lui.
+- Livrables : import du plan proposé en un clic, ou ajout à la main, avec échéances.
+- Rédaction en Markdown avec aperçu, envoi au client pour validation, puis publication avec l’adresse de la page.
+- Un texte validé est verrouillé ; pour le modifier, il faut le repasser en rédaction, et le client doit alors le revalider.
+- Tout l’historique (statuts, commentaires, validations nominatives et horodatées) est conservé et ne peut pas être modifié.
+
+**E-mails** : envoyés par Resend. Les demandes et les réponses des clients vont aux adresses de `GEO_SERVICES_EMAIL` (dans le `.env`), ou à défaut à tous les administrateurs.
+
+**Méthode éthique** (affichée sur la page) : jamais de faux avis, de contenus en masse sans relecture humaine, de liens sponsorisés non signalés, ni de première place garantie.
+

@@ -18,6 +18,8 @@ export const PAGES = {
 	locations: { fr: "/villes", en: "/en/locations" },
 	glossary: { fr: "/glossaire", en: "/en/glossary" },
 	about: { fr: "/a-propos", en: "/en/about" },
+	howItWorks: { fr: "/comment-ca-marche", en: "/en/how-it-works" },
+	services: { fr: "/accompagnement-geo", en: "/en/geo-services" },
 	audit: { fr: "/audit", en: "/en/audit" },
 	aiCheck: { fr: "/test-ia", en: "/en/ai-check" },
 } as const satisfies Record<string, Localized>;

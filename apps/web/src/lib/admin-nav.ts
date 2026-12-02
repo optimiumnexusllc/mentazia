@@ -1,5 +1,6 @@
 import {
 	IconBarrierBlock,
+	IconLifebuoy,
 	IconMail,
 	IconReport,
 	IconTable,
@@ -28,6 +29,7 @@ export function adminNavItems({
 		{ title: "Utilisateurs", link: { to: "/admin/users" }, icon: IconUsers },
 		{ title: "Tâches", link: { to: "/admin/workflows" }, icon: IconTimeline },
 		{ title: "Leads", link: { to: "/admin/leads" }, icon: IconMail },
+		{ title: "Accompagnement", link: { to: "/admin/services" }, icon: IconLifebuoy },
 		{ title: "Outils", link: { to: "/admin/tools" }, icon: IconTool },
 		{ title: "Maintenance", link: { to: "/admin/maintenance" }, icon: IconBarrierBlock },
 	];

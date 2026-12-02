@@ -558,3 +558,14 @@ export const getCitationFlowFn = createServerFn({ method: "GET" })
 		if (scope.promptIds.length === 0 || !domain) return [];
 		return getCitationFlowRows(scope, domain);
 	});
+
+/** The sites AI cites most for a brand's questions over the last month, for GEO service suggestions. */
+export async function topCitedDomains(
+	brandId: string,
+	limit = 15,
+): Promise<{ domains: { domain: string; count: number }[]; ownDomains: string[] }> {
+	const { scope, previousScope, owned } = await resolveCitationScope({ brandId, lookback: "1m" });
+	if (scope.promptIds.length === 0) return { domains: [], ownDomains: owned.brandDomains };
+	const { rows } = await getCitationDomainPage(scope, previousScope, owned, {}, limit, 0);
+	return { domains: rows.map((row) => ({ domain: row.domain, count: row.count })), ownDomains: owned.brandDomains };
+}

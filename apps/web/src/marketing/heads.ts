@@ -1,11 +1,21 @@
 /** Titles, descriptions and structured data for each marketing page. */
 
+import { SERVICE_OFFERS } from "@workspace/config/geo-services";
 import { getLocale } from "@workspace/i18n";
 import { type City, GLOSSARY, HOME_FAQ, type Industry, type Term } from "./content";
 import { GUIDE_FAQ, GUIDE_INTRO, GUIDE_SECTIONS, GUIDE_TITLE, GUIDE_UPDATED } from "./guide";
 import { PRICING_FAQ } from "./pages-main";
 import { absolute, industryPath, locationPath, PAGES, termPath } from "./paths";
 import { breadcrumbLd, faqLd, marketingHead, softwareLd, termLd } from "./seo";
+import {
+	HOW_FAQ,
+	HOW_INTRO,
+	HOW_STEPS,
+	HOW_TITLE,
+	SERVICES_FAQ,
+	SERVICES_INTRO,
+	SERVICES_TITLE,
+} from "./services-content";
 
 const HOME_NAME = { fr: "Accueil", en: "Home" };
 const crumb = (name: { fr: string; en: string }, path: { fr: string; en: string }) => {
@@ -248,6 +258,92 @@ export function aboutHead() {
 				about: { "@id": `${absolute("/")}/#organization` },
 			},
 			breadcrumbLd([crumb(HOME_NAME, PAGES.home), crumb({ fr: "À propos", en: "About" }, PAGES.about)]),
+		],
+	});
+}
+
+export function howItWorksHead() {
+	const locale = getLocale();
+	return marketingHead({
+		path: PAGES.howItWorks,
+		title: {
+			fr: "Comment ça marche : être recommandé par les IA · Mentazia",
+			en: "How it works: get recommended by AI · Mentazia",
+		},
+		description: {
+			fr: "Mesure quotidienne, diagnostic, actions et vérification : la méthode Mentazia en 5 étapes pour être recommandé par ChatGPT, Gemini, Claude et Perplexity.",
+			en: "Daily measurement, diagnosis, action and verification: Mentazia’s 5-step method to get recommended by ChatGPT, Gemini, Claude and Perplexity.",
+		},
+		jsonLd: [
+			{
+				"@type": "HowTo",
+				name: HOW_TITLE[locale],
+				description: HOW_INTRO[locale],
+				url: absolute(PAGES.howItWorks[locale]),
+				step: HOW_STEPS.map((step, index) => ({
+					"@type": "HowToStep",
+					position: index + 1,
+					name: step.title[locale],
+					text: step.summary[locale],
+					url: `${absolute(PAGES.howItWorks[locale])}#${step.id}`,
+				})),
+			},
+			faqLd(HOW_FAQ, locale),
+			breadcrumbLd([
+				crumb(HOME_NAME, PAGES.home),
+				crumb({ fr: "Comment ça marche", en: "How it works" }, PAGES.howItWorks),
+			]),
+		],
+	});
+}
+
+export function servicesHead() {
+	const locale = getLocale();
+	return marketingHead({
+		path: PAGES.services,
+		title: {
+			fr: "Accompagnement GEO : pages, presse et fiches pour être cité par les IA · Mentazia",
+			en: "GEO services: pages, press and listings to get cited by AI · Mentazia",
+		},
+		description: {
+			fr: "Nos experts rédigent vos pages, gèrent vos relations presse et créent vos fiches sur les sites que les IA citent. Vous validez tout avant publication. Diagnostic offert.",
+			en: "Our experts write your pages, run your press relations and create your listings on the sites AI cites. You approve everything before publishing. Free diagnosis.",
+		},
+		jsonLd: [
+			{
+				"@type": "Service",
+				name: SERVICES_TITLE[locale],
+				description: SERVICES_INTRO[locale],
+				serviceType: "Generative Engine Optimization (GEO)",
+				url: absolute(PAGES.services[locale]),
+				provider: { "@id": `${absolute("/")}/#organization` },
+				areaServed: ["Africa", "Europe"],
+				availableLanguage: ["fr", "en"],
+				hasOfferCatalog: {
+					"@type": "OfferCatalog",
+					name: SERVICES_TITLE[locale],
+					itemListElement: SERVICE_OFFERS.map((offer) => ({
+						"@type": "Offer",
+						name: offer.name[locale],
+						description: offer.tagline[locale],
+						...(offer.monthly
+							? {
+									priceSpecification: {
+										"@type": "UnitPriceSpecification",
+										price: offer.monthly.eur,
+										priceCurrency: "EUR",
+										unitText: locale === "fr" ? "mois" : "month",
+									},
+								}
+							: {}),
+					})),
+				},
+			},
+			faqLd(SERVICES_FAQ, locale),
+			breadcrumbLd([
+				crumb(HOME_NAME, PAGES.home),
+				crumb({ fr: "Accompagnement GEO", en: "GEO services" }, PAGES.services),
+			]),
 		],
 	});
 }

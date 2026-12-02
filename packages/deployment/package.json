@@ -19,7 +19,8 @@
 		"./auth-hooks/whitelabel": "./src/auth-hooks/whitelabel.ts",
 		"./digest": "./src/digest.ts",
 		"./digest-email": "./src/digest-email.ts",
-		"./email": "./src/email.ts"
+		"./email": "./src/email.ts",
+		"./service-email": "./src/service-email.ts"
 	},
 	"dependencies": {
 		"@better-auth/stripe": "catalog:",

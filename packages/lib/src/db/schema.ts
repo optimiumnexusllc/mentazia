@@ -723,3 +723,110 @@ export const siteMaintenance = pgTable("site_maintenance", {
 }).enableRLS();
 
 export type SiteMaintenance = typeof siteMaintenance.$inferSelect;
+
+/**
+ * GEO services ("Accompagnement GEO"): done-for-you work sold on top of the
+ * subscription. A request is a mission, from a quote asked on the public site
+ * (no organization yet) or from a customer's brand in the app.
+ */
+export const geoServiceRequests = pgTable(
+	"geo_service_requests",
+	{
+		id: uuid("id").defaultRandom().primaryKey().notNull(),
+		/** Set when asked from the app; null for a quote asked on the public site. */
+		organizationId: text("organization_id").references(() => organization.id, { onDelete: "cascade" }),
+		brandId: text("brand_id").references(() => brands.id, { onDelete: "set null" }),
+		source: text("source").notNull().default("app"),
+		/** Offer id from the services catalog: "essential", "growth" or "enterprise". */
+		offer: text("offer").notNull(),
+		/** new → proposal → active ⇄ paused → completed, or declined. */
+		status: text("status").notNull().default("new"),
+		contactName: text("contact_name").notNull().default(""),
+		contactEmail: text("contact_email").notNull(),
+		contactPhone: text("contact_phone").notNull().default(""),
+		company: text("company").notNull().default(""),
+		website: text("website").notNull().default(""),
+		country: text("country").notNull().default(""),
+		/** Deliverable kinds the customer is interested in. */
+		interests: jsonb("interests").$type<string[]>().notNull().default([]),
+		message: text("message").notNull().default(""),
+		locale: text("locale").notNull().default("fr"),
+		/** The monthly price agreed, in the currency's own unit (FCFA have no cents). */
+		quoteAmount: integer("quote_amount"),
+		quoteCurrency: text("quote_currency"),
+		/** Team only: never sent to the customer. */
+		internalNotes: text("internal_notes").notNull().default(""),
+		createdBy: text("created_by"),
+		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+		updatedAt: timestamp("updated_at", { withTimezone: true })
+			.defaultNow()
+			.$onUpdate(() => new Date())
+			.notNull(),
+	},
+	(table) => ({
+		orgIdx: index("geo_service_requests_org_idx").on(table.organizationId),
+		statusIdx: index("geo_service_requests_status_idx").on(table.status, table.createdAt),
+	}),
+).enableRLS();
+
+export const geoServiceDeliverables = pgTable(
+	"geo_service_deliverables",
+	{
+		id: uuid("id").defaultRandom().primaryKey().notNull(),
+		requestId: uuid("request_id")
+			.notNull()
+			.references(() => geoServiceRequests.id, { onDelete: "cascade" }),
+		/** page, page-update, press, listing, review, correction, social, technical. */
+		kind: text("kind").notNull(),
+		title: text("title").notNull(),
+		/** Where it goes: a cited site's domain, a URL, or the question it answers. */
+		target: text("target").notNull().default(""),
+		brief: text("brief").notNull().default(""),
+		/** The text submitted to the customer for approval. */
+		draft: text("draft").notNull().default(""),
+		publishedUrl: text("published_url").notNull().default(""),
+		/** planned → in_progress → client_review → approved → published; changes_requested; cancelled. */
+		status: text("status").notNull().default("planned"),
+		/** "suggested" from the brand's data, or "manual". */
+		origin: text("origin").notNull().default("manual"),
+		dueAt: timestamp("due_at", { withTimezone: true }),
+		approvedAt: timestamp("approved_at", { withTimezone: true }),
+		approvedBy: text("approved_by"),
+		publishedAt: timestamp("published_at", { withTimezone: true }),
+		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+		updatedAt: timestamp("updated_at", { withTimezone: true })
+			.defaultNow()
+			.$onUpdate(() => new Date())
+			.notNull(),
+	},
+	(table) => ({
+		requestIdx: index("geo_service_deliverables_request_idx").on(table.requestId, table.createdAt),
+	}),
+).enableRLS();
+
+/** The mission's history: comments from either side and every status change, never edited. */
+export const geoServiceEvents = pgTable(
+	"geo_service_events",
+	{
+		id: uuid("id").defaultRandom().primaryKey().notNull(),
+		requestId: uuid("request_id")
+			.notNull()
+			.references(() => geoServiceRequests.id, { onDelete: "cascade" }),
+		deliverableId: uuid("deliverable_id").references(() => geoServiceDeliverables.id, { onDelete: "cascade" }),
+		/** "client", "team" or "system". */
+		side: text("side").notNull(),
+		authorId: text("author_id"),
+		authorName: text("author_name").notNull().default(""),
+		/** "comment" or "status". */
+		kind: text("kind").notNull(),
+		body: text("body").notNull().default(""),
+		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+	},
+	(table) => ({
+		requestIdx: index("geo_service_events_request_idx").on(table.requestId, table.createdAt),
+	}),
+).enableRLS();
+
+export type GeoServiceRequest = typeof geoServiceRequests.$inferSelect;
+export type GeoServiceDeliverable = typeof geoServiceDeliverables.$inferSelect;
+export type GeoServiceEvent = typeof geoServiceEvents.$inferSelect;

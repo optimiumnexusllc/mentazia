@@ -11,6 +11,7 @@ import {
 	IconDashboard,
 	IconFileTypePdf,
 	IconKey,
+	IconLifebuoy,
 	IconLink,
 	IconListDetails,
 	IconMessages,
@@ -127,6 +128,11 @@ function brandGroups(organization: OrganizationSummary, brand: Brand): NavGroup[
 				title: "Rapport client",
 				link: { to: "/app/org/$org/brand/$brand/client-report", params },
 				icon: IconFileTypePdf,
+			},
+			{
+				title: "Accompagnement GEO",
+				link: { to: "/app/org/$org/brand/$brand/geo-services", params },
+				icon: IconLifebuoy,
 			},
 		);
 	}

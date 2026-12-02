@@ -12,7 +12,9 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthedRouteImport } from './routes/_authed'
 import { Route as AProposRouteImport } from './routes/a-propos'
+import { Route as AccompagnementGeoRouteImport } from './routes/accompagnement-geo'
 import { Route as AuditRouteImport } from './routes/audit'
+import { Route as CommentCaMarcheRouteImport } from './routes/comment-ca-marche'
 import { Route as FonctionnalitesRouteImport } from './routes/fonctionnalites'
 import { Route as GeoRouteImport } from './routes/geo'
 import { Route as LlmsFullDottxtRouteImport } from './routes/llms-full[.]txt'
@@ -41,6 +43,8 @@ import { Route as EnAiCheckRouteImport } from './routes/en/ai-check'
 import { Route as EnAuditRouteImport } from './routes/en/audit'
 import { Route as EnFeaturesRouteImport } from './routes/en/features'
 import { Route as EnGeoRouteImport } from './routes/en/geo'
+import { Route as EnGeoServicesRouteImport } from './routes/en/geo-services'
+import { Route as EnHowItWorksRouteImport } from './routes/en/how-it-works'
 import { Route as EnPricingRouteImport } from './routes/en/pricing'
 import { Route as GlossaireIndexRouteImport } from './routes/glossaire.index'
 import { Route as GlossaireSlugRouteImport } from './routes/glossaire.$slug'
@@ -84,6 +88,8 @@ import { Route as EnIndustriesIndexRouteImport } from './routes/en/industries/in
 import { Route as EnIndustriesSlugRouteImport } from './routes/en/industries/$slug'
 import { Route as EnLocationsIndexRouteImport } from './routes/en/locations/index'
 import { Route as EnLocationsSlugRouteImport } from './routes/en/locations/$slug'
+import { Route as AuthedAdminServicesIndexRouteImport } from './routes/_authed/admin/services.index'
+import { Route as AuthedAdminServicesIdRouteImport } from './routes/_authed/admin/services.$id'
 import { Route as AuthedAppOrgOrgRouteImport } from './routes/_authed/app/org/$org'
 import { Route as AuthedReportsRenderReportIdRouteImport } from './routes/_authed/reports/render/$reportId'
 import { Route as ApiPlausibleEventIndexRouteImport } from './routes/api/plausible/event/index'
@@ -131,6 +137,7 @@ import { Route as AuthedAppOrgOrgBrandBrandSplatRouteImport } from './routes/_au
 import { Route as AuthedAppOrgOrgBrandBrandAiTrafficRouteImport } from './routes/_authed/app/org/$org/brand/$brand/ai-traffic'
 import { Route as AuthedAppOrgOrgBrandBrandCitationsRouteImport } from './routes/_authed/app/org/$org/brand/$brand/citations'
 import { Route as AuthedAppOrgOrgBrandBrandClientReportRouteImport } from './routes/_authed/app/org/$org/brand/$brand/client-report'
+import { Route as AuthedAppOrgOrgBrandBrandGeoServicesRouteImport } from './routes/_authed/app/org/$org/brand/$brand/geo-services'
 import { Route as AuthedAppOrgOrgBrandBrandOpportunitiesRouteImport } from './routes/_authed/app/org/$org/brand/$brand/opportunities'
 import { Route as AuthedAppOrgOrgBrandBrandQueryFanOutRouteImport } from './routes/_authed/app/org/$org/brand/$brand/query-fan-out'
 import { Route as AuthedAppOrgOrgBrandBrandResponsesRouteImport } from './routes/_authed/app/org/$org/brand/$brand/responses'
@@ -162,9 +169,19 @@ const AProposRoute = AProposRouteImport.update({
   path: '/a-propos',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AccompagnementGeoRoute = AccompagnementGeoRouteImport.update({
+  id: '/accompagnement-geo',
+  path: '/accompagnement-geo',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuditRoute = AuditRouteImport.update({
   id: '/audit',
   path: '/audit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CommentCaMarcheRoute = CommentCaMarcheRouteImport.update({
+  id: '/comment-ca-marche',
+  path: '/comment-ca-marche',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FonctionnalitesRoute = FonctionnalitesRouteImport.update({
@@ -306,6 +323,16 @@ const EnFeaturesRoute = EnFeaturesRouteImport.update({
 const EnGeoRoute = EnGeoRouteImport.update({
   id: '/en/geo',
   path: '/en/geo',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnGeoServicesRoute = EnGeoServicesRouteImport.update({
+  id: '/en/geo-services',
+  path: '/en/geo-services',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnHowItWorksRoute = EnHowItWorksRouteImport.update({
+  id: '/en/how-it-works',
+  path: '/en/how-it-works',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EnPricingRoute = EnPricingRouteImport.update({
@@ -527,6 +554,17 @@ const EnLocationsSlugRoute = EnLocationsSlugRouteImport.update({
   id: '/en/locations/$slug',
   path: '/en/locations/$slug',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthedAdminServicesIndexRoute =
+  AuthedAdminServicesIndexRouteImport.update({
+    id: '/services/',
+    path: '/services/',
+    getParentRoute: () => AuthedAdminRoute,
+  } as any)
+const AuthedAdminServicesIdRoute = AuthedAdminServicesIdRouteImport.update({
+  id: '/services/$id',
+  path: '/services/$id',
+  getParentRoute: () => AuthedAdminRoute,
 } as any)
 const AuthedAppOrgOrgRoute = AuthedAppOrgOrgRouteImport.update({
   id: '/org/$org',
@@ -795,6 +833,12 @@ const AuthedAppOrgOrgBrandBrandClientReportRoute =
     path: '/client-report',
     getParentRoute: () => AuthedAppOrgOrgBrandBrandRoute,
   } as any)
+const AuthedAppOrgOrgBrandBrandGeoServicesRoute =
+  AuthedAppOrgOrgBrandBrandGeoServicesRouteImport.update({
+    id: '/geo-services',
+    path: '/geo-services',
+    getParentRoute: () => AuthedAppOrgOrgBrandBrandRoute,
+  } as any)
 const AuthedAppOrgOrgBrandBrandOpportunitiesRoute =
   AuthedAppOrgOrgBrandBrandOpportunitiesRouteImport.update({
     id: '/opportunities',
@@ -895,7 +939,9 @@ const AuthedAppOrgOrgBrandBrandSettingsPromptsRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/a-propos': typeof AProposRoute
+  '/accompagnement-geo': typeof AccompagnementGeoRoute
   '/audit': typeof AuditRoute
+  '/comment-ca-marche': typeof CommentCaMarcheRoute
   '/fonctionnalites': typeof FonctionnalitesRoute
   '/geo': typeof GeoRoute
   '/llms-full.txt': typeof LlmsFullDottxtRoute
@@ -923,6 +969,8 @@ export interface FileRoutesByFullPath {
   '/en/audit': typeof EnAuditRoute
   '/en/features': typeof EnFeaturesRoute
   '/en/geo': typeof EnGeoRoute
+  '/en/geo-services': typeof EnGeoServicesRoute
+  '/en/how-it-works': typeof EnHowItWorksRoute
   '/en/pricing': typeof EnPricingRoute
   '/glossaire/$slug': typeof GlossaireSlugRoute
   '/legal/$slug': typeof LegalSlugRoute
@@ -967,6 +1015,7 @@ export interface FileRoutesByFullPath {
   '/en/glossary/': typeof EnGlossaryIndexRoute
   '/en/industries/': typeof EnIndustriesIndexRoute
   '/en/locations/': typeof EnLocationsIndexRoute
+  '/admin/services/$id': typeof AuthedAdminServicesIdRoute
   '/app/org/$org': typeof AuthedAppOrgOrgRouteWithChildren
   '/reports/render/$reportId': typeof AuthedReportsRenderReportIdRoute
   '/api/v1/brands/$brandId': typeof ApiV1BrandsBrandIdRouteWithChildren
@@ -975,6 +1024,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/prompts/$promptId': typeof ApiV1PromptsPromptIdRouteWithChildren
   '/api/v1/reports/$reportId': typeof ApiV1ReportsReportIdRoute
   '/api/v1/tools/analyze': typeof ApiV1ToolsAnalyzeRoute
+  '/admin/services/': typeof AuthedAdminServicesIndexRoute
   '/api/plausible/event/': typeof ApiPlausibleEventIndexRoute
   '/api/v1/brands/': typeof ApiV1BrandsIndexRoute
   '/api/v1/competitors/': typeof ApiV1CompetitorsIndexRoute
@@ -1013,6 +1063,7 @@ export interface FileRoutesByFullPath {
   '/app/org/$org/brand/$brand/ai-traffic': typeof AuthedAppOrgOrgBrandBrandAiTrafficRoute
   '/app/org/$org/brand/$brand/citations': typeof AuthedAppOrgOrgBrandBrandCitationsRoute
   '/app/org/$org/brand/$brand/client-report': typeof AuthedAppOrgOrgBrandBrandClientReportRoute
+  '/app/org/$org/brand/$brand/geo-services': typeof AuthedAppOrgOrgBrandBrandGeoServicesRoute
   '/app/org/$org/brand/$brand/opportunities': typeof AuthedAppOrgOrgBrandBrandOpportunitiesRoute
   '/app/org/$org/brand/$brand/query-fan-out': typeof AuthedAppOrgOrgBrandBrandQueryFanOutRoute
   '/app/org/$org/brand/$brand/responses': typeof AuthedAppOrgOrgBrandBrandResponsesRoute
@@ -1034,7 +1085,9 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/a-propos': typeof AProposRoute
+  '/accompagnement-geo': typeof AccompagnementGeoRoute
   '/audit': typeof AuditRoute
+  '/comment-ca-marche': typeof CommentCaMarcheRoute
   '/fonctionnalites': typeof FonctionnalitesRoute
   '/geo': typeof GeoRoute
   '/llms-full.txt': typeof LlmsFullDottxtRoute
@@ -1059,6 +1112,8 @@ export interface FileRoutesByTo {
   '/en/audit': typeof EnAuditRoute
   '/en/features': typeof EnFeaturesRoute
   '/en/geo': typeof EnGeoRoute
+  '/en/geo-services': typeof EnGeoServicesRoute
+  '/en/how-it-works': typeof EnHowItWorksRoute
   '/en/pricing': typeof EnPricingRoute
   '/glossaire/$slug': typeof GlossaireSlugRoute
   '/legal/$slug': typeof LegalSlugRoute
@@ -1103,6 +1158,7 @@ export interface FileRoutesByTo {
   '/en/glossary': typeof EnGlossaryIndexRoute
   '/en/industries': typeof EnIndustriesIndexRoute
   '/en/locations': typeof EnLocationsIndexRoute
+  '/admin/services/$id': typeof AuthedAdminServicesIdRoute
   '/reports/render/$reportId': typeof AuthedReportsRenderReportIdRoute
   '/api/v1/brands/$brandId': typeof ApiV1BrandsBrandIdRouteWithChildren
   '/api/v1/competitors/$competitorId': typeof ApiV1CompetitorsCompetitorIdRoute
@@ -1110,6 +1166,7 @@ export interface FileRoutesByTo {
   '/api/v1/prompts/$promptId': typeof ApiV1PromptsPromptIdRouteWithChildren
   '/api/v1/reports/$reportId': typeof ApiV1ReportsReportIdRoute
   '/api/v1/tools/analyze': typeof ApiV1ToolsAnalyzeRoute
+  '/admin/services': typeof AuthedAdminServicesIndexRoute
   '/api/plausible/event': typeof ApiPlausibleEventIndexRoute
   '/api/v1/brands': typeof ApiV1BrandsIndexRoute
   '/api/v1/competitors': typeof ApiV1CompetitorsIndexRoute
@@ -1146,6 +1203,7 @@ export interface FileRoutesByTo {
   '/app/org/$org/brand/$brand/ai-traffic': typeof AuthedAppOrgOrgBrandBrandAiTrafficRoute
   '/app/org/$org/brand/$brand/citations': typeof AuthedAppOrgOrgBrandBrandCitationsRoute
   '/app/org/$org/brand/$brand/client-report': typeof AuthedAppOrgOrgBrandBrandClientReportRoute
+  '/app/org/$org/brand/$brand/geo-services': typeof AuthedAppOrgOrgBrandBrandGeoServicesRoute
   '/app/org/$org/brand/$brand/opportunities': typeof AuthedAppOrgOrgBrandBrandOpportunitiesRoute
   '/app/org/$org/brand/$brand/query-fan-out': typeof AuthedAppOrgOrgBrandBrandQueryFanOutRoute
   '/app/org/$org/brand/$brand/responses': typeof AuthedAppOrgOrgBrandBrandResponsesRoute
@@ -1169,7 +1227,9 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authed': typeof AuthedRouteWithChildren
   '/a-propos': typeof AProposRoute
+  '/accompagnement-geo': typeof AccompagnementGeoRoute
   '/audit': typeof AuditRoute
+  '/comment-ca-marche': typeof CommentCaMarcheRoute
   '/fonctionnalites': typeof FonctionnalitesRoute
   '/geo': typeof GeoRoute
   '/llms-full.txt': typeof LlmsFullDottxtRoute
@@ -1197,6 +1257,8 @@ export interface FileRoutesById {
   '/en/audit': typeof EnAuditRoute
   '/en/features': typeof EnFeaturesRoute
   '/en/geo': typeof EnGeoRoute
+  '/en/geo-services': typeof EnGeoServicesRoute
+  '/en/how-it-works': typeof EnHowItWorksRoute
   '/en/pricing': typeof EnPricingRoute
   '/glossaire/$slug': typeof GlossaireSlugRoute
   '/legal/$slug': typeof LegalSlugRoute
@@ -1241,6 +1303,7 @@ export interface FileRoutesById {
   '/en/glossary/': typeof EnGlossaryIndexRoute
   '/en/industries/': typeof EnIndustriesIndexRoute
   '/en/locations/': typeof EnLocationsIndexRoute
+  '/_authed/admin/services/$id': typeof AuthedAdminServicesIdRoute
   '/_authed/app/org/$org': typeof AuthedAppOrgOrgRouteWithChildren
   '/_authed/reports/render/$reportId': typeof AuthedReportsRenderReportIdRoute
   '/api/v1/brands/$brandId': typeof ApiV1BrandsBrandIdRouteWithChildren
@@ -1249,6 +1312,7 @@ export interface FileRoutesById {
   '/api/v1/prompts/$promptId': typeof ApiV1PromptsPromptIdRouteWithChildren
   '/api/v1/reports/$reportId': typeof ApiV1ReportsReportIdRoute
   '/api/v1/tools/analyze': typeof ApiV1ToolsAnalyzeRoute
+  '/_authed/admin/services/': typeof AuthedAdminServicesIndexRoute
   '/api/plausible/event/': typeof ApiPlausibleEventIndexRoute
   '/api/v1/brands/': typeof ApiV1BrandsIndexRoute
   '/api/v1/competitors/': typeof ApiV1CompetitorsIndexRoute
@@ -1287,6 +1351,7 @@ export interface FileRoutesById {
   '/_authed/app/org/$org/brand/$brand/ai-traffic': typeof AuthedAppOrgOrgBrandBrandAiTrafficRoute
   '/_authed/app/org/$org/brand/$brand/citations': typeof AuthedAppOrgOrgBrandBrandCitationsRoute
   '/_authed/app/org/$org/brand/$brand/client-report': typeof AuthedAppOrgOrgBrandBrandClientReportRoute
+  '/_authed/app/org/$org/brand/$brand/geo-services': typeof AuthedAppOrgOrgBrandBrandGeoServicesRoute
   '/_authed/app/org/$org/brand/$brand/opportunities': typeof AuthedAppOrgOrgBrandBrandOpportunitiesRoute
   '/_authed/app/org/$org/brand/$brand/query-fan-out': typeof AuthedAppOrgOrgBrandBrandQueryFanOutRoute
   '/_authed/app/org/$org/brand/$brand/responses': typeof AuthedAppOrgOrgBrandBrandResponsesRoute
@@ -1310,7 +1375,9 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/a-propos'
+    | '/accompagnement-geo'
     | '/audit'
+    | '/comment-ca-marche'
     | '/fonctionnalites'
     | '/geo'
     | '/llms-full.txt'
@@ -1338,6 +1405,8 @@ export interface FileRouteTypes {
     | '/en/audit'
     | '/en/features'
     | '/en/geo'
+    | '/en/geo-services'
+    | '/en/how-it-works'
     | '/en/pricing'
     | '/glossaire/$slug'
     | '/legal/$slug'
@@ -1382,6 +1451,7 @@ export interface FileRouteTypes {
     | '/en/glossary/'
     | '/en/industries/'
     | '/en/locations/'
+    | '/admin/services/$id'
     | '/app/org/$org'
     | '/reports/render/$reportId'
     | '/api/v1/brands/$brandId'
@@ -1390,6 +1460,7 @@ export interface FileRouteTypes {
     | '/api/v1/prompts/$promptId'
     | '/api/v1/reports/$reportId'
     | '/api/v1/tools/analyze'
+    | '/admin/services/'
     | '/api/plausible/event/'
     | '/api/v1/brands/'
     | '/api/v1/competitors/'
@@ -1428,6 +1499,7 @@ export interface FileRouteTypes {
     | '/app/org/$org/brand/$brand/ai-traffic'
     | '/app/org/$org/brand/$brand/citations'
     | '/app/org/$org/brand/$brand/client-report'
+    | '/app/org/$org/brand/$brand/geo-services'
     | '/app/org/$org/brand/$brand/opportunities'
     | '/app/org/$org/brand/$brand/query-fan-out'
     | '/app/org/$org/brand/$brand/responses'
@@ -1449,7 +1521,9 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/a-propos'
+    | '/accompagnement-geo'
     | '/audit'
+    | '/comment-ca-marche'
     | '/fonctionnalites'
     | '/geo'
     | '/llms-full.txt'
@@ -1474,6 +1548,8 @@ export interface FileRouteTypes {
     | '/en/audit'
     | '/en/features'
     | '/en/geo'
+    | '/en/geo-services'
+    | '/en/how-it-works'
     | '/en/pricing'
     | '/glossaire/$slug'
     | '/legal/$slug'
@@ -1518,6 +1594,7 @@ export interface FileRouteTypes {
     | '/en/glossary'
     | '/en/industries'
     | '/en/locations'
+    | '/admin/services/$id'
     | '/reports/render/$reportId'
     | '/api/v1/brands/$brandId'
     | '/api/v1/competitors/$competitorId'
@@ -1525,6 +1602,7 @@ export interface FileRouteTypes {
     | '/api/v1/prompts/$promptId'
     | '/api/v1/reports/$reportId'
     | '/api/v1/tools/analyze'
+    | '/admin/services'
     | '/api/plausible/event'
     | '/api/v1/brands'
     | '/api/v1/competitors'
@@ -1561,6 +1639,7 @@ export interface FileRouteTypes {
     | '/app/org/$org/brand/$brand/ai-traffic'
     | '/app/org/$org/brand/$brand/citations'
     | '/app/org/$org/brand/$brand/client-report'
+    | '/app/org/$org/brand/$brand/geo-services'
     | '/app/org/$org/brand/$brand/opportunities'
     | '/app/org/$org/brand/$brand/query-fan-out'
     | '/app/org/$org/brand/$brand/responses'
@@ -1583,7 +1662,9 @@ export interface FileRouteTypes {
     | '/'
     | '/_authed'
     | '/a-propos'
+    | '/accompagnement-geo'
     | '/audit'
+    | '/comment-ca-marche'
     | '/fonctionnalites'
     | '/geo'
     | '/llms-full.txt'
@@ -1611,6 +1692,8 @@ export interface FileRouteTypes {
     | '/en/audit'
     | '/en/features'
     | '/en/geo'
+    | '/en/geo-services'
+    | '/en/how-it-works'
     | '/en/pricing'
     | '/glossaire/$slug'
     | '/legal/$slug'
@@ -1655,6 +1738,7 @@ export interface FileRouteTypes {
     | '/en/glossary/'
     | '/en/industries/'
     | '/en/locations/'
+    | '/_authed/admin/services/$id'
     | '/_authed/app/org/$org'
     | '/_authed/reports/render/$reportId'
     | '/api/v1/brands/$brandId'
@@ -1663,6 +1747,7 @@ export interface FileRouteTypes {
     | '/api/v1/prompts/$promptId'
     | '/api/v1/reports/$reportId'
     | '/api/v1/tools/analyze'
+    | '/_authed/admin/services/'
     | '/api/plausible/event/'
     | '/api/v1/brands/'
     | '/api/v1/competitors/'
@@ -1701,6 +1786,7 @@ export interface FileRouteTypes {
     | '/_authed/app/org/$org/brand/$brand/ai-traffic'
     | '/_authed/app/org/$org/brand/$brand/citations'
     | '/_authed/app/org/$org/brand/$brand/client-report'
+    | '/_authed/app/org/$org/brand/$brand/geo-services'
     | '/_authed/app/org/$org/brand/$brand/opportunities'
     | '/_authed/app/org/$org/brand/$brand/query-fan-out'
     | '/_authed/app/org/$org/brand/$brand/responses'
@@ -1724,7 +1810,9 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthedRoute: typeof AuthedRouteWithChildren
   AProposRoute: typeof AProposRoute
+  AccompagnementGeoRoute: typeof AccompagnementGeoRoute
   AuditRoute: typeof AuditRoute
+  CommentCaMarcheRoute: typeof CommentCaMarcheRoute
   FonctionnalitesRoute: typeof FonctionnalitesRoute
   GeoRoute: typeof GeoRoute
   LlmsFullDottxtRoute: typeof LlmsFullDottxtRoute
@@ -1747,6 +1835,8 @@ export interface RootRouteChildren {
   EnAuditRoute: typeof EnAuditRoute
   EnFeaturesRoute: typeof EnFeaturesRoute
   EnGeoRoute: typeof EnGeoRoute
+  EnGeoServicesRoute: typeof EnGeoServicesRoute
+  EnHowItWorksRoute: typeof EnHowItWorksRoute
   EnPricingRoute: typeof EnPricingRoute
   GlossaireSlugRoute: typeof GlossaireSlugRoute
   LegalSlugRoute: typeof LegalSlugRoute
@@ -1820,11 +1910,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AProposRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/accompagnement-geo': {
+      id: '/accompagnement-geo'
+      path: '/accompagnement-geo'
+      fullPath: '/accompagnement-geo'
+      preLoaderRoute: typeof AccompagnementGeoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/audit': {
       id: '/audit'
       path: '/audit'
       fullPath: '/audit'
       preLoaderRoute: typeof AuditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/comment-ca-marche': {
+      id: '/comment-ca-marche'
+      path: '/comment-ca-marche'
+      fullPath: '/comment-ca-marche'
+      preLoaderRoute: typeof CommentCaMarcheRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/fonctionnalites': {
@@ -2021,6 +2125,20 @@ declare module '@tanstack/react-router' {
       path: '/en/geo'
       fullPath: '/en/geo'
       preLoaderRoute: typeof EnGeoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/en/geo-services': {
+      id: '/en/geo-services'
+      path: '/en/geo-services'
+      fullPath: '/en/geo-services'
+      preLoaderRoute: typeof EnGeoServicesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/en/how-it-works': {
+      id: '/en/how-it-works'
+      path: '/en/how-it-works'
+      fullPath: '/en/how-it-works'
+      preLoaderRoute: typeof EnHowItWorksRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/en/pricing': {
@@ -2323,6 +2441,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/en/locations/$slug'
       preLoaderRoute: typeof EnLocationsSlugRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authed/admin/services/': {
+      id: '/_authed/admin/services/'
+      path: '/services'
+      fullPath: '/admin/services/'
+      preLoaderRoute: typeof AuthedAdminServicesIndexRouteImport
+      parentRoute: typeof AuthedAdminRoute
+    }
+    '/_authed/admin/services/$id': {
+      id: '/_authed/admin/services/$id'
+      path: '/services/$id'
+      fullPath: '/admin/services/$id'
+      preLoaderRoute: typeof AuthedAdminServicesIdRouteImport
+      parentRoute: typeof AuthedAdminRoute
     }
     '/_authed/app/org/$org': {
       id: '/_authed/app/org/$org'
@@ -2653,6 +2785,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedAppOrgOrgBrandBrandClientReportRouteImport
       parentRoute: typeof AuthedAppOrgOrgBrandBrandRoute
     }
+    '/_authed/app/org/$org/brand/$brand/geo-services': {
+      id: '/_authed/app/org/$org/brand/$brand/geo-services'
+      path: '/geo-services'
+      fullPath: '/app/org/$org/brand/$brand/geo-services'
+      preLoaderRoute: typeof AuthedAppOrgOrgBrandBrandGeoServicesRouteImport
+      parentRoute: typeof AuthedAppOrgOrgBrandBrandRoute
+    }
     '/_authed/app/org/$org/brand/$brand/opportunities': {
       id: '/_authed/app/org/$org/brand/$brand/opportunities'
       path: '/opportunities'
@@ -2775,6 +2914,8 @@ interface AuthedAdminRouteChildren {
   AuthedAdminUsersRoute: typeof AuthedAdminUsersRoute
   AuthedAdminWorkflowsRoute: typeof AuthedAdminWorkflowsRoute
   AuthedAdminIndexRoute: typeof AuthedAdminIndexRoute
+  AuthedAdminServicesIdRoute: typeof AuthedAdminServicesIdRoute
+  AuthedAdminServicesIndexRoute: typeof AuthedAdminServicesIndexRoute
 }
 
 const AuthedAdminRouteChildren: AuthedAdminRouteChildren = {
@@ -2784,6 +2925,8 @@ const AuthedAdminRouteChildren: AuthedAdminRouteChildren = {
   AuthedAdminUsersRoute: AuthedAdminUsersRoute,
   AuthedAdminWorkflowsRoute: AuthedAdminWorkflowsRoute,
   AuthedAdminIndexRoute: AuthedAdminIndexRoute,
+  AuthedAdminServicesIdRoute: AuthedAdminServicesIdRoute,
+  AuthedAdminServicesIndexRoute: AuthedAdminServicesIndexRoute,
 }
 
 const AuthedAdminRouteWithChildren = AuthedAdminRoute._addFileChildren(
@@ -2829,6 +2972,7 @@ interface AuthedAppOrgOrgBrandBrandRouteChildren {
   AuthedAppOrgOrgBrandBrandAiTrafficRoute: typeof AuthedAppOrgOrgBrandBrandAiTrafficRoute
   AuthedAppOrgOrgBrandBrandCitationsRoute: typeof AuthedAppOrgOrgBrandBrandCitationsRoute
   AuthedAppOrgOrgBrandBrandClientReportRoute: typeof AuthedAppOrgOrgBrandBrandClientReportRoute
+  AuthedAppOrgOrgBrandBrandGeoServicesRoute: typeof AuthedAppOrgOrgBrandBrandGeoServicesRoute
   AuthedAppOrgOrgBrandBrandOpportunitiesRoute: typeof AuthedAppOrgOrgBrandBrandOpportunitiesRoute
   AuthedAppOrgOrgBrandBrandQueryFanOutRoute: typeof AuthedAppOrgOrgBrandBrandQueryFanOutRoute
   AuthedAppOrgOrgBrandBrandResponsesRoute: typeof AuthedAppOrgOrgBrandBrandResponsesRoute
@@ -2857,6 +3001,8 @@ const AuthedAppOrgOrgBrandBrandRouteChildren: AuthedAppOrgOrgBrandBrandRouteChil
       AuthedAppOrgOrgBrandBrandCitationsRoute,
     AuthedAppOrgOrgBrandBrandClientReportRoute:
       AuthedAppOrgOrgBrandBrandClientReportRoute,
+    AuthedAppOrgOrgBrandBrandGeoServicesRoute:
+      AuthedAppOrgOrgBrandBrandGeoServicesRoute,
     AuthedAppOrgOrgBrandBrandOpportunitiesRoute:
       AuthedAppOrgOrgBrandBrandOpportunitiesRoute,
     AuthedAppOrgOrgBrandBrandQueryFanOutRoute:
@@ -3028,7 +3174,9 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthedRoute: AuthedRouteWithChildren,
   AProposRoute: AProposRoute,
+  AccompagnementGeoRoute: AccompagnementGeoRoute,
   AuditRoute: AuditRoute,
+  CommentCaMarcheRoute: CommentCaMarcheRoute,
   FonctionnalitesRoute: FonctionnalitesRoute,
   GeoRoute: GeoRoute,
   LlmsFullDottxtRoute: LlmsFullDottxtRoute,
@@ -3051,6 +3199,8 @@ const rootRouteChildren: RootRouteChildren = {
   EnAuditRoute: EnAuditRoute,
   EnFeaturesRoute: EnFeaturesRoute,
   EnGeoRoute: EnGeoRoute,
+  EnGeoServicesRoute: EnGeoServicesRoute,
+  EnHowItWorksRoute: EnHowItWorksRoute,
   EnPricingRoute: EnPricingRoute,
   GlossaireSlugRoute: GlossaireSlugRoute,
   LegalSlugRoute: LegalSlugRoute,

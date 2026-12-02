@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import { decideHost, hostsFromEnv, requestLocale } from "@/lib/site-routing";
 import { CITIES, GLOSSARY, INDUSTRIES } from "../content";
 import { allPages, appRobots, llmsFullTxt, llmsTxt, siteRobots, siteSitemap } from "../feeds";
+import { howItWorksHead, servicesHead } from "../heads";
 import { isMarketingPath, localeOfPath, PAGES } from "../paths";
 import { jsonLdScript, marketingHead } from "../seo";
+import { HOW_FAQ, HOW_STEPS, SERVICE_PILLARS, SERVICE_PROCESS, SERVICES_FAQ } from "../services-content";
 
 const hosts = hostsFromEnv({ PUBLIC_SITE_URL: "https://www.mentazia.com", APP_URL: "https://app.mentazia.com" });
 const at = (url: string) => decideHost(new URL(url), hosts);
@@ -151,5 +153,43 @@ describe("seo", () => {
 
 	it("cannot be broken out of its script tag", () => {
 		expect(jsonLdScript({ x: "</script><script>alert(1)</script>" }).children).not.toContain("</script>");
+	});
+});
+
+describe("how it works and GEO services", () => {
+	it("are public pages in both languages, in the sitemap and llms.txt", () => {
+		for (const page of [PAGES.howItWorks, PAGES.services]) {
+			expect(isMarketingPath(page.fr) && isMarketingPath(page.en)).toBe(true);
+			expect(siteSitemap()).toContain(`https://www.mentazia.com${page.en}`);
+			expect(llmsTxt()).toContain(`https://www.mentazia.com${page.en}`);
+		}
+		expect(llmsFullTxt()).toContain("GEO services: FAQ");
+	});
+
+	it("have every text in both languages", () => {
+		const texts = [
+			...HOW_STEPS.flatMap((step) => [step.title, step.when, step.summary, ...step.mentazia, ...step.you]),
+			...[...HOW_FAQ, ...SERVICES_FAQ].flatMap((faq) => [faq.q, faq.a]),
+			...SERVICE_PILLARS.flatMap((pillar) => [pillar.title, pillar.text, ...pillar.points]),
+			...SERVICE_PROCESS.flatMap((step) => [step.title, step.text]),
+		];
+		for (const text of texts) {
+			expect(text.fr.length).toBeGreaterThan(2);
+			expect(text.en.length).toBeGreaterThan(2);
+		}
+	});
+
+	it("describe themselves to search engines and AI", () => {
+		const how = runWithLocale("fr", () => howItWorksHead());
+		const howGraph = JSON.parse(how.scripts[0].children)["@graph"];
+		const howTo = howGraph.find((node: { "@type": string }) => node["@type"] === "HowTo");
+		expect(howTo.step).toHaveLength(HOW_STEPS.length);
+		expect(howGraph.map((node: { "@type": string }) => node["@type"])).toContain("FAQPage");
+
+		const services = runWithLocale("en", () => servicesHead());
+		const graph = JSON.parse(services.scripts[0].children)["@graph"];
+		const service = graph.find((node: { "@type": string }) => node["@type"] === "Service");
+		expect(service.hasOfferCatalog.itemListElement).toHaveLength(3);
+		expect(service.url).toBe("https://www.mentazia.com/en/geo-services");
 	});
 });

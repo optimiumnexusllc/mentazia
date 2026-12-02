@@ -5,6 +5,7 @@
  */
 
 import { BRAND } from "@workspace/config/brand";
+import { SERVICE_OFFERS } from "@workspace/config/geo-services";
 import { PLAN_KEYS, PLANS } from "@workspace/config/plans";
 import { AI_CRAWLERS } from "@workspace/lib/site-audit/crawlers";
 import { LEGAL_CONTENT } from "@/lib/legal-content";
@@ -12,6 +13,15 @@ import { CITIES, FEATURES, GLOSSARY, HOME_FAQ, INDUSTRIES } from "./content";
 import { GUIDE_FAQ, GUIDE_INTRO, GUIDE_SECTIONS, GUIDE_TITLE, GUIDE_UPDATED } from "./guide";
 import { PRICING_FAQ } from "./pages-main";
 import { APP_URL, absolute, industryPath, type Localized, locationPath, PAGES, termPath } from "./paths";
+import {
+	HOW_FAQ,
+	HOW_INTRO,
+	HOW_STEPS,
+	HOW_TITLE,
+	SERVICES_FAQ,
+	SERVICES_INTRO,
+	SERVICES_TITLE,
+} from "./services-content";
 
 /** Bumped when the site's content changes; the sitemap's lastmod. */
 export const SITE_UPDATED = GUIDE_UPDATED;
@@ -86,7 +96,7 @@ function urlEntry(loc: string, alternates: Localized | null, priority: string): 
 function priorityOf(path: string): string {
 	if (path === "/" || path === "/en") return "1.0";
 	if (
-		[PAGES.aiCheck, PAGES.audit, PAGES.pricing, PAGES.features, PAGES.guide].some(
+		[PAGES.aiCheck, PAGES.audit, PAGES.pricing, PAGES.features, PAGES.guide, PAGES.howItWorks, PAGES.services].some(
 			(page) => page.fr === path || page.en === path,
 		)
 	) {
@@ -134,7 +144,17 @@ export function llmsTxt(): string {
 		),
 		"",
 		"## Product",
+		link(
+			"How it works",
+			PAGES.howItWorks.en,
+			"the 5-step method: setup, daily measurement, diagnosis, action, verification, with realistic timings",
+		),
 		link("Features", PAGES.features.en),
+		link(
+			"GEO services",
+			PAGES.services.en,
+			"done-for-you work on top of the subscription: page writing, press relations, listings on the sites AI cites, fact corrections; every deliverable approved by the customer before publishing",
+		),
 		link("Pricing", PAGES.pricing.en),
 		link("About", PAGES.about.en),
 		"",
@@ -152,7 +172,9 @@ export function llmsTxt(): string {
 		"## En français",
 		link("Les IA recommandent-elles votre marque ? (test IA gratuit)", PAGES.aiCheck.fr),
 		link("Audit GEO gratuit", PAGES.audit.fr),
+		link("Comment ça marche", PAGES.howItWorks.fr),
 		link("Fonctionnalités", PAGES.features.fr),
+		link("Accompagnement GEO", PAGES.services.fr),
 		link("Tarifs", PAGES.pricing.fr),
 		link(GUIDE_TITLE.fr, PAGES.guide.fr),
 		link("Glossaire du GEO", PAGES.glossary.fr),
@@ -169,6 +191,47 @@ function faqBlock(title: string, faqs: { q: Localized; a: Localized }[], locale:
 }
 
 /** The site's substance as plain Markdown, in both languages, so a model can answer questions about Mentazia accurately. */
+function howItWorksBlock(locale: "fr" | "en"): string[] {
+	const you = locale === "en" ? "You" : "Vous";
+	return [
+		`### ${HOW_TITLE[locale]}`,
+		"",
+		HOW_INTRO[locale],
+		"",
+		...HOW_STEPS.flatMap((step, index) => [
+			`#### ${index + 1}. ${step.title[locale]} (${step.when[locale]})`,
+			"",
+			step.summary[locale],
+			...step.mentazia.map((item) => `- Mentazia: ${item[locale]}`),
+			...step.you.map((item) => `- ${you}: ${item[locale]}`),
+			"",
+		]),
+		...faqBlock(locale === "en" ? "How it works: FAQ" : "Comment ça marche : FAQ", HOW_FAQ, locale),
+	];
+}
+
+function offerLine(offer: (typeof SERVICE_OFFERS)[number], locale: "fr" | "en"): string {
+	const en = locale === "en";
+	const price = offer.monthly
+		? `${en ? "from" : "dès"} ${offer.monthly.eur} €/${en ? "month" : "mois"}, ${offer.monthly.xof.toLocaleString("fr-FR")} FCFA`
+		: en
+			? "on quote"
+			: "sur devis";
+	return `- **${offer.name[locale]}** (${price}): ${offer.includes.map((line) => line[locale]).join("; ")}.`;
+}
+
+function servicesBlock(locale: "fr" | "en"): string[] {
+	return [
+		`### ${SERVICES_TITLE[locale]}`,
+		"",
+		SERVICES_INTRO[locale],
+		"",
+		...SERVICE_OFFERS.map((offer) => offerLine(offer, locale)),
+		"",
+		...faqBlock(locale === "en" ? "GEO services: FAQ" : "Accompagnement GEO : FAQ", SERVICES_FAQ, locale),
+	];
+}
+
 export function llmsFullTxt(): string {
 	const plans = PLAN_KEYS.map((key) => {
 		const plan = PLANS[key];
@@ -190,6 +253,8 @@ export function llmsFullTxt(): string {
 			[...HOME_FAQ, ...PRICING_FAQ],
 			locale,
 		),
+		...howItWorksBlock(locale),
+		...servicesBlock(locale),
 		`### ${GUIDE_TITLE[locale]}`,
 		"",
 		GUIDE_INTRO[locale],

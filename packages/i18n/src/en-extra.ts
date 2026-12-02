@@ -232,4 +232,15 @@ export const EN_EXTRA: Record<string, string> = {
 		"Cloudflare: Logpush (“HTTP requests” dataset, JSON format).",
 	"Serveur Caddy en Docker : docker compose logs --no-log-prefix caddy > access.log":
 		"Caddy in Docker: docker compose logs --no-log-prefix caddy > access.log",
+	"Accompagnement GEO": "GEO services",
+	Accompagnement: "Services",
+	Mission: "Mission",
+	"Nos experts rédigent, diffusent et publient pour vous.": "Our experts write, distribute and publish for you.",
+	"Nos experts rédigent, diffusent et publient pour vous. Vous validez tout avant publication.":
+		"Our experts write, distribute and publish for you. You approve everything before it goes live.",
+	"Missions d’accompagnement GEO.": "GEO services missions.",
+	"Mission d’accompagnement": "Services mission",
+	"Suivi d’une mission d’accompagnement GEO.": "Follow-up of a GEO services mission.",
+	"Mettre la plateforme en maintenance avec un message personnalisé.":
+		"Put the platform in maintenance mode with a custom message.",
 };

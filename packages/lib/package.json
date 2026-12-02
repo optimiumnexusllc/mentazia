@@ -73,7 +73,8 @@
 		"./maintenance/page": "./src/maintenance/page.ts",
 		"./maintenance/store": "./src/maintenance/store.ts",
 		"./ai-traffic": "./src/ai-traffic/analyze.ts",
-		"./site-audit/crawlers": "./src/site-audit/crawlers.ts"
+		"./site-audit/crawlers": "./src/site-audit/crawlers.ts",
+		"./geo-services/workflow": "./src/geo-services/workflow.ts"
 	},
 	"dependencies": {
 		"@ai-sdk/anthropic": "catalog:",

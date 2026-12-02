@@ -24,7 +24,8 @@
 		"./roles": "./src/roles.ts",
 		"./scrape-targets": "./src/scrape-targets.ts",
 		"./types": "./src/types.ts",
-		"./currency": "./src/currency.ts"
+		"./currency": "./src/currency.ts",
+		"./geo-services": "./src/geo-services.ts"
 	},
 	"dependencies": {
 		"zod": "catalog:"

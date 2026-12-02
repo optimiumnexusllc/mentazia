@@ -51,7 +51,7 @@ export function FaqList({ faqs }: { faqs: Faq[] }) {
 	);
 }
 
-function SectionTitle({ eyebrow, title, text }: { eyebrow?: string; title: string; text?: string }) {
+export function SectionTitle({ eyebrow, title, text }: { eyebrow?: string; title: string; text?: string }) {
 	return (
 		<div className="mx-auto max-w-3xl text-center">
 			{eyebrow && <p className="text-sm font-semibold text-primary uppercase tracking-wide">{eyebrow}</p>}

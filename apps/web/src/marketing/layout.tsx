@@ -19,11 +19,12 @@ export function quote(text: string): string {
 }
 
 const NAV: Array<{ path: Localized; label: Localized }> = [
+	{ path: PAGES.howItWorks, label: { fr: "Comment ça marche", en: "How it works" } },
 	{ path: PAGES.features, label: { fr: "Fonctionnalités", en: "Features" } },
+	{ path: PAGES.services, label: { fr: "Accompagnement", en: "Services" } },
 	{ path: PAGES.pricing, label: { fr: "Tarifs", en: "Pricing" } },
 	{ path: PAGES.industries, label: { fr: "Secteurs", en: "Industries" } },
 	{ path: PAGES.guide, label: { fr: "Guide GEO", en: "GEO guide" } },
-	{ path: PAGES.glossary, label: { fr: "Glossaire", en: "Glossary" } },
 ];
 
 /** Switching language opens the same page's other-language URL, so each version keeps its own address. */
@@ -139,7 +140,9 @@ function SiteFooter() {
 				<FooterColumn
 					title={l({ fr: "Produit", en: "Product" })}
 					links={[
+						{ href: l(PAGES.howItWorks), label: l({ fr: "Comment ça marche", en: "How it works" }) },
 						{ href: l(PAGES.features), label: l({ fr: "Fonctionnalités", en: "Features" }) },
+						{ href: l(PAGES.services), label: l({ fr: "Accompagnement GEO", en: "GEO services" }) },
 						{ href: l(PAGES.pricing), label: l({ fr: "Tarifs", en: "Pricing" }) },
 						{ href: l(PAGES.aiCheck), label: l({ fr: "Test IA gratuit", en: "Free AI check" }) },
 						{ href: l(PAGES.audit), label: l({ fr: "Audit GEO gratuit", en: "Free GEO audit" }) },
