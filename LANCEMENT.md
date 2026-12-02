@@ -318,3 +318,30 @@ Mentazia dit quoi faire ; l’accompagnement le fait pour le client : rédaction
 
 **Méthode éthique** (affichée sur la page) : jamais de faux avis, de contenus en masse sans relecture humaine, de liens sponsorisés non signalés, ni de première place garantie.
 
+
+### Référencement Google et Bing (le socle SEO du GEO)
+Les IA s’appuient sur les moteurs de recherche : une page absente de Google ou de Bing a peu de chances d’être citée par ChatGPT, Copilot ou AI Overviews. Menu **Référencement** dans chaque marque.
+
+**IndexNow (prévenir Bing immédiatement)**
+- Le client met en ligne un petit fichier contenant sa clé (téléchargeable depuis la page), puis clique sur « Envoyer ». Mentazia vérifie le fichier et transmet les pages de son sitemap. Ensuite, chaque nuit, seules les pages modifiées sont renvoyées.
+- Sur WordPress, rien à faire : l’extension Mentazia GEO (v1.1) publie sa propre clé et prévient Bing à chaque publication, avec un bouton « Envoyer toutes les pages à Bing maintenant ».
+- Pour le site de Mentazia lui-même : `INDEXNOW_KEY` est créée automatiquement par `mentazia.sh`, le fichier est servi à la racine, et chaque mise à jour prévient Bing. Commande manuelle : `sudo ./deploy/mentazia.sh indexnow`.
+
+**Google Search Console (positions, clics, pages indexées)** — à configurer une seule fois par vous :
+1. Dans https://console.cloud.google.com : créez un projet, puis activez **Google Search Console API**.
+2. IAM → Comptes de service → Créer. Puis Clés → Ajouter une clé → JSON : un fichier se télécharge.
+3. Collez ce fichier dans `GOOGLE_SERVICE_ACCOUNT_JSON` (`mentazia.sh` le demande et l’encode en base64), puis redémarrez.
+4. Chaque client ajoute l’adresse e-mail du compte de service (affichée sur sa page Référencement) comme **utilisateur avec accès restreint** dans sa Search Console, puis saisit sa propriété (`sc-domain:exemple.com` ou `https://www.exemple.com/`).
+Mentazia lit alors : clics, impressions, position moyenne et requêtes sur 28 jours, et l’état d’indexation de ses 10 pages clés (« Indexée », « Non indexée », « Exclue », « Inconnue de Google »). Accès en lecture seule.
+
+**Bing Webmaster Tools** — rien à configurer de votre côté : le client colle sa clé API (Bing Webmaster → Paramètres → Accès API). Elle est chiffrée (AES-256-GCM) et jamais réaffichée. Mentazia lit ses requêtes sur Bing, les pages les plus citées par d’autres sites (liens entrants) et le dernier passage de Bingbot sur ses pages clés.
+
+**Synchronisation** : chaque nuit à 2 h 23 (heure du serveur), plus un bouton « Synchroniser » limité à une fois par minute. Les pages non indexées remontent automatiquement en tête du plan proposé dans l’Accompagnement GEO (livrable « SEO technique »).
+
+**Audit technique : 4 contrôles de plus**
+- Balise canonical (absente, multiple, relative, vers un autre site ou une autre page).
+- Hreflang (codes de langue invalides, adresses relatives, page qui ne se cite pas elle-même).
+- Liens cassés (jusqu’à 20 liens internes de la page d’accueil).
+- **Vitesse (Core Web Vitals)** via l’API gratuite PageSpeed Insights : données réelles des visiteurs Chrome quand Google en a, sinon mesure en laboratoire. **Il faut une clé** : console.cloud.google.com → activer « PageSpeed Insights API » → Identifiants → Clé API → `PAGESPEED_API_KEY`. Sans clé, ce contrôle n’apparaît pas. L’audit public gratuit ne mesure pas la vitesse (trop lent).
+
+**Limites à connaître** : pas de suivi de mots-clés en dehors des données Search Console et Bing du client ; liens entrants uniquement via Bing ; Google ne donne l’état d’indexation que page par page (2 000 inspections par jour et par site).

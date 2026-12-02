@@ -42,6 +42,7 @@ import {
 	type SuggestedDeliverable,
 	suggestDeliverables,
 } from "@workspace/lib/geo-services/workflow";
+import { type BingSnapshot, type GoogleSnapshot, latestSnapshot } from "@workspace/lib/search-engines/sync";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { checkCopy } from "@/components/site-audit/check-copy";
 import { topCitedDomains } from "@/server/citations";
@@ -490,11 +491,17 @@ async function commentTitle(requestId: string, deliverableId: string | null): Pr
 
 /** Deliverables proposed from the brand's opportunities, cited sites and site audit. */
 export async function brandSuggestions(brandId: string, locale: Locale): Promise<SuggestedDeliverable[]> {
-	const [opportunities, cited, audit] = await Promise.all([
+	const [opportunities, cited, audit, google, bing] = await Promise.all([
 		publishedOpportunities(brandId).catch(() => null),
 		topCitedDomains(brandId).catch(() => ({ domains: [], ownDomains: [] as string[] })),
 		auditBrandSite(brandId, false).catch(() => null),
+		latestSnapshot<GoogleSnapshot>(brandId, "google").catch(() => null),
+		latestSnapshot<BingSnapshot>(brandId, "bing").catch(() => null),
 	]);
+	const unindexedPages = [
+		...(google?.data.pages ?? []).filter((page) => page.verdict !== "PASS").map((page) => page.url),
+		...(bing?.data.pages ?? []).filter((page) => !page.lastCrawled).map((page) => page.url),
+	];
 	return suggestDeliverables(
 		{
 			opportunities: opportunities?.opportunities ?? [],
@@ -504,6 +511,7 @@ export async function brandSuggestions(brandId: string, locale: Locale): Promise
 			failingChecks: (audit?.checks ?? [])
 				.filter((check) => check.status === "fail")
 				.map((check) => checkCopy(check).title),
+			unindexedPages: [...new Set(unindexedPages)],
 		},
 		locale,
 	);

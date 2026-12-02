@@ -58,6 +58,19 @@ function addSecurityHeaders(response: Response): Response {
 	return response;
 }
 
+/** Mentazia's own IndexNow key file (/{INDEXNOW_KEY}.txt), so Bing trusts the pages the update script sends. */
+function indexNowKeyFile(request: Request): Response | null {
+	const key = process.env.INDEXNOW_KEY;
+	if (!key || !/^[a-zA-Z0-9-]{8,128}$/.test(key) || new URL(request.url).pathname !== `/${key}.txt`) return null;
+	return new Response(key, {
+		headers: {
+			"Content-Type": "text/plain; charset=utf-8",
+			"Cache-Control": "public, max-age=3600",
+			"X-Content-Type-Options": "nosniff",
+		},
+	});
+}
+
 async function isAdminRequest(request: Request): Promise<boolean> {
 	const session = await auth.api.getSession({ headers: request.headers });
 	return session?.user.role === "admin";
@@ -69,6 +82,9 @@ export default createServerEntry(
 		// each other, so without its own scope the user set on it would stick to every later one.
 		fetch: (request: Request) =>
 			Sentry.withIsolationScope(() => {
+				// Before any host redirect: Bing fetches the key file on the public site's own host.
+				const keyFile = indexNowKeyFile(request);
+				if (keyFile) return addSecurityHeaders(keyFile);
 				const decision = decideHost(new URL(request.url), HOSTS);
 				if (decision.redirect) {
 					return addSecurityHeaders(

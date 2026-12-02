@@ -1,5 +1,18 @@
+import { decodeEntities } from "./html";
 import { isAllowed, parseRobots, type Robots } from "./robots";
 import { type FetchedPage, normalizeAuditUrl, safeFetch } from "./safe-fetch";
+import {
+	brokenLinksCheck,
+	canonicalCheck,
+	fetchPageSpeed,
+	hreflangCheck,
+	internalLinks,
+	type LinkStatus,
+	pageSpeedCheck,
+	type SeoCheckResult,
+} from "./seo-checks";
+
+export { decodeEntities } from "./html";
 
 /**
  * A technical check of whether AI assistants can reach and read a site: which AI
@@ -26,7 +39,11 @@ export type CheckId =
 	| "structured-data"
 	| "meta"
 	| "indexable"
-	| "open-graph";
+	| "open-graph"
+	| "canonical"
+	| "hreflang"
+	| "broken-links"
+	| "page-speed";
 
 export interface AuditCheck {
 	id: CheckId;
@@ -63,6 +80,10 @@ const WEIGHTS: Record<CheckId, number> = {
 	meta: 6,
 	indexable: 6,
 	"open-graph": 3,
+	canonical: 4,
+	hreflang: 2,
+	"broken-links": 5,
+	"page-speed": 8,
 };
 
 const FACTOR: Record<CheckStatus, number> = { pass: 1, warn: 0.5, fail: 0 };
@@ -86,6 +107,10 @@ function check(id: CheckId, status: CheckStatus, details: AuditCheck["details"] 
 	return { id, status, weight: WEIGHTS[id], details };
 }
 
+function fromSeo(id: CheckId, result: SeoCheckResult): AuditCheck {
+	return check(id, result.status, result.details);
+}
+
 /** Visible words a crawler that doesn't run JavaScript would read. */
 export function visibleWordCount(html: string): number {
 	const text = html
@@ -96,19 +121,6 @@ export function visibleWordCount(html: string): number {
 		.replace(/<[^>]+>/g, " ")
 		.replace(/&[a-z#0-9]+;/gi, " ");
 	return text.split(/\s+/).filter((word) => /[\p{L}\p{N}]{2,}/u.test(word)).length;
-}
-
-const NAMED_ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
-
-/** Decodes the HTML entities attribute values and titles commonly carry ("world&#39;s" → "world's"). */
-export function decodeEntities(value: string): string {
-	return value.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, entity: string) => {
-		if (entity[0] === "#") {
-			const code = entity[1]?.toLowerCase() === "x" ? Number.parseInt(entity.slice(2), 16) : Number(entity.slice(1));
-			return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : match;
-		}
-		return NAMED_ENTITIES[entity.toLowerCase()] ?? match;
-	});
 }
 
 function metaContent(html: string, attr: "name" | "property", key: string): string | undefined {
@@ -198,7 +210,27 @@ export function analyzeHomepage(page: FetchedPage): AuditCheck[] {
 		metaCheck(page.body),
 		indexableCheck(page),
 		openGraphCheck(page.body),
+		fromSeo("canonical", canonicalCheck(page.body, page.url)),
+		fromSeo("hreflang", hreflangCheck(page.body, page.url)),
 	];
+}
+
+const LINK_LIMIT = 15;
+const LINK_CONCURRENCY = 5;
+
+/** The status of each internal link of the homepage, a few at a time, reading only the first bytes. */
+export async function checkLinks(urls: string[]): Promise<LinkStatus[]> {
+	const out: LinkStatus[] = [];
+	for (let index = 0; index < urls.length; index += LINK_CONCURRENCY) {
+		const batch = urls.slice(index, index + LINK_CONCURRENCY);
+		const pages = await Promise.all(
+			batch.map((url) => safeFetch(new URL(url), { timeoutMs: 8_000, maxBytes: 2_048 }).catch(() => null)),
+		);
+		batch.forEach((url, position) => {
+			out.push({ url, status: pages[position]?.status ?? 0 });
+		});
+	}
+	return out;
 }
 
 export function crawlerAccess(robots: Robots | null): CrawlerAccess[] {
@@ -240,20 +272,50 @@ async function findSitemap(origin: string, robots: Robots | null): Promise<strin
 	return fallback?.status === 200 && /<(urlset|sitemapindex)/i.test(fallback.body) ? fallback.url : undefined;
 }
 
-const HOMEPAGE_CHECKS = ["server-rendered", "structured-data", "meta", "indexable", "open-graph"] as const;
+const HOMEPAGE_CHECKS = [
+	"server-rendered",
+	"structured-data",
+	"meta",
+	"indexable",
+	"open-graph",
+	"canonical",
+	"hreflang",
+] as const;
 
-export async function auditSite(input: string): Promise<SiteAuditResult> {
+export interface AuditOptions {
+	/** PageSpeed Insights key; without one, speed is left out rather than counted as a failure. */
+	pageSpeedKey?: string;
+	/** Follow the homepage's internal links to find broken ones (on by default). */
+	checkLinks?: boolean;
+}
+
+/** The checks that need more requests: broken links and speed, run side by side. */
+async function networkChecks(home: FetchedPage, options: AuditOptions): Promise<AuditCheck[]> {
+	const links = options.checkLinks === false ? [] : internalLinks(home.body, home.url, LINK_LIMIT);
+	const [statuses, speed] = await Promise.all([
+		links.length > 0 ? checkLinks(links) : Promise.resolve(null),
+		fetchPageSpeed(home.url, options.pageSpeedKey),
+	]);
+	const out: AuditCheck[] = [];
+	if (statuses) out.push(fromSeo("broken-links", brokenLinksCheck(statuses)));
+	if (speed) out.push(fromSeo("page-speed", pageSpeedCheck(speed)));
+	return out;
+}
+
+export async function auditSite(input: string, options: AuditOptions = {}): Promise<SiteAuditResult> {
 	const start = normalizeAuditUrl(input);
 	const home = await safeFetch(start);
 	const origin = new URL(home?.url ?? start.toString()).origin;
 
-	const [robotsPage, llmsPage] = await Promise.all([
+	const live = home && home.status >= 200 && home.status < 300 ? home : null;
+	const reachable = live !== null;
+	const [robotsPage, llmsPage, extra] = await Promise.all([
 		safeFetch(new URL("/robots.txt", origin), { accept: "text/plain,*/*" }),
 		safeFetch(new URL("/llms.txt", origin), { accept: "text/plain,text/markdown,*/*", maxBytes: 200_000 }),
+		live ? networkChecks(live, options) : Promise.resolve([]),
 	]);
 	const robots = isTextFile(robotsPage) ? parseRobots(robotsPage.body) : null;
 	const sitemapUrl = await findSitemap(origin, robots);
-	const reachable = Boolean(home && home.status >= 200 && home.status < 300);
 	const crawlers = crawlerAccess(robots);
 
 	const checks: AuditCheck[] = [
@@ -263,7 +325,8 @@ export async function auditSite(input: string): Promise<SiteAuditResult> {
 		check("robots-txt", robots ? "pass" : "warn", { found: Boolean(robots) }),
 		check("sitemap", sitemapUrl ? "pass" : "fail", { url: sitemapUrl ?? "" }),
 		check("llms-txt", isTextFile(llmsPage) ? "pass" : "warn", { found: isTextFile(llmsPage) }),
-		...(home && reachable ? analyzeHomepage(home) : HOMEPAGE_CHECKS.map((id) => check(id, "fail"))),
+		...(live ? analyzeHomepage(live) : HOMEPAGE_CHECKS.map((id) => check(id, "fail"))),
+		...extra,
 	];
 
 	const score = scoreChecks(checks);

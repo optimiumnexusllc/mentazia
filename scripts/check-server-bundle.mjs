@@ -9,10 +9,14 @@
  * Usage: node scripts/check-server-bundle.mjs <app-dir> [...]
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { builtinModules } from "node:module";
+import { isBuiltin } from "node:module";
 import { join, relative } from "node:path";
 
-const BUILTINS = new Set([...builtinModules, ...builtinModules.map((m) => `node:${m}`)]);
+/**
+ * `builtinModules` leaves out the modules that only exist with the `node:` prefix
+ * (node:sqlite, node:test…), so ask Node directly. undici loads node:sqlite lazily.
+ */
+const BUILTINS = { has: (name) => isBuiltin(name) };
 
 /**
  * Packages that are only ever required inside a try/catch as an optional

@@ -20,6 +20,12 @@ import {
 } from "./jobs/reprocess";
 import { type RollupCatchUpData, rollupCatchUpJob } from "./jobs/rollup-catch-up";
 import { MAINTENANCE_CRON, type ScheduleMaintenanceData, scheduleMaintenanceJob } from "./jobs/schedule-maintenance";
+import {
+	SEARCH_ENGINES_QUEUE,
+	type SearchEnginesData,
+	searchEnginesEnabled,
+	searchEnginesJob,
+} from "./jobs/search-engines";
 import { type SuggestPromptsData, type SuggestPromptsResult, suggestPromptsJob } from "./jobs/suggest-prompts";
 import { type SyncAuth0MembershipsData, syncAuth0MembershipsJob } from "./jobs/sync-auth0-memberships";
 import { type WeeklyDigestData, weeklyDigestEnabled, weeklyDigestJob } from "./jobs/weekly-digest";
@@ -176,5 +182,14 @@ export async function registerHandlers(boss: PgBoss): Promise<void> {
 			withSentry(WEEKLY_DIGEST_QUEUE, weeklyDigestJob, { sampleRate: JOB_TRACE_RATE.rare }),
 		);
 		console.log(`Registered handler: ${WEEKLY_DIGEST_QUEUE}`);
+	}
+
+	if (searchEnginesEnabled()) {
+		await boss.work<SearchEnginesData>(
+			SEARCH_ENGINES_QUEUE,
+			{ localConcurrency: 1 },
+			withSentry(SEARCH_ENGINES_QUEUE, searchEnginesJob, { sampleRate: JOB_TRACE_RATE.rare }),
+		);
+		console.log(`Registered handler: ${SEARCH_ENGINES_QUEUE}`);
 	}
 }

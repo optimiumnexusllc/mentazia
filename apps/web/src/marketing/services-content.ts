@@ -217,6 +217,13 @@ export const HOW_TIMELINE: { when: Localized; what: Localized }[] = [
 
 export const HOW_FAQ: Faq[] = [
 	{
+		q: { fr: "Faut-il encore faire du SEO ?", en: "Do I still need SEO?" },
+		a: {
+			fr: "Oui : pas de GEO sans SEO. Google AI Overviews s’appuie sur l’index de Google, et ChatGPT largement sur celui de Bing. Une page absente de ces index a peu de chances d’être citée. Mentazia vérifie donc l’indexation réelle de vos pages, vos positions, la vitesse et la technique. Mais être premier sur Google ne suffit pas : les IA citent aussi d’autres sources, et c’est ce que Mentazia mesure en plus.",
+			en: "Yes: no GEO without SEO. Google AI Overviews relies on Google’s index, and ChatGPT largely on Bing’s. A page missing from these indexes is unlikely to be cited. So Mentazia checks your pages’ real indexing, your positions, speed and technical health. But ranking first on Google is not enough: AI also cites other sources, and that is what Mentazia measures on top.",
+		},
+	},
+	{
 		q: {
 			fr: "Peut-on payer pour être en tête des réponses de ChatGPT ?",
 			en: "Can you pay to be at the top of ChatGPT’s answers?",
@@ -312,15 +319,22 @@ export const SERVICE_PILLARS: { title: Localized; text: Localized; points: Local
 		],
 	},
 	{
-		title: { fr: "Corrections et technique", en: "Corrections and technical work" },
+		title: { fr: "SEO technique et corrections", en: "Technical SEO and corrections" },
 		text: {
-			fr: "Les informations fausses corrigées à leur source, et votre site rendu lisible par les robots des IA.",
-			en: "False information fixed at its source, and your site made readable by AI crawlers.",
+			fr: "Pas de GEO sans SEO : vos pages indexées par Google et Bing, rapides et bien balisées, et les informations fausses corrigées à leur source.",
+			en: "No GEO without SEO: your pages indexed by Google and Bing, fast and well tagged, and false information fixed at its source.",
 		},
 		points: [
-			{ fr: "robots.txt, llms.txt, données structurées", en: "robots.txt, llms.txt, structured data" },
+			{
+				fr: "Indexation vérifiée dans Search Console et Bing Webmaster Tools",
+				en: "Indexing checked in Search Console and Bing Webmaster Tools",
+			},
+			{ fr: "Vitesse, canonical, hreflang, liens cassés", en: "Speed, canonical, hreflang, broken links" },
+			{
+				fr: "robots.txt, llms.txt, données structurées, IndexNow",
+				en: "robots.txt, llms.txt, structured data, IndexNow",
+			},
 			{ fr: "Correction des erreurs reprises par les IA", en: "Fixing mistakes repeated by AI" },
-			{ fr: "Cohérence de vos informations partout", en: "Consistent information everywhere" },
 		],
 	},
 ];

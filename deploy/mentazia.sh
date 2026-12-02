@@ -13,6 +13,7 @@
 #   sudo ./deploy/mentazia.sh admin <email>  Donne les droits admin à un compte
 #   sudo ./deploy/mentazia.sh stripe-setup   Crée les offres et prix dans Stripe
 #   sudo ./deploy/mentazia.sh check-dns      Vérifie que le domaine pointe sur ce serveur
+#   sudo ./deploy/mentazia.sh indexnow       Envoie les pages du site vitrine à Bing (IndexNow)
 #   sudo ./deploy/mentazia.sh maintenance on ["message"] | off | status
 #                                            Mode maintenance (aussi dans /admin/maintenance)
 #
@@ -127,7 +128,8 @@ configure_env() {
 	ensure_secret POSTGRES_PASSWORD hex
 	ensure_secret BETTER_AUTH_SECRET hex
 	ensure_secret ELMO_ENCRYPTION_KEY base64
-	ok "Secrets générés (base de données, sessions, chiffrement)"
+	ensure_secret INDEXNOW_KEY hex
+	ok "Secrets générés (base de données, sessions, chiffrement, clé IndexNow)"
 
 	echo
 	echo "  ${BOLD}Données IA${RESET}"
@@ -142,6 +144,11 @@ configure_env() {
 	echo "  ${BOLD}Connexion Google${RESET}"
 	ask GOOGLE_CLIENT_ID "Google Client ID" ""
 	ask GOOGLE_CLIENT_SECRET "Google Client Secret" "" 1
+	echo "  ${BOLD}Référencement (facultatif)${RESET}"
+	ask PAGESPEED_API_KEY "Clé API PageSpeed Insights (vitesse dans l'audit)" "" 1
+	echo "  Compte de service Google pour Search Console : collez le fichier JSON encodé"
+	echo "  en base64 (commande : base64 -w0 cle.json), ou laissez vide."
+	ask GOOGLE_SERVICE_ACCOUNT_JSON "Compte de service (base64)" "" 1
 	chmod 600 "$ENV_FILE"
 	report_missing_keys
 }
@@ -342,10 +349,51 @@ cmd_update() {
 	fi
 	step "Sauvegarde avant mise à jour"
 	cmd_backup
+	if [[ -z "$(get_env INDEXNOW_KEY)" ]]; then
+		ensure_secret INDEXNOW_KEY hex
+		ok "Clé IndexNow créée pour le site vitrine"
+	fi
 	# Rebuilding then `up` re-runs the migrate service before web and worker restart.
 	build_and_start
 	docker image prune -f >/dev/null
+	notify_indexnow || true
 	ok "Mise à jour terminée"
+}
+
+# Sends the public site's pages to IndexNow (Bing, Yandex, Seznam, Naver) after an update,
+# so new and changed pages are crawled within hours rather than weeks.
+notify_indexnow() {
+	local domain key site
+	domain="$(get_env DOMAIN)"
+	key="$(get_env INDEXNOW_KEY)"
+	[[ -n "$domain" && -n "$key" ]] || return 0
+	site="https://www.$domain"
+	if ! curl -fsS --max-time 15 "$site/$key.txt" 2>/dev/null | grep -qx "$key"; then
+		warn "IndexNow : $site/$key.txt n'est pas encore accessible, envoi reporté à la prochaine mise à jour"
+		return 0
+	fi
+	local status
+	status="$(
+		curl -fsS --max-time 30 "$site/sitemap.xml" |
+			python3 -c '
+import json, re, sys
+key, host = sys.argv[1], sys.argv[2]
+urls = [u for u in re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", sys.stdin.read()) if u.startswith("https://" + host + "/") or u == "https://" + host]
+print(json.dumps({"host": host, "key": key, "keyLocation": "https://" + host + "/" + key + ".txt", "urlList": urls[:10000]}))
+' "$key" "www.$domain" |
+			curl -sS -o /dev/null -w '%{http_code}' --max-time 30 -H 'Content-Type: application/json; charset=utf-8' \
+				--data-binary @- https://api.indexnow.org/indexnow
+	)" || status="000"
+	case "$status" in
+	200 | 202) ok "IndexNow : pages du site vitrine envoyées à Bing (HTTP $status)" ;;
+	*) warn "IndexNow : envoi refusé ou impossible (HTTP $status), sans conséquence pour le site" ;;
+	esac
+}
+
+cmd_indexnow() {
+	require_root
+	require_repo
+	notify_indexnow
 }
 
 cmd_status() {
@@ -485,7 +533,7 @@ cmd_stripe_setup() {
 }
 
 usage() {
-	sed -n '2,22p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+	sed -n '2,23p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 main() {
@@ -503,6 +551,7 @@ main() {
 	admin) cmd_admin "$@" ;;
 	stripe-setup) cmd_stripe_setup ;;
 	maintenance) cmd_maintenance "$@" ;;
+	indexnow) cmd_indexnow ;;
 	check-dns) check_dns ;;
 	help | -h | --help) usage ;;
 	*)

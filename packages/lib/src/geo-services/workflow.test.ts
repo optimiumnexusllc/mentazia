@@ -121,12 +121,19 @@ describe("suggested deliverables", () => {
 		expect(targets).toContain("fr.wikipedia.org");
 	});
 
+	it("puts pages missing from the indexes first", () => {
+		const pages = Array.from({ length: 7 }, (_, i) => `https://banqueatlantique.net/p${i}`);
+		const first = suggestDeliverables({ ...input, unindexedPages: pages }, "fr")[0];
+		expect(first).toMatchObject({ kind: "technical", title: "Faire indexer 7 page(s) clé(s)" });
+		expect(first?.brief).toContain("et 2 autre(s)");
+	});
+
 	it("does not repeat a network the social action already covers", () => {
 		expect(suggestions.filter((item) => item.kind === "social")).toHaveLength(1);
 	});
 
 	it("writes in English too and stays short", () => {
-		expect(suggestDeliverables(input, "en")[0]?.title).toBe("Make the site readable by AI");
+		expect(suggestDeliverables(input, "en")[0]?.title).toBe("Make the site readable by search engines and AI");
 		const many = {
 			...input,
 			citedDomains: Array.from({ length: 40 }, (_, i) => ({ domain: `site${i}.com`, count: 1 })),

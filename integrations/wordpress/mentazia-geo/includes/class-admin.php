@@ -29,6 +29,7 @@ class Mentazia_GEO_Admin {
 		add_action( 'admin_menu', array( $this, 'menu' ) );
 		add_action( 'admin_init', array( $this, 'settings' ) );
 		add_action( 'admin_post_mentazia_geo_sync', array( $this, 'handle_sync' ) );
+		add_action( 'admin_post_mentazia_geo_indexnow', array( $this, 'handle_indexnow' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( MENTAZIA_GEO_FILE ), array( $this, 'action_links' ) );
 	}
 
@@ -63,7 +64,7 @@ class Mentazia_GEO_Admin {
 		$input   = is_array( $input ) ? $input : array();
 		$current = Mentazia_GEO_Plugin::settings();
 		$clean   = array();
-		foreach ( array( 'robots', 'allow_training', 'llms', 'schema', 'schema_force' ) as $flag ) {
+		foreach ( array( 'robots', 'allow_training', 'llms', 'schema', 'schema_force', 'canonical', 'indexnow' ) as $flag ) {
 			$clean[ $flag ] = ! empty( $input[ $flag ] );
 		}
 		$profiles = array();
@@ -103,6 +104,34 @@ class Mentazia_GEO_Admin {
 		exit;
 	}
 
+	public function handle_indexnow() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You are not allowed to do this.', 'mentazia-geo' ), 403 );
+		}
+		check_admin_referer( 'mentazia_geo_indexnow' );
+		$status = Mentazia_GEO_IndexNow::send( Mentazia_GEO_IndexNow::all_urls(), true );
+		wp_safe_redirect( add_query_arg( 'mentazia_indexnow', (int) $status, admin_url( 'options-general.php?page=' . self::PAGE ) ) );
+		exit;
+	}
+
+	/** IndexNow's documented answers, in words. */
+	public static function indexnow_status_text( $status ) {
+		switch ( (int) $status ) {
+			case 200:
+				return __( 'Pages sent and accepted.', 'mentazia-geo' );
+			case 202:
+				return __( 'Pages sent. Bing is checking your key, which is normal the first time.', 'mentazia-geo' );
+			case 403:
+				return __( 'Bing could not read the key file. Check that your site is publicly reachable.', 'mentazia-geo' );
+			case 422:
+				return __( 'Some addresses are not on your domain.', 'mentazia-geo' );
+			case 429:
+				return __( 'Too many submissions: Bing asks to wait.', 'mentazia-geo' );
+			default:
+				return __( 'Bing did not answer. Try again later.', 'mentazia-geo' );
+		}
+	}
+
 	private static function checkbox( $settings, $key, $label, $help = '' ) {
 		printf(
 			'<label><input type="checkbox" name="%1$s[%2$s]" value="1" %3$s> %4$s</label>%5$s<br>',
@@ -125,6 +154,8 @@ class Mentazia_GEO_Admin {
 		$private  = '0' === (string) get_option( 'blog_public', '1' );
 		$physical = file_exists( ABSPATH . 'robots.txt' );
 		$sync     = isset( $_GET['mentazia_sync'] ) ? sanitize_key( wp_unslash( $_GET['mentazia_sync'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display only.
+		$sent     = isset( $_GET['mentazia_indexnow'] ) ? (int) $_GET['mentazia_indexnow'] : -1; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display only.
+		$last     = get_option( Mentazia_GEO_IndexNow::LAST );
 		?>
 		<div class="wrap">
 			<h1>Mentazia GEO</h1>
@@ -134,6 +165,9 @@ class Mentazia_GEO_Admin {
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Audit synchronized.', 'mentazia-geo' ); ?></p></div>
 			<?php elseif ( 'error' === $sync && $error ) : ?>
 				<div class="notice notice-error is-dismissible"><p><?php echo esc_html( $error ); ?></p></div>
+			<?php endif; ?>
+			<?php if ( $sent >= 0 ) : ?>
+				<div class="notice <?php echo in_array( $sent, array( 200, 202 ), true ) ? 'notice-success' : 'notice-error'; ?> is-dismissible"><p><?php echo esc_html( self::indexnow_status_text( $sent ) ); ?></p></div>
 			<?php endif; ?>
 			<?php if ( $private ) : ?>
 				<div class="notice notice-warning"><p><?php esc_html_e( 'Your site asks search engines not to index it (Settings → Reading). Nothing is published until you change that.', 'mentazia-geo' ); ?></p></div>
@@ -181,8 +215,29 @@ class Mentazia_GEO_Admin {
 							self::checkbox( $settings, 'schema_force', __( 'Add it even though an SEO plugin is active', 'mentazia-geo' ), __( 'Your SEO plugin already publishes this data. Leave this off unless you turned it off there.', 'mentazia-geo' ) );
 						}
 						?>
+						<?php
+						if ( ! Mentazia_GEO_Plugin::seo_plugin_active() ) {
+							self::checkbox( $settings, 'canonical', __( 'Add a canonical address to the homepage when it lists your latest posts', 'mentazia-geo' ) );
+						}
+						?>
 						<p><label for="mentazia-same-as"><?php esc_html_e( 'Official profiles (LinkedIn, Facebook, Wikipedia…), one https link per line', 'mentazia-geo' ); ?></label><br>
 						<textarea id="mentazia-same-as" class="large-text" rows="3" name="<?php echo esc_attr( $name ); ?>[same_as]"><?php echo esc_textarea( $settings['same_as'] ); ?></textarea></p>
+					</td></tr>
+					<tr><th scope="row">IndexNow</th><td>
+						<?php self::checkbox( $settings, 'indexnow', __( 'Tell Bing at once when a page is published, updated or removed', 'mentazia-geo' ), __( 'ChatGPT and Copilot rely heavily on Bing: new pages can appear in their answers much sooner.', 'mentazia-geo' ) ); ?>
+						<?php if ( ! empty( $settings['indexnow'] ) ) : ?>
+							<p class="description">
+								<?php esc_html_e( 'Key file:', 'mentazia-geo' ); ?>
+								<a href="<?php echo esc_url( home_url( '/' . Mentazia_GEO_IndexNow::key() . '.txt' ) ); ?>" target="_blank" rel="noopener"><?php echo esc_html( Mentazia_GEO_IndexNow::key() . '.txt' ); ?></a>
+								<?php if ( is_array( $last ) ) : ?>
+									<br>
+									<?php
+									/* translators: 1: number of pages, 2: date. */
+									printf( esc_html__( 'Last submission: %1$s page(s), %2$s', 'mentazia-geo' ), esc_html( (string) $last['count'] ), esc_html( wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), (int) $last['at'] ) ) );
+									?>
+								<?php endif; ?>
+							</p>
+						<?php endif; ?>
 					</td></tr>
 				</table>
 
@@ -207,6 +262,13 @@ class Mentazia_GEO_Admin {
 				<?php submit_button(); ?>
 			</form>
 
+			<?php if ( ! empty( $settings['indexnow'] ) && ! $private ) : ?>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin-bottom:12px">
+					<input type="hidden" name="action" value="mentazia_geo_indexnow">
+					<?php wp_nonce_field( 'mentazia_geo_indexnow' ); ?>
+					<?php submit_button( __( 'Send all pages to Bing now', 'mentazia-geo' ), 'secondary', 'submit', false ); ?>
+				</form>
+			<?php endif; ?>
 			<?php if ( '' !== $settings['api_key'] && '' !== $settings['brand_id'] ) : ?>
 				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 					<input type="hidden" name="action" value="mentazia_geo_sync">

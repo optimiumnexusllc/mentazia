@@ -130,6 +130,37 @@ function add_settings_error( $setting, $code, $message ) {
 	$GLOBALS['settings_errors'][] = $code;
 }
 
+$GLOBALS['is_home']    = true;
+$GLOBALS['remote_posts'] = array();
+function get_post_type_object( $type ) {
+	return 'post' === $type || 'page' === $type ? (object) array( 'public' => true ) : (object) array( 'public' => false );
+}
+function wp_is_post_revision( $post ) {
+	return ! empty( $post->is_revision );
+}
+function wp_is_post_autosave( $post ) {
+	return false;
+}
+function get_permalink( $post ) {
+	return 'https://example.com/' . ( is_object( $post ) ? $post->post_name : $post ) . '/';
+}
+function wp_json_encode( $data ) {
+	return json_encode( $data );
+}
+function wp_remote_post( $url, $args ) {
+	$GLOBALS['remote_posts'][] = array( $url, $args );
+	return array( 'code' => 202, 'body' => '' );
+}
+function is_home() {
+	return $GLOBALS['is_home'];
+}
+function is_paged() {
+	return false;
+}
+function esc_url( $url ) {
+	return $url;
+}
+
 require __DIR__ . '/../mentazia-geo/mentazia-geo.php';
 require_once __DIR__ . '/../mentazia-geo/includes/class-admin.php';
 
@@ -308,6 +339,56 @@ update_option( 'mentazia_geo_snapshot', array( 'grade' => 'B' ) );
 $gone = Mentazia_GEO_Admin::sanitize( array( 'forget_key' => '1', 'brand_id' => 'b1' ) );
 check( 'disconnect deletes the key', '' === $gone['api_key'] );
 check( 'disconnect deletes the snapshot', false === get_option( 'mentazia_geo_snapshot' ) );
+
+// --- IndexNow ---------------------------------------------------------------
+delete_option( 'mentazia_geo_settings' );
+$key = Mentazia_GEO_IndexNow::key();
+check( 'key is 32 hex characters', 1 === preg_match( '/^[0-9a-f]{32}$/', $key ) );
+check( 'key is kept', $key === Mentazia_GEO_IndexNow::key() );
+check( 'invalid stored key replaced', ( update_option( 'mentazia_geo_indexnow_key', 'bad key!' ) || true ) && Mentazia_GEO_IndexNow::valid_key( Mentazia_GEO_IndexNow::key() ) );
+$key = Mentazia_GEO_IndexNow::key();
+check( 'key file path at root', Mentazia_GEO_IndexNow::is_key_request( '/' . $key . '.txt', '/', $key ) );
+check( 'key file path in subdirectory', Mentazia_GEO_IndexNow::is_key_request( '/blog/' . $key . '.txt?x', '/blog/', $key ) );
+check( 'other txt ignored', ! Mentazia_GEO_IndexNow::is_key_request( '/other.txt', '/', $key ) );
+
+$payload = Mentazia_GEO_IndexNow::payload( array( 'https://example.com/a/', 'https://example.com/a/', 'https://evil.test/x', 'javascript:alert(1)' ), 'https://example.com/', $key );
+check( 'payload keeps own host once', array( 'https://example.com/a/' ) === $payload['urlList'] );
+check( 'payload names host and key file', 'example.com' === $payload['host'] && 'https://example.com/' . $key . '.txt' === $payload['keyLocation'] );
+check( 'nothing to send gives no payload', null === Mentazia_GEO_IndexNow::payload( array( 'https://evil.test/' ), 'https://example.com/', $key ) );
+
+$indexnow = Mentazia_GEO_IndexNow::instance();
+$post     = (object) array( 'post_type' => 'post', 'post_name' => 'nouvel-article' );
+$indexnow->on_status_change( 'publish', 'draft', $post );
+$indexnow->on_status_change( 'publish', 'publish', (object) array( 'post_type' => 'page', 'post_name' => 'tarifs' ) );
+$indexnow->on_status_change( 'trash', 'publish', (object) array( 'post_type' => 'post', 'post_name' => 'retire' ) );
+$indexnow->on_status_change( 'draft', 'draft', (object) array( 'post_type' => 'post', 'post_name' => 'brouillon' ) );
+$indexnow->on_status_change( 'publish', 'draft', (object) array( 'post_type' => 'secret', 'post_name' => 'interne' ) );
+$indexnow->on_status_change( 'publish', 'publish', (object) array( 'post_type' => 'post', 'post_name' => 'rev', 'is_revision' => true ) );
+$indexnow->flush();
+check( 'one submission per request', 1 === count( $GLOBALS['remote_posts'] ) );
+$sent = json_decode( $GLOBALS['remote_posts'][0][1]['body'], true );
+check( 'published, updated and removed pages are sent', array( 'https://example.com/nouvel-article/', 'https://example.com/tarifs/', 'https://example.com/retire/' ) === $sent['urlList'] );
+check( 'sent without blocking the editor', false === $GLOBALS['remote_posts'][0][1]['blocking'] );
+check( 'sent to the IndexNow API', 'https://api.indexnow.org/indexnow' === $GLOBALS['remote_posts'][0][0] );
+$indexnow->flush();
+check( 'queue emptied after sending', 1 === count( $GLOBALS['remote_posts'] ) );
+
+update_option( 'mentazia_geo_settings', array( 'indexnow' => false ) );
+$indexnow->on_status_change( 'publish', 'draft', $post );
+$indexnow->flush();
+check( 'nothing sent when turned off', 1 === count( $GLOBALS['remote_posts'] ) );
+update_option( 'blog_public', '0' );
+delete_option( 'mentazia_geo_settings' );
+$indexnow->on_status_change( 'publish', 'draft', $post );
+$indexnow->flush();
+check( 'nothing sent for a private site', 1 === count( $GLOBALS['remote_posts'] ) );
+update_option( 'blog_public', '1' );
+check( 'admin explains 403', false !== strpos( Mentazia_GEO_Admin::indexnow_status_text( 403 ), 'key file' ) );
+
+// --- Canonical on a blog homepage -----------------------------------------------
+ob_start();
+$plugin->print_canonical();
+check( 'seo plugin present: no canonical', '' === ob_get_clean() );
 
 // --- French -------------------------------------------------------------------
 $GLOBALS['locale'] = 'fr_CA';

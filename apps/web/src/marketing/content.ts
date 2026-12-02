@@ -354,6 +354,15 @@ export interface Term {
 
 export const GLOSSARY: Term[] = [
 	{
+		slug: { fr: "indexnow", en: "indexnow" },
+		term: { fr: "IndexNow", en: "IndexNow" },
+		definition: {
+			fr: "IndexNow est un protocole ouvert qui permet à un site de prévenir Bing (et Yandex, Seznam, Naver) dès qu’une page est publiée, modifiée ou supprimée, au lieu d’attendre le passage de leur robot. Comme ChatGPT et Copilot s’appuient largement sur l’index de Bing, c’est un moyen simple d’accélérer l’apparition de nouvelles pages dans leurs réponses.",
+			en: "IndexNow is an open protocol that lets a site tell Bing (and Yandex, Seznam, Naver) as soon as a page is published, changed or deleted, instead of waiting for their crawler. Since ChatGPT and Copilot rely heavily on Bing’s index, it is a simple way to get new pages into their answers sooner.",
+		},
+		related: ["geo", "robots-txt"],
+	},
+	{
 		slug: { fr: "geo", en: "geo" },
 		term: { fr: "GEO (Generative Engine Optimization)", en: "GEO (Generative Engine Optimization)" },
 		definition: {
@@ -579,6 +588,14 @@ export const FEATURES: Feature[] = [
 		text: {
 			fr: "14 robots IA, contenu lisible sans JavaScript, sitemap, llms.txt, données structurées, et les fichiers corrigés prêts à copier.",
 			en: "14 AI crawlers, content readable without JavaScript, sitemap, llms.txt, structured data, and the fixed files ready to paste.",
+		},
+	},
+	{
+		id: "search-engines",
+		title: { fr: "Référencement Google et Bing", en: "Google and Bing search" },
+		text: {
+			fr: "Vos pages sont-elles vraiment indexées ? Positions, clics et liens entrants via Search Console et Bing Webmaster Tools, et Bing prévenu de chaque nouvelle page par IndexNow.",
+			en: "Are your pages really indexed? Positions, clicks and inbound links from Search Console and Bing Webmaster Tools, and Bing told about every new page through IndexNow.",
 		},
 	},
 	{

@@ -34,6 +34,8 @@ class Mentazia_GEO_Plugin {
 			'llms'           => true,
 			'schema'         => true,
 			'schema_force'   => false,
+			'canonical'      => true,
+			'indexnow'       => true,
 			'same_as'        => '',
 			'api_base'       => '',
 			'api_key'        => '',
@@ -50,6 +52,7 @@ class Mentazia_GEO_Plugin {
 		add_filter( 'robots_txt', array( $this, 'filter_robots' ), 20, 2 );
 		add_action( 'init', array( $this, 'serve_llms' ), 0 );
 		add_action( 'wp_head', array( $this, 'print_schema' ), 5 );
+		add_action( 'wp_head', array( $this, 'print_canonical' ), 4 );
 		add_action( self::CRON, array( __CLASS__, 'sync' ) );
 		add_filter( 'gettext', array( __CLASS__, 'translate' ), 10, 3 );
 		add_action( 'init', array( __CLASS__, 'load_textdomain' ) );
@@ -244,6 +247,18 @@ class Mentazia_GEO_Plugin {
 	/** An SEO plugin that already prints Organization data; two would contradict each other. */
 	public static function seo_plugin_active() {
 		return defined( 'WPSEO_VERSION' ) || defined( 'RANK_MATH_VERSION' ) || defined( 'AIOSEO_VERSION' ) || defined( 'SEOPRESS_VERSION' ) || class_exists( 'The_SEO_Framework\Load' );
+	}
+
+	/**
+	 * WordPress prints a canonical on single posts and pages only, so a homepage
+	 * that lists the latest posts has none. SEO plugins handle it themselves.
+	 */
+	public function print_canonical() {
+		$settings = self::settings();
+		if ( ! $settings['canonical'] || ! is_front_page() || ! is_home() || is_paged() || self::private_site() || self::seo_plugin_active() ) {
+			return;
+		}
+		echo '<link rel="canonical" href="' . esc_url( home_url( '/' ) ) . '">' . "\n";
 	}
 
 	public function print_schema() {

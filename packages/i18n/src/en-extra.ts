@@ -243,4 +243,9 @@ export const EN_EXTRA: Record<string, string> = {
 	"Suivi d’une mission d’accompagnement GEO.": "Follow-up of a GEO services mission.",
 	"Mettre la plateforme en maintenance avec un message personnalisé.":
 		"Put the platform in maintenance mode with a custom message.",
+	Référencement: "Search engines",
+	"Le socle SEO du GEO : vos pages sont-elles indexées par Google et Bing, et à quelle position ?":
+		"The SEO foundation of GEO: are your pages indexed by Google and Bing, and at what position?",
+	"IndexNow, Google Search Console et Bing Webmaster Tools.":
+		"IndexNow, Google Search Console and Bing Webmaster Tools.",
 };

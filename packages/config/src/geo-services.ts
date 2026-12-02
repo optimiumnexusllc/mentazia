@@ -200,10 +200,10 @@ export const DELIVERABLE_KINDS: readonly DeliverableKindInfo[] = [
 	},
 	{
 		id: "technical",
-		label: { fr: "Correction technique", en: "Technical fix" },
+		label: { fr: "SEO technique", en: "Technical SEO" },
 		description: {
-			fr: "Votre site rendu lisible par les robots des IA (robots.txt, llms.txt, données structurées).",
-			en: "Your site made readable by AI crawlers (robots.txt, llms.txt, structured data).",
+			fr: "Votre site rendu lisible par Google, Bing et les IA : indexation, vitesse, canonical, hreflang, liens cassés, robots.txt, llms.txt, données structurées, IndexNow.",
+			en: "Your site made readable by Google, Bing and AI: indexing, speed, canonical, hreflang, broken links, robots.txt, llms.txt, structured data, IndexNow.",
 		},
 	},
 ];

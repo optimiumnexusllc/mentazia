@@ -119,6 +119,8 @@ export interface SuggestionInput {
 	ownDomains: string[];
 	/** Failing checks of the technical audit. */
 	failingChecks: string[];
+	/** Key pages Google has not indexed, or Bing never crawled (from Search Console and Bing Webmaster Tools). */
+	unindexedPages?: string[];
 }
 
 export interface SuggestedDeliverable {
@@ -159,11 +161,24 @@ function featuredOn(domain: string, fr: boolean): string {
 function technicalSuggestion(failing: readonly string[], fr: boolean): SuggestedDeliverable {
 	return {
 		kind: "technical",
-		title: fr ? "Rendre le site lisible par les IA" : "Make the site readable by AI",
+		title: fr ? "Rendre le site lisible par les moteurs et les IA" : "Make the site readable by search engines and AI",
 		target: "",
 		brief: fr
 			? `Points à corriger d’après l’audit technique : ${failing.join(", ")}.`
 			: `Points to fix from the technical audit: ${failing.join(", ")}.`,
+	};
+}
+
+function indexingSuggestion(pages: readonly string[], fr: boolean): SuggestedDeliverable {
+	const listed = pages.slice(0, 5).join(", ");
+	const more = pages.length > 5 ? (fr ? ` et ${pages.length - 5} autre(s)` : ` and ${pages.length - 5} more`) : "";
+	return {
+		kind: "technical",
+		title: fr ? `Faire indexer ${pages.length} page(s) clé(s)` : `Get ${pages.length} key page(s) indexed`,
+		target: "",
+		brief: fr
+			? `Absentes de l’index de Google ou jamais explorées par Bing, donc invisibles pour les IA qui s’appuient sur eux : ${listed}${more}.`
+			: `Missing from Google’s index or never crawled by Bing, so invisible to the AI built on them: ${listed}${more}.`,
 	};
 }
 
@@ -229,6 +244,7 @@ function citedDomainSuggestion(cited: { domain: string; count: number }, fr: boo
 export function suggestDeliverables(input: SuggestionInput, locale: "fr" | "en"): SuggestedDeliverable[] {
 	const fr = locale === "fr";
 	const candidates: SuggestedDeliverable[] = [];
+	if (input.unindexedPages?.length) candidates.push(indexingSuggestion(input.unindexedPages, fr));
 	if (input.failingChecks.length > 0) candidates.push(technicalSuggestion(input.failingChecks, fr));
 	const coveredBySocial = new Set<string>();
 	for (const item of input.opportunities) {

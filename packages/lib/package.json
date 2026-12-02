@@ -74,7 +74,10 @@
 		"./maintenance/store": "./src/maintenance/store.ts",
 		"./ai-traffic": "./src/ai-traffic/analyze.ts",
 		"./site-audit/crawlers": "./src/site-audit/crawlers.ts",
-		"./geo-services/workflow": "./src/geo-services/workflow.ts"
+		"./geo-services/workflow": "./src/geo-services/workflow.ts",
+		"./search-engines": "./src/search-engines/index.ts",
+		"./search-engines/sync": "./src/search-engines/sync.ts",
+		"./secret-box": "./src/secret-box.ts"
 	},
 	"dependencies": {
 		"@ai-sdk/anthropic": "catalog:",

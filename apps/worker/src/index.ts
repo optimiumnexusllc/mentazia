@@ -21,6 +21,7 @@ import {
 	requestStaleReprocesses,
 } from "./jobs/reprocess";
 import { MAINTENANCE_CRON } from "./jobs/schedule-maintenance";
+import { SEARCH_ENGINES_CRON, SEARCH_ENGINES_QUEUE, searchEnginesEnabled } from "./jobs/search-engines";
 import { weeklyDigestEnabled } from "./jobs/weekly-digest";
 import { configureMentionAnalyzer, mentionAnalyzer } from "./mention-judge";
 import { initializePipeline } from "./rollups-startup";
@@ -88,6 +89,11 @@ async function main() {
 		retryBackoff: true,
 		expireInSeconds: 60 * 30, // 30 minute timeout
 	});
+	if (searchEnginesEnabled()) {
+		await boss.schedule(SEARCH_ENGINES_QUEUE, SEARCH_ENGINES_CRON, { source: "scheduled" }, { tz: "UTC" });
+		console.log("Scheduled search-engines sync (nightly 02:23 UTC)");
+	}
+
 	if (process.env.DEPLOYMENT_MODE === "whitelabel") {
 		await boss.createQueue("sync-auth0-memberships", {
 			retryLimit: 3,
@@ -125,6 +131,14 @@ async function main() {
 		// No retries: a partial run already marked who got theirs, and a retry an hour later is no longer "Monday morning".
 		await createOrUpdateQueue(boss, WEEKLY_DIGEST_QUEUE, { retryLimit: 0, expireInSeconds: 60 * 60 });
 	}
+	if (searchEnginesEnabled()) {
+		// One run a night; a retry an hour later is fine, the sync skips brands already done.
+		await createOrUpdateQueue(boss, SEARCH_ENGINES_QUEUE, {
+			retryLimit: 1,
+			retryDelay: 3600,
+			expireInSeconds: 60 * 60 * 2,
+		});
+	}
 	console.log("Queues created");
 
 	await boss.schedule("schedule-maintenance", MAINTENANCE_CRON, { source: "scheduled" }, { tz: "UTC" });
@@ -136,6 +150,11 @@ async function main() {
 	} else {
 		await boss.unschedule(WEEKLY_DIGEST_QUEUE).catch(() => undefined);
 		console.log("Weekly digest off (needs RESEND_API_KEY and RESEND_FROM_EMAIL)");
+	}
+
+	if (searchEnginesEnabled()) {
+		await boss.schedule(SEARCH_ENGINES_QUEUE, SEARCH_ENGINES_CRON, { source: "scheduled" }, { tz: "UTC" });
+		console.log("Scheduled search-engines sync (nightly 02:23 UTC)");
 	}
 
 	if (process.env.DEPLOYMENT_MODE === "whitelabel") {

@@ -830,3 +830,57 @@ export const geoServiceEvents = pgTable(
 export type GeoServiceRequest = typeof geoServiceRequests.$inferSelect;
 export type GeoServiceDeliverable = typeof geoServiceDeliverables.$inferSelect;
 export type GeoServiceEvent = typeof geoServiceEvents.$inferSelect;
+
+/**
+ * A brand's links to search engines: IndexNow, Google Search Console (through
+ * Mentazia's service account) and Bing Webmaster Tools (through the customer's
+ * API key, stored encrypted with the secret box).
+ */
+export const brandSearchSettings = pgTable("brand_search_settings", {
+	brandId: text("brand_id")
+		.primaryKey()
+		.notNull()
+		.references(() => brands.id, { onDelete: "cascade" }),
+	indexnowKey: text("indexnow_key"),
+	indexnowEnabled: boolean("indexnow_enabled").notNull().default(false),
+	indexnowHost: text("indexnow_host"),
+	indexnowVerifiedAt: timestamp("indexnow_verified_at", { withTimezone: true }),
+	indexnowLastAt: timestamp("indexnow_last_at", { withTimezone: true }),
+	indexnowLastOutcome: text("indexnow_last_outcome"),
+	indexnowLastCount: integer("indexnow_last_count").notNull().default(0),
+	/** The newest sitemap <lastmod> already sent: only pages changed after it are sent next time. */
+	indexnowCursor: timestamp("indexnow_cursor", { withTimezone: true }),
+	googleProperty: text("google_property"),
+	googleStatus: text("google_status"),
+	googleError: text("google_error"),
+	googleCheckedAt: timestamp("google_checked_at", { withTimezone: true }),
+	bingApiKey: text("bing_api_key"),
+	bingSiteUrl: text("bing_site_url"),
+	bingStatus: text("bing_status"),
+	bingError: text("bing_error"),
+	bingCheckedAt: timestamp("bing_checked_at", { withTimezone: true }),
+	updatedAt: timestamp("updated_at", { withTimezone: true })
+		.defaultNow()
+		.$onUpdate(() => new Date())
+		.notNull(),
+}).enableRLS();
+
+/** What Search Console or Bing reported for a brand at one sync, kept for trends. */
+export const brandSearchSnapshots = pgTable(
+	"brand_search_snapshots",
+	{
+		id: uuid("id").defaultRandom().primaryKey().notNull(),
+		brandId: text("brand_id")
+			.notNull()
+			.references(() => brands.id, { onDelete: "cascade" }),
+		/** "google" or "bing". */
+		provider: text("provider").notNull(),
+		data: jsonb("data").notNull(),
+		fetchedAt: timestamp("fetched_at", { withTimezone: true }).defaultNow().notNull(),
+	},
+	(table) => ({
+		brandIdx: index("brand_search_snapshots_brand_idx").on(table.brandId, table.provider, table.fetchedAt),
+	}),
+).enableRLS();
+
+export type BrandSearchSettings = typeof brandSearchSettings.$inferSelect;

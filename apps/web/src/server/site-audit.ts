@@ -1,7 +1,8 @@
+import { getEnv } from "@workspace/config/env";
 import { getLocale, tl } from "@workspace/i18n";
 import { db } from "@workspace/lib/db/db";
 import { auditLeads, brands } from "@workspace/lib/db/schema";
-import { auditSite, type SiteAuditResult, UnsafeUrlError } from "@workspace/lib/site-audit";
+import { type AuditOptions, auditSite, type SiteAuditResult, UnsafeUrlError } from "@workspace/lib/site-audit";
 import { desc, eq } from "drizzle-orm";
 
 const BRAND_CACHE_MS = 10 * 60_000;
@@ -13,14 +14,15 @@ export async function auditBrandSite(brandId: string, force: boolean): Promise<S
 	if (!force && cached && Date.now() - cached.at < BRAND_CACHE_MS) return cached.result;
 	const [brand] = await db.select({ website: brands.website }).from(brands).where(eq(brands.id, brandId)).limit(1);
 	if (!brand) throw new Error(tl("Marque introuvable", "Brand not found"));
-	const result = await runAudit(brand.website);
+	// Brand audits include speed when a PageSpeed key is configured (Google refuses nearly all keyless calls).
+	const result = await runAudit(brand.website, { pageSpeedKey: getEnv("PAGESPEED_API_KEY", "") || undefined });
 	brandCache.set(brandId, { at: Date.now(), result });
 	return result;
 }
 
-async function runAudit(url: string): Promise<SiteAuditResult> {
+async function runAudit(url: string, options: AuditOptions = {}): Promise<SiteAuditResult> {
 	try {
-		return await auditSite(url);
+		return await auditSite(url, options);
 	} catch (error) {
 		if (error instanceof UnsafeUrlError) {
 			throw new Error(
@@ -68,6 +70,7 @@ export async function runPublicAudit(input: {
 			),
 		);
 	}
+	// The free audit skips speed: PageSpeed takes up to a minute, too long for a visitor waiting.
 	const result = await runAudit(input.url);
 	await db.insert(auditLeads).values({
 		email,

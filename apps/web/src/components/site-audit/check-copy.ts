@@ -168,8 +168,122 @@ export function checkCopy(check: AuditCheck): CheckCopy {
 			fix: tl("Ajoutez og:title, og:description et og:image.", "Add og:title, og:description and og:image."),
 			finding: check.status === "pass" ? tl("Complet.", "Complete.") : tl("Incomplet.", "Incomplete."),
 		}),
+		canonical: () => canonicalCopy(d),
+		hreflang: () => hreflangCopy(d),
+		"broken-links": () => ({
+			title: tl("Liens cassés", "Broken links"),
+			why: tl(
+				"Un lien vers une page en erreur fait perdre des visites et signale aux robots un site mal entretenu.",
+				"A link to an error page loses visits and tells crawlers the site is poorly maintained.",
+			),
+			fix: tl(
+				"Corrigez ou retirez ces liens, ou redirigez (301) les pages déplacées vers leur nouvelle adresse.",
+				"Fix or remove these links, or redirect (301) moved pages to their new address.",
+			),
+			finding:
+				list(d.broken) === ""
+					? tl(`Aucun lien cassé sur ${d.checked} vérifiés.`, `No broken link out of ${d.checked} checked.`)
+					: tl(
+							`${(d.broken as string[]).length} sur ${d.checked} : ${list(d.broken)}`,
+							`${(d.broken as string[]).length} of ${d.checked}: ${list(d.broken)}`,
+						),
+		}),
+		"page-speed": () => speedCopy(d),
 	};
 	return copy[check.id]();
+}
+
+type Details = AuditCheck["details"];
+
+function canonicalCopy(d: Details): CheckCopy {
+	const issues: Record<string, () => string> = {
+		"": () => tl("Adresse canonique correcte.", "Canonical address is correct."),
+		"other-page": () => tl(`Pointe vers ${d.canonical}.`, `Points to ${d.canonical}.`),
+		missing: () => tl("Aucune balise canonical.", "No canonical tag."),
+		relative: () => tl("Adresse relative : utilisez l’adresse complète.", "Relative address: use the full address."),
+		"other-site": () => tl(`Pointe vers un autre site : ${d.canonical}.`, `Points to another site: ${d.canonical}.`),
+		protocol: () => tl("Pointe vers la version http du site.", "Points to the http version of the site."),
+		multiple: () =>
+			tl(`Plusieurs balises différentes : ${list(d.canonical)}.`, `Several different tags: ${list(d.canonical)}.`),
+		invalid: () => tl("Adresse invalide.", "Invalid address."),
+	};
+	return {
+		title: tl("Adresse canonique", "Canonical address"),
+		why: tl(
+			"Elle dit aux moteurs quelle adresse est la vraie quand une page existe en plusieurs versions. Sans elle, ils choisissent seuls, parfois la mauvaise.",
+			"It tells search engines which address is the real one when a page exists in several versions. Without it, they choose on their own, sometimes wrongly.",
+		),
+		fix: tl(
+			'Ajoutez dans <head> une seule balise <link rel="canonical" href="https://…"> avec l’adresse complète de la page.',
+			'Add a single <link rel="canonical" href="https://…"> in <head> with the page’s full address.',
+		),
+		finding: (issues[String(d.issue ?? "")] ?? issues[""])?.() ?? "",
+	};
+}
+
+function hreflangCopy(d: Details): CheckCopy {
+	const count = Number(d.count ?? 0);
+	const problems = [
+		list(d.invalid) && tl(`codes invalides : ${list(d.invalid)}`, `invalid codes: ${list(d.invalid)}`),
+		list(d.relative) && tl("adresses relatives", "relative addresses"),
+		list(d.duplicates) && tl(`langues en double : ${list(d.duplicates)}`, `duplicate languages: ${list(d.duplicates)}`),
+		count > 0 && d.selfListed === false && tl("la page ne se cite pas elle-même", "the page does not list itself"),
+	].filter(Boolean);
+	return {
+		title: tl("Versions linguistiques (hreflang)", "Language versions (hreflang)"),
+		why: tl(
+			"Elles orientent chaque moteur, et les IA qui s’y appuient, vers la bonne langue : français à Abidjan, anglais à Lagos.",
+			"They point each search engine, and the AI built on it, to the right language: French in Abidjan, English in Lagos.",
+		),
+		fix: tl(
+			"Sur chaque version, listez toutes les versions, y compris elle-même, avec des codes valides (fr, en-GB, x-default) et des adresses complètes.",
+			"On each version, list every version, itself included, with valid codes (fr, en-GB, x-default) and full addresses.",
+		),
+		finding:
+			count === 0
+				? tl(
+						"Aucune déclarée (normal pour un site dans une seule langue).",
+						"None declared (normal for a one-language site).",
+					)
+				: problems.length > 0
+					? problems.join(" · ")
+					: tl(
+							`${count} versions correctes : ${list(d.languages)}.`,
+							`${count} correct versions: ${list(d.languages)}.`,
+						),
+	};
+}
+
+function ms(value: unknown): string {
+	const n = Number(value);
+	return n >= 1000 ? `${(n / 1000).toFixed(1)} s` : `${n} ms`;
+}
+
+function speedCopy(d: Details): CheckCopy {
+	const parts = [
+		Number(d.score) >= 0 ? tl(`score mobile ${d.score}/100`, `mobile score ${d.score}/100`) : "",
+		Number(d.lcpMs) >= 0 ? `LCP ${ms(d.lcpMs)}` : "",
+		Number(d.inpMs) >= 0 ? `INP ${ms(d.inpMs)}` : "",
+		Number(d.cls) >= 0 ? `CLS ${d.cls}` : "",
+	].filter(Boolean);
+	const source =
+		d.source === "page"
+			? tl("mesures de vrais visiteurs (Chrome)", "real visitors’ measurements (Chrome)")
+			: d.source === "origin"
+				? tl("mesures de vrais visiteurs sur l’ensemble du site", "real visitors’ measurements across the site")
+				: tl("test simulé sur mobile", "simulated mobile test");
+	return {
+		title: tl("Vitesse (Core Web Vitals)", "Speed (Core Web Vitals)"),
+		why: tl(
+			"Google classe moins bien les pages lentes, et les IA puisent dans ce classement. Une page lente perd aussi les visiteurs que les IA envoient.",
+			"Google ranks slow pages lower, and AI draws on that ranking. A slow page also loses the visitors AI sends.",
+		),
+		fix: tl(
+			"Allégez les images (WebP, dimensions adaptées), différez les scripts non essentiels, réservez la place des images et publicités, et utilisez un cache ou un CDN.",
+			"Lighten images (WebP, right sizes), defer non-essential scripts, reserve space for images and ads, and use caching or a CDN.",
+		),
+		finding: `${parts.join(" · ")} (${source}).`,
+	};
 }
 
 export function gradeLabel(grade: string): string {
