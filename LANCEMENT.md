@@ -105,6 +105,7 @@ sudo ./deploy/mentazia.sh stripe-setup
 | `sudo ./deploy/mentazia.sh backup` | Sauvegarde immédiate (dossier `backups/`, 14 jours conservés) |
 | `sudo ./deploy/mentazia.sh restore backups/xxx.dump` | Restauration (avec confirmation) |
 | `sudo ./deploy/mentazia.sh check-dns` | Vérifie que le domaine pointe bien sur le serveur |
+| `sudo ./deploy/mentazia.sh maintenance on "message"` | Met la plateforme en maintenance (`off` pour rouvrir, `status` pour l’état) |
 
 > Pour une mise à jour : remplacez les fichiers (nouveau zip) ou faites `git pull` si le code est dans un dépôt git, puis lancez `update`. Copiez régulièrement le dossier `backups/` hors du serveur (par exemple avec rclone vers un stockage S3).
 
@@ -268,3 +269,17 @@ Où la trouver : **Marque → Audit technique**, carte « Appliquer automatiquem
 Pour le publier sur wordpress.org (visibilité gratuite, des millions d’utilisateurs) : créez un compte sur wordpress.org, soumettez le zip sur https://wordpress.org/plugins/developers/add/, puis, après validation (quelques jours à quelques semaines), poussez le contenu du dossier dans le dépôt SVN qu’on vous attribue. Le `readme.txt` est déjà au format attendu.
 
 Les mêmes corrections sont accessibles par l’API (`GET /api/v1/brands/{id}/site-fixes`) pour les agences qui gèrent d’autres CMS.
+
+### Console d’administration et mode maintenance
+Les comptes administrateurs (`sudo ./deploy/mentazia.sh admin vous@mentazia.com`) ont accès à **/admin** : marques, utilisateurs (avec emprunt d’identité pour le support), tâches de fond, leads de l’audit et du test IA, outils, et **Maintenance**.
+
+**Admin → Maintenance** ferme la plateforme le temps d’une mise à jour :
+- **immédiatement** (interrupteur), ou **programmée** (début et fin : elle s’active et se termine toute seule) ;
+- **message personnalisé** en français et en anglais, affiché selon la langue du visiteur, avec aperçu avant d’enregistrer ;
+- **portée** : l’application seulement (le site vitrine, l’audit et le test IA gratuits restent en ligne) ou toute la plateforme ;
+- les clients connectés voient un **bandeau d’annonce 7 jours avant** une maintenance programmée ;
+- pendant la maintenance, **les administrateurs gardent l’accès à tout** (avec un bandeau de rappel) ; la connexion, les webhooks Stripe, les badges GEO des sites clients et les liens de désinscription continuent de fonctionner ;
+- les visiteurs reçoivent une page aux couleurs de Mentazia (code 503 avec l’heure de retour, à l’heure locale du visiteur) : Google garde les pages indexées et revient plus tard. L’API répond en JSON `{"error":"maintenance"}`.
+
+En ligne de commande, si l’interface n’est pas accessible : `sudo ./deploy/mentazia.sh maintenance on "Mise à jour en cours, retour à 15 h"`, puis `maintenance off`.
+

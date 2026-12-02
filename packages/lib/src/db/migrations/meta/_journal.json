@@ -267,6 +267,13 @@
       "when": 1795987637717,
       "tag": "0037_badge_qr_scans",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796203538597,
+      "tag": "0038_site_maintenance",
+      "breakpoints": true
     }
   ]
 }

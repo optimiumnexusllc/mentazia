@@ -14,6 +14,7 @@ import type { ClientConfig } from "@workspace/config/types";
 import { useEffect, useRef } from "react";
 import { AppShell, PageContent } from "@/components/app-shell";
 import { AppSidebar } from "@/components/app-sidebar";
+import { MaintenanceBanner } from "@/components/maintenance-banner";
 import { SiteHeader } from "@/components/site-header";
 import { useShellScope } from "@/hooks/use-shell-scope";
 import { attributionParams } from "@/lib/attribution";
@@ -69,10 +70,18 @@ function AuthedLayout() {
 function Shell() {
 	const scope = useShellScope();
 
-	if (!scope) return <Outlet />;
+	if (!scope) {
+		return (
+			<>
+				<MaintenanceBanner />
+				<Outlet />
+			</>
+		);
+	}
 
 	return (
 		<AppShell sidebar={<AppSidebar {...scope} />} header={<SiteHeader />}>
+			<MaintenanceBanner />
 			{scope.section === "account" ? (
 				<div className="flex flex-1 flex-col">
 					<Outlet />

@@ -13,6 +13,8 @@
 #   sudo ./deploy/mentazia.sh admin <email>  Donne les droits admin à un compte
 #   sudo ./deploy/mentazia.sh stripe-setup   Crée les offres et prix dans Stripe
 #   sudo ./deploy/mentazia.sh check-dns      Vérifie que le domaine pointe sur ce serveur
+#   sudo ./deploy/mentazia.sh maintenance on ["message"] | off | status
+#                                            Mode maintenance (aussi dans /admin/maintenance)
 #
 # Mode non interactif : définissez les variables avant l'appel, par exemple
 #   DOMAIN=mentazia.com ACME_EMAIL=moi@mentazia.com CLORO_API_KEY=... \
@@ -426,10 +428,50 @@ cmd_admin() {
 	local email="${1:-}"
 	[[ "$email" =~ ^[^@[:space:]]+@[^@[:space:]]+$ ]] || die "Usage : sudo ./deploy/mentazia.sh admin votre@email.com"
 	local updated
-	updated="$(compose exec -T postgres psql -U mentazia -d mentazia -tAq -v email="$email" \
-		-c "UPDATE \"user\" SET role = 'admin' WHERE lower(email) = lower(:'email') RETURNING id;" | grep -c . || true)"
+	# psql substitutes :'email' (safely quoted) only in SQL read from stdin, not in -c.
+	updated="$(echo "UPDATE \"user\" SET role = 'admin' WHERE lower(email) = lower(:'email') RETURNING id;" |
+		compose exec -T postgres psql -U mentazia -d mentazia -tAq -v email="$email" | grep -c . || true)"
 	((updated > 0)) || die "Aucun compte pour $email. Inscrivez-vous d'abord sur l'application."
 	ok "$email est administrateur (pages /admin : utilisateurs, leads, files de tâches)"
+}
+
+sql() { compose exec -T postgres psql -U mentazia -d mentazia -tAq "$@"; }
+
+# Also available in the app: /admin/maintenance (message in two languages, scheduling).
+cmd_maintenance() {
+	require_root
+	require_repo
+	local action="${1:-status}" message="${2:-}"
+	case "$action" in
+	on)
+		echo "INSERT INTO site_maintenance (id, enabled, message_fr, updated_by, updated_at)
+			VALUES ('global', true, :'message', 'mentazia.sh', now())
+			ON CONFLICT (id) DO UPDATE SET enabled = true,
+				message_fr = CASE WHEN :'message' = '' THEN site_maintenance.message_fr ELSE :'message' END,
+				updated_by = 'mentazia.sh', updated_at = now();" | sql -v message="$message" >/dev/null
+		ok "Maintenance activée (effective sous 5 secondes). Les administrateurs gardent l'accès."
+		;;
+	off)
+		echo "UPDATE site_maintenance SET enabled = false, starts_at = NULL, ends_at = NULL,
+			updated_by = 'mentazia.sh', updated_at = now();" | sql >/dev/null
+		ok "Maintenance désactivée : la plateforme est ouverte."
+		;;
+	status)
+		local row
+		row="$(echo "SELECT enabled, scope, coalesce(nullif(regexp_replace(message_fr, '[|\r\n]+', ' ', 'g'), ''), '(message par défaut)'),
+			coalesce(to_char(starts_at, 'YYYY-MM-DD HH24:MI TZ'), '-'), coalesce(to_char(ends_at, 'YYYY-MM-DD HH24:MI TZ'), '-')
+			FROM site_maintenance WHERE id = 'global';" | sql -F '|')"
+		if [[ -z "$row" ]]; then
+			ok "Maintenance : jamais activée"
+			return
+		fi
+		IFS='|' read -r enabled scope msg start end <<<"$row"
+		printf '  Activée à la main : %s\n  Portée : %s\n  Message : %s\n  Programmée : %s → %s\n' \
+			"$([[ "$enabled" == t ]] && echo oui || echo non)" \
+			"$([[ "$scope" == all ]] && echo "toute la plateforme" || echo "application seulement")" "$msg" "$start" "$end"
+		;;
+	*) die "Usage : sudo ./deploy/mentazia.sh maintenance on [\"message\"] | off | status" ;;
+	esac
 }
 
 cmd_stripe_setup() {
@@ -443,7 +485,7 @@ cmd_stripe_setup() {
 }
 
 usage() {
-	sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+	sed -n '2,22p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 main() {
@@ -460,6 +502,7 @@ main() {
 	restore) cmd_restore "$@" ;;
 	admin) cmd_admin "$@" ;;
 	stripe-setup) cmd_stripe_setup ;;
+	maintenance) cmd_maintenance "$@" ;;
 	check-dns) check_dns ;;
 	help | -h | --help) usage ;;
 	*)

@@ -56,6 +56,7 @@ import { Route as DotwellKnownOauthProtectedResourceSplatRouteImport } from './r
 import { Route as AuthedAcceptInvitationInvitationIdRouteImport } from './routes/_authed/accept-invitation/$invitationId'
 import { Route as AuthedAdminIndexRouteImport } from './routes/_authed/admin/index'
 import { Route as AuthedAdminLeadsRouteImport } from './routes/_authed/admin/leads'
+import { Route as AuthedAdminMaintenanceRouteImport } from './routes/_authed/admin/maintenance'
 import { Route as AuthedAdminToolsRouteImport } from './routes/_authed/admin/tools'
 import { Route as AuthedAdminUsersRouteImport } from './routes/_authed/admin/users'
 import { Route as AuthedAdminWorkflowsRouteImport } from './routes/_authed/admin/workflows'
@@ -385,6 +386,11 @@ const AuthedAdminIndexRoute = AuthedAdminIndexRouteImport.update({
 const AuthedAdminLeadsRoute = AuthedAdminLeadsRouteImport.update({
   id: '/leads',
   path: '/leads',
+  getParentRoute: () => AuthedAdminRoute,
+} as any)
+const AuthedAdminMaintenanceRoute = AuthedAdminMaintenanceRouteImport.update({
+  id: '/maintenance',
+  path: '/maintenance',
   getParentRoute: () => AuthedAdminRoute,
 } as any)
 const AuthedAdminToolsRoute = AuthedAdminToolsRouteImport.update({
@@ -930,6 +936,7 @@ export interface FileRoutesByFullPath {
   '/.well-known/oauth-protected-resource/$': typeof DotwellKnownOauthProtectedResourceSplatRoute
   '/accept-invitation/$invitationId': typeof AuthedAcceptInvitationInvitationIdRoute
   '/admin/leads': typeof AuthedAdminLeadsRoute
+  '/admin/maintenance': typeof AuthedAdminMaintenanceRoute
   '/admin/tools': typeof AuthedAdminToolsRoute
   '/admin/users': typeof AuthedAdminUsersRoute
   '/admin/workflows': typeof AuthedAdminWorkflowsRoute
@@ -1065,6 +1072,7 @@ export interface FileRoutesByTo {
   '/.well-known/oauth-protected-resource/$': typeof DotwellKnownOauthProtectedResourceSplatRoute
   '/accept-invitation/$invitationId': typeof AuthedAcceptInvitationInvitationIdRoute
   '/admin/leads': typeof AuthedAdminLeadsRoute
+  '/admin/maintenance': typeof AuthedAdminMaintenanceRoute
   '/admin/tools': typeof AuthedAdminToolsRoute
   '/admin/users': typeof AuthedAdminUsersRoute
   '/admin/workflows': typeof AuthedAdminWorkflowsRoute
@@ -1202,6 +1210,7 @@ export interface FileRoutesById {
   '/.well-known/oauth-protected-resource/$': typeof DotwellKnownOauthProtectedResourceSplatRoute
   '/_authed/accept-invitation/$invitationId': typeof AuthedAcceptInvitationInvitationIdRoute
   '/_authed/admin/leads': typeof AuthedAdminLeadsRoute
+  '/_authed/admin/maintenance': typeof AuthedAdminMaintenanceRoute
   '/_authed/admin/tools': typeof AuthedAdminToolsRoute
   '/_authed/admin/users': typeof AuthedAdminUsersRoute
   '/_authed/admin/workflows': typeof AuthedAdminWorkflowsRoute
@@ -1342,6 +1351,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource/$'
     | '/accept-invitation/$invitationId'
     | '/admin/leads'
+    | '/admin/maintenance'
     | '/admin/tools'
     | '/admin/users'
     | '/admin/workflows'
@@ -1477,6 +1487,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource/$'
     | '/accept-invitation/$invitationId'
     | '/admin/leads'
+    | '/admin/maintenance'
     | '/admin/tools'
     | '/admin/users'
     | '/admin/workflows'
@@ -1613,6 +1624,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource/$'
     | '/_authed/accept-invitation/$invitationId'
     | '/_authed/admin/leads'
+    | '/_authed/admin/maintenance'
     | '/_authed/admin/tools'
     | '/_authed/admin/users'
     | '/_authed/admin/workflows'
@@ -2114,6 +2126,13 @@ declare module '@tanstack/react-router' {
       path: '/leads'
       fullPath: '/admin/leads'
       preLoaderRoute: typeof AuthedAdminLeadsRouteImport
+      parentRoute: typeof AuthedAdminRoute
+    }
+    '/_authed/admin/maintenance': {
+      id: '/_authed/admin/maintenance'
+      path: '/maintenance'
+      fullPath: '/admin/maintenance'
+      preLoaderRoute: typeof AuthedAdminMaintenanceRouteImport
       parentRoute: typeof AuthedAdminRoute
     }
     '/_authed/admin/tools': {
@@ -2751,6 +2770,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthedAdminRouteChildren {
   AuthedAdminLeadsRoute: typeof AuthedAdminLeadsRoute
+  AuthedAdminMaintenanceRoute: typeof AuthedAdminMaintenanceRoute
   AuthedAdminToolsRoute: typeof AuthedAdminToolsRoute
   AuthedAdminUsersRoute: typeof AuthedAdminUsersRoute
   AuthedAdminWorkflowsRoute: typeof AuthedAdminWorkflowsRoute
@@ -2759,6 +2779,7 @@ interface AuthedAdminRouteChildren {
 
 const AuthedAdminRouteChildren: AuthedAdminRouteChildren = {
   AuthedAdminLeadsRoute: AuthedAdminLeadsRoute,
+  AuthedAdminMaintenanceRoute: AuthedAdminMaintenanceRoute,
   AuthedAdminToolsRoute: AuthedAdminToolsRoute,
   AuthedAdminUsersRoute: AuthedAdminUsersRoute,
   AuthedAdminWorkflowsRoute: AuthedAdminWorkflowsRoute,

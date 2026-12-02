@@ -1,9 +1,13 @@
 import "../instrument.server.mjs";
 import * as Sentry from "@sentry/tanstackstart-react";
 import handler, { createServerEntry } from "@tanstack/react-start/server-entry";
+import { BRAND } from "@workspace/config/brand";
 import { runWithLocale } from "@workspace/i18n/server";
+import { cachedMaintenance } from "@workspace/lib/maintenance/store";
 import { startCredentialRefresh } from "@workspace/lib/secrets";
 import { AD_TAG_CSP } from "@workspace/ui/lib/ad-tags";
+import { auth } from "./lib/auth/server";
+import { maintenanceResponse } from "./lib/maintenance-gate";
 import { decideHost, hostsFromEnv, requestLocale } from "./lib/site-routing";
 
 const HOSTS = hostsFromEnv();
@@ -54,6 +58,11 @@ function addSecurityHeaders(response: Response): Response {
 	return response;
 }
 
+async function isAdminRequest(request: Request): Promise<boolean> {
+	const session = await auth.api.getSession({ headers: request.headers });
+	return session?.user.role === "admin";
+}
+
 export default createServerEntry(
 	Sentry.wrapFetchWithSentry({
 		// The first request a server instance handles runs before Sentry isolates requests from
@@ -66,7 +75,17 @@ export default createServerEntry(
 						new Response(null, { status: decision.redirect.status, headers: { Location: decision.redirect.location } }),
 					);
 				}
-				return runWithLocale(requestLocale(request, decision.onSite), async () => {
+				const locale = requestLocale(request, decision.onSite);
+				return runWithLocale(locale, async () => {
+					const paused = await maintenanceResponse({
+						request,
+						settings: await cachedMaintenance(),
+						onSite: decision.onSite,
+						locale,
+						isAdmin: isAdminRequest,
+						contactEmail: BRAND.supportEmail,
+					});
+					if (paused) return addSecurityHeaders(paused);
 					const response = await handler.fetch(request);
 					return addSecurityHeaders(response);
 				});

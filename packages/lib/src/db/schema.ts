@@ -701,3 +701,25 @@ export const brandBadges = pgTable(
 ).enableRLS();
 
 export type BrandBadge = typeof brandBadges.$inferSelect;
+
+/**
+ * Platform-wide maintenance mode, a single row ("global") edited from /admin/maintenance.
+ * Active when switched on by hand, or during the scheduled window [startsAt, endsAt).
+ */
+export const siteMaintenance = pgTable("site_maintenance", {
+	id: text("id").primaryKey().notNull().default("global"),
+	enabled: boolean("enabled").notNull().default(false),
+	/** "app": the application only, the public site stays up. "all": every page. */
+	scope: text("scope").notNull().default("app"),
+	messageFr: text("message_fr").notNull().default(""),
+	messageEn: text("message_en").notNull().default(""),
+	startsAt: timestamp("starts_at", { withTimezone: true }),
+	endsAt: timestamp("ends_at", { withTimezone: true }),
+	updatedBy: text("updated_by").notNull().default(""),
+	updatedAt: timestamp("updated_at", { withTimezone: true })
+		.defaultNow()
+		.$onUpdate(() => new Date())
+		.notNull(),
+}).enableRLS();
+
+export type SiteMaintenance = typeof siteMaintenance.$inferSelect;
