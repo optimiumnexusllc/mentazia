@@ -326,8 +326,12 @@ export const SERVICE_PILLARS: { title: Localized; text: Localized; points: Local
 		},
 		points: [
 			{
-				fr: "Indexation vérifiée dans Search Console et Bing Webmaster Tools",
-				en: "Indexing checked in Search Console and Bing Webmaster Tools",
+				fr: "Indexation de chaque page vérifiée dans Google et Bing",
+				en: "Indexing of every page checked in Google and Bing",
+			},
+			{
+				fr: "Liens obtenus sur les pages que les IA citent",
+				en: "Links earned on the pages AI cites",
 			},
 			{ fr: "Vitesse, canonical, hreflang, liens cassés", en: "Speed, canonical, hreflang, broken links" },
 			{

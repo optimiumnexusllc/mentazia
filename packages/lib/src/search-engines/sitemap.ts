@@ -11,8 +11,8 @@ export interface SitemapEntry {
 	lastmod: Date | null;
 }
 
-const MAX_CHILD_SITEMAPS = 20;
-const MAX_ENTRIES = 10_000;
+const MAX_CHILD_SITEMAPS = 50;
+const MAX_ENTRIES = 20_000;
 
 function text(block: string, tag: string): string | undefined {
 	const match = block.match(new RegExp(`<${tag}>\\s*(?:<!\\[CDATA\\[)?([\\s\\S]*?)(?:\\]\\]>)?\\s*</${tag}>`, "i"));
@@ -40,10 +40,10 @@ export function parseSitemap(xml: string): { entries: SitemapEntry[]; children: 
 	return { entries, children: [] };
 }
 
-/** Every page listed, following one level of sitemap index, up to 10,000. */
+/** Every page listed, following one level of sitemap index, up to 20,000. */
 export async function readSitemap(sitemapUrl: string, fetcher = safeFetch): Promise<SitemapEntry[]> {
 	const first = await fetcher(new URL(sitemapUrl), { accept: "application/xml,text/xml,*/*", maxBytes: 10_000_000 });
-	if (!first || first.status !== 200) return [];
+	if (first?.status !== 200) return [];
 	const { entries, children } = parseSitemap(first.body);
 	const all = [...entries];
 	for (const child of children.slice(0, MAX_CHILD_SITEMAPS)) {

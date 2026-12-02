@@ -180,3 +180,54 @@ export async function bingCrawlInfo(
 	}
 	return out;
 }
+
+export interface BingCrawlStats {
+	date: string | null;
+	inIndex: number;
+	crawledPages: number;
+	crawlErrors: number;
+	blockedByRobots: number;
+	code4xx: number;
+	code5xx: number;
+	inLinks: number;
+}
+
+interface RawCrawlStats {
+	Date?: string;
+	InIndex?: number;
+	CrawledPages?: number;
+	CrawlErrors?: number;
+	BlockedByRobotsTxt?: number;
+	Code4xx?: number;
+	Code5xx?: number;
+	InLinks?: number;
+}
+
+/** The latest day of GetCrawlStats: how many pages Bing holds in its index, and the crawl errors. */
+export function latestCrawlStats(rows: readonly RawCrawlStats[]): BingCrawlStats | null {
+	const dated = rows
+		.map((row) => ({ row, date: parseBingDate(row.Date) }))
+		.sort((a, b) => (b.date?.getTime() ?? 0) - (a.date?.getTime() ?? 0));
+	const latest = dated[0];
+	if (!latest) return null;
+	const { row } = latest;
+	return {
+		date: latest.date?.toISOString() ?? null,
+		inIndex: row.InIndex ?? 0,
+		crawledPages: row.CrawledPages ?? 0,
+		crawlErrors: row.CrawlErrors ?? 0,
+		blockedByRobots: row.BlockedByRobotsTxt ?? 0,
+		code4xx: row.Code4xx ?? 0,
+		code5xx: row.Code5xx ?? 0,
+		inLinks: row.InLinks ?? 0,
+	};
+}
+
+export async function bingCrawlStats(
+	apiKey: string,
+	siteUrl: string,
+	fetcher: typeof fetch = fetch,
+): Promise<BingCrawlStats | null> {
+	const rows = await call<RawCrawlStats[]>("GetCrawlStats", apiKey, { siteUrl }, fetcher);
+	return latestCrawlStats(rows ?? []);
+}

@@ -121,6 +121,18 @@ export interface SuggestionInput {
 	failingChecks: string[];
 	/** Key pages Google has not indexed, or Bing never crawled (from Search Console and Bing Webmaster Tools). */
 	unindexedPages?: string[];
+	/** Pages AI cites that name competitors but not the brand (read by Mentazia). */
+	citedPagesWithoutBrand?: {
+		url: string;
+		domain: string;
+		title: string | null;
+		citations: number;
+		competitors: string[];
+	}[];
+	/** Pages AI cites that name the brand without linking to it. */
+	citedMentionsWithoutLink?: { url: string; domain: string; citations: number }[];
+	/** Sites linking to competitors and not to the brand (link index). */
+	linkGap?: { domain: string; competitors: string[] }[];
 }
 
 export interface SuggestedDeliverable {
@@ -240,12 +252,64 @@ function citedDomainSuggestion(cited: { domain: string; count: number }, fr: boo
 	};
 }
 
+function citedPageSuggestion(
+	page: NonNullable<SuggestionInput["citedPagesWithoutBrand"]>[number],
+	fr: boolean,
+): SuggestedDeliverable {
+	const domain = bareDomain(page.domain);
+	const rivals = page.competitors.join(", ");
+	return {
+		kind: kindForSite(domain),
+		title: featuredOn(domain, fr),
+		target: domain,
+		brief: fr
+			? `Page citée ${page.citations} fois par les IA, qui nomme ${rivals} mais pas vous : ${page.url}`
+			: `Page cited ${page.citations} times by AI, naming ${rivals} but not you: ${page.url}`,
+	};
+}
+
+function mentionSuggestion(
+	page: NonNullable<SuggestionInput["citedMentionsWithoutLink"]>[number],
+	fr: boolean,
+): SuggestedDeliverable {
+	const domain = bareDomain(page.domain);
+	return {
+		kind: kindForSite(domain),
+		title: fr ? `Obtenir un lien depuis ${domain}` : `Get a link from ${domain}`,
+		target: domain,
+		brief: fr
+			? `Cette page citée ${page.citations} fois par les IA vous nomme sans faire de lien vers votre site : ${page.url}`
+			: `This page, cited ${page.citations} times by AI, names you without linking to your site: ${page.url}`,
+	};
+}
+
+function gapSuggestion(site: NonNullable<SuggestionInput["linkGap"]>[number], fr: boolean): SuggestedDeliverable {
+	const domain = bareDomain(site.domain);
+	const rivals = site.competitors.join(", ");
+	return {
+		kind: kindForSite(domain),
+		title: featuredOn(domain, fr),
+		target: domain,
+		brief: fr ? `${domain} fait un lien vers ${rivals}, pas vers vous.` : `${domain} links to ${rivals}, not to you.`,
+	};
+}
+
+/** Links still to win: mentions without a link, then sites linking to competitors only. */
+function linkSuggestions(input: SuggestionInput, fr: boolean): SuggestedDeliverable[] {
+	return [
+		...(input.citedMentionsWithoutLink ?? []).slice(0, 2).map((page) => mentionSuggestion(page, fr)),
+		...(input.linkGap ?? []).slice(0, 3).map((site) => gapSuggestion(site, fr)),
+	];
+}
+
 /** Ordered, deduplicated proposals: technical first, then the biggest gaps. */
 export function suggestDeliverables(input: SuggestionInput, locale: "fr" | "en"): SuggestedDeliverable[] {
 	const fr = locale === "fr";
 	const candidates: SuggestedDeliverable[] = [];
 	if (input.unindexedPages?.length) candidates.push(indexingSuggestion(input.unindexedPages, fr));
 	if (input.failingChecks.length > 0) candidates.push(technicalSuggestion(input.failingChecks, fr));
+	// Pages AI already cites that name competitors and not the brand: the most direct GEO win.
+	for (const page of (input.citedPagesWithoutBrand ?? []).slice(0, 4)) candidates.push(citedPageSuggestion(page, fr));
 	const coveredBySocial = new Set<string>();
 	for (const item of input.opportunities) {
 		candidates.push(...opportunitySuggestions(item, input.ownDomains, fr));
@@ -257,6 +321,7 @@ export function suggestDeliverables(input: SuggestionInput, locale: "fr" | "en")
 	for (const cited of input.citedDomains) {
 		if (!sameSite(cited.domain, input.ownDomains)) candidates.push(citedDomainSuggestion(cited, fr));
 	}
+	candidates.push(...linkSuggestions(input, fr));
 
 	return firstDistinct(candidates, coveredBySocial);
 }

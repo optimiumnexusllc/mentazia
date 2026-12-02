@@ -128,6 +128,31 @@ describe("suggested deliverables", () => {
 		expect(first?.brief).toContain("et 2 autre(s)");
 	});
 
+	it("proposes the pages AI cites without the brand, then links to win", () => {
+		const out = suggestDeliverables(
+			{
+				...input,
+				citedPagesWithoutBrand: [
+					{
+						url: "https://news.abidjan.net/x",
+						domain: "news.abidjan.net",
+						title: null,
+						citations: 9,
+						competitors: ["Ecobank"],
+					},
+				],
+				citedMentionsWithoutLink: [{ url: "https://annuaire-ci.com/b", domain: "annuaire-ci.com", citations: 3 }],
+				linkGap: [{ domain: "www.guide-pme.ci", competitors: ["Ecobank", "SGCI"] }],
+			},
+			"fr",
+		);
+		const cited = out.find((item) => item.target === "news.abidjan.net");
+		expect(cited).toMatchObject({ kind: "press", title: "Être présent sur news.abidjan.net" });
+		expect(cited?.brief).toContain("nomme Ecobank mais pas vous");
+		expect(out.indexOf(cited as (typeof out)[number])).toBeLessThan(3);
+		expect(out.some((item) => item.title === "Obtenir un lien depuis annuaire-ci.com")).toBe(true);
+	});
+
 	it("does not repeat a network the social action already covers", () => {
 		expect(suggestions.filter((item) => item.kind === "social")).toHaveLength(1);
 	});

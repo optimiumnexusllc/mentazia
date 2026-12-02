@@ -1,7 +1,7 @@
 /**
  * Google Search Console and Bing Webmaster Tools: how to link them, then what
- * they report (clicks, impressions, average positions, index status of the key
- * pages, inbound links).
+ * they report (clicks, impressions, average positions). Page-by-page indexing and
+ * inbound links have their own tabs.
  */
 
 import { IconBrandBing, IconBrandGoogle, IconRefresh } from "@tabler/icons-react";
@@ -12,7 +12,7 @@ import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@workspace/ui/components/table";
 import { cn } from "@workspace/ui/lib/utils";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { CopyField } from "@/components/copy-button";
 import {
 	connectBingFn,
@@ -22,65 +22,8 @@ import {
 	syncBingFn,
 	syncGoogleFn,
 } from "@/server/search-engines-fn";
-import { bingMessage, formatNumber, formatPercent, formatWhen, googleMessage, verdictLabel } from "./labels";
-
-type Notice = { ok: boolean; text: string } | null;
-
-function useAction(onChanged: () => Promise<void>, explain: (code: string | null) => string) {
-	const [busy, setBusy] = useState(false);
-	const [notice, setNotice] = useState<Notice>(null);
-	const act = async (work: () => Promise<{ ok?: boolean; code?: string } | unknown>) => {
-		setBusy(true);
-		setNotice(null);
-		try {
-			const result = (await work()) as { ok?: boolean; code?: string } | undefined;
-			if (result && result.ok === false) setNotice({ ok: false, text: explain(result.code ?? null) });
-			else setNotice({ ok: true, text: tl("Données à jour.", "Data up to date.") });
-			await onChanged();
-		} catch (err) {
-			setNotice({ ok: false, text: err instanceof Error ? err.message : String(err) });
-		} finally {
-			setBusy(false);
-		}
-	};
-	return { busy, notice, act };
-}
-
-function NoticeLine({ notice }: { notice: Notice }) {
-	if (!notice) return null;
-	return (
-		<p role="status" className={notice.ok ? "text-sm text-emerald-700" : "text-sm text-destructive"}>
-			{notice.text}
-		</p>
-	);
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-	return (
-		<div className="rounded-lg border p-3">
-			<p className="text-xs text-muted-foreground">{label}</p>
-			<p className="mt-1 text-xl font-semibold">{value}</p>
-		</div>
-	);
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-	return (
-		<section className="space-y-2">
-			<h3 className="text-sm font-semibold">{title}</h3>
-			{children}
-		</section>
-	);
-}
-
-function shortUrl(url: string): string {
-	try {
-		const parsed = new URL(url);
-		return `${parsed.pathname}${parsed.search}` || "/";
-	} catch {
-		return url;
-	}
-}
+import { bingMessage, formatNumber, formatPercent, formatWhen, googleMessage } from "./labels";
+import { NoticeLine, Section, Stat, useAction } from "./ui-parts";
 
 function QueryTable({ rows }: { rows: { query: string; clicks: number; impressions: number; position: number }[] }) {
 	if (rows.length === 0)
@@ -244,43 +187,6 @@ export function GoogleCard({
 								value={snapshot.performance.totals.position.toLocaleString()}
 							/>
 						</div>
-						<Section title={tl("Indexation de vos pages clés", "Indexing of your key pages")}>
-							<div className="overflow-auto rounded-lg border">
-								<Table>
-									<TableHeader>
-										<TableRow>
-											<TableHead>{tl("Page", "Page")}</TableHead>
-											<TableHead>{tl("Statut", "Status")}</TableHead>
-											<TableHead>{tl("Détail Google", "Google’s detail")}</TableHead>
-											<TableHead>{tl("Dernière exploration", "Last crawl")}</TableHead>
-										</TableRow>
-									</TableHeader>
-									<TableBody>
-										{snapshot.pages.map((page) => {
-											const verdict = verdictLabel(page.verdict);
-											return (
-												<TableRow key={page.url}>
-													<TableCell className="max-w-56 truncate" title={page.url}>
-														{shortUrl(page.url)}
-													</TableCell>
-													<TableCell>
-														<span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", verdict.tone)}>
-															{verdict.text}
-														</span>
-													</TableCell>
-													<TableCell className="max-w-72 text-sm text-muted-foreground">
-														{page.coverageState || "—"}
-													</TableCell>
-													<TableCell className="text-sm text-muted-foreground">
-														{formatWhen(page.lastCrawlTime)}
-													</TableCell>
-												</TableRow>
-											);
-										})}
-									</TableBody>
-								</Table>
-							</div>
-						</Section>
 						<Section title={tl("Vos requêtes sur Google", "Your Google queries")}>
 							<QueryTable
 								rows={snapshot.performance.queries.map((row) => ({
@@ -416,44 +322,12 @@ export function BingCard({
 						<Section title={tl("Vos requêtes sur Bing", "Your Bing queries")}>
 							<QueryTable rows={snapshot.queries} />
 						</Section>
-						<div className="grid gap-6 lg:grid-cols-2">
-							<Section title={tl("Pages les plus citées par d’autres sites", "Pages most linked from other sites")}>
-								{snapshot.links.pages.length === 0 ? (
-									<p className="text-sm text-muted-foreground">
-										{tl("Aucun lien entrant connu de Bing.", "No inbound link known to Bing.")}
-									</p>
-								) : (
-									<ul className="divide-y rounded-lg border text-sm">
-										{snapshot.links.pages.slice(0, 10).map((page) => (
-											<li key={page.url} className="flex justify-between gap-3 px-3 py-2">
-												<span className="truncate" title={page.url}>
-													{shortUrl(page.url)}
-												</span>
-												<span className="shrink-0 font-medium">
-													{formatNumber(page.links)} {tl("liens", "links")}
-												</span>
-											</li>
-										))}
-									</ul>
-								)}
-							</Section>
-							<Section title={tl("Dernier passage de Bingbot", "Bingbot’s last visit")}>
-								<ul className="divide-y rounded-lg border text-sm">
-									{snapshot.pages.map((page) => (
-										<li key={page.url} className="flex justify-between gap-3 px-3 py-2">
-											<span className="truncate" title={page.url}>
-												{shortUrl(page.url)}
-											</span>
-											<span className={cn("shrink-0", page.lastCrawled ? "" : "text-rose-700")}>
-												{page.lastCrawled
-													? `${formatWhen(page.lastCrawled)}${page.httpStatus && page.httpStatus !== 200 ? ` · HTTP ${page.httpStatus}` : ""}`
-													: tl("Jamais explorée", "Never crawled")}
-											</span>
-										</li>
-									))}
-								</ul>
-							</Section>
-						</div>
+						<p className="text-xs text-muted-foreground">
+							{tl(
+								"L’indexation page par page est dans l’onglet « Indexation », les liens entrants dans « Liens ».",
+								"Page-by-page indexing is in the “Indexing” tab, inbound links in “Links”.",
+							)}
+						</p>
 					</>
 				)}
 			</CardContent>

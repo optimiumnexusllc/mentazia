@@ -16,6 +16,7 @@ import {
 	normalizeProperty,
 	propertyAccess,
 } from "@workspace/lib/search-engines";
+import { syncCoverage } from "@workspace/lib/search-engines/coverage-sync";
 import {
 	type BingSnapshot,
 	type GoogleSnapshot,
@@ -31,24 +32,12 @@ import { normalizeAuditUrl } from "@workspace/lib/site-audit";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { requireBrandSession } from "@/lib/auth/helpers";
+import { takeManualSlot } from "@/lib/manual-slot";
 
 const brandInput = z.object({ brandId: z.string() });
 
 function locale(): "fr" | "en" {
 	return getLocale() === "en" ? "en" : "fr";
-}
-
-// Each brand may call an engine at most this often by hand; the nightly sync covers the rest.
-const MANUAL_GAP_MS = 60_000;
-const lastManual = new Map<string, number>();
-
-function takeManualSlot(key: string): void {
-	const now = Date.now();
-	const last = lastManual.get(key) ?? 0;
-	if (now - last < MANUAL_GAP_MS) {
-		throw new Error(tl("Patientez une minute avant de relancer.", "Wait a minute before trying again."));
-	}
-	lastManual.set(key, now);
 }
 
 async function save(brandId: string, values: Partial<typeof brandSearchSettings.$inferInsert>): Promise<void> {
@@ -228,7 +217,11 @@ export const connectGoogleFn = createServerFn({ method: "POST" })
 			return { ok: false, code: "no-access" };
 		}
 		await save(data.brandId, { googleProperty: property, googleStatus: "ok", googleError: null });
-		return syncGoogle(data.brandId, locale());
+		const result = await syncGoogle(data.brandId);
+		// A first look at coverage right away; the nightly run takes it from there.
+		if (result.ok)
+			await syncCoverage(data.brandId, { locale: locale(), inspections: 20, bingChecks: 0 }).catch(() => null);
+		return result;
 	});
 
 export const syncGoogleFn = createServerFn({ method: "POST" })
@@ -236,7 +229,7 @@ export const syncGoogleFn = createServerFn({ method: "POST" })
 	.handler(async ({ data }) => {
 		await requireBrandSession(data.brandId);
 		takeManualSlot(`google:${data.brandId}`);
-		return syncGoogle(data.brandId, locale());
+		return syncGoogle(data.brandId);
 	});
 
 // ── Bing Webmaster Tools ───────────────────────────────────────────────────
@@ -285,7 +278,10 @@ export const connectBingFn = createServerFn({ method: "POST" })
 			bingStatus: "ok",
 			bingError: null,
 		});
-		return syncBing(data.brandId);
+		const result = await syncBing(data.brandId);
+		if (result.ok)
+			await syncCoverage(data.brandId, { locale: locale(), inspections: 0, bingChecks: 20 }).catch(() => null);
+		return result;
 	});
 
 export const syncBingFn = createServerFn({ method: "POST" })

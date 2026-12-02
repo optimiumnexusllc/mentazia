@@ -344,4 +344,28 @@ Mentazia lit alors : clics, impressions, position moyenne et requêtes sur 28 jo
 - Liens cassés (jusqu’à 20 liens internes de la page d’accueil).
 - **Vitesse (Core Web Vitals)** via l’API gratuite PageSpeed Insights : données réelles des visiteurs Chrome quand Google en a, sinon mesure en laboratoire. **Il faut une clé** : console.cloud.google.com → activer « PageSpeed Insights API » → Identifiants → Clé API → `PAGESPEED_API_KEY`. Sans clé, ce contrôle n’apparaît pas. L’audit public gratuit ne mesure pas la vitesse (trop lent).
 
-**Limites à connaître** : pas de suivi de mots-clés en dehors des données Search Console et Bing du client ; liens entrants uniquement via Bing ; Google ne donne l’état d’indexation que page par page (2 000 inspections par jour et par site).
+La page **Référencement** a quatre onglets : **Indexation**, **Positions**, **Liens**, **Connexions** (IndexNow, Search Console, Bing).
+
+**Indexation de tout le site** (onglet Indexation)
+- Chaque page du sitemap (jusqu’à 20 000) est suivie dans un tableau, avec son état sur Google et le dernier passage de Bingbot.
+- Une page qui a reçu des impressions Google ces 28 derniers jours est indexée : Mentazia la compte sans dépenser le quota d’inspection.
+- Les autres sont inspectées chaque nuit, **500 au maximum par marque** (Google en autorise 2 000 par jour et par site) : d’abord les pages jamais vérifiées, puis celles modifiées depuis, puis les problèmes (revérifiés chaque semaine), puis les pages indexées (chaque mois). Un site de 3 000 pages est entièrement couvert en moins d’une semaine, puis tenu à jour.
+- Bing : nombre total de pages dans son index, erreurs d’exploration, et 100 pages vérifiées par nuit.
+- Filtres (à corriger, non indexées, exclues…), évolution, export CSV. Bouton « Vérifier maintenant » (50 pages, une fois toutes les 10 minutes).
+
+**Positions sur les mots-clés** (onglet Positions) — demande un compte DataForSEO
+- Jusqu’à 100 mots-clés par marque, saisis à la main ou suggérés à partir des requêtes Search Console et Bing (sans le nom de la marque).
+- Pays (27 marchés, Afrique francophone en tête, deviné depuis le domaine .ci, .sn…), langue, mobile ou ordinateur.
+- Relevé chaque semaine sur Google et sur Bing (top 30), avec la position des concurrents, la page classée, l’évolution, et pour Google : y a-t-il un AI Overview, et cite-t-il la marque ou ses concurrents ?
+- Coût indicatif : environ 0,015 $ par mot-clé et par semaine (Google + Bing + AI Overview, mode « Live » de DataForSEO), soit 1,50 $ par semaine pour 100 mots-clés.
+
+**Liens entrants** (onglet Liens)
+- **Gratuit** : les 30 pages extérieures que les IA citent le plus pour les questions de la marque (60 derniers jours) sont lues chaque semaine. Pour chacune : lien vers la marque, mention sans lien, ou absence alors que des concurrents y figurent. Ce sont les cibles prioritaires des relations presse.
+- **Index de liens DataForSEO** : domaines référents, liens, autorité sur 100, liens cassés, domaines gagnés et perdus en 30 jours, comparaison avec 5 concurrents, et la liste des sites qui font un lien vers les concurrents mais pas vers la marque. Lancé une première fois par le client (« Analyser mes liens »), puis renouvelé chaque semaine. Coût indicatif : environ 0,35 $ par marque et par semaine avec 5 concurrents.
+- **Bing** : les pages du site qui reçoivent le plus de liens.
+
+**Configurer DataForSEO** (une fois, pour toute la plateforme) : créez un compte sur https://dataforseo.com (paiement à l’usage, 50 $ minimum, sans abonnement), puis renseignez `DATAFORSEO_LOGIN` et `DATAFORSEO_PASSWORD` dans le `.env`, puis redémarrez. Ce sont les mêmes identifiants que ceux du fournisseur DataForSEO pour le suivi des IA. Sans eux, les onglets l’expliquent et la partie gratuite fonctionne quand même.
+
+**Accompagnement GEO** : le plan proposé reprend désormais les pages non indexées, les pages citées par les IA qui nomment les concurrents mais pas la marque, les mentions sans lien, et les sites qui font un lien vers les concurrents.
+
+**Ce qui reste hors de portée** : Google ne publie aucune API de liens entrants ; les positions sont celles d’une recherche anonyme dans le pays choisi (les résultats personnalisés d’un internaute peuvent différer).

@@ -5,26 +5,17 @@
  * the worker every night. Errors are stored as short codes the app explains.
  */
 
-import { and, desc, eq, inArray, isNotNull, or } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { db } from "../db/db";
 import { brandSearchSettings, brandSearchSnapshots, brands } from "../db/schema";
 import { openSecret } from "../secret-box";
 import { parseRobots } from "../site-audit/robots";
 import { normalizeAuditUrl, safeFetch } from "../site-audit/safe-fetch";
-import {
-	type BingCrawl,
-	BingError,
-	type BingLinks,
-	type BingQuery,
-	bingCrawlInfo,
-	bingInboundLinks,
-	bingQueries,
-} from "./bing";
+import { type BingCrawl, BingError, type BingLinks, type BingQuery, bingInboundLinks, bingQueries } from "./bing";
 import {
 	GoogleError,
 	type GoogleIndexStatus,
 	type GooglePerformance,
-	inspectPages,
 	propertyAccess,
 	searchPerformance,
 	serviceAccountFrom,
@@ -46,14 +37,17 @@ export async function searchSettings(brandId: string) {
 	return row ?? null;
 }
 
-async function saveSettings(brandId: string, values: Partial<typeof brandSearchSettings.$inferInsert>): Promise<void> {
+export async function saveSettings(
+	brandId: string,
+	values: Partial<typeof brandSearchSettings.$inferInsert>,
+): Promise<void> {
 	await db
 		.insert(brandSearchSettings)
 		.values({ brandId, ...values })
 		.onConflictDoUpdate({ target: brandSearchSettings.brandId, set: { ...values, updatedAt: new Date() } });
 }
 
-async function brandWebsite(brandId: string): Promise<string> {
+export async function brandWebsite(brandId: string): Promise<string> {
 	const [brand] = await db.select({ website: brands.website }).from(brands).where(eq(brands.id, brandId)).limit(1);
 	if (!brand) throw new Error("brand");
 	return normalizeAuditUrl(brand.website).toString();
@@ -76,7 +70,9 @@ export function keyPagesFrom(website: string, entries: readonly SitemapEntry[], 
 	return [...new Set([home, ...recent])].slice(0, limit);
 }
 
-async function storeSnapshot(brandId: string, provider: "google" | "bing", data: unknown): Promise<void> {
+export type SnapshotProvider = "google" | "bing" | "coverage" | "backlinks" | "cited-sources";
+
+export async function storeSnapshot(brandId: string, provider: SnapshotProvider, data: unknown): Promise<void> {
 	await db.insert(brandSearchSnapshots).values({ brandId, provider, data });
 	const old = await db
 		.select({ id: brandSearchSnapshots.id })
@@ -96,7 +92,7 @@ async function storeSnapshot(brandId: string, provider: "google" | "bing", data:
 
 export async function latestSnapshot<T>(
 	brandId: string,
-	provider: "google" | "bing",
+	provider: SnapshotProvider,
 ): Promise<{ data: T; fetchedAt: Date } | null> {
 	const [row] = await db
 		.select()
@@ -175,7 +171,8 @@ export async function runIndexNow(brandId: string, options: { all?: boolean } = 
 export interface GoogleSnapshot {
 	property: string;
 	performance: GooglePerformance;
-	pages: GoogleIndexStatus[];
+	/** Key pages inspected at the sync; empty since the coverage table covers every page. */
+	pages?: GoogleIndexStatus[];
 }
 
 function googleErrorCode(error: unknown): string {
@@ -188,25 +185,21 @@ function googleErrorCode(error: unknown): string {
 	return "network";
 }
 
-export async function syncGoogle(brandId: string, locale: "fr" | "en" = "fr"): Promise<{ ok: boolean; code?: string }> {
+export function googleErrorFrom(error: unknown): string {
+	return googleErrorCode(error);
+}
+
+export async function syncGoogle(brandId: string): Promise<{ ok: boolean; code?: string }> {
 	const account = googleServiceAccount();
 	const settings = await searchSettings(brandId);
 	if (!account) return { ok: false, code: "not-configured" };
 	if (!settings?.googleProperty) return { ok: false, code: "no-property" };
 	try {
 		await propertyAccess(account, settings.googleProperty);
-		const website = await brandWebsite(brandId);
 		const performance = await searchPerformance(account, settings.googleProperty);
-		const pages = await inspectPages(
-			account,
-			settings.googleProperty,
-			keyPagesFrom(website, await siteSitemap(website)),
-			locale,
-		);
 		await storeSnapshot(brandId, "google", {
 			property: settings.googleProperty,
 			performance,
-			pages,
 		} satisfies GoogleSnapshot);
 		await saveSettings(brandId, { googleStatus: "ok", googleError: null, googleCheckedAt: new Date() });
 		return { ok: true };
@@ -223,7 +216,20 @@ export interface BingSnapshot {
 	siteUrl: string;
 	queries: BingQuery[];
 	links: BingLinks;
-	pages: BingCrawl[];
+	/** Key pages checked at the sync; empty since the coverage table covers every page. */
+	pages?: BingCrawl[];
+}
+
+/** The customer's Bing key and site, or why they can't be used. */
+export async function bingAccess(
+	brandId: string,
+): Promise<{ apiKey: string; siteUrl: string } | { code: "no-key" | "key-unreadable" | "no-site" }> {
+	const settings = await searchSettings(brandId);
+	if (!settings?.bingApiKey) return { code: "no-key" };
+	const apiKey = openSecret(settings.bingApiKey);
+	if (!apiKey) return { code: "key-unreadable" };
+	if (!settings.bingSiteUrl) return { code: "no-site" };
+	return { apiKey, siteUrl: settings.bingSiteUrl };
 }
 
 export async function syncBing(brandId: string): Promise<{ ok: boolean; code?: string }> {
@@ -237,17 +243,14 @@ export async function syncBing(brandId: string): Promise<{ ok: boolean; code?: s
 	}
 	if (!settings.bingSiteUrl) return { ok: false, code: "no-site" };
 	try {
-		const website = await brandWebsite(brandId);
 		const [queries, links] = await Promise.all([
 			bingQueries(apiKey, settings.bingSiteUrl),
 			bingInboundLinks(apiKey, settings.bingSiteUrl),
 		]);
-		const pages = await bingCrawlInfo(apiKey, settings.bingSiteUrl, keyPagesFrom(website, await siteSitemap(website)));
 		await storeSnapshot(brandId, "bing", {
 			siteUrl: settings.bingSiteUrl,
 			queries,
 			links,
-			pages,
 		} satisfies BingSnapshot);
 		await saveSettings(brandId, { bingStatus: "ok", bingError: null, bingCheckedAt: new Date() });
 		return { ok: true };
@@ -257,45 +260,4 @@ export async function syncBing(brandId: string): Promise<{ ok: boolean; code?: s
 		await saveSettings(brandId, { bingStatus: "error", bingError: code, bingCheckedAt: new Date() });
 		return { ok: false, code };
 	}
-}
-
-// ── Nightly ────────────────────────────────────────────────────────────────
-
-export interface NightlyResult {
-	brands: number;
-	indexnow: number;
-	google: number;
-	bing: number;
-	failed: number;
-}
-
-/** Every linked brand not synced in the last 20 hours, one after the other (quotas are per site). */
-export async function syncAllSearchEngines(now = new Date()): Promise<NightlyResult> {
-	const stale = new Date(now.getTime() - 20 * 3_600_000);
-	const rows = await db
-		.select()
-		.from(brandSearchSettings)
-		.where(
-			or(
-				and(eq(brandSearchSettings.indexnowEnabled, true), isNotNull(brandSearchSettings.indexnowKey)),
-				isNotNull(brandSearchSettings.googleProperty),
-				isNotNull(brandSearchSettings.bingApiKey),
-			),
-		);
-	const result: NightlyResult = { brands: rows.length, indexnow: 0, google: 0, bing: 0, failed: 0 };
-	const due = (at: Date | null) => !at || at < stale;
-	for (const row of rows) {
-		try {
-			if (row.indexnowEnabled && row.indexnowKey && due(row.indexnowLastAt)) {
-				const run = await runIndexNow(row.brandId);
-				if (run.ok) result.indexnow++;
-			}
-			if (row.googleProperty && due(row.googleCheckedAt) && (await syncGoogle(row.brandId)).ok) result.google++;
-			if (row.bingApiKey && due(row.bingCheckedAt) && (await syncBing(row.brandId)).ok) result.bing++;
-		} catch (error) {
-			result.failed++;
-			console.error("[search-engines]", row.brandId, error);
-		}
-	}
-	return result;
 }

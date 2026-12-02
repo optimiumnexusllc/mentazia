@@ -149,6 +149,9 @@ configure_env() {
 	echo "  Compte de service Google pour Search Console : collez le fichier JSON encodé"
 	echo "  en base64 (commande : base64 -w0 cle.json), ou laissez vide."
 	ask GOOGLE_SERVICE_ACCOUNT_JSON "Compte de service (base64)" "" 1
+	echo "  DataForSEO (positions sur mots-clés, AI Overviews, liens entrants) : laissez vide pour plus tard."
+	ask DATAFORSEO_LOGIN "Identifiant DataForSEO (e-mail)" ""
+	ask DATAFORSEO_PASSWORD "Mot de passe API DataForSEO" "" 1
 	chmod 600 "$ENV_FILE"
 	report_missing_keys
 }

@@ -89,11 +89,6 @@ async function main() {
 		retryBackoff: true,
 		expireInSeconds: 60 * 30, // 30 minute timeout
 	});
-	if (searchEnginesEnabled()) {
-		await boss.schedule(SEARCH_ENGINES_QUEUE, SEARCH_ENGINES_CRON, { source: "scheduled" }, { tz: "UTC" });
-		console.log("Scheduled search-engines sync (nightly 02:23 UTC)");
-	}
-
 	if (process.env.DEPLOYMENT_MODE === "whitelabel") {
 		await boss.createQueue("sync-auth0-memberships", {
 			retryLimit: 3,
@@ -136,7 +131,8 @@ async function main() {
 		await createOrUpdateQueue(boss, SEARCH_ENGINES_QUEUE, {
 			retryLimit: 1,
 			retryDelay: 3600,
-			expireInSeconds: 60 * 60 * 2,
+			// Index coverage inspects up to 500 pages per brand: leave room for many brands.
+			expireInSeconds: 60 * 60 * 6,
 		});
 	}
 	console.log("Queues created");

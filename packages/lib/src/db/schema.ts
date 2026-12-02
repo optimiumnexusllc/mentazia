@@ -859,6 +859,16 @@ export const brandSearchSettings = pgTable("brand_search_settings", {
 	bingStatus: text("bing_status"),
 	bingError: text("bing_error"),
 	bingCheckedAt: timestamp("bing_checked_at", { withTimezone: true }),
+	/** Where positions are measured: an ISO country code ("CI", "FR"), a language and a device. */
+	rankCountry: text("rank_country"),
+	rankLanguage: text("rank_language"),
+	rankDevice: text("rank_device").notNull().default("mobile"),
+	ranksCheckedAt: timestamp("ranks_checked_at", { withTimezone: true }),
+	ranksError: text("ranks_error"),
+	backlinksCheckedAt: timestamp("backlinks_checked_at", { withTimezone: true }),
+	backlinksError: text("backlinks_error"),
+	citedSourcesCheckedAt: timestamp("cited_sources_checked_at", { withTimezone: true }),
+	coverageCheckedAt: timestamp("coverage_checked_at", { withTimezone: true }),
 	updatedAt: timestamp("updated_at", { withTimezone: true })
 		.defaultNow()
 		.$onUpdate(() => new Date())
@@ -884,3 +894,95 @@ export const brandSearchSnapshots = pgTable(
 ).enableRLS();
 
 export type BrandSearchSettings = typeof brandSearchSettings.$inferSelect;
+
+/**
+ * Every page of a brand's sitemap and what Google and Bing say about it. Pages that
+ * drew impressions are known to be indexed; the others are inspected a batch a night,
+ * within Google's quota of 2,000 inspections a day per site.
+ */
+export const brandPageIndex = pgTable(
+	"brand_page_index",
+	{
+		brandId: text("brand_id")
+			.notNull()
+			.references(() => brands.id, { onDelete: "cascade" }),
+		url: text("url").notNull(),
+		lastmod: timestamp("lastmod", { withTimezone: true }),
+		/** indexed | not-indexed | excluded | unknown; null until Google is asked. */
+		googleState: text("google_state"),
+		/** "traffic" (seen in Search Console results) or "inspection". */
+		googleSource: text("google_source"),
+		googleCoverage: text("google_coverage"),
+		googleImpressions: integer("google_impressions").notNull().default(0),
+		googleClicks: integer("google_clicks").notNull().default(0),
+		googleLastCrawl: timestamp("google_last_crawl", { withTimezone: true }),
+		googleCheckedAt: timestamp("google_checked_at", { withTimezone: true }),
+		bingHttpStatus: integer("bing_http_status"),
+		bingLastCrawl: timestamp("bing_last_crawl", { withTimezone: true }),
+		bingCheckedAt: timestamp("bing_checked_at", { withTimezone: true }),
+		firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).defaultNow().notNull(),
+	},
+	(table) => ({
+		pk: primaryKey({ columns: [table.brandId, table.url] }),
+		stateIdx: index("brand_page_index_state_idx").on(table.brandId, table.googleState),
+	}),
+).enableRLS();
+
+/** The keywords whose positions a brand follows on Google and Bing. */
+export const brandKeywords = pgTable(
+	"brand_keywords",
+	{
+		id: uuid("id").defaultRandom().primaryKey().notNull(),
+		brandId: text("brand_id")
+			.notNull()
+			.references(() => brands.id, { onDelete: "cascade" }),
+		keyword: text("keyword").notNull(),
+		/** manual | search-console | bing */
+		source: text("source").notNull().default("manual"),
+		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+	},
+	(table) => ({
+		uniqueKeyword: uniqueIndex("brand_keywords_brand_keyword_idx").on(table.brandId, sql`lower(${table.keyword})`),
+	}),
+).enableRLS();
+
+export interface KeywordCompetitorRank {
+	name: string;
+	position: number | null;
+	url: string | null;
+}
+
+export interface KeywordAiOverview {
+	cited: boolean;
+	citedUrl: string | null;
+	/** Competitor names the overview cites. */
+	competitors: string[];
+	sources: number;
+}
+
+/** One position check of one keyword on one engine. */
+export const brandKeywordRanks = pgTable(
+	"brand_keyword_ranks",
+	{
+		id: uuid("id").defaultRandom().primaryKey().notNull(),
+		keywordId: uuid("keyword_id")
+			.notNull()
+			.references(() => brandKeywords.id, { onDelete: "cascade" }),
+		brandId: text("brand_id")
+			.notNull()
+			.references(() => brands.id, { onDelete: "cascade" }),
+		/** google | bing */
+		engine: text("engine").notNull(),
+		/** Organic position, null when the brand is not in the results checked. */
+		position: integer("position"),
+		url: text("url"),
+		competitors: jsonb("competitors").$type<KeywordCompetitorRank[]>().notNull().default([]),
+		/** Null when the results page had no AI Overview. */
+		aiOverview: jsonb("ai_overview").$type<KeywordAiOverview | null>(),
+		checkedAt: timestamp("checked_at", { withTimezone: true }).defaultNow().notNull(),
+	},
+	(table) => ({
+		keywordIdx: index("brand_keyword_ranks_keyword_idx").on(table.keywordId, table.engine, table.checkedAt),
+		brandIdx: index("brand_keyword_ranks_brand_idx").on(table.brandId, table.checkedAt),
+	}),
+).enableRLS();

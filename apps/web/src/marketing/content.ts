@@ -594,8 +594,8 @@ export const FEATURES: Feature[] = [
 		id: "search-engines",
 		title: { fr: "Référencement Google et Bing", en: "Google and Bing search" },
 		text: {
-			fr: "Vos pages sont-elles vraiment indexées ? Positions, clics et liens entrants via Search Console et Bing Webmaster Tools, et Bing prévenu de chaque nouvelle page par IndexNow.",
-			en: "Are your pages really indexed? Positions, clicks and inbound links from Search Console and Bing Webmaster Tools, and Bing told about every new page through IndexNow.",
+			fr: "Chaque page de votre site vérifiée dans Google et Bing, vos positions sur les mots-clés de votre choix pays par pays (avec les AI Overviews), vos liens face à vos concurrents, et Bing prévenu de chaque nouvelle page par IndexNow.",
+			en: "Every page of your site checked in Google and Bing, your positions on the keywords you choose, country by country (with AI Overviews), your links against your competitors, and Bing told about every new page through IndexNow.",
 		},
 	},
 	{

@@ -104,10 +104,48 @@ export function bingMessage(code: string | null): string {
 	return code ? (messages[code]?.() ?? code) : "";
 }
 
-/** Google's index verdict in plain words. */
-export function verdictLabel(verdict: string): { text: string; tone: string } {
-	if (verdict === "PASS") return { text: tl("Indexée", "Indexed"), tone: "bg-emerald-100 text-emerald-900" };
-	if (verdict === "FAIL") return { text: tl("Non indexée", "Not indexed"), tone: "bg-rose-100 text-rose-900" };
-	if (verdict === "NEUTRAL") return { text: tl("Exclue", "Excluded"), tone: "bg-amber-100 text-amber-900" };
-	return { text: tl("Inconnue de Google", "Unknown to Google"), tone: "bg-slate-100 text-slate-700" };
+/** A page's state in the coverage table, in plain words. */
+export function stateLabel(state: string | null): { text: string; tone: string } {
+	if (state === "indexed") return { text: tl("Indexée", "Indexed"), tone: "bg-emerald-100 text-emerald-900" };
+	if (state === "not-indexed") return { text: tl("Non indexée", "Not indexed"), tone: "bg-rose-100 text-rose-900" };
+	if (state === "excluded") return { text: tl("Exclue", "Excluded"), tone: "bg-amber-100 text-amber-900" };
+	if (state === "unknown")
+		return { text: tl("Inconnue de Google", "Unknown to Google"), tone: "bg-slate-200 text-slate-800" };
+	return { text: tl("Pas encore vérifiée", "Not checked yet"), tone: "bg-muted text-muted-foreground" };
+}
+
+/** Codes from DataForSEO (positions and links). */
+export function dataForSeoMessage(code: string | null): string {
+	const messages: Record<string, () => string> = {
+		"not-configured": () =>
+			tl(
+				"Le suivi de positions et l’index de liens demandent un compte DataForSEO, à configurer par l’administrateur de Mentazia.",
+				"Position tracking and the link index need a DataForSEO account, set up by Mentazia’s administrator.",
+			),
+		credentials: () =>
+			tl("DataForSEO refuse les identifiants du serveur.", "DataForSEO refuses the server’s credentials."),
+		balance: () =>
+			tl(
+				"Le crédit DataForSEO du serveur est épuisé. Nouvel essai à la prochaine vérification.",
+				"The server’s DataForSEO balance is used up. Next try at the next check.",
+			),
+		access: () =>
+			tl(
+				"Ce service DataForSEO n’est pas activé sur le compte du serveur.",
+				"This DataForSEO service is not activated on the server’s account.",
+			),
+		invalid: () =>
+			tl(
+				"Ce pays ou cette langue n’est pas couvert par ce moteur.",
+				"This country or language is not covered by this engine.",
+			),
+		"no-keywords": () => tl("Ajoutez des mots-clés à suivre.", "Add keywords to follow."),
+		api: () =>
+			tl(
+				"DataForSEO a répondu par une erreur. Réessayez plus tard.",
+				"DataForSEO answered with an error. Try again later.",
+			),
+		network: () => tl("DataForSEO n’a pas pu être joint.", "DataForSEO could not be reached."),
+	};
+	return code ? (messages[code]?.() ?? code) : "";
 }

@@ -77,6 +77,13 @@
 		"./geo-services/workflow": "./src/geo-services/workflow.ts",
 		"./search-engines": "./src/search-engines/index.ts",
 		"./search-engines/sync": "./src/search-engines/sync.ts",
+		"./search-engines/nightly": "./src/search-engines/nightly.ts",
+		"./search-engines/coverage-sync": "./src/search-engines/coverage-sync.ts",
+		"./search-engines/ranks-sync": "./src/search-engines/ranks-sync.ts",
+		"./search-engines/backlinks-sync": "./src/search-engines/backlinks-sync.ts",
+		"./search-engines/cited-sources": "./src/search-engines/cited-sources.ts",
+		"./search-engines/ranks": "./src/search-engines/ranks.ts",
+		"./search-engines/brand-context": "./src/search-engines/brand-context.ts",
 		"./secret-box": "./src/secret-box.ts"
 	},
 	"dependencies": {

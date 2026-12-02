@@ -244,8 +244,8 @@ export const EN_EXTRA: Record<string, string> = {
 	"Mettre la plateforme en maintenance avec un message personnalisé.":
 		"Put the platform in maintenance mode with a custom message.",
 	Référencement: "Search engines",
-	"Le socle SEO du GEO : vos pages sont-elles indexées par Google et Bing, et à quelle position ?":
-		"The SEO foundation of GEO: are your pages indexed by Google and Bing, and at what position?",
-	"IndexNow, Google Search Console et Bing Webmaster Tools.":
-		"IndexNow, Google Search Console and Bing Webmaster Tools.",
+	"Le socle SEO du GEO : vos pages sont-elles indexées, à quelle position, et qui fait un lien vers vous ?":
+		"The SEO foundation of GEO: are your pages indexed, at what position, and who links to you?",
+	"Indexation de tout le site, positions sur vos mots-clés, liens entrants, IndexNow, Search Console et Bing.":
+		"Indexing of the whole site, positions on your keywords, inbound links, IndexNow, Search Console and Bing.",
 };

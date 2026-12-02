@@ -298,3 +298,70 @@ export async function inspectPages(
 	}
 	return out;
 }
+
+export interface PageTraffic {
+	url: string;
+	clicks: number;
+	impressions: number;
+}
+
+/**
+ * Every page that appeared in Google's results over the last 28 days. Such a page is
+ * indexed, so it needs no inspection: this is what lets a whole site be covered
+ * within the inspection quota.
+ */
+export async function pagesWithImpressions(
+	account: ServiceAccount,
+	property: string,
+	now = new Date(),
+	fetcher: typeof fetch = fetch,
+	maxRows = 100_000,
+): Promise<PageTraffic[]> {
+	const end = new Date(now.getTime() - 3 * 86_400_000);
+	const start = new Date(end.getTime() - 27 * 86_400_000);
+	const url = `${API}/sites/${encodeURIComponent(property)}/searchAnalytics/query`;
+	const pageSize = 25_000;
+	const out: PageTraffic[] = [];
+	for (let startRow = 0; startRow < maxRows; startRow += pageSize) {
+		const response = await call<AnalyticsResponse>(
+			account,
+			url,
+			{
+				method: "POST",
+				body: {
+					startDate: day(start),
+					endDate: day(end),
+					type: "web",
+					dimensions: ["page"],
+					rowLimit: pageSize,
+					startRow,
+				},
+			},
+			fetcher,
+		);
+		const rows = rowsFrom(response);
+		for (const row of rows) out.push({ url: row.key, clicks: row.clicks, impressions: row.impressions });
+		if (rows.length < pageSize) break;
+	}
+	return out;
+}
+
+/** Inspects one page (one unit of the 2,000-a-day quota). */
+export async function inspectPage(
+	account: ServiceAccount,
+	property: string,
+	url: string,
+	locale: "fr" | "en",
+	fetcher: typeof fetch = fetch,
+): Promise<GoogleIndexStatus> {
+	const json = await call<InspectionResponse>(
+		account,
+		INSPECT_URL,
+		{
+			method: "POST",
+			body: { inspectionUrl: url, siteUrl: property, languageCode: locale === "fr" ? "fr-FR" : "en-US" },
+		},
+		fetcher,
+	);
+	return parseInspection(url, json);
+}

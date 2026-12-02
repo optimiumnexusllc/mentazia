@@ -1,8 +1,11 @@
-import { type NightlyResult, syncAllSearchEngines } from "@workspace/lib/search-engines/sync";
+import { type NightlyResult, syncAllSearchEngines } from "@workspace/lib/search-engines/nightly";
 import type { Job } from "pg-boss";
 
 export const SEARCH_ENGINES_QUEUE = "search-engines-sync";
-/** Every night at 02:23 UTC: IndexNow for changed pages, then Search Console and Bing figures. */
+/**
+ * Every night at 02:23 UTC: IndexNow, Search Console, Bing and index coverage; once a
+ * week per brand: keyword positions, links and the pages AI assistants cite.
+ */
 export const SEARCH_ENGINES_CRON = "23 2 * * *";
 
 export interface SearchEnginesData {
@@ -17,7 +20,7 @@ export function searchEnginesEnabled(env: Record<string, string | undefined> = p
 export async function searchEnginesJob(_jobs: Job<SearchEnginesData>[]): Promise<NightlyResult> {
 	const result = await syncAllSearchEngines();
 	console.log(
-		`[search-engines] ${result.brands} brands: IndexNow ${result.indexnow}, Google ${result.google}, Bing ${result.bing}, ${result.failed} failed`,
+		`[search-engines] ${result.brands} brands: IndexNow ${result.indexnow}, Google ${result.google}, Bing ${result.bing}, coverage ${result.coverage}, ranks ${result.ranks}, links ${result.backlinks}, cited sources ${result.citedSources}, ${result.failed} failed`,
 	);
 	return result;
 }
