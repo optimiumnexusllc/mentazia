@@ -76,6 +76,13 @@ export const EN_EXTRA: Record<string, string> = {
 	"Les modifications appliquées sur votre site, leur vérification et leur annulation.":
 		"The changes applied on your site, their checks and how to undo them.",
 
+	// Edge AI
+	"Edge IA": "Edge AI",
+	"Vos pages en version IA et le Kit GEO appliqués sur n’importe quel site, depuis votre CDN ou votre serveur.":
+		"Your pages in an AI version and the Kit GEO applied on any site, from your CDN or your server.",
+	"La version IA de vos pages et le Kit GEO appliqués sur n’importe quel site, depuis votre CDN.":
+		"The AI version of your pages and the Kit GEO applied on any site, from your CDN.",
+
 	// Site audit
 	"Audit technique": "Site audit",
 	"Vérifiez que les IA peuvent lire et citer votre site.": "Check that AI assistants can read and cite your site.",

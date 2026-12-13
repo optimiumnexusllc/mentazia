@@ -6,6 +6,7 @@ import {
 	IconCertificate,
 	IconChartBar,
 	IconChecklist,
+	IconCloudBolt,
 	IconCode,
 	IconCpu,
 	IconCreditCard,
@@ -166,6 +167,7 @@ function brandGroups(organization: OrganizationSummary, brand: Brand): NavGroup[
 						icon: IconWorldSearch,
 					},
 					{ title: "Trafic IA", link: { to: "/app/org/$org/brand/$brand/ai-traffic", params }, icon: IconRobot },
+					{ title: "Edge IA", link: { to: "/app/org/$org/brand/$brand/edge", params }, icon: IconCloudBolt },
 				],
 			},
 			{
