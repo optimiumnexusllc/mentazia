@@ -6,18 +6,24 @@
  */
 
 import { and, desc, eq, gte, sql } from "drizzle-orm";
-import { fanoutQueries, promptVisibility } from "../content/signals";
 import { brandMarket } from "../content/market";
+import { fanoutQueries, promptVisibility } from "../content/signals";
 import { db } from "../db/db";
-import { aiCollectSettings } from "../db/schema-ai-bots";
 import { citations, prompts } from "../db/schema";
+import { aiCollectSettings } from "../db/schema-ai-bots";
 import { listErrors, listFacts } from "../facts";
 import type { BacklinksSnapshot } from "../search-engines/backlinks-sync";
 import { brandContext } from "../search-engines/brand-context";
 import type { CitedSourcesSnapshot } from "../search-engines/cited-sources";
 import { unindexedPages } from "../search-engines/coverage-sync";
 import { onDomain } from "../search-engines/ranks";
-import { type BingSnapshot, type GoogleSnapshot, latestSnapshot, searchSettings, siteSitemap } from "../search-engines/sync";
+import {
+	type BingSnapshot,
+	type GoogleSnapshot,
+	latestSnapshot,
+	searchSettings,
+	siteSitemap,
+} from "../search-engines/sync";
 import { safeFetch } from "../site-audit/safe-fetch";
 import type { AuditSignal, KitLocale, KitProfile, KitSignals } from "./signals";
 import { type PageFetcher, scanSite } from "./site-scan";
@@ -42,7 +48,11 @@ const PAGE_MAX_BYTES = 1_500_000;
 const SEARCH_QUERIES = 100;
 
 const defaultFetchPage: PageFetcher = async (url) => {
-	const page = await safeFetch(new URL(url), { accept: "text/html,*/*", timeoutMs: PAGE_TIMEOUT_MS, maxBytes: PAGE_MAX_BYTES });
+	const page = await safeFetch(new URL(url), {
+		accept: "text/html,*/*",
+		timeoutMs: PAGE_TIMEOUT_MS,
+		maxBytes: PAGE_MAX_BYTES,
+	});
 	return page ? { status: page.status, body: page.body } : null;
 };
 
@@ -71,7 +81,11 @@ async function searchQueries(brandId: string): Promise<KitSignals["searchQueries
 		impressions: row.impressions,
 		position: row.position,
 	}));
-	const fromBing = (bing?.data.queries ?? []).map((row) => ({ query: row.query, impressions: row.impressions, position: row.position }));
+	const fromBing = (bing?.data.queries ?? []).map((row) => ({
+		query: row.query,
+		impressions: row.impressions,
+		position: row.position,
+	}));
 	return [...fromGoogle, ...fromBing].sort((a, b) => b.impressions - a.impressions).slice(0, SEARCH_QUERIES);
 }
 
@@ -133,7 +147,12 @@ export async function collectSignals(brandId: string, profile: KitProfile, deps:
 			language,
 		},
 		profile: { city: place.market.city, ...profile },
-		facts: facts.map((item) => ({ category: item.category, label: item.label, value: item.value, evidence: item.evidence })),
+		facts: facts.map((item) => ({
+			category: item.category,
+			label: item.label,
+			value: item.value,
+			evidence: item.evidence,
+		})),
 		competitors: context.competitors,
 		prompts: visibility,
 		fanout,

@@ -64,9 +64,35 @@ const BY_COUNTRY: Record<string, [string, PlaceKind][]> = {
 	BE: [["pagesdor.be", "directory"]],
 };
 
-const AFRICA_FRANCOPHONE_CODES = new Set(["CI", "SN", "CM", "BJ", "TG", "BF", "ML", "NE", "GN", "GA", "CG", "CD", "MG"]);
+const AFRICA_FRANCOPHONE_CODES = new Set([
+	"CI",
+	"SN",
+	"CM",
+	"BJ",
+	"TG",
+	"BF",
+	"ML",
+	"NE",
+	"GN",
+	"GA",
+	"CG",
+	"CD",
+	"MG",
+]);
 
-const PRESS_HINTS = ["news", "actu", "presse", "press", "journal", "times", "post", "magazine", "info", "media", "tribune"];
+const PRESS_HINTS = [
+	"news",
+	"actu",
+	"presse",
+	"press",
+	"journal",
+	"times",
+	"post",
+	"magazine",
+	"info",
+	"media",
+	"tribune",
+];
 const REVIEW_HINTS = ["trustpilot", "avis", "review", "yelp", "tripadvisor", "glassdoor", "capterra", "g2."];
 const SOCIAL_HINTS = ["reddit", "linkedin", "facebook", "youtube", "quora", "twitter", "x.com", "instagram", "tiktok"];
 const MAP_HINTS = ["google.", "maps", "bing.", "apple."];

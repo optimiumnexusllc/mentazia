@@ -132,8 +132,7 @@ export function analyzePage(html: string, url: string, status = OK_STATUS, kind?
 		outboundLinks: new Set(external.map((href) => new URL(href).hostname)).size,
 		quotations: document.querySelectorAll("blockquote,q").length,
 		questionHeadings: headings.filter((heading) => heading.trim().endsWith(QUESTION_MARK)).length,
-		imagesWithoutAlt: [...document.querySelectorAll("img")].filter((node) => !node.getAttribute("alt")?.trim())
-			.length,
+		imagesWithoutAlt: [...document.querySelectorAll("img")].filter((node) => !node.getAttribute("alt")?.trim()).length,
 		hasOpenGraph: Boolean(metaValue(document, "og:title")),
 		phones: [
 			...new Set(

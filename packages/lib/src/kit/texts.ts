@@ -55,7 +55,16 @@ function summary(signals: Signals, description: string): string {
 
 // ── llms.txt ───────────────────────────────────────────────────────────────
 
-const LLMS_KEY_KINDS: PageKind[] = ["about", "pricing", "service", "product", "faq", "contact", "glossary", "comparison"];
+const LLMS_KEY_KINDS: PageKind[] = [
+	"about",
+	"pricing",
+	"service",
+	"product",
+	"faq",
+	"contact",
+	"glossary",
+	"comparison",
+];
 const LLMS_ARTICLES = 10;
 
 function linkLine(url: string, title: string, note = ""): string {
@@ -85,10 +94,20 @@ export function buildLlmsTxt(signals: Signals, description: string): string {
 		linkLine(`${origin}/`, say("Accueil", "Home")),
 		...keyPages.map((page) => linkLine(page.url, page.h1[0] ?? page.title, page.metaDescription)),
 		...(facts.length
-			? ["", `## ${say("Faits de référence", "Reference Facts")}`, "", ...facts.map((item) => `- ${item.label} : ${item.value}`)]
+			? [
+					"",
+					`## ${say("Faits de référence", "Reference Facts")}`,
+					"",
+					...facts.map((item) => `- ${item.label} : ${item.value}`),
+				]
 			: []),
 		...(articles.length
-			? ["", `## ${say("Guides et articles", "Guides and Articles")}`, "", ...articles.map((page) => linkLine(page.url, page.h1[0] ?? page.title))]
+			? [
+					"",
+					`## ${say("Guides et articles", "Guides and Articles")}`,
+					"",
+					...articles.map((page) => linkLine(page.url, page.h1[0] ?? page.title)),
+				]
 			: []),
 		"",
 		"## Optional",
@@ -237,7 +256,11 @@ export function buildGbpGuide(signals: Signals, description: string): string {
 		`- ${say("Téléphone", "Phone")} : ${factOr(signals, "phone", say("téléphone", "phone"))}`,
 		`- ${say("Site", "Website")} : ${originOf(signals)}/`,
 		`- ${say("Horaires", "Hours")} : ${factOr(signals, "hours", say("horaires d’ouverture", "opening hours"))}`,
-		`- ${say("Zone desservie", "Service Area")} : ${factsOf(signals, "service-area").map((item) => item.value).join(", ") || todo(locale, say("villes ou quartiers", "cities or areas"))}`,
+		`- ${say("Zone desservie", "Service Area")} : ${
+			factsOf(signals, "service-area")
+				.map((item) => item.value)
+				.join(", ") || todo(locale, say("villes ou quartiers", "cities or areas"))
+		}`,
 		"",
 		`## ${say("Produits et services", "Products and Services")}`,
 		"",
@@ -291,9 +314,7 @@ export function buildDirectoriesPack(signals: Signals, description: string): { g
 		"",
 		`## ${say("Où vous inscrire, par ordre de priorité", "Where to Get Listed, by Priority")}`,
 		"",
-		...places.map(
-			(place) => `- **${place.domain}** (${place.kind}) — ${place.why[locale]}`,
-		),
+		...places.map((place) => `- **${place.domain}** (${place.kind}) — ${place.why[locale]}`),
 		"",
 	].join("\n");
 	const header = [say("Site", "Site"), say("Type", "Kind"), say("Citations IA", "AI Citations"), say("Fait", "Done")];
@@ -317,7 +338,13 @@ export function buildPressRelease(signals: Signals, description: string): string
 		"",
 		`**${city}, ${todo(locale, say("date", "date"))}** — ${signals.brand.name} ${todo(locale, say("annonce… (qui, quoi, quand, où, pourquoi, en deux phrases)", "announces… (who, what, when, where, why, in two sentences)"))}`,
 		"",
-		todo(locale, say("deuxième paragraphe : les détails et un chiffre vérifiable avec sa source", "second paragraph: details and one verifiable figure with its source")),
+		todo(
+			locale,
+			say(
+				"deuxième paragraphe : les détails et un chiffre vérifiable avec sa source",
+				"second paragraph: details and one verifiable figure with its source",
+			),
+		),
 		"",
 		`> ${todo(locale, say("citation d’un dirigeant, avec son nom et sa fonction", "a quote from an executive, with name and title"))}`,
 		"",
@@ -340,7 +367,10 @@ export function buildJournalistPitch(signals: Signals): string {
 	const locale = signals.brand.language;
 	const media = placesFor(signals)
 		.filter((place) => place.kind === "press")
-		.map((place) => `- ${place.domain}${place.citations ? say(` (cité ${place.citations} fois par les IA)`, ` (cited ${place.citations} times by AI)`) : ""}`);
+		.map(
+			(place) =>
+				`- ${place.domain}${place.citations ? say(` (cité ${place.citations} fois par les IA)`, ` (cited ${place.citations} times by AI)`) : ""}`,
+		);
 	return [
 		`# ${say("Pitch journaliste", "Journalist Pitch")} — ${signals.brand.name}`,
 		"",
@@ -372,7 +402,15 @@ export function buildJournalistPitch(signals: Signals): string {
 
 export function buildReviewRequests(signals: Signals): string {
 	const say = sayer(signals.brand.language);
-	const link = signals.profile.gbpUrl || todo(signals.brand.language, say("lien d’avis Google (« Demander des avis » dans la fiche)", "Google review link (“Ask for reviews” in the profile)"));
+	const link =
+		signals.profile.gbpUrl ||
+		todo(
+			signals.brand.language,
+			say(
+				"lien d’avis Google (« Demander des avis » dans la fiche)",
+				"Google review link (“Ask for reviews” in the profile)",
+			),
+		);
 	const name = signals.brand.name;
 	return [
 		`# ${say("Demandes d’avis", "Review Requests")} — ${name}`,
@@ -424,7 +462,9 @@ export function buildSocialBios(signals: Signals, description: string): string {
 	const say = sayer(signals.brand.language);
 	const base = summary(signals, description);
 	const site = `${originOf(signals)}/`;
-	const area = factsOf(signals, "service-area").map((item) => item.value).join(", ");
+	const area = factsOf(signals, "service-area")
+		.map((item) => item.value)
+		.join(", ");
 	return [
 		`# ${say("Bios réseaux sociaux", "Social Media Bios")} — ${signals.brand.name}`,
 		"",
@@ -439,7 +479,9 @@ export function buildSocialBios(signals: Signals, description: string): string {
 			return [
 				`## ${network} (${limit} ${say("caractères", "characters")})`,
 				"",
-				fits ? text : `${todo(signals.brand.language, say(`raccourcir à ${limit} caractères`, `shorten to ${limit} characters`))} ${text}`,
+				fits
+					? text
+					: `${todo(signals.brand.language, say(`raccourcir à ${limit} caractères`, `shorten to ${limit} characters`))} ${text}`,
 				"",
 				`${say("Lien", "Link")} : ${site}`,
 				"",
@@ -509,14 +551,15 @@ export function buildCorrectionRequests(signals: Signals): string {
 }
 
 export function buildOpenGraph(signals: Signals, title: string, description: string): string {
-	const escape = (text: string) => text.split("&").join("&amp;").split('"').join("&quot;").split("<").join("&lt;");
+	const escapeAttribute = (text: string) =>
+		text.split("&").join("&amp;").split('"').join("&quot;").split("<").join("&lt;");
 	return [
 		`<meta property="og:type" content="website">`,
-		`<meta property="og:site_name" content="${escape(signals.brand.name)}">`,
-		`<meta property="og:title" content="${escape(title)}">`,
-		`<meta property="og:description" content="${escape(description)}">`,
-		`<meta property="og:url" content="${escape(`${originOf(signals)}/`)}">`,
-		`<meta property="og:image" content="${escape(`${originOf(signals)}/`)}${todo(signals.brand.language, "image-1200x630.jpg")}">`,
+		`<meta property="og:site_name" content="${escapeAttribute(signals.brand.name)}">`,
+		`<meta property="og:title" content="${escapeAttribute(title)}">`,
+		`<meta property="og:description" content="${escapeAttribute(description)}">`,
+		`<meta property="og:url" content="${escapeAttribute(`${originOf(signals)}/`)}">`,
+		`<meta property="og:image" content="${escapeAttribute(`${originOf(signals)}/`)}${todo(signals.brand.language, "image-1200x630.jpg")}">`,
 		"",
 	].join("\n");
 }

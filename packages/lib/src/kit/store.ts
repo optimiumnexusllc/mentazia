@@ -7,7 +7,14 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db/db";
-import { geoKitAssets, geoKitItems, geoKitState, type KitAssetKind, type KitAssetStatus, type KitItemStatus } from "../db/schema-kit";
+import {
+	geoKitAssets,
+	geoKitItems,
+	geoKitState,
+	type KitAssetKind,
+	type KitAssetStatus,
+	type KitItemStatus,
+} from "../db/schema-kit";
 import { type AssetContext, type AssetDraft, assetProblems } from "./assets";
 import { KIT_CATALOG, recommendation } from "./catalog";
 import { kitPayloads } from "./contract";
@@ -32,7 +39,10 @@ export const kitProfileSchema = z.object({
 	wikidataId: z
 		.string()
 		.trim()
-		.refine((value) => value === "" || (value.startsWith("Q") && Number.isInteger(Number(value.slice(1)))), "wikidata id")
+		.refine(
+			(value) => value === "" || (value.startsWith("Q") && Number.isInteger(Number(value.slice(1)))),
+			"wikidata id",
+		)
 		.optional(),
 	wikipediaUrl: optionalUrl,
 	socialProfiles: z.array(z.string().trim().url().max(URL_MAX)).max(LIST_MAX).optional(),
@@ -44,7 +54,9 @@ export const kitProfileSchema = z.object({
 /** Empty strings are "not answered". */
 export function cleanProfile(input: z.input<typeof kitProfileSchema>): KitProfile {
 	const parsed = kitProfileSchema.parse(input);
-	return Object.fromEntries(Object.entries(parsed).filter(([, value]) => value !== "" && value !== undefined)) as KitProfile;
+	return Object.fromEntries(
+		Object.entries(parsed).filter(([, value]) => value !== "" && value !== undefined),
+	) as KitProfile;
 }
 
 export async function kitState(brandId: string) {
@@ -82,7 +94,10 @@ export async function saveKitError(brandId: string, error: string): Promise<void
 // ── Assets ─────────────────────────────────────────────────────────────────
 
 /** Every asset the catalog proposes for the signals, in the contract's shapes (invalid ones dropped). */
-export function draftAssets(signals: KitSignals, context: AssetContext): (AssetDraft & { recommendationKey: string })[] {
+export function draftAssets(
+	signals: KitSignals,
+	context: AssetContext,
+): (AssetDraft & { recommendationKey: string })[] {
 	return KIT_CATALOG.filter((item) => item.assets && item.evaluate(signals).state === "triggered").flatMap((item) =>
 		(item.assets?.(signals, context) ?? [])
 			.filter((asset) => kitPayloads[asset.kind].safeParse(asset.payload).success)
@@ -121,7 +136,9 @@ export async function storeAssets(
 		await tx
 			.delete(geoKitAssets)
 			.where(and(eq(geoKitAssets.brandId, brandId), inArray(geoKitAssets.status, REPLACED), scope));
-		const fresh = drafts.filter((asset) => (!only || only.includes(asset.recommendationKey)) && !keptKeys.has(assetKey(asset)));
+		const fresh = drafts.filter(
+			(asset) => (!only || only.includes(asset.recommendationKey)) && !keptKeys.has(assetKey(asset)),
+		);
 		if (!fresh.length) return 0;
 		await tx.insert(geoKitAssets).values(
 			fresh.map((asset) => ({

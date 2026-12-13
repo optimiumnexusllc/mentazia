@@ -60,7 +60,9 @@ function laterOf(a: Horizon, b: Horizon): Horizon {
 function placeHorizons(items: PlanItem[]): PlanItem[] {
 	const byId = new Map(items.map((item) => [item.id, item]));
 	const resolve = (item: PlanItem, seen: ReadonlySet<string>): Horizon => {
-		const deps = item.blockedBy.map((id) => byId.get(id)).filter((dep): dep is PlanItem => Boolean(dep) && !seen.has(dep?.id ?? ""));
+		const deps = item.blockedBy
+			.map((id) => byId.get(id))
+			.filter((dep): dep is PlanItem => Boolean(dep) && !seen.has(dep?.id ?? ""));
 		return deps.reduce<Horizon>(
 			(horizon, dep) => laterOf(horizon, resolve(dep, new Set([...seen, item.id]))),
 			item.horizon,
@@ -73,7 +75,10 @@ const APPLICABLE = new Set(["triggered", "ok"]);
 
 /** The plan from the signals and the statuses the customer recorded (keyed by recommendation id). */
 export function buildPlan(signals: KitSignals, statuses: ReadonlyMap<string, KitItemStatus>): Plan {
-	const evaluated = KIT_CATALOG.map((recommendation) => ({ recommendation, evaluation: recommendation.evaluate(signals) }));
+	const evaluated = KIT_CATALOG.map((recommendation) => ({
+		recommendation,
+		evaluation: recommendation.evaluate(signals),
+	}));
 	const relevant = evaluated.filter(({ evaluation, recommendation }) => {
 		const recorded = statuses.get(recommendation.id);
 		return APPLICABLE.has(evaluation.state) || evaluation.state === "unknown" || recorded === "done";
@@ -93,7 +98,9 @@ export function buildPlan(signals: KitSignals, statuses: ReadonlyMap<string, Kit
 		priority: priorityOf(recommendation),
 		blockedBy: [],
 	}));
-	const openIds = new Set(drafts.filter((item) => OPEN.has(item.status) && item.evaluation.state === "triggered").map((item) => item.id));
+	const openIds = new Set(
+		drafts.filter((item) => OPEN.has(item.status) && item.evaluation.state === "triggered").map((item) => item.id),
+	);
 	const withDeps = drafts.map((item) => ({
 		...item,
 		blockedBy: (item.recommendation.dependsOn ?? []).filter((id) => openIds.has(id)),
@@ -112,7 +119,9 @@ export function progressOf(items: readonly PlanItem[]): number {
 	const counted = items.filter((item) => item.status !== "dismissed" && item.evaluation.state !== "unknown");
 	const total = counted.reduce((sum, item) => sum + weight(item), 0);
 	if (!total) return 0;
-	const achieved = counted.filter((item) => item.status === "done" || item.status === "ok").reduce((sum, item) => sum + weight(item), 0);
+	const achieved = counted
+		.filter((item) => item.status === "done" || item.status === "ok")
+		.reduce((sum, item) => sum + weight(item), 0);
 	return Math.round((achieved / total) * PERCENT);
 }
 

@@ -38,7 +38,11 @@ export const kitPayloads = {
 	"llms-txt": z.object({ content: z.string().min(1) }),
 	/** robots.txt rules to make sure answer crawlers are allowed. */
 	"robots-rules": z.object({ allow: z.array(z.string()), disallow: z.array(z.string()).default([]) }),
-	redirect: z.object({ from: z.string(), to: z.string(), status: z.union([z.literal(301), z.literal(302)]).default(301) }),
+	redirect: z.object({
+		from: z.string(),
+		to: z.string(),
+		status: z.union([z.literal(301), z.literal(302)]).default(301),
+	}),
 	"local-business": z.object({ json: z.record(z.string(), z.unknown()) }),
 	/** Product feed settings (format and source). */
 	"product-feed": z.object({ format: z.enum(["openai", "google-merchant", "json"]), source: z.string() }),

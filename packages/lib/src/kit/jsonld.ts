@@ -324,7 +324,8 @@ function present(node: JsonLd, key: string): boolean {
 }
 
 function requires(...keys: string[]): Rule {
-	return (node) => keys.filter((key) => !present(node, key)).map((key) => `${String(node["@type"])}.${key} is required`);
+	return (node) =>
+		keys.filter((key) => !present(node, key)).map((key) => `${String(node["@type"])}.${key} is required`);
 }
 
 function asNodes(value: unknown): JsonLd[] {

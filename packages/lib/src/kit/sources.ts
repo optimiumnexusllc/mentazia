@@ -90,7 +90,10 @@ export const KIT_SOURCES = {
 	"schema-org": { title: "schema.org — Full schema hierarchy", url: "https://schema.org/docs/full.html" },
 	llmstxt: { title: "llms.txt proposal", url: "https://llmstxt.org/" },
 	wikidata: { title: "Wikidata — Notability", url: "https://www.wikidata.org/wiki/Wikidata:Notability" },
-	quickstatements: { title: "Wikidata — Help:QuickStatements", url: "https://www.wikidata.org/wiki/Help:QuickStatements" },
+	quickstatements: {
+		title: "Wikidata — Help:QuickStatements",
+		url: "https://www.wikidata.org/wiki/Help:QuickStatements",
+	},
 	"wikipedia-coi": {
 		title: "Wikipedia — Conflict of interest guideline",
 		url: "https://en.wikipedia.org/wiki/Wikipedia:Conflict_of_interest",

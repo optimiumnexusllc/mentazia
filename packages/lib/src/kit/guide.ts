@@ -5,13 +5,13 @@
  */
 
 import type { KitAssetKind } from "../db/schema-kit";
-import { type KitCategory, type Text } from "./catalog";
+import type { KitCategory, Text } from "./catalog";
 import type { KitPayloads } from "./contract";
 import type { JsonLd } from "./jsonld";
-import { HORIZONS, type Plan, type PlanItem } from "./plan";
-import { KIT_SOURCES } from "./sources";
-import type { KitLocale } from "./signals";
 import { slugify } from "./pages";
+import { HORIZONS, type Plan, type PlanItem } from "./plan";
+import type { KitLocale } from "./signals";
+import { KIT_SOURCES } from "./sources";
 import type { ZipEntry } from "./zip";
 
 export interface ExportAsset {
@@ -48,57 +48,129 @@ const PLACEMENT: Record<KitAssetKind, Record<Platform, Text>> = {
 			"Avec l’extension Mentazia GEO : bouton « Appliquer ». Sinon, extension WPCode (« Insérer un extrait » → En-tête) ou le champ « Schema » de Rank Math / Yoast.",
 			"With the Mentazia GEO plugin: the “Apply” button. Otherwise, WPCode (“Add snippet” → Header) or the Rank Math / Yoast “Schema” field.",
 		),
-		wix: tx("Paramètres SEO de la page → Avancé → Balisage des données structurées → coller le JSON.", "Page SEO settings → Advanced → Structured data markup → paste the JSON."),
-		shopify: tx("Boutique en ligne → Thèmes → Modifier le code → theme.liquid, juste avant </head> (ou le modèle de la page).", "Online Store → Themes → Edit code → theme.liquid, just before </head> (or the page template)."),
-		webflow: tx("Paramètres de la page → Custom code → Inside <head> tag.", "Page settings → Custom code → Inside <head> tag."),
-		custom: tx("Coller le bloc <script type=\"application/ld+json\"> dans le <head> de la page.", "Paste the <script type=\"application/ld+json\"> block in the page <head>."),
+		wix: tx(
+			"Paramètres SEO de la page → Avancé → Balisage des données structurées → coller le JSON.",
+			"Page SEO settings → Advanced → Structured data markup → paste the JSON.",
+		),
+		shopify: tx(
+			"Boutique en ligne → Thèmes → Modifier le code → theme.liquid, juste avant </head> (ou le modèle de la page).",
+			"Online Store → Themes → Edit code → theme.liquid, just before </head> (or the page template).",
+		),
+		webflow: tx(
+			"Paramètres de la page → Custom code → Inside <head> tag.",
+			"Page settings → Custom code → Inside <head> tag.",
+		),
+		custom: tx(
+			'Coller le bloc <script type="application/ld+json"> dans le <head> de la page.',
+			'Paste the <script type="application/ld+json"> block in the page <head>.',
+		),
 	},
 	"local-business": {
-		wordpress: tx("Comme le JSON-LD : extension Mentazia GEO, WPCode, ou réglages « Local SEO » de Rank Math / Yoast.", "Like JSON-LD: Mentazia GEO plugin, WPCode, or Rank Math / Yoast “Local SEO” settings."),
-		wix: tx("Paramètres SEO du site → Infos de l’entreprise, puis balisage avancé si besoin.", "Site SEO settings → Business info, then advanced markup if needed."),
+		wordpress: tx(
+			"Comme le JSON-LD : extension Mentazia GEO, WPCode, ou réglages « Local SEO » de Rank Math / Yoast.",
+			"Like JSON-LD: Mentazia GEO plugin, WPCode, or Rank Math / Yoast “Local SEO” settings.",
+		),
+		wix: tx(
+			"Paramètres SEO du site → Infos de l’entreprise, puis balisage avancé si besoin.",
+			"Site SEO settings → Business info, then advanced markup if needed.",
+		),
 		shopify: tx("theme.liquid avant </head>.", "theme.liquid before </head>."),
 		webflow: tx("Paramètres du site → Custom code → Head code.", "Site settings → Custom code → Head code."),
 		custom: tx("Dans le <head> de l’accueil.", "In the homepage <head>."),
 	},
 	faq: {
-		wordpress: tx("Bloc « FAQ » de Yoast ou Rank Math en bas de la page (il ajoute FAQPage tout seul).", "Yoast or Rank Math “FAQ” block at the bottom of the page (it adds FAQPage by itself)."),
-		wix: tx("Ajouter l’application « FAQ » de Wix, ou une section texte, puis le JSON-LD FAQPage.", "Add Wix's “FAQ” app, or a text section, then the FAQPage JSON-LD."),
-		shopify: tx("Section de texte ou « Contenu réductible » du thème, puis le JSON-LD FAQPage.", "Theme text or “Collapsible content” section, then the FAQPage JSON-LD."),
-		webflow: tx("Section Rich Text en bas de page, puis le JSON-LD dans Custom code.", "Rich Text section at the bottom of the page, then the JSON-LD in Custom code."),
+		wordpress: tx(
+			"Bloc « FAQ » de Yoast ou Rank Math en bas de la page (il ajoute FAQPage tout seul).",
+			"Yoast or Rank Math “FAQ” block at the bottom of the page (it adds FAQPage by itself).",
+		),
+		wix: tx(
+			"Ajouter l’application « FAQ » de Wix, ou une section texte, puis le JSON-LD FAQPage.",
+			"Add Wix's “FAQ” app, or a text section, then the FAQPage JSON-LD.",
+		),
+		shopify: tx(
+			"Section de texte ou « Contenu réductible » du thème, puis le JSON-LD FAQPage.",
+			"Theme text or “Collapsible content” section, then the FAQPage JSON-LD.",
+		),
+		webflow: tx(
+			"Section Rich Text en bas de page, puis le JSON-LD dans Custom code.",
+			"Rich Text section at the bottom of the page, then the JSON-LD in Custom code.",
+		),
 		custom: tx("Insérer le HTML fourni en bas de page.", "Insert the provided HTML at the bottom of the page."),
 	},
 	page: {
-		wordpress: tx("Pages → Ajouter (ou bouton « Appliquer » : brouillon créé), coller le texte, relire, publier.", "Pages → Add New (or the “Apply” button: draft created), paste, proofread, publish."),
+		wordpress: tx(
+			"Pages → Ajouter (ou bouton « Appliquer » : brouillon créé), coller le texte, relire, publier.",
+			"Pages → Add New (or the “Apply” button: draft created), paste, proofread, publish.",
+		),
 		wix: tx("Pages → + Ajouter une page, coller le texte.", "Pages → + Add page, paste the text."),
 		shopify: tx("Boutique en ligne → Pages → Ajouter une page.", "Online Store → Pages → Add page."),
 		webflow: tx("Pages → nouvelle page (ou élément CMS), Rich Text.", "Pages → new page (or CMS item), Rich Text."),
-		custom: tx("Créer la page à l’adresse indiquée (slug) avec le texte fourni.", "Create the page at the given slug with the provided text."),
+		custom: tx(
+			"Créer la page à l’adresse indiquée (slug) avec le texte fourni.",
+			"Create the page at the given slug with the provided text.",
+		),
 	},
 	"page-update": {
-		wordpress: tx("Modifier la page indiquée et ajouter la section fournie.", "Edit the given page and add the provided section."),
+		wordpress: tx(
+			"Modifier la page indiquée et ajouter la section fournie.",
+			"Edit the given page and add the provided section.",
+		),
 		wix: tx("Ouvrir la page dans l’éditeur et ajouter la section.", "Open the page in the editor and add the section."),
-		shopify: tx("Modifier la page ou le produit et ajouter la section.", "Edit the page or product and add the section."),
+		shopify: tx(
+			"Modifier la page ou le produit et ajouter la section.",
+			"Edit the page or product and add the section.",
+		),
 		webflow: tx("Modifier la page ou l’élément CMS.", "Edit the page or CMS item."),
 		custom: tx("Modifier le gabarit ou le contenu de la page.", "Edit the page template or content."),
 	},
 	meta: {
-		wordpress: tx("Champs « Titre SEO » et « Méta description » de Yoast ou Rank Math.", "Yoast or Rank Math “SEO title” and “Meta description” fields."),
+		wordpress: tx(
+			"Champs « Titre SEO » et « Méta description » de Yoast ou Rank Math.",
+			"Yoast or Rank Math “SEO title” and “Meta description” fields.",
+		),
 		wix: tx("Paramètres SEO de la page → Bases du SEO.", "Page SEO settings → SEO basics."),
-		shopify: tx("En bas de la page ou du produit : « Aperçu dans les moteurs de recherche ».", "Bottom of the page or product: “Search engine listing”."),
+		shopify: tx(
+			"En bas de la page ou du produit : « Aperçu dans les moteurs de recherche ».",
+			"Bottom of the page or product: “Search engine listing”.",
+		),
 		webflow: tx("Paramètres de la page → SEO settings.", "Page settings → SEO settings."),
-		custom: tx("Balises <title> et <meta name=\"description\"> dans le <head>.", "<title> and <meta name=\"description\"> tags in the <head>."),
+		custom: tx(
+			'Balises <title> et <meta name="description"> dans le <head>.',
+			'<title> and <meta name="description"> tags in the <head>.',
+		),
 	},
 	"llms-txt": {
-		wordpress: tx("Extension Mentazia GEO (bouton « Appliquer »), ou déposer llms.txt à la racine par FTP.", "Mentazia GEO plugin (“Apply” button), or upload llms.txt to the root over FTP."),
-		wix: tx("Wix ne permet pas de fichier libre à la racine : héberger le fichier (Médias) et créer une redirection 301 de /llms.txt.", "Wix doesn't allow free root files: host the file (Media) and add a 301 redirect from /llms.txt."),
-		shopify: tx("Contenu → Fichiers : téléverser llms.txt, puis Navigation → Redirections : /llms.txt vers l’adresse du fichier.", "Content → Files: upload llms.txt, then Navigation → Redirects: /llms.txt to the file URL."),
-		webflow: tx("Héberger le fichier puis Paramètres → Publishing → 301 redirects : /llms.txt.", "Host the file then Settings → Publishing → 301 redirects: /llms.txt."),
-		custom: tx("Déposer llms.txt à la racine du site (même dossier que robots.txt).", "Upload llms.txt to the site root (same folder as robots.txt)."),
+		wordpress: tx(
+			"Extension Mentazia GEO (bouton « Appliquer »), ou déposer llms.txt à la racine par FTP.",
+			"Mentazia GEO plugin (“Apply” button), or upload llms.txt to the root over FTP.",
+		),
+		wix: tx(
+			"Wix ne permet pas de fichier libre à la racine : héberger le fichier (Médias) et créer une redirection 301 de /llms.txt.",
+			"Wix doesn't allow free root files: host the file (Media) and add a 301 redirect from /llms.txt.",
+		),
+		shopify: tx(
+			"Contenu → Fichiers : téléverser llms.txt, puis Navigation → Redirections : /llms.txt vers l’adresse du fichier.",
+			"Content → Files: upload llms.txt, then Navigation → Redirects: /llms.txt to the file URL.",
+		),
+		webflow: tx(
+			"Héberger le fichier puis Paramètres → Publishing → 301 redirects : /llms.txt.",
+			"Host the file then Settings → Publishing → 301 redirects: /llms.txt.",
+		),
+		custom: tx(
+			"Déposer llms.txt à la racine du site (même dossier que robots.txt).",
+			"Upload llms.txt to the site root (same folder as robots.txt).",
+		),
 	},
 	"robots-rules": {
-		wordpress: tx("Extension Mentazia GEO, ou Yoast → Outils → Éditeur de fichiers → robots.txt.", "Mentazia GEO plugin, or Yoast → Tools → File editor → robots.txt."),
+		wordpress: tx(
+			"Extension Mentazia GEO, ou Yoast → Outils → Éditeur de fichiers → robots.txt.",
+			"Mentazia GEO plugin, or Yoast → Tools → File editor → robots.txt.",
+		),
 		wix: tx("Paramètres SEO → Éditeur robots.txt.", "SEO settings → robots.txt editor."),
-		shopify: tx("Modifier le code → Ajouter un modèle → robots.txt.liquid, ajouter les règles.", "Edit code → Add template → robots.txt.liquid, add the rules."),
+		shopify: tx(
+			"Modifier le code → Ajouter un modèle → robots.txt.liquid, ajouter les règles.",
+			"Edit code → Add template → robots.txt.liquid, add the rules.",
+		),
 		webflow: tx("Paramètres du site → SEO → robots.txt.", "Site settings → SEO → robots.txt."),
 		custom: tx("Fichier robots.txt à la racine du site.", "robots.txt file at the site root."),
 	},
@@ -110,11 +182,23 @@ const PLACEMENT: Record<KitAssetKind, Record<Platform, Text>> = {
 		custom: tx("Règle 301 du serveur (.htaccess, nginx).", "Server 301 rule (.htaccess, nginx)."),
 	},
 	"product-feed": {
-		wordpress: tx("WooCommerce : extension de flux (Google Listings & Ads, ou Mentazia GEO).", "WooCommerce: a feed plugin (Google Listings & Ads, or Mentazia GEO)."),
+		wordpress: tx(
+			"WooCommerce : extension de flux (Google Listings & Ads, ou Mentazia GEO).",
+			"WooCommerce: a feed plugin (Google Listings & Ads, or Mentazia GEO).",
+		),
 		wix: tx("Wix Stores → canal Google Shopping.", "Wix Stores → Google Shopping channel."),
-		shopify: tx("Application Google & YouTube ; flux ChatGPT via le canal d’application.", "Google & YouTube app; ChatGPT feed via the apply channel."),
-		webflow: tx("Exporter le catalogue CMS en flux (outil tiers).", "Export the CMS catalog as a feed (third-party tool)."),
-		custom: tx("Générer le flux depuis la base produits au format indiqué.", "Generate the feed from the product database in the given format."),
+		shopify: tx(
+			"Application Google & YouTube ; flux ChatGPT via le canal d’application.",
+			"Google & YouTube app; ChatGPT feed via the apply channel.",
+		),
+		webflow: tx(
+			"Exporter le catalogue CMS en flux (outil tiers).",
+			"Export the CMS catalog as a feed (third-party tool).",
+		),
+		custom: tx(
+			"Générer le flux depuis la base produits au format indiqué.",
+			"Generate the feed from the product database in the given format.",
+		),
 	},
 	file: {
 		wordpress: tx("Suivre les consignes du fichier.", "Follow the file's instructions."),
@@ -195,7 +279,12 @@ const FILE_MAKERS: Record<KitAssetKind, FileMaker> = {
 	},
 	"page-update": (payload, base) => {
 		const update = payload as KitPayloads["page-update"];
-		return [{ name: `${base}.md`, content: `<!-- ${update.url} -->\n\n${update.notes ?? ""}\n\n${update.appendMarkdown ?? ""}\n` }];
+		return [
+			{
+				name: `${base}.md`,
+				content: `<!-- ${update.url} -->\n\n${update.notes ?? ""}\n\n${update.appendMarkdown ?? ""}\n`,
+			},
+		];
 	},
 	"llms-txt": (payload) => [{ name: "llms.txt", content: (payload as KitPayloads["llms-txt"]).content }],
 	file: (payload, base) => {
@@ -260,7 +349,12 @@ function sourceLines(item: PlanItem): string[] {
 		.map((source) => `  - ${source.title} — ${source.url}`);
 }
 
-export function guideMarkdown(plan: Plan, assets: readonly ExportAsset[], locale: KitLocale, brandName: string): string {
+export function guideMarkdown(
+	plan: Plan,
+	assets: readonly ExportAsset[],
+	locale: KitLocale,
+	brandName: string,
+): string {
 	const fr = locale !== "en";
 	const intro = fr
 		? [
@@ -309,7 +403,9 @@ export function guideMarkdown(plan: Plan, assets: readonly ExportAsset[], locale
 export function planMarkdown(plan: Plan, locale: KitLocale, brandName: string): string {
 	const fr = locale !== "en";
 	const blocks = HORIZONS.flatMap((horizon) => {
-		const items = plan.items.filter((item) => item.horizon === horizon && item.status !== "ok" && item.status !== "dismissed");
+		const items = plan.items.filter(
+			(item) => item.horizon === horizon && item.status !== "ok" && item.status !== "dismissed",
+		);
 		if (!items.length) return [];
 		return [
 			`## ${fr ? `Jours ${horizon - HORIZON_SPAN + 1} à ${horizon}` : `Days ${horizon - HORIZON_SPAN + 1} to ${horizon}`}`,
@@ -321,11 +417,18 @@ export function planMarkdown(plan: Plan, locale: KitLocale, brandName: string): 
 			"",
 		];
 	});
-	return [`# ${fr ? "Plan d’action 30/60/90 jours" : "30/60/90-Day Action Plan"} — ${brandName}`, "", ...blocks].join("\n");
+	return [`# ${fr ? "Plan d’action 30/60/90 jours" : "30/60/90-Day Action Plan"} — ${brandName}`, "", ...blocks].join(
+		"\n",
+	);
 }
 
 /** Every file of the kit, ready for buildZip. */
-export function kitArchive(plan: Plan, assets: readonly ExportAsset[], locale: KitLocale, brandName: string): ZipEntry[] {
+export function kitArchive(
+	plan: Plan,
+	assets: readonly ExportAsset[],
+	locale: KitLocale,
+	brandName: string,
+): ZipEntry[] {
 	const fr = locale !== "en";
 	const categoryOf = new Map(plan.items.map((item) => [item.id, item.recommendation.category]));
 	const counters = new Map<string, number>();
@@ -339,7 +442,10 @@ export function kitArchive(plan: Plan, assets: readonly ExportAsset[], locale: K
 			const base = `${folder}/${String(count).padStart(COUNTER_DIGITS, "0")}-${slugify(asset.title)}`;
 			const files = assetFiles(asset, base);
 			const notes = asset.notes ? [{ name: `${base}-${fr ? "notes" : "notes"}.txt`, content: `${asset.notes}\n` }] : [];
-			return [...files.map((file) => (file.name === "llms.txt" ? { ...file, name: `${folder}/llms.txt` } : file)), ...notes];
+			return [
+				...files.map((file) => (file.name === "llms.txt" ? { ...file, name: `${folder}/llms.txt` } : file)),
+				...notes,
+			];
 		});
 	return [
 		{ name: fr ? "LISEZ-MOI.md" : "README.md", content: guideMarkdown(plan, assets, locale, brandName) },
