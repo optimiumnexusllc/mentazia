@@ -4,6 +4,6 @@ export * from "./ga4";
 export * from "./ingest";
 export * from "./keys";
 export * from "./rate-limit";
+export * from "./settings";
 export * from "./verify";
 export * from "./view";
-export * from "./settings";

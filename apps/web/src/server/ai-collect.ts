@@ -38,12 +38,25 @@ const failedKeys = new RateLimiter(LIMITS.failedKeys);
 const byBrand = new RateLimiter(LIMITS.brand);
 
 const LOG_CHUNK = 2_000;
-const HTTP = { accepted: 202, noContent: 204, bad: 400, unauthorized: 401, forbidden: 403, tooLarge: 413, tooMany: 429 };
+const HTTP = {
+	accepted: 202,
+	noContent: 204,
+	bad: 400,
+	unauthorized: 401,
+	forbidden: 403,
+	tooLarge: 413,
+	tooMany: 429,
+};
 
 export function json(body: unknown, status: number, extra: Record<string, string> = {}): Response {
 	return new Response(JSON.stringify(body), {
 		status,
-		headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...extra },
+		headers: {
+			...CORS_HEADERS,
+			"Content-Type": "application/json; charset=utf-8",
+			"Cache-Control": "no-store",
+			...extra,
+		},
 	});
 }
 
@@ -53,7 +66,12 @@ export function preflight(): Response {
 
 function clientAddress(request: Request): string {
 	const headers = request.headers;
-	return headers.get("cf-connecting-ip") ?? headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? headers.get("x-real-ip") ?? "local";
+	return (
+		headers.get("cf-connecting-ip") ??
+		headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+		headers.get("x-real-ip") ??
+		"local"
+	);
 }
 
 function bearerKey(request: Request): string | null {
@@ -137,7 +155,8 @@ async function authenticate(request: Request, body: unknown): Promise<Auth> {
 
 /** POST /api/collect/v1/events: `{ events: [...] }`, with a key or, from a browser, `site`. */
 export async function handleEvents(request: Request): Promise<Response> {
-	if (!byAddress.take(clientAddress(request))) return json({ error: "rate_limited" }, HTTP.tooMany, { "Retry-After": "10" });
+	if (!byAddress.take(clientAddress(request)))
+		return json({ error: "rate_limited" }, HTTP.tooMany, { "Retry-After": "10" });
 	let body: unknown;
 	try {
 		body = JSON.parse(await readCapped(request, MAX_BATCH_BYTES));
@@ -156,7 +175,8 @@ export async function handleEvents(request: Request): Promise<Response> {
 
 /** POST /api/collect/v1/logs: a raw access log as text (or gzip), with the secret key. */
 export async function handleLogs(request: Request): Promise<Response> {
-	if (!byAddress.take(clientAddress(request))) return json({ error: "rate_limited" }, HTTP.tooMany, { "Retry-After": "10" });
+	if (!byAddress.take(clientAddress(request)))
+		return json({ error: "rate_limited" }, HTTP.tooMany, { "Retry-After": "10" });
 	const auth = await authenticate(request, null);
 	if (auth instanceof Response) return auth;
 	let text: string;

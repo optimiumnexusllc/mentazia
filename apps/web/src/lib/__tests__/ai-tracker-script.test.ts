@@ -6,7 +6,10 @@ type Sent = { url: string; body: { site: string; events: Array<Record<string, un
 function run(options: { referrer?: string; search?: string; dnt?: boolean; stored?: string; queued?: unknown[][] }) {
 	const sent: Sent[] = [];
 	const storage = new Map<string, string>(options.stored ? [["mentazia_ai", options.stored]] : []);
-	const script = { src: "https://app.mentazia.com/t.js", getAttribute: (name: string) => (name === "data-site" ? "mzs_abc" : null) };
+	const script = {
+		src: "https://app.mentazia.com/t.js",
+		getAttribute: (name: string) => (name === "data-site" ? "mzs_abc" : null),
+	};
 	const window = {
 		navigator: {
 			doNotTrack: options.dnt ? "1" : null,
@@ -15,7 +18,10 @@ function run(options: { referrer?: string; search?: string; dnt?: boolean; store
 				return true;
 			},
 		},
-		sessionStorage: { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => storage.set(k, v) },
+		sessionStorage: {
+			getItem: (k: string) => storage.get(k) ?? null,
+			setItem: (k: string, v: string) => storage.set(k, v),
+		},
 		crypto: { randomUUID: () => "uuid-1" },
 		mentazia: options.queued ? { q: options.queued } : undefined,
 	} as Record<string, unknown>;
@@ -41,7 +47,12 @@ describe("the /t.js script", () => {
 		const [body] = await bodies(sent);
 		expect(sent[0]?.url).toBe("https://app.mentazia.com/api/collect/v1/events");
 		expect(body?.site).toBe("mzs_abc");
-		expect(body?.events[0]).toMatchObject({ type: "visit", referrer: "https://chatgpt.com", url: "/offre", visitId: "uuid-1" });
+		expect(body?.events[0]).toMatchObject({
+			type: "visit",
+			referrer: "https://chatgpt.com",
+			url: "/offre",
+			visitId: "uuid-1",
+		});
 		expect(storage.get("mentazia_ai")).toContain("uuid-1");
 		expect(run({ referrer: "https://chatgpt.com/", stored: '{"v":"old"}' }).sent).toHaveLength(0);
 	});
@@ -59,7 +70,14 @@ describe("the /t.js script", () => {
 		});
 		(window.mentazia as (cmd: string, p: unknown) => void)("conversion", { name: "signup" });
 		const events = (await bodies(sent)).map((b) => b.events[0]);
-		expect(events[0]).toEqual({ type: "conversion", id: "c:visit-9:order-1", visitId: "visit-9", name: "purchase", value: 49.9, currency: "EUR" });
+		expect(events[0]).toEqual({
+			type: "conversion",
+			id: "c:visit-9:order-1",
+			visitId: "visit-9",
+			name: "purchase",
+			value: 49.9,
+			currency: "EUR",
+		});
 		expect(events[1]).toMatchObject({ name: "signup", value: 0 });
 		const stranger = run({ queued: [["conversion", { name: "purchase" }]] });
 		expect(stranger.sent).toHaveLength(0);
