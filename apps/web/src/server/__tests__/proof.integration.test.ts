@@ -373,4 +373,51 @@ describe("barometer", () => {
 			await deletePanel(panelId);
 		}
 	});
+
+	it("asks a failed read again on a later run, in the same row, and counts every attempt against the budget", async () => {
+		const { savePanel, deletePanel, publicBarometers } = await import("@workspace/lib/proof/barometer/store");
+		const { runBarometer } = await import("@workspace/lib/proof/barometer/run");
+		const { barometerAnswers } = await import("@workspace/lib/db/schema-proof");
+		const slug = `retries-${Date.now()}`;
+		const panelId = await savePanel({
+			slug,
+			sectorFr: "Assurance",
+			sectorEn: "Insurance",
+			country: "CI",
+			language: "fr",
+			prompts: Array.from({ length: 20 }, (_, index) => `Quelle assurance auto choisir à Abidjan ? (${index})`),
+			brands: [{ name: "Assur", aliases: [] }],
+			enabled: true,
+		});
+		try {
+			const targets = [
+				{ model: "chatgpt", provider: "cloro", webSearch: true },
+				{ model: "gemini", provider: "cloro", webSearch: true },
+			];
+			let down = true;
+			const ask = async (target: { model: string }) => {
+				if (down && target.model === "gemini") throw new Error("provider unavailable");
+				return { text: "Assur est souvent cité.", localization: "native" };
+			};
+			const now = new Date("2032-03-02T05:00:00Z");
+			const env = { BAROMETER_MAX_CALLS_PER_MONTH: "100" };
+
+			expect(await runBarometer({ now, panelId, ask, targets, env })).toMatchObject({ calls: 40 });
+			expect(await publicBarometers(slug)).toEqual([]);
+
+			down = false;
+			const retry = await runBarometer({ now, panelId, ask, targets, env });
+			expect(retry).toMatchObject({ calls: 20, skippedForBudget: 0 });
+			const rows = await db.select().from(barometerAnswers).where(eq(barometerAnswers.panelId, panelId));
+			expect(rows).toHaveLength(40);
+			expect(rows.filter((row) => row.error !== null)).toEqual([]);
+			expect(rows.filter((row) => row.attempts === 2)).toHaveLength(20);
+			expect((await publicBarometers(slug))[0]?.snapshot).toMatchObject({ answers: 40, prompts: 20 });
+
+			const capped = await runBarometer({ now, panelId, ask, targets, env: { BAROMETER_MAX_CALLS_PER_MONTH: "60" } });
+			expect(capped.calls).toBe(0);
+		} finally {
+			await deletePanel(panelId);
+		}
+	});
 });
