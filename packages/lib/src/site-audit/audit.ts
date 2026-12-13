@@ -126,7 +126,7 @@ export function visibleWordCount(html: string): number {
 	return text.split(/\s+/).filter((word) => /[\p{L}\p{N}]{2,}/u.test(word)).length;
 }
 
-function metaContent(html: string, attr: "name" | "property", key: string): string | undefined {
+export function metaContent(html: string, attr: "name" | "property", key: string): string | undefined {
 	const tags = html.match(/<meta\b[^>]*>/gi) ?? [];
 	for (const tag of tags) {
 		const keyMatch = tag.match(new RegExp(`${attr}\\s*=\\s*["']([^"']+)["']`, "i"));
