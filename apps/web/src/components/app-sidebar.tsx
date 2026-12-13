@@ -9,6 +9,7 @@ import {
 	IconChecklist,
 	IconCloudBolt,
 	IconCode,
+	IconCoins,
 	IconCpu,
 	IconCreditCard,
 	IconDashboard,
@@ -147,6 +148,7 @@ function brandGroups(organization: OrganizationSummary, brand: Brand): NavGroup[
 					{ title: "Citations", link: { to: "/app/org/$org/brand/$brand/citations", params }, icon: IconLink },
 					{ title: "Achats IA", link: { to: "/app/org/$org/brand/$brand/shopping", params }, icon: IconShoppingCart },
 					{ title: "Demande IA", link: { to: "/app/org/$org/brand/$brand/demand", params }, icon: IconZoomQuestion },
+					{ title: "Revenus IA", link: { to: "/app/org/$org/brand/$brand/revenue", params }, icon: IconCoins },
 				],
 			},
 			{
