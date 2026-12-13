@@ -5,7 +5,7 @@
  * settings, revocation, and a log of each of these steps. Admins only.
  */
 
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { ApplyError } from "../apply/errors";
 import { assertApplyAdmin } from "../apply/service";
 import { db } from "../db/db";
@@ -472,4 +472,21 @@ export async function publishWebflowSite(brandId: string, actorUserId: string, h
 		});
 		throw error;
 	}
+}
+
+/**
+ * The store uninstalled our app or asked to be forgotten: every brand's link to
+ * it goes (credentials included). Mentazia keeps no Shopify customer data.
+ */
+export async function forgetShop(shop: string, reason: string): Promise<number> {
+	const rows = await db
+		.delete(brandConnectors)
+		.where(and(eq(brandConnectors.platform, "shopify"), sql`${brandConnectors.settings}->>'shop' = ${shop}`))
+		.returning({ brandId: brandConnectors.brandId });
+	await Promise.all(
+		rows.map((row) =>
+			logConnectorEvent({ brandId: row.brandId, platform: "shopify", action: "revoke", outcome: "ok", actorUserId: null, detail: reason }),
+		),
+	);
+	return rows.length;
 }

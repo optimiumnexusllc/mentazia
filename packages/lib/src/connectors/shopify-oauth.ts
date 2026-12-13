@@ -186,3 +186,18 @@ async function tokenExchange(
 		throw new ApplyError("connector-auth", { cause: error });
 	}
 }
+
+/** Shopify's webhook signature: base64 HMAC-SHA256 of the raw body with the app's secret. */
+export function verifyShopifyWebhook(rawBody: string, signature: string | null, secret: string): boolean {
+	const expected = Buffer.from(createHmac("sha256", secret).update(rawBody, "utf8").digest("base64"), "utf8");
+	const given = Buffer.from(signature ?? "", "utf8");
+	return expected.length === given.length && timingSafeEqual(expected, given);
+}
+
+/** The topics our public app subscribes to: uninstall, and the three privacy ones every public app must answer. */
+export const SHOPIFY_WEBHOOK_TOPICS = [
+	"app/uninstalled",
+	"customers/data_request",
+	"customers/redact",
+	"shop/redact",
+] as const;
