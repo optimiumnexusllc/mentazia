@@ -29,6 +29,7 @@ import { and, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import type { Job, PgBoss, QueueOptions } from "pg-boss";
 import { getBoss } from "../boss";
 import { type MentionAnalyzer, mentionAnalyzer, type RunMentions } from "../mention-judge";
+import { sendVerifyFacts } from "./verify-facts";
 
 export const DERIVE_RUNS_QUEUE = "derive-runs";
 
@@ -283,6 +284,13 @@ function writeUpdates(
 	});
 }
 
+/** Runs judged for the first time that mention the brand: a replay never pays for a fact check again. */
+function firstMentions(updates: { run: StaleRun; update: RunUpdate }[]): string[] {
+	return updates
+		.filter(({ run, update }) => update.mentions?.brandMentioned && run.stamps[MENTIONS_KEY] === undefined)
+		.map(({ run }) => run.id);
+}
+
 /**
  * Derives one chunk. A run the judge fails on doesn't hold up the others: it goes back to the
  * queue as its own job, which retries alone; a job of one run fails, so the queue retries it.
@@ -318,6 +326,7 @@ export async function deriveRuns(
 		await boss
 			.send(REFRESH_ROLLUPS_QUEUE, { source: "derive" }, { singletonKey: REFRESH_ROLLUPS_QUEUE, singletonSeconds: 10 })
 			.catch((error) => console.error("[derive-runs] Couldn't trigger a rollup refresh:", error));
+		await sendVerifyFacts(boss, data.brandId, firstMentions(updates));
 	}
 	const kept = updates
 		.filter(({ update }) => update.kept.length > 0)

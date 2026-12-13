@@ -28,6 +28,7 @@ import {
 } from "./jobs/search-engines";
 import { type SuggestPromptsData, type SuggestPromptsResult, suggestPromptsJob } from "./jobs/suggest-prompts";
 import { type SyncAuth0MembershipsData, syncAuth0MembershipsJob } from "./jobs/sync-auth0-memberships";
+import { VERIFY_FACTS_QUEUE, type VerifyFactsData, verifyFactsJob } from "./jobs/verify-facts";
 import { type WeeklyDigestData, weeklyDigestEnabled, weeklyDigestJob } from "./jobs/weekly-digest";
 import { mentionAnalyzer } from "./mention-judge";
 import { JOB_SAMPLE_RATE_ATTRIBUTE, JOB_SPAN_OP, JOB_TRACE_RATE } from "./tracing";
@@ -143,6 +144,13 @@ export async function registerHandlers(boss: PgBoss): Promise<void> {
 		withSentry(DERIVE_RUNS_QUEUE, deriveRunsJob),
 	);
 	console.log(`Registered handler: ${DERIVE_RUNS_QUEUE}`);
+
+	await boss.work<VerifyFactsData>(
+		VERIFY_FACTS_QUEUE,
+		{ localConcurrency: 2 },
+		withSentry(VERIFY_FACTS_QUEUE, verifyFactsJob),
+	);
+	console.log(`Registered handler: ${VERIFY_FACTS_QUEUE}`);
 
 	await boss.work<ReprocessData>(REPROCESS_QUEUE, { localConcurrency: 1 }, withSentry(REPROCESS_QUEUE, reprocessJob));
 	console.log(`Registered handler: ${REPROCESS_QUEUE}`);

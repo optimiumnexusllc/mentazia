@@ -19,6 +19,7 @@ import {
 import { db } from "@workspace/lib/db/db";
 import { brands, member, notificationPreferences, organization, user } from "@workspace/lib/db/schema";
 import { signEmailToken } from "@workspace/lib/digest/token";
+import { newErrorsSince } from "@workspace/lib/facts";
 import { and, eq, inArray } from "drizzle-orm";
 import { type DigestBrandSection, weeklyDigestEmail } from "./digest-email";
 import { sendEmail } from "./email";
@@ -119,11 +120,21 @@ export async function compareBrandWeeks(brand: { id: string; name: string }, now
 	return comparePeriods(summarizePeriod(current, brand.name), summarizePeriod(previous, brand.name));
 }
 
+const newsCount = (section: DigestBrandSection) =>
+	section.comparison.alerts.length + (section.accuracy?.newErrors.length ?? 0);
+
 /** Brands with something to say come first, then the most-tracked. */
 function byNewsworthiness(a: DigestBrandSection, b: DigestBrandSection): number {
-	return (
-		b.comparison.alerts.length - a.comparison.alerts.length || b.comparison.current.runs - a.comparison.current.runs
-	);
+	return newsCount(b) - newsCount(a) || b.comparison.current.runs - a.comparison.current.runs;
+}
+
+/** Wrong facts first seen this week and still open; none when the check can't be read. */
+async function weekErrors(brandId: string, now: Date) {
+	const errors = await newErrorsSince(brandId, periodWindows(now, 7).current.from).catch((error) => {
+		console.error(`[digest] accuracy errors unavailable for brand ${brandId}:`, error);
+		return [];
+	});
+	return errors.map(({ factLabel, stated, expected }) => ({ factLabel, stated, expected }));
 }
 
 function shouldSkip(row: RecipientRow, now: Date, preview: boolean): boolean {
@@ -165,6 +176,7 @@ async function buildSections(brandRows: BrandRow[], now: Date, appUrl: string): 
 			url: base,
 			opportunitiesUrl: `${base}/opportunities`,
 			comparison,
+			accuracy: { newErrors: await weekErrors(brand.id, now), url: `${base}/accuracy` },
 			organizationId: brand.organizationId,
 		});
 	}

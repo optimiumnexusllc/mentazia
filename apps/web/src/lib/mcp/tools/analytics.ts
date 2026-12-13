@@ -7,6 +7,7 @@
 import { z } from "zod";
 import { publicRange } from "@/lib/api/analytics-range";
 import { requireBrandInScope } from "@/lib/api/scope";
+import { openAccuracyErrors } from "@/server/accuracy-core";
 import type { AnalyticsFilters, AnalyticsWindow } from "@/server/analytics-core";
 import {
 	getBrandAnalytics,
@@ -135,5 +136,19 @@ export const getOpportunities = defineTool({
 	run: async ({ auth }, args) => {
 		const brand = await requireBrandInScope(auth, args.brandId);
 		return publishedOpportunities(brand.id);
+	},
+});
+
+export const getAccuracyErrors = defineTool({
+	name: "get_accuracy_errors",
+	title: "Get open accuracy errors",
+	description:
+		"The wrong facts AI answers currently give about a brand (prices, addresses, products, executives…), checked against the reference facts the brand validated: gravest first, with how often each appears, which models make it and the sites those answers cite most. `accuracy` is the 30-day share of checked claims that were right.",
+	scopes: ["read"],
+	readOnly: true,
+	input: { brandId: brandIdArg },
+	run: async ({ auth }, args) => {
+		const brand = await requireBrandInScope(auth, args.brandId);
+		return openAccuracyErrors(brand.id);
 	},
 });

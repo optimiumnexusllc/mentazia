@@ -166,3 +166,57 @@ describe("suggested deliverables", () => {
 		expect(suggestDeliverables(many, "fr").length).toBe(12);
 	});
 });
+
+describe("corrections of wrong facts", () => {
+	const empty: SuggestionInput = {
+		opportunities: [],
+		citedDomains: [],
+		ownDomains: ["acme.ci"],
+		failingChecks: ["llms-txt"],
+	};
+	const phone = {
+		factLabel: "Téléphone",
+		stated: "+225 01 02 03 04",
+		expected: "+225 27 20 00 00",
+		occurrences: 5,
+		sources: [
+			{ domain: "www.annuaire.example", count: 4 },
+			{ domain: "blog.example", count: 1 },
+		],
+	};
+
+	it("proposes a correction aimed at the site the wrong answers cite most, right after the technical fixes", () => {
+		const suggestions = suggestDeliverables({ ...empty, accuracyErrors: [phone] }, "fr");
+		expect(suggestions[0]?.kind).toBe("technical");
+		expect(suggestions[1]).toMatchObject({
+			kind: "correction",
+			target: "annuaire.example",
+			title: "Faire corriger « Téléphone » sur annuaire.example",
+		});
+		expect(suggestions[1]?.brief).toContain("« +225 01 02 03 04 » au lieu de « +225 27 20 00 00 »");
+	});
+
+	it("groups the errors one site spreads, and sends the brand's own site to a page update", () => {
+		const hours = { ...phone, factLabel: "Horaires", stated: "9h-17h", expected: "8h-18h" };
+		const own = { ...phone, factLabel: "Prix", sources: [{ domain: "acme.ci", count: 3 }] };
+		const suggestions = suggestDeliverables({ ...empty, failingChecks: [], accuracyErrors: [phone, hours, own] }, "en");
+		expect(suggestions).toEqual([
+			expect.objectContaining({
+				kind: "correction",
+				target: "annuaire.example",
+				title: "Get 2 facts corrected on annuaire.example",
+			}),
+			expect.objectContaining({ kind: "page-update", target: "acme.ci", title: "Fix “Prix” on your site" }),
+		]);
+	});
+
+	it("asks to publish the right value when the wrong answers cite nothing", () => {
+		const suggestions = suggestDeliverables(
+			{ ...empty, failingChecks: [], accuracyErrors: [{ ...phone, sources: [] }] },
+			"fr",
+		);
+		expect(suggestions).toEqual([
+			expect.objectContaining({ kind: "correction", target: "", title: "Rétablir « Téléphone » auprès des IA" }),
+		]);
+	});
+});
