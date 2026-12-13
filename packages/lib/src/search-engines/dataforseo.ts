@@ -35,6 +35,16 @@ export async function dfsPost<T>(
 	task: Record<string, unknown>,
 	fetcher: typeof fetch = fetch,
 ): Promise<T | null> {
+	const results = await dfsPostResults<T>(path, task, fetcher);
+	return results[0] ?? null;
+}
+
+/** One live task; returns every result (Google Ads answers one result per keyword). */
+export async function dfsPostResults<T>(
+	path: string,
+	task: Record<string, unknown>,
+	fetcher: typeof fetch = fetch,
+): Promise<T[]> {
 	const login = getCredential("DATAFORSEO_LOGIN");
 	const password = getCredential("DATAFORSEO_PASSWORD");
 	if (!login || !password) throw new DataForSeoError(0, "not-configured");
@@ -53,7 +63,7 @@ export async function dfsPost<T>(
 	const first = json.tasks?.[0];
 	if (!first) throw new DataForSeoError(0, "no task");
 	if (first.status_code !== OK) throw new DataForSeoError(first.status_code ?? 0, first.status_message ?? "error");
-	return (first.result?.[0] as T | undefined) ?? null;
+	return (first.result ?? []) as T[];
 }
 
 /** Short codes the app explains. 40100/40101 = credentials, 40204 = product not activated, other 402xx = balance, 40501 = bad location or language. */

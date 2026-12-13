@@ -20,6 +20,8 @@
 		"./db/schema-agency": "./src/db/schema-agency.ts",
 		"./db/schema-facts": "./src/db/schema-facts.ts",
 		"./db/schema-content": "./src/db/schema-content.ts",
+		"./content": "./src/content/index.ts",
+		"./content/markdown": "./src/content/markdown.ts",
 		"./db/schema-shopping": "./src/db/schema-shopping.ts",
 		"./db/runs": "./src/db/runs.ts",
 		"./db/heap-walk": "./src/db/heap-walk.ts",
