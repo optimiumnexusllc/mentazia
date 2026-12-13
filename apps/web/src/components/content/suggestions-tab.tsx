@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Textarea } from "@workspace/ui/components/textarea";
 import { useState } from "react";
+import { lang } from "@/components/search-engines/labels";
 import { type Notice, NoticeLine } from "@/components/search-engines/ui-parts";
 import { generateContentDraftFn, getContentSuggestionsFn } from "@/server/content-fn";
 import { type ContentKind, kindLabel, volumeText } from "./labels";
