@@ -425,4 +425,6 @@ export const CONTENT_GENERATIONS_PER_MONTH: Record<PlanKey, number> = {
 	basic: 15,
 	pro: 40,
 	business: 100,
+	agency: 300,
+	free: 2,
 };

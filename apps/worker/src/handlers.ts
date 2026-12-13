@@ -9,8 +9,8 @@ import { REFRESH_ROLLUPS_QUEUE, ROLLUP_CATCH_UP_QUEUE } from "@workspace/lib/rol
 import type { Job, PgBoss } from "pg-boss";
 import { AI_BOTS_QUEUE, type AiBotsData, aiBotsJob } from "./jobs/ai-bots";
 import { type AnalyzeBrandData, analyzeBrandJob } from "./jobs/analyze-brand";
-import { CONTENT_DEMAND_QUEUE, type ContentDemandData, contentDemandJob } from "./jobs/content-demand";
 import { type ClientReportsData, clientReportsEnabled, clientReportsJob } from "./jobs/client-reports";
+import { CONTENT_DEMAND_QUEUE, type ContentDemandData, contentDemandJob } from "./jobs/content-demand";
 import { DERIVE_RUNS_QUEUE, type DeriveRunsData, deriveRunsJob } from "./jobs/derive-runs";
 import { DERIVE_SHOPPING_QUEUE, type DeriveShoppingData, deriveShoppingJob } from "./jobs/derive-shopping";
 import { type GenerateReportData, generateReportJob } from "./jobs/generate-report";

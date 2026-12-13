@@ -15,8 +15,8 @@ import { startBackfills } from "./backfills";
 import { getBoss } from "./boss";
 import { registerHandlers } from "./handlers";
 import { AI_BOTS_CRON, AI_BOTS_QUEUE } from "./jobs/ai-bots";
-import { CONTENT_DEMAND_CRON, CONTENT_DEMAND_QUEUE } from "./jobs/content-demand";
 import { clientReportsEnabled } from "./jobs/client-reports";
+import { CONTENT_DEMAND_CRON, CONTENT_DEMAND_QUEUE } from "./jobs/content-demand";
 import { DERIVE_RUNS_QUEUE, DERIVE_RUNS_QUEUE_OPTIONS, reprocessDays, requestUnjudgedRuns } from "./jobs/derive-runs";
 import { DERIVE_SHOPPING_CRON, DERIVE_SHOPPING_QUEUE } from "./jobs/derive-shopping";
 import {
