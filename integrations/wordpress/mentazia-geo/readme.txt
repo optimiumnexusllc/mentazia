@@ -4,7 +4,7 @@ Tags: ai, geo, chatgpt, llms.txt, schema
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.3.0
+Stable tag: 1.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -64,6 +64,10 @@ Settings → Mentazia GEO → Applied from Mentazia: "Undo" puts back what was t
 The Markdown version is the same page in a lighter format: same text, same facts, same date, with a Link: rel="canonical" header pointing to the HTML page. Serving it directly to AI answer crawlers at the page's own address is an option, off by default. Keep it a faithful copy of the page: content shown only to crawlers is cloaking under Google's spam policies. Googlebot, Bingbot and the other search engine crawlers always receive the normal page. Responses carry Vary: Accept (and User-Agent when the option is on) and are marked private, so shared caches do not keep them, and the plugin tells page cache plugins not to store them.
 
 == Changelog ==
+
+= 1.4.0 =
+* AI revenue: optionally sends WooCommerce orders to Mentazia (amount, currency, dates, status, refunded total, order id and number), with where the visits came from: the last visit from WooCommerce's order attribution and the first visit of the session from its sbjs_first cookies, kept on the order. Only referrer origins, utm_source and landing paths are sent, never a query string, a name, an e-mail, an address or an IP.
+* Orders wait in a small table of their own (one row per order, replaced by its newer state), sent hourly and soon after each order.
 
 = 1.3.0 =
 * Security: structured data sent by Mentazia is made inert before it is stored and again when merged into Yoast's or Rank Math's graph, so no text can break out of its script tag; the page title from Mentazia is escaped.

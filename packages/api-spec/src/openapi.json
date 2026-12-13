@@ -3265,6 +3265,307 @@
 					}
 				},
 				"required": ["brandId", "range", "data", "pagination"]
+			},
+			"BrandRevenue": {
+				"type": "object",
+				"properties": {
+					"brandId": {
+						"type": "string"
+					},
+					"currency": {
+						"type": "string",
+						"description": "ISO 4217 code of every amount, except those in `unconverted`."
+					},
+					"period": {
+						"type": "object",
+						"properties": {
+							"from": {
+								"type": "string",
+								"format": "date-time"
+							},
+							"to": {
+								"type": "string",
+								"format": "date-time"
+							},
+							"days": {
+								"type": "integer"
+							}
+						},
+						"required": ["from", "to", "days"]
+					},
+					"sources": {
+						"type": "object",
+						"properties": {
+							"shopify": {
+								"type": "object",
+								"properties": {
+									"connected": {
+										"type": "boolean"
+									},
+									"lastDataAt": {
+										"type": ["string", "null"],
+										"format": "date-time"
+									}
+								},
+								"required": ["connected", "lastDataAt"]
+							},
+							"woocommerce": {
+								"type": "object",
+								"properties": {
+									"connected": {
+										"type": "boolean"
+									},
+									"lastDataAt": {
+										"type": ["string", "null"],
+										"format": "date-time"
+									}
+								},
+								"required": ["connected", "lastDataAt"]
+							},
+							"ga4": {
+								"type": "object",
+								"properties": {
+									"connected": {
+										"type": "boolean"
+									},
+									"lastDataAt": {
+										"type": ["string", "null"],
+										"format": "date-time"
+									}
+								},
+								"required": ["connected", "lastDataAt"]
+							}
+						},
+						"required": ["shopify", "woocommerce", "ga4"]
+					},
+					"lastClick": {
+						"type": "object",
+						"properties": {
+							"orders": {
+								"type": "integer"
+							},
+							"revenue": {
+								"type": "number"
+							},
+							"unconverted": {
+								"type": "object",
+								"additionalProperties": {
+									"type": "number"
+								}
+							},
+							"averageOrderValue": {
+								"type": ["number", "null"]
+							},
+							"previousOrders": {
+								"type": "integer"
+							},
+							"previousRevenue": {
+								"type": "number"
+							}
+						},
+						"required": ["orders", "revenue", "unconverted", "averageOrderValue", "previousOrders", "previousRevenue"],
+						"description": "Orders whose own visit came from an AI assistant (referrer, utm_source or GA4 session source)."
+					},
+					"firstTouch": {
+						"type": "object",
+						"properties": {
+							"orders": {
+								"type": "integer"
+							},
+							"revenue": {
+								"type": "number"
+							},
+							"unconverted": {
+								"type": "object",
+								"additionalProperties": {
+									"type": "number"
+								}
+							}
+						},
+						"required": ["orders", "revenue", "unconverted"],
+						"description": "Orders whose first known visit came from an AI assistant, where the source records it."
+					},
+					"assisted": {
+						"type": "object",
+						"properties": {
+							"orders": {
+								"type": "integer"
+							},
+							"revenue": {
+								"type": "number"
+							},
+							"unconverted": {
+								"type": "object",
+								"additionalProperties": {
+									"type": "number"
+								}
+							}
+						},
+						"required": ["orders", "revenue", "unconverted"],
+						"description": "First visit from an AI assistant, last visit from another channel."
+					},
+					"storeShare": {
+						"type": ["number", "null"],
+						"description": "Share (0 to 1) of the store's revenue that came from AI on last click; null without a store source."
+					},
+					"byAssistant": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"assistant": {
+									"type": "string"
+								},
+								"visibility": {
+									"type": ["number", "null"],
+									"description": "Share (0 to 1) of this assistant's tracked answers that mention the brand; null when none was tracked."
+								},
+								"visits": {
+									"type": "integer"
+								},
+								"conversions": {
+									"type": "integer"
+								},
+								"orders": {
+									"type": "integer"
+								},
+								"revenue": {
+									"type": "number"
+								},
+								"averageOrderValue": {
+									"type": ["number", "null"]
+								}
+							},
+							"required": ["assistant", "visibility", "visits", "conversions", "orders", "revenue", "averageOrderValue"]
+						}
+					},
+					"landingPages": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"path": {
+									"type": "string"
+								},
+								"visits": {
+									"type": "integer"
+								},
+								"orders": {
+									"type": "integer"
+								},
+								"revenue": {
+									"type": "number"
+								}
+							},
+							"required": ["path", "visits", "orders", "revenue"]
+						}
+					},
+					"roi": {
+						"type": "object",
+						"properties": {
+							"cost": {
+								"type": ["number", "null"]
+							},
+							"roi": {
+								"type": ["number", "null"]
+							},
+							"basis": {
+								"type": ["string", "null"],
+								"enum": ["revenue", "margin", null]
+							},
+							"missingMonths": {
+								"type": "array",
+								"items": {
+									"type": "string"
+								}
+							}
+						},
+						"required": ["cost", "roi", "basis", "missingMonths"],
+						"description": "(gain - cost) / cost over the period, gain being revenue or gross margin; null while a month of the period has no cost entered."
+					},
+					"estimates": {
+						"type": "object",
+						"properties": {
+							"citationValue": {
+								"type": ["number", "null"]
+							},
+							"influence": {
+								"type": "object",
+								"properties": {
+									"status": {
+										"type": "string",
+										"enum": ["estimate", "insufficient", "unavailable"]
+									},
+									"value": {
+										"type": ["number", "null"]
+									},
+									"low": {
+										"type": ["number", "null"]
+									},
+									"high": {
+										"type": ["number", "null"]
+									},
+									"currency": {
+										"type": ["string", "null"]
+									}
+								},
+								"required": ["status", "value", "low", "high", "currency"]
+							}
+						},
+						"required": ["citationValue", "influence"],
+						"description": "Estimates, not measurements: value of a tracked answer that mentions the brand, and direct plus organic revenue associated with AI visibility (only when a 95% interval stays above zero over 12 weeks or more)."
+					},
+					"deduplication": {
+						"type": "object",
+						"properties": {
+							"duplicates": {
+								"type": "integer"
+							},
+							"unmatchedGa4Orders": {
+								"type": "integer"
+							}
+						},
+						"required": ["duplicates", "unmatchedGa4Orders"]
+					},
+					"rates": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"pair": {
+									"type": "string"
+								},
+								"rate": {
+									"type": "number"
+								},
+								"day": {
+									"type": ["string", "null"]
+								},
+								"source": {
+									"type": "string"
+								}
+							},
+							"required": ["pair", "rate", "day", "source"]
+						}
+					}
+				},
+				"required": [
+					"brandId",
+					"currency",
+					"period",
+					"sources",
+					"lastClick",
+					"firstTouch",
+					"assisted",
+					"storeShare",
+					"byAssistant",
+					"landingPages",
+					"roi",
+					"estimates",
+					"deduplication",
+					"rates"
+				],
+				"description": "AI-attributed revenue of a brand: orders from Shopify, WooCommerce and GA4, deduplicated across sources, net of refunds, in the brand's reporting currency. Amounts no dated exchange rate could convert are listed apart in `unconverted`, by currency, and never added. Estimates are marked as such."
 			}
 		},
 		"responses": {
@@ -5925,6 +6226,65 @@
 							"application/json": {
 								"schema": {
 									"$ref": "#/components/schemas/BrandTimeseries"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationError"
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedError"
+					},
+					"403": {
+						"$ref": "#/components/responses/ForbiddenError"
+					},
+					"404": {
+						"$ref": "#/components/responses/NotFoundError"
+					},
+					"429": {
+						"$ref": "#/components/responses/RateLimitError"
+					},
+					"500": {
+						"$ref": "#/components/responses/InternalServerError"
+					}
+				}
+			}
+		},
+		"/brands/{brandId}/revenue": {
+			"get": {
+				"summary": "Get AI-attributed revenue",
+				"description": "Revenue, orders and average order value that AI assistants brought over the last 7, 30 or 90 days, by assistant and landing page, against the period before, with ROI when monthly costs are entered. Read-only: sources, costs and currencies are set in the app.",
+				"operationId": "getBrandRevenue",
+				"tags": ["Brands"],
+				"security": [
+					{
+						"BearerAuth": ["read"]
+					}
+				],
+				"parameters": [
+					{
+						"$ref": "#/components/parameters/BrandIdPath"
+					},
+					{
+						"name": "days",
+						"in": "query",
+						"required": false,
+						"description": "Length of the period, in days.",
+						"schema": {
+							"type": "string",
+							"enum": ["7", "30", "90"],
+							"default": "30"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Get AI-attributed revenue",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/BrandRevenue"
 								}
 							}
 						}

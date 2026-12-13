@@ -42,6 +42,14 @@ import {
 	reprocessJob,
 	requestReprocessesJob,
 } from "./jobs/reprocess";
+import {
+	REVENUE_NIGHTLY_QUEUE,
+	REVENUE_REPORTS_QUEUE,
+	type RevenueJobData,
+	revenueNightlyJob,
+	revenueReportsEnabled,
+	revenueReportsJob,
+} from "./jobs/revenue";
 import { type RollupCatchUpData, rollupCatchUpJob } from "./jobs/rollup-catch-up";
 import { MAINTENANCE_CRON, type ScheduleMaintenanceData, scheduleMaintenanceJob } from "./jobs/schedule-maintenance";
 import {
@@ -290,7 +298,22 @@ export async function registerHandlers(boss: PgBoss): Promise<void> {
 		console.log(`Registered handler: ${DEMAND_QUEUE}`);
 	}
 
+	if (revenueReportsEnabled()) {
+		await boss.work<RevenueJobData>(
+			REVENUE_REPORTS_QUEUE,
+			{ localConcurrency: 1 },
+			withSentry(REVENUE_REPORTS_QUEUE, revenueReportsJob, { sampleRate: JOB_TRACE_RATE.rare }),
+		);
+		console.log(`Registered handler: ${REVENUE_REPORTS_QUEUE}`);
+	}
+
 	if (searchEnginesEnabled()) {
+		await boss.work<RevenueJobData>(
+			REVENUE_NIGHTLY_QUEUE,
+			{ localConcurrency: 1 },
+			withSentry(REVENUE_NIGHTLY_QUEUE, revenueNightlyJob, { sampleRate: JOB_TRACE_RATE.rare }),
+		);
+		console.log(`Registered handler: ${REVENUE_NIGHTLY_QUEUE}`);
 		await boss.work<AiBotsData>(
 			AI_BOTS_QUEUE,
 			{ localConcurrency: 1 },

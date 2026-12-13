@@ -236,6 +236,13 @@ export const ENV_REGISTRY: EnvVarSpec[] = [
 			"How many reverse proxies we run in front of the app (default 1, the bundled Caddy). The visitor's address used for rate limits is read that many entries from the right of X-Forwarded-For; entries further left are written by the client and ignored. 0 trusts no forwarding header.",
 	},
 	{
+		name: "REVENUE_FX_SOURCE",
+		scope: "server",
+		requiredBy: "optional",
+		description:
+			"Set to ecb to fetch the European Central Bank's daily reference rates each night, so AI revenue in USD, GBP, CHF… can be converted to a brand's reporting currency. Without it, only the fixed euro parities (CFA francs, KMF, CVE) and rates a brand enters are used, and other currencies stay apart.",
+	},
+	{
 		name: "TRUST_CLOUDFLARE",
 		scope: "server",
 		requiredBy: "optional",

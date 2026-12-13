@@ -82,6 +82,7 @@ import { Route as ApiKitBrandIdRouteImport } from './routes/api/kit/$brandId'
 import { Route as ApiManifestIndexRouteImport } from './routes/api/manifest/index'
 import { Route as ApiMcpSplatRouteImport } from './routes/api/mcp/$'
 import { Route as ApiOgIndexRouteImport } from './routes/api/og/index'
+import { Route as ApiRevenueReportBrandIdRouteImport } from './routes/api/revenue-report/$brandId'
 import { Route as ApiSetupStatusIndexRouteImport } from './routes/api/setup-status/index'
 import { Route as ApiSiteIconIndexRouteImport } from './routes/api/site-icon/index'
 import { Route as ApiUnsubscribeIndexRouteImport } from './routes/api/unsubscribe/index'
@@ -100,12 +101,14 @@ import { Route as AuthedAppOrgOrgRouteImport } from './routes/_authed/app/org/$o
 import { Route as AuthedReportsRenderReportIdRouteImport } from './routes/_authed/reports/render/$reportId'
 import { Route as ApiCollectV1EventsRouteImport } from './routes/api/collect/v1/events'
 import { Route as ApiCollectV1LogsRouteImport } from './routes/api/collect/v1/logs'
+import { Route as ApiCollectV1OrdersRouteImport } from './routes/api/collect/v1/orders'
 import { Route as ApiConnectorsShopifyCallbackRouteImport } from './routes/api/connectors/shopify/callback'
 import { Route as ApiConnectorsShopifyWebhooksRouteImport } from './routes/api/connectors/shopify/webhooks'
 import { Route as ApiEdgeV1SplatRouteImport } from './routes/api/edge/v1/$'
 import { Route as ApiFeedsTokenFileRouteImport } from './routes/api/feeds/$token/$file'
 import { Route as ApiHostedTokenSplatRouteImport } from './routes/api/hosted/$token/$'
 import { Route as ApiPlausibleEventIndexRouteImport } from './routes/api/plausible/event/index'
+import { Route as ApiRevenueShopifyTokenRouteImport } from './routes/api/revenue/shopify/$token'
 import { Route as ApiV1BrandsIndexRouteImport } from './routes/api/v1/brands/index'
 import { Route as ApiV1BrandsBrandIdRouteImport } from './routes/api/v1/brands/$brandId'
 import { Route as ApiV1CompetitorsIndexRouteImport } from './routes/api/v1/competitors/index'
@@ -130,6 +133,7 @@ import { Route as ApiV1BrandsBrandIdDemandRouteImport } from './routes/api/v1/br
 import { Route as ApiV1BrandsBrandIdOpportunitiesRouteImport } from './routes/api/v1/brands/$brandId/opportunities'
 import { Route as ApiV1BrandsBrandIdPromptPerformanceRouteImport } from './routes/api/v1/brands/$brandId/prompt-performance'
 import { Route as ApiV1BrandsBrandIdQueryFanoutRouteImport } from './routes/api/v1/brands/$brandId/query-fanout'
+import { Route as ApiV1BrandsBrandIdRevenueRouteImport } from './routes/api/v1/brands/$brandId/revenue'
 import { Route as ApiV1BrandsBrandIdSiteFixesRouteImport } from './routes/api/v1/brands/$brandId/site-fixes'
 import { Route as ApiV1BrandsBrandIdTimeseriesRouteImport } from './routes/api/v1/brands/$brandId/timeseries'
 import { Route as ApiV1OrganizationsOrganizationIdBillingRouteImport } from './routes/api/v1/organizations/$organizationId/billing'
@@ -168,6 +172,7 @@ import { Route as AuthedAppOrgOrgBrandBrandLabRouteImport } from './routes/_auth
 import { Route as AuthedAppOrgOrgBrandBrandOpportunitiesRouteImport } from './routes/_authed/app/org/$org/brand/$brand/opportunities'
 import { Route as AuthedAppOrgOrgBrandBrandQueryFanOutRouteImport } from './routes/_authed/app/org/$org/brand/$brand/query-fan-out'
 import { Route as AuthedAppOrgOrgBrandBrandResponsesRouteImport } from './routes/_authed/app/org/$org/brand/$brand/responses'
+import { Route as AuthedAppOrgOrgBrandBrandRevenueRouteImport } from './routes/_authed/app/org/$org/brand/$brand/revenue'
 import { Route as AuthedAppOrgOrgBrandBrandSearchEnginesRouteImport } from './routes/_authed/app/org/$org/brand/$brand/search-engines'
 import { Route as AuthedAppOrgOrgBrandBrandSentimentRouteImport } from './routes/_authed/app/org/$org/brand/$brand/sentiment'
 import { Route as AuthedAppOrgOrgBrandBrandShareOfVoiceRouteImport } from './routes/_authed/app/org/$org/brand/$brand/share-of-voice'
@@ -555,6 +560,11 @@ const ApiOgIndexRoute = ApiOgIndexRouteImport.update({
   path: '/api/og/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiRevenueReportBrandIdRoute = ApiRevenueReportBrandIdRouteImport.update({
+  id: '/api/revenue-report/$brandId',
+  path: '/api/revenue-report/$brandId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiSetupStatusIndexRoute = ApiSetupStatusIndexRouteImport.update({
   id: '/api/setup-status/',
   path: '/api/setup-status/',
@@ -647,6 +657,11 @@ const ApiCollectV1LogsRoute = ApiCollectV1LogsRouteImport.update({
   path: '/api/collect/v1/logs',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCollectV1OrdersRoute = ApiCollectV1OrdersRouteImport.update({
+  id: '/api/collect/v1/orders',
+  path: '/api/collect/v1/orders',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiConnectorsShopifyCallbackRoute =
   ApiConnectorsShopifyCallbackRouteImport.update({
     id: '/api/connectors/shopify/callback',
@@ -677,6 +692,11 @@ const ApiHostedTokenSplatRoute = ApiHostedTokenSplatRouteImport.update({
 const ApiPlausibleEventIndexRoute = ApiPlausibleEventIndexRouteImport.update({
   id: '/api/plausible/event/',
   path: '/api/plausible/event/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiRevenueShopifyTokenRoute = ApiRevenueShopifyTokenRouteImport.update({
+  id: '/api/revenue/shopify/$token',
+  path: '/api/revenue/shopify/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiV1BrandsIndexRoute = ApiV1BrandsIndexRouteImport.update({
@@ -808,6 +828,12 @@ const ApiV1BrandsBrandIdQueryFanoutRoute =
   ApiV1BrandsBrandIdQueryFanoutRouteImport.update({
     id: '/query-fanout',
     path: '/query-fanout',
+    getParentRoute: () => ApiV1BrandsBrandIdRoute,
+  } as any)
+const ApiV1BrandsBrandIdRevenueRoute =
+  ApiV1BrandsBrandIdRevenueRouteImport.update({
+    id: '/revenue',
+    path: '/revenue',
     getParentRoute: () => ApiV1BrandsBrandIdRoute,
   } as any)
 const ApiV1BrandsBrandIdSiteFixesRoute =
@@ -1038,6 +1064,12 @@ const AuthedAppOrgOrgBrandBrandResponsesRoute =
     path: '/responses',
     getParentRoute: () => AuthedAppOrgOrgBrandBrandRoute,
   } as any)
+const AuthedAppOrgOrgBrandBrandRevenueRoute =
+  AuthedAppOrgOrgBrandBrandRevenueRouteImport.update({
+    id: '/revenue',
+    path: '/revenue',
+    getParentRoute: () => AuthedAppOrgOrgBrandBrandRoute,
+  } as any)
 const AuthedAppOrgOrgBrandBrandSearchEnginesRoute =
   AuthedAppOrgOrgBrandBrandSearchEnginesRouteImport.update({
     id: '/search-engines',
@@ -1200,6 +1232,7 @@ export interface FileRoutesByFullPath {
   '/api/feed/$token': typeof ApiFeedTokenRoute
   '/api/kit/$brandId': typeof ApiKitBrandIdRoute
   '/api/mcp/$': typeof ApiMcpSplatRoute
+  '/api/revenue-report/$brandId': typeof ApiRevenueReportBrandIdRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/v1/me': typeof ApiV1MeRoute
   '/api/v1/models': typeof ApiV1ModelsRoute
@@ -1225,11 +1258,13 @@ export interface FileRoutesByFullPath {
   '/reports/render/$reportId': typeof AuthedReportsRenderReportIdRoute
   '/api/collect/v1/events': typeof ApiCollectV1EventsRoute
   '/api/collect/v1/logs': typeof ApiCollectV1LogsRoute
+  '/api/collect/v1/orders': typeof ApiCollectV1OrdersRoute
   '/api/connectors/shopify/callback': typeof ApiConnectorsShopifyCallbackRoute
   '/api/connectors/shopify/webhooks': typeof ApiConnectorsShopifyWebhooksRoute
   '/api/edge/v1/$': typeof ApiEdgeV1SplatRoute
   '/api/feeds/$token/$file': typeof ApiFeedsTokenFileRoute
   '/api/hosted/$token/$': typeof ApiHostedTokenSplatRoute
+  '/api/revenue/shopify/$token': typeof ApiRevenueShopifyTokenRoute
   '/api/v1/brands/$brandId': typeof ApiV1BrandsBrandIdRouteWithChildren
   '/api/v1/competitors/$competitorId': typeof ApiV1CompetitorsCompetitorIdRoute
   '/api/v1/organizations/$organizationId': typeof ApiV1OrganizationsOrganizationIdRouteWithChildren
@@ -1254,6 +1289,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/brands/$brandId/opportunities': typeof ApiV1BrandsBrandIdOpportunitiesRoute
   '/api/v1/brands/$brandId/prompt-performance': typeof ApiV1BrandsBrandIdPromptPerformanceRoute
   '/api/v1/brands/$brandId/query-fanout': typeof ApiV1BrandsBrandIdQueryFanoutRoute
+  '/api/v1/brands/$brandId/revenue': typeof ApiV1BrandsBrandIdRevenueRoute
   '/api/v1/brands/$brandId/site-fixes': typeof ApiV1BrandsBrandIdSiteFixesRoute
   '/api/v1/brands/$brandId/timeseries': typeof ApiV1BrandsBrandIdTimeseriesRoute
   '/api/v1/organizations/$organizationId/billing': typeof ApiV1OrganizationsOrganizationIdBillingRoute
@@ -1293,6 +1329,7 @@ export interface FileRoutesByFullPath {
   '/app/org/$org/brand/$brand/opportunities': typeof AuthedAppOrgOrgBrandBrandOpportunitiesRoute
   '/app/org/$org/brand/$brand/query-fan-out': typeof AuthedAppOrgOrgBrandBrandQueryFanOutRoute
   '/app/org/$org/brand/$brand/responses': typeof AuthedAppOrgOrgBrandBrandResponsesRoute
+  '/app/org/$org/brand/$brand/revenue': typeof AuthedAppOrgOrgBrandBrandRevenueRoute
   '/app/org/$org/brand/$brand/search-engines': typeof AuthedAppOrgOrgBrandBrandSearchEnginesRoute
   '/app/org/$org/brand/$brand/sentiment': typeof AuthedAppOrgOrgBrandBrandSentimentRoute
   '/app/org/$org/brand/$brand/share-of-voice': typeof AuthedAppOrgOrgBrandBrandShareOfVoiceRoute
@@ -1373,6 +1410,7 @@ export interface FileRoutesByTo {
   '/api/feed/$token': typeof ApiFeedTokenRoute
   '/api/kit/$brandId': typeof ApiKitBrandIdRoute
   '/api/mcp/$': typeof ApiMcpSplatRoute
+  '/api/revenue-report/$brandId': typeof ApiRevenueReportBrandIdRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/v1/me': typeof ApiV1MeRoute
   '/api/v1/models': typeof ApiV1ModelsRoute
@@ -1397,11 +1435,13 @@ export interface FileRoutesByTo {
   '/reports/render/$reportId': typeof AuthedReportsRenderReportIdRoute
   '/api/collect/v1/events': typeof ApiCollectV1EventsRoute
   '/api/collect/v1/logs': typeof ApiCollectV1LogsRoute
+  '/api/collect/v1/orders': typeof ApiCollectV1OrdersRoute
   '/api/connectors/shopify/callback': typeof ApiConnectorsShopifyCallbackRoute
   '/api/connectors/shopify/webhooks': typeof ApiConnectorsShopifyWebhooksRoute
   '/api/edge/v1/$': typeof ApiEdgeV1SplatRoute
   '/api/feeds/$token/$file': typeof ApiFeedsTokenFileRoute
   '/api/hosted/$token/$': typeof ApiHostedTokenSplatRoute
+  '/api/revenue/shopify/$token': typeof ApiRevenueShopifyTokenRoute
   '/api/v1/brands/$brandId': typeof ApiV1BrandsBrandIdRouteWithChildren
   '/api/v1/competitors/$competitorId': typeof ApiV1CompetitorsCompetitorIdRoute
   '/api/v1/organizations/$organizationId': typeof ApiV1OrganizationsOrganizationIdRouteWithChildren
@@ -1425,6 +1465,7 @@ export interface FileRoutesByTo {
   '/api/v1/brands/$brandId/opportunities': typeof ApiV1BrandsBrandIdOpportunitiesRoute
   '/api/v1/brands/$brandId/prompt-performance': typeof ApiV1BrandsBrandIdPromptPerformanceRoute
   '/api/v1/brands/$brandId/query-fanout': typeof ApiV1BrandsBrandIdQueryFanoutRoute
+  '/api/v1/brands/$brandId/revenue': typeof ApiV1BrandsBrandIdRevenueRoute
   '/api/v1/brands/$brandId/site-fixes': typeof ApiV1BrandsBrandIdSiteFixesRoute
   '/api/v1/brands/$brandId/timeseries': typeof ApiV1BrandsBrandIdTimeseriesRoute
   '/api/v1/organizations/$organizationId/billing': typeof ApiV1OrganizationsOrganizationIdBillingRoute
@@ -1463,6 +1504,7 @@ export interface FileRoutesByTo {
   '/app/org/$org/brand/$brand/opportunities': typeof AuthedAppOrgOrgBrandBrandOpportunitiesRoute
   '/app/org/$org/brand/$brand/query-fan-out': typeof AuthedAppOrgOrgBrandBrandQueryFanOutRoute
   '/app/org/$org/brand/$brand/responses': typeof AuthedAppOrgOrgBrandBrandResponsesRoute
+  '/app/org/$org/brand/$brand/revenue': typeof AuthedAppOrgOrgBrandBrandRevenueRoute
   '/app/org/$org/brand/$brand/search-engines': typeof AuthedAppOrgOrgBrandBrandSearchEnginesRoute
   '/app/org/$org/brand/$brand/sentiment': typeof AuthedAppOrgOrgBrandBrandSentimentRoute
   '/app/org/$org/brand/$brand/share-of-voice': typeof AuthedAppOrgOrgBrandBrandShareOfVoiceRoute
@@ -1548,6 +1590,7 @@ export interface FileRoutesById {
   '/api/feed/$token': typeof ApiFeedTokenRoute
   '/api/kit/$brandId': typeof ApiKitBrandIdRoute
   '/api/mcp/$': typeof ApiMcpSplatRoute
+  '/api/revenue-report/$brandId': typeof ApiRevenueReportBrandIdRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/v1/me': typeof ApiV1MeRoute
   '/api/v1/models': typeof ApiV1ModelsRoute
@@ -1573,11 +1616,13 @@ export interface FileRoutesById {
   '/_authed/reports/render/$reportId': typeof AuthedReportsRenderReportIdRoute
   '/api/collect/v1/events': typeof ApiCollectV1EventsRoute
   '/api/collect/v1/logs': typeof ApiCollectV1LogsRoute
+  '/api/collect/v1/orders': typeof ApiCollectV1OrdersRoute
   '/api/connectors/shopify/callback': typeof ApiConnectorsShopifyCallbackRoute
   '/api/connectors/shopify/webhooks': typeof ApiConnectorsShopifyWebhooksRoute
   '/api/edge/v1/$': typeof ApiEdgeV1SplatRoute
   '/api/feeds/$token/$file': typeof ApiFeedsTokenFileRoute
   '/api/hosted/$token/$': typeof ApiHostedTokenSplatRoute
+  '/api/revenue/shopify/$token': typeof ApiRevenueShopifyTokenRoute
   '/api/v1/brands/$brandId': typeof ApiV1BrandsBrandIdRouteWithChildren
   '/api/v1/competitors/$competitorId': typeof ApiV1CompetitorsCompetitorIdRoute
   '/api/v1/organizations/$organizationId': typeof ApiV1OrganizationsOrganizationIdRouteWithChildren
@@ -1602,6 +1647,7 @@ export interface FileRoutesById {
   '/api/v1/brands/$brandId/opportunities': typeof ApiV1BrandsBrandIdOpportunitiesRoute
   '/api/v1/brands/$brandId/prompt-performance': typeof ApiV1BrandsBrandIdPromptPerformanceRoute
   '/api/v1/brands/$brandId/query-fanout': typeof ApiV1BrandsBrandIdQueryFanoutRoute
+  '/api/v1/brands/$brandId/revenue': typeof ApiV1BrandsBrandIdRevenueRoute
   '/api/v1/brands/$brandId/site-fixes': typeof ApiV1BrandsBrandIdSiteFixesRoute
   '/api/v1/brands/$brandId/timeseries': typeof ApiV1BrandsBrandIdTimeseriesRoute
   '/api/v1/organizations/$organizationId/billing': typeof ApiV1OrganizationsOrganizationIdBillingRoute
@@ -1641,6 +1687,7 @@ export interface FileRoutesById {
   '/_authed/app/org/$org/brand/$brand/opportunities': typeof AuthedAppOrgOrgBrandBrandOpportunitiesRoute
   '/_authed/app/org/$org/brand/$brand/query-fan-out': typeof AuthedAppOrgOrgBrandBrandQueryFanOutRoute
   '/_authed/app/org/$org/brand/$brand/responses': typeof AuthedAppOrgOrgBrandBrandResponsesRoute
+  '/_authed/app/org/$org/brand/$brand/revenue': typeof AuthedAppOrgOrgBrandBrandRevenueRoute
   '/_authed/app/org/$org/brand/$brand/search-engines': typeof AuthedAppOrgOrgBrandBrandSearchEnginesRoute
   '/_authed/app/org/$org/brand/$brand/sentiment': typeof AuthedAppOrgOrgBrandBrandSentimentRoute
   '/_authed/app/org/$org/brand/$brand/share-of-voice': typeof AuthedAppOrgOrgBrandBrandShareOfVoiceRoute
@@ -1726,6 +1773,7 @@ export interface FileRouteTypes {
     | '/api/feed/$token'
     | '/api/kit/$brandId'
     | '/api/mcp/$'
+    | '/api/revenue-report/$brandId'
     | '/api/v1/$'
     | '/api/v1/me'
     | '/api/v1/models'
@@ -1751,11 +1799,13 @@ export interface FileRouteTypes {
     | '/reports/render/$reportId'
     | '/api/collect/v1/events'
     | '/api/collect/v1/logs'
+    | '/api/collect/v1/orders'
     | '/api/connectors/shopify/callback'
     | '/api/connectors/shopify/webhooks'
     | '/api/edge/v1/$'
     | '/api/feeds/$token/$file'
     | '/api/hosted/$token/$'
+    | '/api/revenue/shopify/$token'
     | '/api/v1/brands/$brandId'
     | '/api/v1/competitors/$competitorId'
     | '/api/v1/organizations/$organizationId'
@@ -1780,6 +1830,7 @@ export interface FileRouteTypes {
     | '/api/v1/brands/$brandId/opportunities'
     | '/api/v1/brands/$brandId/prompt-performance'
     | '/api/v1/brands/$brandId/query-fanout'
+    | '/api/v1/brands/$brandId/revenue'
     | '/api/v1/brands/$brandId/site-fixes'
     | '/api/v1/brands/$brandId/timeseries'
     | '/api/v1/organizations/$organizationId/billing'
@@ -1819,6 +1870,7 @@ export interface FileRouteTypes {
     | '/app/org/$org/brand/$brand/opportunities'
     | '/app/org/$org/brand/$brand/query-fan-out'
     | '/app/org/$org/brand/$brand/responses'
+    | '/app/org/$org/brand/$brand/revenue'
     | '/app/org/$org/brand/$brand/search-engines'
     | '/app/org/$org/brand/$brand/sentiment'
     | '/app/org/$org/brand/$brand/share-of-voice'
@@ -1899,6 +1951,7 @@ export interface FileRouteTypes {
     | '/api/feed/$token'
     | '/api/kit/$brandId'
     | '/api/mcp/$'
+    | '/api/revenue-report/$brandId'
     | '/api/v1/$'
     | '/api/v1/me'
     | '/api/v1/models'
@@ -1923,11 +1976,13 @@ export interface FileRouteTypes {
     | '/reports/render/$reportId'
     | '/api/collect/v1/events'
     | '/api/collect/v1/logs'
+    | '/api/collect/v1/orders'
     | '/api/connectors/shopify/callback'
     | '/api/connectors/shopify/webhooks'
     | '/api/edge/v1/$'
     | '/api/feeds/$token/$file'
     | '/api/hosted/$token/$'
+    | '/api/revenue/shopify/$token'
     | '/api/v1/brands/$brandId'
     | '/api/v1/competitors/$competitorId'
     | '/api/v1/organizations/$organizationId'
@@ -1951,6 +2006,7 @@ export interface FileRouteTypes {
     | '/api/v1/brands/$brandId/opportunities'
     | '/api/v1/brands/$brandId/prompt-performance'
     | '/api/v1/brands/$brandId/query-fanout'
+    | '/api/v1/brands/$brandId/revenue'
     | '/api/v1/brands/$brandId/site-fixes'
     | '/api/v1/brands/$brandId/timeseries'
     | '/api/v1/organizations/$organizationId/billing'
@@ -1989,6 +2045,7 @@ export interface FileRouteTypes {
     | '/app/org/$org/brand/$brand/opportunities'
     | '/app/org/$org/brand/$brand/query-fan-out'
     | '/app/org/$org/brand/$brand/responses'
+    | '/app/org/$org/brand/$brand/revenue'
     | '/app/org/$org/brand/$brand/search-engines'
     | '/app/org/$org/brand/$brand/sentiment'
     | '/app/org/$org/brand/$brand/share-of-voice'
@@ -2073,6 +2130,7 @@ export interface FileRouteTypes {
     | '/api/feed/$token'
     | '/api/kit/$brandId'
     | '/api/mcp/$'
+    | '/api/revenue-report/$brandId'
     | '/api/v1/$'
     | '/api/v1/me'
     | '/api/v1/models'
@@ -2098,11 +2156,13 @@ export interface FileRouteTypes {
     | '/_authed/reports/render/$reportId'
     | '/api/collect/v1/events'
     | '/api/collect/v1/logs'
+    | '/api/collect/v1/orders'
     | '/api/connectors/shopify/callback'
     | '/api/connectors/shopify/webhooks'
     | '/api/edge/v1/$'
     | '/api/feeds/$token/$file'
     | '/api/hosted/$token/$'
+    | '/api/revenue/shopify/$token'
     | '/api/v1/brands/$brandId'
     | '/api/v1/competitors/$competitorId'
     | '/api/v1/organizations/$organizationId'
@@ -2127,6 +2187,7 @@ export interface FileRouteTypes {
     | '/api/v1/brands/$brandId/opportunities'
     | '/api/v1/brands/$brandId/prompt-performance'
     | '/api/v1/brands/$brandId/query-fanout'
+    | '/api/v1/brands/$brandId/revenue'
     | '/api/v1/brands/$brandId/site-fixes'
     | '/api/v1/brands/$brandId/timeseries'
     | '/api/v1/organizations/$organizationId/billing'
@@ -2166,6 +2227,7 @@ export interface FileRouteTypes {
     | '/_authed/app/org/$org/brand/$brand/opportunities'
     | '/_authed/app/org/$org/brand/$brand/query-fan-out'
     | '/_authed/app/org/$org/brand/$brand/responses'
+    | '/_authed/app/org/$org/brand/$brand/revenue'
     | '/_authed/app/org/$org/brand/$brand/search-engines'
     | '/_authed/app/org/$org/brand/$brand/sentiment'
     | '/_authed/app/org/$org/brand/$brand/share-of-voice'
@@ -2239,6 +2301,7 @@ export interface RootRouteChildren {
   ApiFeedTokenRoute: typeof ApiFeedTokenRoute
   ApiKitBrandIdRoute: typeof ApiKitBrandIdRoute
   ApiMcpSplatRoute: typeof ApiMcpSplatRoute
+  ApiRevenueReportBrandIdRoute: typeof ApiRevenueReportBrandIdRoute
   ApiV1SplatRoute: typeof ApiV1SplatRoute
   ApiV1MeRoute: typeof ApiV1MeRoute
   ApiV1ModelsRoute: typeof ApiV1ModelsRoute
@@ -2258,11 +2321,13 @@ export interface RootRouteChildren {
   EnLocationsIndexRoute: typeof EnLocationsIndexRoute
   ApiCollectV1EventsRoute: typeof ApiCollectV1EventsRoute
   ApiCollectV1LogsRoute: typeof ApiCollectV1LogsRoute
+  ApiCollectV1OrdersRoute: typeof ApiCollectV1OrdersRoute
   ApiConnectorsShopifyCallbackRoute: typeof ApiConnectorsShopifyCallbackRoute
   ApiConnectorsShopifyWebhooksRoute: typeof ApiConnectorsShopifyWebhooksRoute
   ApiEdgeV1SplatRoute: typeof ApiEdgeV1SplatRoute
   ApiFeedsTokenFileRoute: typeof ApiFeedsTokenFileRoute
   ApiHostedTokenSplatRoute: typeof ApiHostedTokenSplatRoute
+  ApiRevenueShopifyTokenRoute: typeof ApiRevenueShopifyTokenRoute
   ApiV1BrandsBrandIdRoute: typeof ApiV1BrandsBrandIdRouteWithChildren
   ApiV1CompetitorsCompetitorIdRoute: typeof ApiV1CompetitorsCompetitorIdRoute
   ApiV1OrganizationsOrganizationIdRoute: typeof ApiV1OrganizationsOrganizationIdRouteWithChildren
@@ -2792,6 +2857,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOgIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/revenue-report/$brandId': {
+      id: '/api/revenue-report/$brandId'
+      path: '/api/revenue-report/$brandId'
+      fullPath: '/api/revenue-report/$brandId'
+      preLoaderRoute: typeof ApiRevenueReportBrandIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/setup-status/': {
       id: '/api/setup-status/'
       path: '/api/setup-status'
@@ -2918,6 +2990,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCollectV1LogsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/collect/v1/orders': {
+      id: '/api/collect/v1/orders'
+      path: '/api/collect/v1/orders'
+      fullPath: '/api/collect/v1/orders'
+      preLoaderRoute: typeof ApiCollectV1OrdersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/connectors/shopify/callback': {
       id: '/api/connectors/shopify/callback'
       path: '/api/connectors/shopify/callback'
@@ -2958,6 +3037,13 @@ declare module '@tanstack/react-router' {
       path: '/api/plausible/event'
       fullPath: '/api/plausible/event/'
       preLoaderRoute: typeof ApiPlausibleEventIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/revenue/shopify/$token': {
+      id: '/api/revenue/shopify/$token'
+      path: '/api/revenue/shopify/$token'
+      fullPath: '/api/revenue/shopify/$token'
+      preLoaderRoute: typeof ApiRevenueShopifyTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/v1/brands/': {
@@ -3126,6 +3212,13 @@ declare module '@tanstack/react-router' {
       path: '/query-fanout'
       fullPath: '/api/v1/brands/$brandId/query-fanout'
       preLoaderRoute: typeof ApiV1BrandsBrandIdQueryFanoutRouteImport
+      parentRoute: typeof ApiV1BrandsBrandIdRoute
+    }
+    '/api/v1/brands/$brandId/revenue': {
+      id: '/api/v1/brands/$brandId/revenue'
+      path: '/revenue'
+      fullPath: '/api/v1/brands/$brandId/revenue'
+      preLoaderRoute: typeof ApiV1BrandsBrandIdRevenueRouteImport
       parentRoute: typeof ApiV1BrandsBrandIdRoute
     }
     '/api/v1/brands/$brandId/site-fixes': {
@@ -3394,6 +3487,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedAppOrgOrgBrandBrandResponsesRouteImport
       parentRoute: typeof AuthedAppOrgOrgBrandBrandRoute
     }
+    '/_authed/app/org/$org/brand/$brand/revenue': {
+      id: '/_authed/app/org/$org/brand/$brand/revenue'
+      path: '/revenue'
+      fullPath: '/app/org/$org/brand/$brand/revenue'
+      preLoaderRoute: typeof AuthedAppOrgOrgBrandBrandRevenueRouteImport
+      parentRoute: typeof AuthedAppOrgOrgBrandBrandRoute
+    }
     '/_authed/app/org/$org/brand/$brand/search-engines': {
       id: '/_authed/app/org/$org/brand/$brand/search-engines'
       path: '/search-engines'
@@ -3590,6 +3690,7 @@ interface AuthedAppOrgOrgBrandBrandRouteChildren {
   AuthedAppOrgOrgBrandBrandOpportunitiesRoute: typeof AuthedAppOrgOrgBrandBrandOpportunitiesRoute
   AuthedAppOrgOrgBrandBrandQueryFanOutRoute: typeof AuthedAppOrgOrgBrandBrandQueryFanOutRoute
   AuthedAppOrgOrgBrandBrandResponsesRoute: typeof AuthedAppOrgOrgBrandBrandResponsesRoute
+  AuthedAppOrgOrgBrandBrandRevenueRoute: typeof AuthedAppOrgOrgBrandBrandRevenueRoute
   AuthedAppOrgOrgBrandBrandSearchEnginesRoute: typeof AuthedAppOrgOrgBrandBrandSearchEnginesRoute
   AuthedAppOrgOrgBrandBrandSentimentRoute: typeof AuthedAppOrgOrgBrandBrandSentimentRoute
   AuthedAppOrgOrgBrandBrandShareOfVoiceRoute: typeof AuthedAppOrgOrgBrandBrandShareOfVoiceRoute
@@ -3636,6 +3737,8 @@ const AuthedAppOrgOrgBrandBrandRouteChildren: AuthedAppOrgOrgBrandBrandRouteChil
       AuthedAppOrgOrgBrandBrandQueryFanOutRoute,
     AuthedAppOrgOrgBrandBrandResponsesRoute:
       AuthedAppOrgOrgBrandBrandResponsesRoute,
+    AuthedAppOrgOrgBrandBrandRevenueRoute:
+      AuthedAppOrgOrgBrandBrandRevenueRoute,
     AuthedAppOrgOrgBrandBrandSearchEnginesRoute:
       AuthedAppOrgOrgBrandBrandSearchEnginesRoute,
     AuthedAppOrgOrgBrandBrandSentimentRoute:
@@ -3757,6 +3860,7 @@ interface ApiV1BrandsBrandIdRouteChildren {
   ApiV1BrandsBrandIdOpportunitiesRoute: typeof ApiV1BrandsBrandIdOpportunitiesRoute
   ApiV1BrandsBrandIdPromptPerformanceRoute: typeof ApiV1BrandsBrandIdPromptPerformanceRoute
   ApiV1BrandsBrandIdQueryFanoutRoute: typeof ApiV1BrandsBrandIdQueryFanoutRoute
+  ApiV1BrandsBrandIdRevenueRoute: typeof ApiV1BrandsBrandIdRevenueRoute
   ApiV1BrandsBrandIdSiteFixesRoute: typeof ApiV1BrandsBrandIdSiteFixesRoute
   ApiV1BrandsBrandIdTimeseriesRoute: typeof ApiV1BrandsBrandIdTimeseriesRoute
   ApiV1BrandsBrandIdCitationsDomainsRoute: typeof ApiV1BrandsBrandIdCitationsDomainsRoute
@@ -3772,6 +3876,7 @@ const ApiV1BrandsBrandIdRouteChildren: ApiV1BrandsBrandIdRouteChildren = {
   ApiV1BrandsBrandIdPromptPerformanceRoute:
     ApiV1BrandsBrandIdPromptPerformanceRoute,
   ApiV1BrandsBrandIdQueryFanoutRoute: ApiV1BrandsBrandIdQueryFanoutRoute,
+  ApiV1BrandsBrandIdRevenueRoute: ApiV1BrandsBrandIdRevenueRoute,
   ApiV1BrandsBrandIdSiteFixesRoute: ApiV1BrandsBrandIdSiteFixesRoute,
   ApiV1BrandsBrandIdTimeseriesRoute: ApiV1BrandsBrandIdTimeseriesRoute,
   ApiV1BrandsBrandIdCitationsDomainsRoute:
@@ -3869,6 +3974,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiFeedTokenRoute: ApiFeedTokenRoute,
   ApiKitBrandIdRoute: ApiKitBrandIdRoute,
   ApiMcpSplatRoute: ApiMcpSplatRoute,
+  ApiRevenueReportBrandIdRoute: ApiRevenueReportBrandIdRoute,
   ApiV1SplatRoute: ApiV1SplatRoute,
   ApiV1MeRoute: ApiV1MeRoute,
   ApiV1ModelsRoute: ApiV1ModelsRoute,
@@ -3890,11 +3996,13 @@ const rootRouteChildren: RootRouteChildren = {
   EnLocationsIndexRoute: EnLocationsIndexRoute,
   ApiCollectV1EventsRoute: ApiCollectV1EventsRoute,
   ApiCollectV1LogsRoute: ApiCollectV1LogsRoute,
+  ApiCollectV1OrdersRoute: ApiCollectV1OrdersRoute,
   ApiConnectorsShopifyCallbackRoute: ApiConnectorsShopifyCallbackRoute,
   ApiConnectorsShopifyWebhooksRoute: ApiConnectorsShopifyWebhooksRoute,
   ApiEdgeV1SplatRoute: ApiEdgeV1SplatRoute,
   ApiFeedsTokenFileRoute: ApiFeedsTokenFileRoute,
   ApiHostedTokenSplatRoute: ApiHostedTokenSplatRoute,
+  ApiRevenueShopifyTokenRoute: ApiRevenueShopifyTokenRoute,
   ApiV1BrandsBrandIdRoute: ApiV1BrandsBrandIdRouteWithChildren,
   ApiV1CompetitorsCompetitorIdRoute: ApiV1CompetitorsCompetitorIdRoute,
   ApiV1OrganizationsOrganizationIdRoute:

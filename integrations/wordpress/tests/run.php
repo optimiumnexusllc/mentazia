@@ -436,6 +436,7 @@ check( 'english elsewhere', 'Synchronize now' === __( 'Synchronize now', 'mentaz
 
 require __DIR__ . '/markdown.php';
 require __DIR__ . '/apply.php';
+require __DIR__ . '/orders.php';
 
 echo "$count checks, $failures failed\n";
 exit( $failures > 0 ? 1 : 0 );

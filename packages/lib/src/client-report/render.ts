@@ -42,21 +42,25 @@ export interface ClientReportInput {
 	geo: { score: number; grade: string } | null;
 	branding: ClientReportBranding;
 	generatedAt: Date;
+	/** Pages header and PDF title; the AI visibility report's own by default. */
+	title?: string;
+	/** Extra sections drawn after the prompts, such as AI revenue. */
+	extraSections?: Array<(ctx: ReportCtx) => void>;
 }
 
-const PAGE = { width: 595.28, height: 841.89 };
-const MARGIN = 48;
-const CONTENT = PAGE.width - MARGIN * 2;
+export const PAGE = { width: 595.28, height: 841.89 };
+export const MARGIN = 48;
+export const CONTENT = PAGE.width - MARGIN * 2;
 const FOOTER_H = 40;
 
-const INK = rgb(0.067, 0.094, 0.153);
-const MUTED = rgb(0.42, 0.45, 0.5);
-const LINE = rgb(0.9, 0.91, 0.93);
-const SOFT = rgb(0.965, 0.969, 0.976);
-const GREEN = rgb(0.016, 0.471, 0.341);
-const AMBER = rgb(0.851, 0.467, 0.024);
-const RED = rgb(0.725, 0.11, 0.11);
-const WHITE = rgb(1, 1, 1);
+export const INK = rgb(0.067, 0.094, 0.153);
+export const MUTED = rgb(0.42, 0.45, 0.5);
+export const LINE = rgb(0.9, 0.91, 0.93);
+export const SOFT = rgb(0.965, 0.969, 0.976);
+export const GREEN = rgb(0.016, 0.471, 0.341);
+export const AMBER = rgb(0.851, 0.467, 0.024);
+export const RED = rgb(0.725, 0.11, 0.11);
+export const WHITE = rgb(1, 1, 1);
 
 export function parseHexColor(hex: string): { r: number; g: number; b: number } | null {
 	const match = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
@@ -97,7 +101,7 @@ export function formatDelta(locale: ReportLocale, delta: number | null): string 
 	return `${delta > 0 ? "+" : "-"}${n} pt${Math.abs(delta) >= 2 ? "s" : ""}`;
 }
 
-function formatDate(locale: ReportLocale, date: Date): string {
+export function formatDate(locale: ReportLocale, date: Date): string {
 	return new Intl.DateTimeFormat(locale === "fr" ? "fr-FR" : "en-US", { dateStyle: "long", timeZone: "UTC" }).format(
 		date,
 	);
@@ -161,7 +165,7 @@ export function wrapText(text: string, measure: (s: string) => number, maxWidth:
 	return text.split("\n").flatMap((paragraph) => wrapParagraph(paragraph, measure, maxWidth));
 }
 
-interface Ctx {
+export interface ReportCtx {
 	doc: PDFDocument;
 	regular: PDFFont;
 	bold: PDFFont;
@@ -187,21 +191,31 @@ interface TextOptions {
 	align?: "left" | "right" | "center";
 }
 
-function newPage(ctx: Ctx): void {
+export function newPage(ctx: ReportCtx): void {
 	ctx.page = ctx.doc.addPage([PAGE.width, PAGE.height]);
 	ctx.pages.push(ctx.page);
 	ctx.y = PAGE.height - MARGIN;
 }
 
-function ensureSpace(ctx: Ctx, height: number): void {
+export function ensureSpace(ctx: ReportCtx, height: number): void {
 	if (ctx.y - height < MARGIN + FOOTER_H) {
 		newPage(ctx);
 		pageHeader(ctx);
 	}
 }
 
+/** Moves the writing position down by `dy` points (up when negative). */
+export function advance(ctx: ReportCtx, dy: number): void {
+	ctx.y -= dy;
+}
+
+/** Puts the writing position at `y`. */
+export function moveTo(ctx: ReportCtx, y: number): void {
+	ctx.y = y;
+}
+
 /** Draws text at the cursor and moves the cursor below it. Returns the height used. */
-function text(ctx: Ctx, value: string, options: TextOptions = {}): number {
+export function text(ctx: ReportCtx, value: string, options: TextOptions = {}): number {
 	const size = options.size ?? 10;
 	const font = options.font ?? ctx.regular;
 	const x = options.x ?? MARGIN;
@@ -219,8 +233,8 @@ function text(ctx: Ctx, value: string, options: TextOptions = {}): number {
 }
 
 /** Text at a fixed spot, without touching the cursor. */
-function label(
-	ctx: Ctx,
+export function label(
+	ctx: ReportCtx,
 	value: string,
 	x: number,
 	y: number,
@@ -244,7 +258,7 @@ function label(
 	ctx.page.drawText(line, { x: x + dx, y, size, font, color: options.color ?? INK });
 }
 
-function heading(ctx: Ctx, title: string, subtitle?: string): void {
+export function heading(ctx: ReportCtx, title: string, subtitle?: string): void {
 	ensureSpace(ctx, 60);
 	ctx.y -= 8;
 	ctx.page.drawRectangle({ x: MARGIN, y: ctx.y - 16, width: 4, height: 16, color: ctx.accent });
@@ -254,21 +268,15 @@ function heading(ctx: Ctx, title: string, subtitle?: string): void {
 	ctx.y -= 8;
 }
 
-function pageHeader(ctx: Ctx): void {
+export function pageHeader(ctx: ReportCtx): void {
 	const { page } = ctx;
 	const name = ctx.input.branding.agencyName || "Mentazia";
 	label(ctx, name, MARGIN, PAGE.height - 30, { size: 8, font: ctx.bold, color: MUTED });
-	label(
-		ctx,
-		`${ctx.input.brand.name} · ${ctx.t("Rapport de visibilité IA", "AI visibility report")}`,
-		PAGE.width - MARGIN,
-		PAGE.height - 30,
-		{
-			size: 8,
-			color: MUTED,
-			align: "right",
-		},
-	);
+	label(ctx, `${ctx.input.brand.name} · ${reportTitle(ctx.input)}`, PAGE.width - MARGIN, PAGE.height - 30, {
+		size: 8,
+		color: MUTED,
+		align: "right",
+	});
 	page.drawLine({
 		start: { x: MARGIN, y: PAGE.height - 38 },
 		end: { x: PAGE.width - MARGIN, y: PAGE.height - 38 },
@@ -278,7 +286,7 @@ function pageHeader(ctx: Ctx): void {
 	ctx.y = PAGE.height - 58;
 }
 
-function footers(ctx: Ctx): void {
+export function footers(ctx: ReportCtx): void {
 	const { branding } = ctx.input;
 	const total = ctx.pages.length;
 	const contact = [branding.agencyName || "Mentazia", branding.website, branding.contactEmail]
@@ -302,7 +310,7 @@ function footers(ctx: Ctx): void {
 }
 
 /** An open ring filled to `score`%, with the number and grade inside. */
-function scoreRing(ctx: Ctx, cx: number, cy: number, radius: number, score: number, grade: string, color: Color) {
+function scoreRing(ctx: ReportCtx, cx: number, cy: number, radius: number, score: number, grade: string, color: Color) {
 	const { page } = ctx;
 	page.drawCircle({ x: cx, y: cy, size: radius, borderColor: LINE, borderWidth: 10 });
 	const fraction = Math.max(0, Math.min(1, score / 100));
@@ -339,13 +347,13 @@ function gradeColor(grade: string): Color {
 	return RED;
 }
 
-function deltaColor(delta: number | null): Color {
+export function deltaColor(delta: number | null): Color {
 	if (delta === null || delta === 0) return MUTED;
 	return delta > 0 ? GREEN : RED;
 }
 
-function kpiTile(
-	ctx: Ctx,
+export function kpiTile(
+	ctx: ReportCtx,
 	x: number,
 	y: number,
 	w: number,
@@ -485,7 +493,7 @@ export function actionPlan(input: ClientReportInput): string[] {
 }
 
 /** Returns the y the title block starts at, below the logo or the agency name. */
-function coverIdentity(ctx: Ctx): number {
+function coverIdentity(ctx: ReportCtx): number {
 	const { page } = ctx;
 	if (!ctx.logo) {
 		label(ctx, ctx.input.branding.agencyName || "Mentazia", MARGIN, PAGE.height - 60, {
@@ -504,7 +512,7 @@ function coverIdentity(ctx: Ctx): number {
 	return PAGE.height - 48 - h - 36;
 }
 
-function coverTitle(ctx: Ctx, titleY: number): void {
+function coverTitle(ctx: ReportCtx, titleY: number): void {
 	const { input, t } = ctx;
 	label(ctx, t("RAPPORT DE VISIBILITÉ IA", "AI VISIBILITY REPORT"), MARGIN, titleY, {
 		size: 9,
@@ -521,7 +529,7 @@ function coverTitle(ctx: Ctx, titleY: number): void {
 	label(ctx, range, MARGIN, titleY - 56, { size: 10, color: ctx.onAccent });
 }
 
-function positionTile(ctx: Ctx): [string, string, string, Color] {
+function positionTile(ctx: ReportCtx): [string, string, string, Color] {
 	const { input, t } = ctx;
 	const c = input.comparison;
 	const value =
@@ -535,7 +543,7 @@ function positionTile(ctx: Ctx): [string, string, string, Color] {
 	return [t("Position moyenne", "Average position"), value, sub, delta < 0 ? GREEN : RED];
 }
 
-function coverTiles(ctx: Ctx, top: number): void {
+function coverTiles(ctx: ReportCtx, top: number): void {
 	const { input, t } = ctx;
 	const c = input.comparison;
 	const brandVoice = c.current.shareOfVoice.find((e) => e.isBrand);
@@ -573,7 +581,7 @@ function coverTiles(ctx: Ctx, top: number): void {
 }
 
 /** The watch-list line for an alert, and the color of its bullet. */
-function alertLine(ctx: Ctx, alert: DigestAlert): [string, Color] {
+function alertLine(ctx: ReportCtx, alert: DigestAlert): [string, Color] {
 	const { t, input } = ctx;
 	const delta = formatDelta(input.locale, alert.delta);
 	const model = getModelMeta(alert.subject ?? "").label;
@@ -597,7 +605,7 @@ function alertLine(ctx: Ctx, alert: DigestAlert): [string, Color] {
 	}
 }
 
-function cover(ctx: Ctx): void {
+function cover(ctx: ReportCtx): void {
 	const { input, t } = ctx;
 	const bandH = 210;
 	ctx.page.drawRectangle({ x: 0, y: PAGE.height - bandH, width: PAGE.width, height: bandH, color: ctx.accent });
@@ -628,7 +636,7 @@ function cover(ctx: Ctx): void {
 	}
 }
 
-function bullet(ctx: Ctx, value: string, color: Color = INK): void {
+export function bullet(ctx: ReportCtx, value: string, color: Color = INK): void {
 	ensureSpace(ctx, 16);
 	ctx.page.drawCircle({ x: MARGIN + 4, y: ctx.y - 6, size: 2.5, color });
 	text(ctx, value, { x: MARGIN + 14, size: 10 });
@@ -637,7 +645,7 @@ function bullet(ctx: Ctx, value: string, color: Color = INK): void {
 
 /** Horizontal bars, one row per entry; `marker` draws the previous period as a tick. */
 function bars(
-	ctx: Ctx,
+	ctx: ReportCtx,
 	rows: Array<{
 		name: string;
 		value: number;
@@ -681,7 +689,7 @@ function bars(
 	}
 }
 
-function enginesPage(ctx: Ctx): void {
+function enginesPage(ctx: ReportCtx): void {
 	const { t, input } = ctx;
 	const c = input.comparison;
 	newPage(ctx);
@@ -759,7 +767,7 @@ function enginesPage(ctx: Ctx): void {
 	}
 }
 
-function promptsPage(ctx: Ctx): void {
+function promptsPage(ctx: ReportCtx): void {
 	const { t, input } = ctx;
 	const c = input.comparison;
 	newPage(ctx);
@@ -821,7 +829,7 @@ function quote(locale: ReportLocale, value: string): string {
 	return locale === "fr" ? `« ${value} »` : `“${value}”`;
 }
 
-function promptRow(ctx: Ctx, value: string, visibility: number, runs: number, color: Color) {
+function promptRow(ctx: ReportCtx, value: string, visibility: number, runs: number, color: Color) {
 	ensureSpace(ctx, 30);
 	const top = ctx.y;
 	const valueW = 80;
@@ -851,7 +859,7 @@ function promptRow(ctx: Ctx, value: string, visibility: number, runs: number, co
 	ctx.y -= 6;
 }
 
-function auditPage(ctx: Ctx): void {
+function auditPage(ctx: ReportCtx): void {
 	const { t, input } = ctx;
 	const audit = input.audit;
 	if (!audit) return;
@@ -892,7 +900,7 @@ function auditPage(ctx: Ctx): void {
 	}
 }
 
-function methodology(ctx: Ctx): void {
+function methodology(ctx: ReportCtx): void {
 	const { t, input } = ctx;
 	ctx.y -= 10;
 	heading(ctx, t("Méthodologie", "Methodology"));
@@ -906,7 +914,12 @@ function methodology(ctx: Ctx): void {
 	);
 }
 
-export async function renderClientReport(input: ClientReportInput): Promise<Uint8Array> {
+function reportTitle(input: ClientReportInput): string {
+	return input.title ?? copy(input.locale)("Rapport de visibilité IA", "AI visibility report");
+}
+
+/** A new document with the report's fonts, colors and metadata, its first page blank. */
+export async function createReportContext(input: ClientReportInput): Promise<ReportCtx> {
 	const doc = await PDFDocument.create();
 	doc.registerFontkit(fontkit);
 	const [regular, bold] = await Promise.all([
@@ -927,7 +940,7 @@ export async function renderClientReport(input: ClientReportInput): Promise<Uint
 	}
 	const author = input.branding.agencyName || "Mentazia";
 	const t = copy(input.locale);
-	doc.setTitle(`${input.brand.name} · ${t("Rapport de visibilité IA", "AI visibility report")}`);
+	doc.setTitle(`${input.brand.name} · ${reportTitle(input)}`);
 	doc.setAuthor(author);
 	doc.setCreator(author);
 	doc.setProducer(input.branding.poweredBy ? "Mentazia" : author);
@@ -935,7 +948,7 @@ export async function renderClientReport(input: ClientReportInput): Promise<Uint
 	doc.setCreationDate(input.generatedAt);
 
 	const first = doc.addPage([PAGE.width, PAGE.height]);
-	const ctx: Ctx = {
+	const ctx: ReportCtx = {
 		doc,
 		regular,
 		bold,
@@ -951,11 +964,17 @@ export async function renderClientReport(input: ClientReportInput): Promise<Uint
 		y: PAGE.height - MARGIN,
 	};
 
+	return ctx;
+}
+
+export async function renderClientReport(input: ClientReportInput): Promise<Uint8Array> {
+	const ctx = await createReportContext(input);
 	cover(ctx);
 	enginesPage(ctx);
 	promptsPage(ctx);
+	for (const section of input.extraSections ?? []) section(ctx);
 	auditPage(ctx);
 	methodology(ctx);
 	footers(ctx);
-	return await doc.save();
+	return await ctx.doc.save();
 }

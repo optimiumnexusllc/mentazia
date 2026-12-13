@@ -30,6 +30,13 @@ import {
 	REQUEST_REPROCESSES_QUEUE,
 	requestStaleReprocesses,
 } from "./jobs/reprocess";
+import {
+	REVENUE_NIGHTLY_CRON,
+	REVENUE_NIGHTLY_QUEUE,
+	REVENUE_REPORTS_CRON,
+	REVENUE_REPORTS_QUEUE,
+	revenueReportsEnabled,
+} from "./jobs/revenue";
 import { MAINTENANCE_CRON } from "./jobs/schedule-maintenance";
 import { SEARCH_ENGINES_CRON, SEARCH_ENGINES_QUEUE, searchEnginesEnabled } from "./jobs/search-engines";
 import { VERIFY_FACTS_QUEUE, VERIFY_FACTS_QUEUE_OPTIONS } from "./jobs/verify-facts";
@@ -138,6 +145,10 @@ async function main() {
 		// No retries: a partial run already marked who got theirs, and a retry an hour later is no longer "Monday morning".
 		await createOrUpdateQueue(boss, WEEKLY_DIGEST_QUEUE, { retryLimit: 0, expireInSeconds: 60 * 60 });
 	}
+	if (revenueReportsEnabled()) {
+		// No retries: the next hourly run picks up any brand whose month is not marked as sent.
+		await createOrUpdateQueue(boss, REVENUE_REPORTS_QUEUE, { retryLimit: 0, expireInSeconds: 60 * 30 });
+	}
 	if (clientReportsEnabled()) {
 		// No retries: claimed schedules already moved to their next date, and the history shows any failure.
 		await createOrUpdateQueue(boss, CLIENT_REPORTS_QUEUE, { retryLimit: 0, expireInSeconds: 60 * 30 });
@@ -151,6 +162,12 @@ async function main() {
 			expireInSeconds: 60 * 60 * 6,
 		});
 		await createOrUpdateQueue(boss, AI_BOTS_QUEUE, { retryLimit: 1, retryDelay: 3600, expireInSeconds: 60 * 60 * 2 });
+		// GA4 replaces its window on each run, so a retry an hour later is harmless.
+		await createOrUpdateQueue(boss, REVENUE_NIGHTLY_QUEUE, {
+			retryLimit: 1,
+			retryDelay: 3600,
+			expireInSeconds: 60 * 60 * 2,
+		});
 		await createOrUpdateQueue(boss, CONTENT_DEMAND_QUEUE, {
 			retryLimit: 1,
 			retryDelay: 3600,
@@ -197,7 +214,16 @@ async function main() {
 		await boss.unschedule(CLIENT_REPORTS_QUEUE).catch(() => undefined);
 	}
 
+	if (revenueReportsEnabled()) {
+		await boss.schedule(REVENUE_REPORTS_QUEUE, REVENUE_REPORTS_CRON, { source: "scheduled" }, { tz: "UTC" });
+		console.log("Scheduled monthly AI revenue reports (hourly, days 1-3)");
+	} else {
+		await boss.unschedule(REVENUE_REPORTS_QUEUE).catch(() => undefined);
+	}
+
 	if (searchEnginesEnabled()) {
+		await boss.schedule(REVENUE_NIGHTLY_QUEUE, REVENUE_NIGHTLY_CRON, { source: "scheduled" }, { tz: "UTC" });
+		console.log("Scheduled AI revenue sync (nightly 04:53 UTC)");
 		await boss.schedule(SEARCH_ENGINES_QUEUE, SEARCH_ENGINES_CRON, { source: "scheduled" }, { tz: "UTC" });
 		console.log("Scheduled search-engines sync (nightly 02:23 UTC)");
 		await boss.schedule(AI_BOTS_QUEUE, AI_BOTS_CRON, { source: "scheduled" }, { tz: "UTC" });

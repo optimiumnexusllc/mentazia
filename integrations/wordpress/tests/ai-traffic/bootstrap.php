@@ -59,6 +59,10 @@ class Mentazia_Test_Wpdb {
 /** What dbDelta would make of the plugin's CREATE TABLE, in SQLite. */
 function dbDelta( $sql ) {
 	$GLOBALS['wp_dbdelta'][] = $sql;
+	if ( false !== strpos( $sql, 'mentazia_geo_orders' ) ) {
+		$GLOBALS['wpdb']->query( 'CREATE TABLE IF NOT EXISTS wp_mentazia_geo_orders (id INTEGER PRIMARY KEY AUTOINCREMENT, order_key TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL, payload TEXT NOT NULL)' );
+		return;
+	}
 	$GLOBALS['wpdb']->query( 'CREATE TABLE IF NOT EXISTS wp_mentazia_geo_ai_events (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at INTEGER NOT NULL, client TEXT NOT NULL DEFAULT \'\', payload TEXT NOT NULL)' );
 }
 
@@ -75,6 +79,7 @@ function mentazia_reset() {
 	$GLOBALS['wp_posts_sent'] = array();
 	$GLOBALS['wp_scheduled']  = array();
 	$GLOBALS['wp_filters']    = array();
+	$GLOBALS['wc_orders']     = array();
 	$GLOBALS['wp_http']       = function () {
 		return array( 'response' => array( 'code' => 202 ) );
 	};
@@ -109,6 +114,12 @@ function update_option( $name, $value ) {
 function delete_option( $name ) {
 	unset( $GLOBALS['wp_options'][ $name ] );
 	return true;
+}
+function wp_unslash( $value ) {
+	return $value;
+}
+function wc_get_order( $id ) {
+	return isset( $GLOBALS['wc_orders'][ $id ] ) ? $GLOBALS['wc_orders'][ $id ] : false;
 }
 function wp_parse_url( $url, $component = -1 ) {
 	return parse_url( $url, $component );
@@ -161,5 +172,6 @@ class WP_Error {
 require MENTAZIA_GEO_DIR . 'includes/class-remote.php';
 require MENTAZIA_GEO_DIR . 'includes/class-plugin.php';
 require MENTAZIA_GEO_DIR . 'includes/class-ai-traffic.php';
+require MENTAZIA_GEO_DIR . 'includes/class-orders.php';
 
 mentazia_reset();

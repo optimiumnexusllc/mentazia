@@ -19,6 +19,7 @@ import {
 } from "../brand-summary";
 import { db } from "../db/db";
 import { brands } from "../db/schema";
+import { revenueSectionFor } from "../revenue/report-section";
 import { auditSite, type SiteAuditResult } from "../site-audit";
 import { checkCopy } from "../site-audit/check-copy";
 import { reportBranding } from "./branding";
@@ -82,7 +83,7 @@ export function geoFor(comparison: PeriodComparison, audit: SiteAuditResult | nu
 	return score === null ? null : { score, grade: geoGrade(score) };
 }
 
-function fileSlug(name: string): string {
+export function fileSlug(name: string): string {
 	return (
 		name
 			.normalize("NFD")
@@ -106,10 +107,12 @@ export async function buildClientReport(
 ): Promise<{ bytes: Uint8Array; filename: string }> {
 	const now = options.now ?? new Date();
 	const brand = await loadReportBrand(brandId);
-	const [{ comparison, windows }, audit, branding] = await Promise.all([
+	const [{ comparison, windows }, audit, branding, revenue] = await Promise.all([
 		brandComparison(brand, options.days, now),
 		auditOrNull(brand, options.audit),
 		reportBranding(brand.organizationId),
+		// Like the audit, revenue is a bonus: a failure there must not cost the customer the rest of the report.
+		revenueSectionFor(brand.id, options.days, now).catch(() => null),
 	]);
 
 	// Audit text comes from the app's own copy, in the report's language rather than the viewer's.
@@ -129,6 +132,7 @@ export async function buildClientReport(
 		geo: geoFor(comparison, audit),
 		branding,
 		generatedAt: now,
+		extraSections: revenue ? [revenue] : [],
 	};
 	const bytes = await renderClientReport(input);
 	const date = now.toISOString().slice(0, 10);

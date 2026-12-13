@@ -1,0 +1,25 @@
+{
+	"tiles": {
+		"count": 4,
+		"gap": 8,
+		"height": 64,
+		"padding": 10,
+		"titleSize": 6.5,
+		"valueSize": 15,
+		"subSize": 7.5,
+		"titleDrop": 16,
+		"valueDrop": 38,
+		"subRise": 9
+	},
+	"table": { "rowHeight": 15, "headerSize": 7, "cellSize": 8.5, "rule": 0.5, "baseline": 4 },
+	"funnelColumns": [0, 0.24, 0.38, 0.5, 0.62, 0.8],
+	"landingColumns": [0, 0.5, 0.62, 0.74],
+	"topAssistants": 6,
+	"topPages": 5,
+	"textSize": 8.5,
+	"noteSize": 7.5,
+	"gap": 10,
+	"spaceForTiles": 90,
+	"spaceForRows": 40,
+	"percent": 100
+}
