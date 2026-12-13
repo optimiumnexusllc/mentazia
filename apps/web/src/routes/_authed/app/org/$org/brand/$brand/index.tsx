@@ -10,6 +10,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@workspace/ui/component
 import { type ReactNode, useEffect } from "react";
 import { AiMarketBadge } from "@/components/ai-market/ai-market";
 import { ALL_MODELS_VALUE, FilterBar } from "@/components/filter-bar";
+import { WatchPanel } from "@/components/lab/watch-panel";
 import { CompetitiveLandscape } from "@/components/overview/competitive-landscape";
 import { HeadlineCard } from "@/components/overview/headline-card";
 import { FilterSection, PageHeader } from "@/components/page-header";
@@ -383,6 +384,9 @@ function DashboardPage() {
 					</div>
 				</section>
 			</div>
+			<section className="mt-6 w-full max-w-[1600px]">
+				<WatchPanel brandId={brandId} />
+			</section>
 		</div>
 	);
 }

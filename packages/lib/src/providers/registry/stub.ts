@@ -1,5 +1,7 @@
 import { NATIVE } from "../localization";
 import type {
+	ConversationInput,
+	ConversationResult,
 	Provider,
 	ProviderOptions,
 	ScrapeResult,
@@ -44,6 +46,11 @@ export const stub: Provider = {
 			modelVersion: "stub",
 			localization: options?.locale ? NATIVE : undefined,
 		};
+	},
+
+	// Each turn answers with its own text, so a test writes the conversation it wants judged.
+	async converse(_model: string, input: ConversationInput): Promise<ConversationResult> {
+		return { turns: input.turns.map((turn) => ({ text: turn, citations: [] })), modelVersion: "stub" };
 	},
 
 	async runStructuredResearch<T>({ schema }: StructuredResearchOptions<T>): Promise<StructuredResearchResult<T>> {

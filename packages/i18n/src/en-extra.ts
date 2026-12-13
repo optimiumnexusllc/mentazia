@@ -244,6 +244,9 @@ export const EN_EXTRA: Record<string, string> = {
 	"Mettre la plateforme en maintenance avec un message personnalisé.":
 		"Put the platform in maintenance mode with a custom message.",
 	Référencement: "Search engines",
+	Laboratoire: "Lab",
+	"Testez une page avant de la publier, suivez vos questions par persona, veillez sur les communautés et réglez vos alertes.":
+		"Test a page before publishing it, follow your questions by persona, watch communities and set your alerts.",
 	"Le socle SEO du GEO : vos pages sont-elles indexées, à quelle position, et qui fait un lien vers vous ?":
 		"The SEO foundation of GEO: are your pages indexed, at what position, and who links to you?",
 	"Indexation de tout le site, positions sur vos mots-clés, liens entrants, IndexNow, Search Console et Bing.":

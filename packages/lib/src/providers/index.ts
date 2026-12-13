@@ -24,6 +24,9 @@ export {
 } from "./localization";
 export { selectTargetsForBrand } from "./runner";
 export type {
+	ConversationInput,
+	ConversationResult,
+	ConversationTurn,
 	ModelConfig,
 	Provider,
 	ProviderAccess,
