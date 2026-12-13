@@ -1,7 +1,8 @@
 /**
  * The brand's "Search engines" page: IndexNow, Google Search Console and Bing
- * Webmaster Tools. Any member of the brand's organization can link and sync;
- * the Bing API key is stored encrypted and never sent back to the browser.
+ * Webmaster Tools. Members can sync; linking an engine is for org admins, and a
+ * Search Console property must be on the site the brand proved it controls. The
+ * Bing API key is stored encrypted and never sent back to the browser.
  */
 
 import { createServerFn } from "@tanstack/react-start";
@@ -17,6 +18,7 @@ import {
 	propertyAccess,
 } from "@workspace/lib/search-engines";
 import { syncCoverage } from "@workspace/lib/search-engines/coverage-sync";
+import { searchConsoleRefusal } from "@workspace/lib/search-engines/site-ownership";
 import {
 	type BingSnapshot,
 	type GoogleSnapshot,
@@ -31,7 +33,8 @@ import { maskSecret, openSecret, sealSecret } from "@workspace/lib/secret-box";
 import { normalizeAuditUrl } from "@workspace/lib/site-audit";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { requireBrandSession } from "@/lib/auth/helpers";
+import { canManageBrand } from "@/lib/auth/brand-admin";
+import { requireBrandAdmin, requireBrandSession } from "@/lib/auth/helpers";
 import { takeManualSlot } from "@/lib/manual-slot";
 
 const brandInput = z.object({ brandId: z.string() });
@@ -54,6 +57,8 @@ async function website(brandId: string): Promise<string> {
 
 export interface SearchEnginesView {
 	website: string;
+	/** Org admins link and unlink engines; other members see and sync them. */
+	canManage: boolean;
 	pageSpeedConfigured: boolean;
 	indexnow: {
 		key: string | null;
@@ -86,6 +91,9 @@ export interface SearchEnginesView {
 
 const iso = (date: Date | null | undefined) => date?.toISOString() ?? null;
 
+/** Codes under which Search Console figures stay stored but are not shown until the site is verified. */
+const HIDDEN_UNTIL_VERIFIED = new Set(["unverified", "domain-mismatch"]);
+
 type Settings = Awaited<ReturnType<typeof searchSettings>>;
 
 function indexNowView(settings: Settings, site: string): SearchEnginesView["indexnow"] {
@@ -114,7 +122,9 @@ function googleView(
 		error: settings?.googleError ?? null,
 		checkedAt: iso(settings?.googleCheckedAt),
 		snapshot:
-			snapshot && settings?.googleProperty ? { ...snapshot.data, fetchedAt: snapshot.fetchedAt.toISOString() } : null,
+			snapshot && settings?.googleProperty && !HIDDEN_UNTIL_VERIFIED.has(settings.googleError ?? "")
+				? { ...snapshot.data, fetchedAt: snapshot.fetchedAt.toISOString() }
+				: null,
 	};
 }
 
@@ -142,15 +152,17 @@ function bingView(
 export const getSearchEnginesFn = createServerFn({ method: "GET" })
 	.validator(brandInput)
 	.handler(async ({ data }): Promise<SearchEnginesView> => {
-		await requireBrandSession(data.brandId);
-		const [settings, google, bing, site] = await Promise.all([
+		const session = await requireBrandSession(data.brandId);
+		const [settings, google, bing, site, canManage] = await Promise.all([
 			searchSettings(data.brandId),
 			latestSnapshot<GoogleSnapshot>(data.brandId, "google"),
 			latestSnapshot<BingSnapshot>(data.brandId, "bing"),
 			website(data.brandId),
+			canManageBrand(session.user.id, data.brandId),
 		]);
 		return {
 			website: site,
+			canManage,
 			pageSpeedConfigured: Boolean(process.env.PAGESPEED_API_KEY),
 			indexnow: indexNowView(settings, site),
 			google: googleView(settings, google),
@@ -185,7 +197,7 @@ export const runIndexNowFn = createServerFn({ method: "POST" })
 export const connectGoogleFn = createServerFn({ method: "POST" })
 	.validator(z.object({ brandId: z.string(), property: z.string().max(300) }))
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandAdmin(data.brandId);
 		const account = googleServiceAccount();
 		if (!account) {
 			throw new Error(
@@ -205,6 +217,9 @@ export const connectGoogleFn = createServerFn({ method: "POST" })
 			);
 		}
 		takeManualSlot(`google:${data.brandId}`);
+		// Refused properties are not saved: nothing is read from them, not even once.
+		const refusal = await searchConsoleRefusal(data.brandId, property, { checkElsewhere: true });
+		if (refusal) return { ok: false, code: refusal };
 		try {
 			await propertyAccess(account, property);
 		} catch {
@@ -243,7 +258,7 @@ export const connectBingFn = createServerFn({ method: "POST" })
 		}),
 	)
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandAdmin(data.brandId);
 		takeManualSlot(`bing:${data.brandId}`);
 		const current = await searchSettings(data.brandId);
 		// An empty field keeps the saved key, so the key never has to come back to the browser.
@@ -295,7 +310,7 @@ export const syncBingFn = createServerFn({ method: "POST" })
 export const disconnectSearchEngineFn = createServerFn({ method: "POST" })
 	.validator(z.object({ brandId: z.string(), engine: z.enum(["google", "bing", "indexnow"]) }))
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await (data.engine === "indexnow" ? requireBrandSession : requireBrandAdmin)(data.brandId);
 		const reset = {
 			google: { googleProperty: null, googleStatus: null, googleError: null, googleCheckedAt: null },
 			bing: { bingApiKey: null, bingSiteUrl: null, bingStatus: null, bingError: null, bingCheckedAt: null },

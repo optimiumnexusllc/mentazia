@@ -5,4 +5,5 @@ export * from "./dataforseo";
 export * from "./google";
 export * from "./indexnow";
 export * from "./ranks";
+export * from "./site-verification";
 export * from "./sitemap";

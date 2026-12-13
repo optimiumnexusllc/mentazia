@@ -43,7 +43,8 @@ import { WriteDeniedError } from "@workspace/lib/entitlements";
 import { dataForSeoConfigured } from "@workspace/lib/search-engines";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { requireBrandSession } from "@/lib/auth/helpers";
+import { canManageBrand } from "@/lib/auth/brand-admin";
+import { requireBrandAdmin, requireBrandSession } from "@/lib/auth/helpers";
 import { createMultiplePromptJobSchedulers } from "@/lib/job-scheduler";
 import { takeManualSlot } from "@/lib/manual-slot";
 
@@ -93,14 +94,17 @@ async function allowanceOf(brandId: string) {
 export const getContentOverviewFn = createServerFn({ method: "GET" })
 	.validator(brandInput)
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
-		const [settings, allowance, wordpress, place] = await Promise.all([
+		const session = await requireBrandSession(data.brandId);
+		const [settings, allowance, wordpress, place, canManage] = await Promise.all([
 			contentSettings(data.brandId),
 			allowanceOf(data.brandId),
 			wordpressView(data.brandId),
 			brandMarket(data.brandId, locale()),
+			canManageBrand(session.user.id, data.brandId),
 		]);
 		return {
+			/** The WordPress link is for org admins; members send drafts to it. */
+			canManage,
 			dataForSeo: dataForSeoConfigured(),
 			llm: llmMode(),
 			prices: VOLUME_PRICES,
@@ -373,7 +377,7 @@ export const saveWordPressFn = createServerFn({ method: "POST" })
 		}),
 	)
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandAdmin(data.brandId);
 		takeManualSlot(`wordpress:${data.brandId}`, GAPS.wordpress);
 		const { brandId, ...input } = data;
 		return saveWordPress(brandId, input);
@@ -390,7 +394,7 @@ export const testWordPressFn = createServerFn({ method: "POST" })
 export const removeWordPressFn = createServerFn({ method: "POST" })
 	.validator(brandInput)
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandAdmin(data.brandId);
 		await removeWordPress(data.brandId);
 		return { ok: true };
 	});

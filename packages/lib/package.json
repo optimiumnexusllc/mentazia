@@ -99,6 +99,7 @@
 		"./shopping/view": "./src/shopping/view.ts",
 		"./search-engines": "./src/search-engines/index.ts",
 		"./search-engines/sync": "./src/search-engines/sync.ts",
+		"./search-engines/site-ownership": "./src/search-engines/site-ownership.ts",
 		"./search-engines/nightly": "./src/search-engines/nightly.ts",
 		"./search-engines/coverage-sync": "./src/search-engines/coverage-sync.ts",
 		"./search-engines/ranks-sync": "./src/search-engines/ranks-sync.ts",

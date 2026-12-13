@@ -10,7 +10,9 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import { CodeBlock, InlineCode } from "@/components/code-block";
 import { CopyField } from "@/components/copy-button";
-import { NoticeLine, useAction } from "@/components/search-engines/ui-parts";
+import { ownershipMessage } from "@/components/search-engines/labels";
+import { SiteVerificationCard } from "@/components/search-engines/site-verification-card";
+import { AdminOnlyNote, NoticeLine, useAction } from "@/components/search-engines/ui-parts";
 import { WORDPRESS_PLUGIN_URL } from "@/components/site-audit/wordpress-card";
 import {
 	type AiTrafficSetup,
@@ -35,6 +37,14 @@ function when(iso: string | null): string {
 }
 
 function ga4Message(code: string | null): string {
+	const ownership = ownershipMessage(code);
+	if (ownership)
+		return code === "domain-mismatch"
+			? tl(
+					"Aucun flux web de cette propriété GA4 ne mesure le site vérifié de la marque (Administration → Flux de données → URL du site).",
+					"No web stream of this GA4 property measures the brand’s verified site (Admin → Data streams → Website URL).",
+				)
+			: ownership;
 	const messages: Record<string, () => string> = {
 		"no-access": () =>
 			tl(
@@ -129,24 +139,28 @@ function KeyCard({
 					)}
 				</p>
 			)}
-			<div className="flex flex-wrap gap-2">
-				<Button disabled={busy} onClick={rotate}>
-					<IconRefresh aria-hidden />
-					{setup.keyHint ? tl("Régénérer la clé", "Regenerate Key") : tl("Créer une clé", "Create Key")}
-				</Button>
-				{setup.keyHint && (
-					<Button
-						variant="outline"
-						disabled={busy}
-						onClick={() => {
-							setFresh(null);
-							act(() => revokeCollectKeyFn({ data: { brandId } }));
-						}}
-					>
-						{tl("Révoquer", "Revoke")}
+			{!setup.canManage ? (
+				<AdminOnlyNote />
+			) : (
+				<div className="flex flex-wrap gap-2">
+					<Button disabled={busy} onClick={rotate}>
+						<IconRefresh aria-hidden />
+						{setup.keyHint ? tl("Régénérer la clé", "Regenerate Key") : tl("Créer une clé", "Create Key")}
 					</Button>
-				)}
-			</div>
+					{setup.keyHint && (
+						<Button
+							variant="outline"
+							disabled={busy}
+							onClick={() => {
+								setFresh(null);
+								act(() => revokeCollectKeyFn({ data: { brandId } }));
+							}}
+						>
+							{tl("Révoquer", "Revoke")}
+						</Button>
+					)}
+				</div>
+			)}
 			{setup.keyHint && (
 				<p className="text-xs text-muted-foreground">
 					{tl(
@@ -192,12 +206,18 @@ function Ga4Card({
 						"Available once Mentazia’s administrator has set up the Google service account (GOOGLE_SERVICE_ACCOUNT_JSON).",
 					)}
 				</p>
+			) : !setup.canManage ? (
+				<AdminOnlyNote>
+					{ga4.property
+						? tl(`Propriété reliée : ${ga4.property}.`, `Linked property: ${ga4.property}.`)
+						: tl("Aucune propriété reliée.", "No property linked.")}
+				</AdminOnlyNote>
 			) : (
 				<ol className="list-decimal space-y-3 pl-5">
 					<li>
 						{tl(
-							"Dans GA4 : Administration → Gestion des accès à la propriété → « + » → Ajouter des utilisateurs. Collez cette adresse avec le rôle « Lecteur » et décochez la notification par e-mail :",
-							"In GA4: Admin → Property access management → “+” → Add users. Paste this address with the “Viewer” role and untick the email notification:",
+							"Vérifiez votre site (carte ci-dessus), puis dans GA4 : Administration → Gestion des accès à la propriété → « + » → Ajouter des utilisateurs. Collez cette adresse avec le rôle « Lecteur » et décochez la notification par e-mail :",
+							"Verify your site (card above), then in GA4: Admin → Property access management → “+” → Add users. Paste this address with the “Viewer” role and untick the email notification:",
 						)}
 						<CopyField
 							value={ga4.serviceAccount}
@@ -356,6 +376,7 @@ export function SetupTab({
 					<InlineCode>POST {endpoint}/events</InlineCode>
 				</p>
 			</Step>
+			<SiteVerificationCard brandId={brandId} onVerified={onChanged} />
 			<Ga4Card brandId={brandId} setup={setup} onChanged={onChanged} />
 		</div>
 	);

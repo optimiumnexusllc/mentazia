@@ -2,6 +2,7 @@ import { IconMailForward, IconSend } from "@tabler/icons-react";
 import { tl } from "@workspace/i18n";
 import type { ReportScheduleSettings } from "@workspace/lib/agency";
 import { Alert, AlertDescription } from "@workspace/ui/components/alert";
+import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@workspace/ui/components/card";
 import { Label } from "@workspace/ui/components/label";
@@ -10,6 +11,7 @@ import { Textarea } from "@workspace/ui/components/textarea";
 import { useId, useState } from "react";
 import { ChoiceGroup } from "@/components/choice-group";
 import { errorMessage, formatDateTime } from "@/components/sharing/format";
+import { AdminOnlyNotice } from "@/components/sharing/share-links-card";
 import { saveReportScheduleFn, sendTestReportFn } from "@/server/sharing-fn";
 
 const MAX_RECIPIENTS = 10;
@@ -42,11 +44,13 @@ export function ReportScheduleCard({
 	brandId,
 	schedule,
 	emailConfigured,
+	canManage,
 	onSaved,
 }: {
 	brandId: string;
 	schedule: ReportScheduleSettings;
 	emailConfigured: boolean;
+	canManage: boolean;
 	onSaved: () => void;
 }) {
 	const switchId = useId();
@@ -122,8 +126,9 @@ export function ReportScheduleCard({
 						</AlertDescription>
 					</Alert>
 				)}
+				{!canManage && <AdminOnlyNotice />}
 				<div className="flex items-center gap-3">
-					<Switch id={switchId} checked={enabled} onCheckedChange={setEnabled} />
+					<Switch id={switchId} checked={enabled} onCheckedChange={setEnabled} disabled={!canManage} />
 					<Label htmlFor={switchId}>{tl("Envoyer automatiquement", "Send Automatically")}</Label>
 				</div>
 				<div className="flex flex-wrap gap-6">
@@ -158,6 +163,7 @@ export function ReportScheduleCard({
 						id={recipientsId}
 						rows={4}
 						value={recipients}
+						readOnly={!canManage}
 						placeholder={"direction@client.example\nmarketing@client.example"}
 						onChange={(e) => setRecipients(e.target.value)}
 						aria-describedby={`${recipientsId}-help`}
@@ -170,14 +176,26 @@ export function ReportScheduleCard({
 					</p>
 				</div>
 				{schedule.unsubscribed.length > 0 && (
-					<p className="text-sm text-muted-foreground">
-						{tl("Désinscrits (ne reçoivent plus le rapport) :", "Unsubscribed (no longer receive the report):")}{" "}
-						{schedule.unsubscribed.join(", ")}
-					</p>
+					<div className="space-y-1 text-sm">
+						<ul className="space-y-1">
+							{schedule.unsubscribed.map((email) => (
+								<li key={email} className="flex flex-wrap items-center gap-2">
+									<span className="font-mono text-xs">{email}</span>
+									<Badge variant="outline">{tl("désinscrite", "unsubscribed")}</Badge>
+								</li>
+							))}
+						</ul>
+						<p className="text-muted-foreground">
+							{tl(
+								"Ces adresses ne reçoivent plus le rapport, même si vous les gardez dans la liste. Seule la personne concernée peut se réinscrire, avec le lien de désinscription de son e-mail.",
+								"These addresses no longer receive the report, even if you keep them in the list. Only the person can subscribe again, with the unsubscribe link in their e-mail.",
+							)}
+						</p>
+					</div>
 				)}
 				<p className="text-sm text-muted-foreground">{nextSendText(schedule)}</p>
 				<div className="flex flex-wrap gap-3">
-					<Button type="button" onClick={save} disabled={busy !== null}>
+					<Button type="button" onClick={save} disabled={busy !== null || !canManage}>
 						{tl("Enregistrer", "Save")}
 					</Button>
 					<Button type="button" variant="outline" onClick={sendTest} disabled={busy !== null || !emailConfigured}>

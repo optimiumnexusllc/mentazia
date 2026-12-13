@@ -24,6 +24,7 @@ export type WordPressErrorCode =
 	| "no-rest"
 	| "redirect"
 	| "published"
+	| "gone"
 	| "network"
 	| "api";
 
@@ -43,10 +44,13 @@ const TIMEOUT_MS = 20_000;
 const HTTP_UNAUTHORIZED = 401;
 const HTTP_FORBIDDEN = 403;
 const HTTP_NOT_FOUND = 404;
+const HTTP_GONE = 410;
 const HTTP_REDIRECTS_FROM = 300;
 const HTTP_REDIRECTS_TO = 400;
 /** Statuses WordPress lets an editor still change before anyone sees the post. */
 const UNPUBLISHED = new Set(["draft", "pending", "auto-draft"]);
+/** A post in the bin is as good as gone: the next send makes a new draft. */
+const TRASHED = "trash";
 
 /** The site's address without query, fragment or trailing slash; WordPress may live in a sub-folder. */
 export function normalizeSiteUrl(input: string): string {
@@ -76,6 +80,7 @@ function errorFor(status: number): WordPressError {
 	if (status === HTTP_UNAUTHORIZED) return new WordPressError("credentials");
 	if (status === HTTP_FORBIDDEN) return new WordPressError("forbidden");
 	if (status === HTTP_NOT_FOUND) return new WordPressError("no-rest");
+	if (status === HTTP_GONE) return new WordPressError("gone");
 	return new WordPressError("api");
 }
 
@@ -149,7 +154,8 @@ async function existingStatus(
 		const post = await wpRequest(credentials, `${credentials.type}/${id}?context=edit`, { method: "GET" }, deps);
 		return typeof post.status === "string" ? post.status : null;
 	} catch (error) {
-		if (error instanceof WordPressError && error.code === "no-rest") return null;
+		// Not found (404, or 410 once deleted for good): the post is gone.
+		if (error instanceof WordPressError && (error.code === "no-rest" || error.code === "gone")) return null;
 		throw error;
 	}
 }
@@ -168,7 +174,8 @@ export async function pushToWordPress(
 		...(credentials.type === "posts" && post.excerpt ? { excerpt: post.excerpt } : {}),
 		...(post.slug ? { slug: post.slug } : {}),
 	};
-	const status = existingId ? await existingStatus(credentials, existingId, deps) : null;
+	const found = existingId ? await existingStatus(credentials, existingId, deps) : null;
+	const status = found === TRASHED ? null : found;
 	if (status !== null && !UNPUBLISHED.has(status)) throw new WordPressError("published");
 	const route = status !== null ? `${credentials.type}/${existingId}` : credentials.type;
 	return pushedFrom(await wpRequest(credentials, route, { method: "POST", body }, deps));

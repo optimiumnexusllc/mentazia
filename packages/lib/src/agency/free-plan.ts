@@ -6,7 +6,10 @@
 import { eq } from "drizzle-orm";
 import { db } from "../db/db";
 import { organizationFreePlans } from "../db/schema-agency";
+import { isUniqueViolation } from "../db/unique-names";
 import { getOrgEntitlements } from "../entitlements";
+
+const FREE_PLAN_USER_INDEX = "organization_free_plans_user_idx";
 
 export type FreePlanResult = { ok: true } | { ok: false; reason: "has-plan" | "already-used" };
 
@@ -19,6 +22,15 @@ export async function activateFreePlan(organizationId: string, userId: string): 
 		.where(eq(organizationFreePlans.activatedByUserId, userId))
 		.limit(1);
 	if (used && used.organizationId !== organizationId) return { ok: false, reason: "already-used" };
-	await db.insert(organizationFreePlans).values({ organizationId, activatedByUserId: userId }).onConflictDoNothing();
+	try {
+		// Only a second request for the same organization is harmless; one per person is the unique index's job.
+		await db
+			.insert(organizationFreePlans)
+			.values({ organizationId, activatedByUserId: userId })
+			.onConflictDoNothing({ target: organizationFreePlans.organizationId });
+	} catch (error) {
+		if (isUniqueViolation(error, FREE_PLAN_USER_INDEX)) return { ok: false, reason: "already-used" };
+		throw error;
+	}
 	return { ok: true };
 }

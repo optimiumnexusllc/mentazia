@@ -21,6 +21,7 @@ import {
 	serviceAccountFrom,
 } from "./google";
 import { type IndexNowOutcome, keyFileMatches, keyFileUrl, submitIndexNow } from "./indexnow";
+import { searchConsoleRefusal } from "./site-ownership";
 import { readSitemap, type SitemapEntry } from "./sitemap";
 
 /** How many of a site's pages are checked for indexing at each sync. */
@@ -194,6 +195,12 @@ export async function syncGoogle(brandId: string): Promise<{ ok: boolean; code?:
 	const settings = await searchSettings(brandId);
 	if (!account) return { ok: false, code: "not-configured" };
 	if (!settings?.googleProperty) return { ok: false, code: "no-property" };
+	// Stops reading (but keeps what was read) until the brand proves the site is theirs.
+	const refusal = await searchConsoleRefusal(brandId, settings.googleProperty);
+	if (refusal) {
+		await saveSettings(brandId, { googleStatus: "error", googleError: refusal, googleCheckedAt: new Date() });
+		return { ok: false, code: refusal };
+	}
 	try {
 		await propertyAccess(account, settings.googleProperty);
 		const performance = await searchPerformance(account, settings.googleProperty);

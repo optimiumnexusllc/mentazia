@@ -102,6 +102,12 @@ export function wordpressMessage(code: string | null): string {
 				"Ce contenu est déjà publié sur WordPress : Mentazia ne le modifie pas. Créez-en une copie pour l’envoyer en brouillon.",
 				"This content is already published on WordPress: Mentazia does not change it. Make a copy to send it as a draft.",
 			),
+		"password-required": () =>
+			tl(
+				"L’adresse du site ou l’identifiant a changé : saisissez à nouveau le mot de passe d’application.",
+				"The site address or username changed: enter the application password again.",
+			),
+		gone: () => tl("Ce contenu a été supprimé de WordPress.", "This content was deleted from WordPress."),
 		network: () => tl("Le site n’a pas pu être joint.", "The site could not be reached."),
 		api: () => tl("WordPress a répondu par une erreur.", "WordPress answered with an error."),
 	};
