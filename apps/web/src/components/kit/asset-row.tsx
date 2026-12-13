@@ -5,6 +5,7 @@
 
 import { IconCheck, IconCopy, IconDownload, IconPencil, IconRocket, IconSparkles, IconX } from "@tabler/icons-react";
 import { tl } from "@workspace/i18n";
+import type { KitAssetStatus } from "@workspace/lib/db/schema-kit";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import {
@@ -16,9 +17,10 @@ import {
 	DialogTitle,
 } from "@workspace/ui/components/dialog";
 import { Textarea } from "@workspace/ui/components/textarea";
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
+import { ApplyAssetButton } from "@/components/apply/apply-button";
 import { type Notice, NoticeLine } from "@/components/search-engines/ui-parts";
-import { applyKitAssetFn, dismissKitAssetFn, draftKitPageFn, editKitAssetFn } from "@/server/kit-fn";
+import { dismissKitAssetFn, draftKitPageFn, editKitAssetFn } from "@/server/kit-fn";
 import { assetFileName, assetText, editableText, editedPayload, type KitAsset, kindLabel } from "./types";
 
 const COPIED_MS = 2000;
@@ -150,6 +152,9 @@ function useAssetAction(onChanged: () => Promise<void>) {
 	return { busy, notice, run };
 }
 
+/** Whether the viewer may apply assets to the site (organization admins only). */
+export const KitCanManage = createContext(false);
+
 export function AssetRow({
 	asset,
 	brandId,
@@ -159,6 +164,7 @@ export function AssetRow({
 	brandId: string;
 	onChanged: () => Promise<void>;
 }) {
+	const canManage = useContext(KitCanManage);
 	const [editing, setEditing] = useState(false);
 	const [copied, setCopied] = useState(false);
 	const { busy, notice, run } = useAssetAction(onChanged);
@@ -183,17 +189,16 @@ export function AssetRow({
 			{asset.notes && <p className="text-sm whitespace-pre-line text-muted-foreground">{asset.notes}</p>}
 			{asset.error && <p className="text-sm text-destructive">{asset.error}</p>}
 			<div className="flex flex-wrap gap-2">
-				{asset.canApply && asset.status !== "applied" && (
-					<Button
-						size="sm"
-						disabled={busy !== null}
-						onClick={() =>
-							run("apply", () => applyKitAssetFn({ data }), tl("Appliqué sur votre site.", "Applied to your site."))
-						}
-					>
-						<IconRocket aria-hidden />
-						{tl("Appliquer automatiquement", "Apply Automatically")}
-					</Button>
+				{asset.canApply && (
+					<ApplyAssetButton
+						brandId={brandId}
+						assetId={asset.id}
+						kind={asset.kind}
+						title={asset.title}
+						status={asset.status as KitAssetStatus}
+						canManage={canManage}
+						onChanged={onChanged}
+					/>
 				)}
 				<Button
 					size="sm"

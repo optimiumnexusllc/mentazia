@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/components/tabs";
 import { useMemo, useState } from "react";
-import { AssetRow } from "@/components/kit/asset-row";
+import { AssetRow, KitCanManage } from "@/components/kit/asset-row";
 import { ItemCard } from "@/components/kit/item-card";
 import { ProfileForm } from "@/components/kit/profile-form";
 import { KitSummary } from "@/components/kit/summary";
@@ -285,7 +285,7 @@ function KitPage() {
 					}
 				>
 					{ready && (
-						<>
+						<KitCanManage.Provider value={ready.canManage}>
 							<KitSummary kit={ready} brandId={brandId} refreshing={refreshing} onRefresh={refresh} />
 							<ThisWeek kit={ready} render={render} />
 							<Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="gap-4">
@@ -306,7 +306,7 @@ function KitPage() {
 									<ProfileForm brandId={brandId} profile={ready.profile} onSaved={refetch} />
 								</TabsContent>
 							</Tabs>
-						</>
+						</KitCanManage.Provider>
 					)}
 				</KitBody>
 			</div>

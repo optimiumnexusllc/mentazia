@@ -150,7 +150,7 @@ export function assetView(row: KitAssetRow): AssetView {
 		notes: row.notes,
 		payload: JSON.stringify(row.payload),
 		problems,
-		canApply: canApply(kind) && !problems.length,
+		canApply: !problems.length,
 		canDraft: kind === "page",
 		appliedAt: row.appliedAt?.toISOString() ?? null,
 		error: row.error,

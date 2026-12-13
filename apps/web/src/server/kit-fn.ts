@@ -24,6 +24,7 @@ import {
 } from "@workspace/lib/kit";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { canManageBrand } from "@/lib/auth/brand-admin";
 import { requireBrandAdmin, requireBrandSession } from "@/lib/auth/helpers";
 import { takeManualSlot } from "@/lib/manual-slot";
 import {
@@ -74,14 +75,15 @@ async function organizationOf(brandId: string): Promise<string> {
 export const getKitFn = createServerFn({ method: "GET" })
 	.validator(brandInput)
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		const session = await requireBrandSession(data.brandId);
 		const lang = locale();
-		const [found, state, assets, effects, allowance] = await Promise.all([
+		const [found, state, assets, effects, allowance, canManage] = await Promise.all([
 			brandPlan(data.brandId),
 			kitState(data.brandId),
 			kitAssetsView(data.brandId),
 			itemEffects(data.brandId),
 			organizationOf(data.brandId).then(generationAllowance),
+			canManageBrand(session.user.id, data.brandId),
 		]);
 		const profile = (state?.profile ?? {}) as KitProfile;
 		const meta = {
@@ -90,6 +92,7 @@ export const getKitFn = createServerFn({ method: "GET" })
 			error: state?.error ?? null,
 			profile,
 			allowance,
+			canManage,
 		};
 		if (!found) return { ready: false as const, ...meta };
 		const { plan, signals } = found;
