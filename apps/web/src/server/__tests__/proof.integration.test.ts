@@ -217,3 +217,60 @@ describe("daily integration check", () => {
 		expect(bothRuns).not.toContain("dataforseo");
 	});
 });
+
+describe("barometer", () => {
+	it("reads each public question once per engine within the monthly budget, then publishes a sufficient month", async () => {
+		const { savePanel, deletePanel, publicBarometers } = await import("@workspace/lib/proof/barometer/store");
+		const { runBarometer } = await import("@workspace/lib/proof/barometer/run");
+		const slug = `mobile-money-${Date.now()}`;
+		const panelId = await savePanel({
+			slug,
+			sectorFr: "Mobile money",
+			sectorEn: "Mobile money",
+			country: "SN",
+			language: "fr",
+			prompts: Array.from(
+				{ length: 20 },
+				(_, index) => `Quel service de paiement mobile choisir au Sénégal ? (${index})`,
+			),
+			brands: [
+				{ name: "Wave", aliases: [] },
+				{ name: "Orange Money", aliases: ["OM"] },
+			],
+			enabled: true,
+		});
+		try {
+			const env = { BAROMETER_MAX_CALLS_PER_MONTH: "25" };
+			const targets = [
+				{ model: "chatgpt", provider: "cloro", webSearch: true },
+				{ model: "gemini", provider: "cloro", webSearch: true },
+			];
+			const asked: string[] = [];
+			const ask = async (target: { model: string }, prompt: string, locale: { country: string }) => {
+				asked.push(`${target.model} ${locale.country} ${prompt}`);
+				const even = Number(prompt.match(/\((\d+)\)/)?.[1]) % 2 === 0;
+				return { text: even ? "Wave, puis OM." : "Wave.", localization: "native" };
+			};
+			const now = new Date("2031-01-03T05:00:00Z");
+
+			const first = await runBarometer({ now, panelId, ask, targets, env });
+			expect(first).toMatchObject({ calls: 25, skippedForBudget: 15 });
+			expect(asked.every((entry) => entry.includes(" SN "))).toBe(true);
+			expect(await publicBarometers(slug)).toEqual([]);
+
+			const next = await runBarometer({ now, panelId, ask, targets, env: { BAROMETER_MAX_CALLS_PER_MONTH: "100" } });
+			expect(next).toMatchObject({ calls: 15, skippedForBudget: 0 });
+			const again = await runBarometer({ now, panelId, ask, targets, env: { BAROMETER_MAX_CALLS_PER_MONTH: "100" } });
+			expect(again.calls).toBe(0);
+
+			const [published] = await publicBarometers(slug);
+			expect(published?.snapshot).toMatchObject({ month: "2031-01", answers: 40, prompts: 20, sufficient: true });
+			expect(published?.snapshot.brands.map((brand) => [brand.name, brand.mentions])).toEqual([
+				["Wave", 40],
+				["Orange Money", 20],
+			]);
+		} finally {
+			await deletePanel(panelId);
+		}
+	});
+});

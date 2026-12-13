@@ -1,6 +1,6 @@
 /** Tables of the "proof" feature. Kept apart from schema.ts so features can be built side by side. */
 
-import { index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { brands } from "./schema";
 
 /** One run of the integration bench (operator command, daily task or admin page), with every probe's result. */
@@ -79,4 +79,69 @@ export const caseStudies = pgTable(
 		uniqueIndex("case_studies_slug_idx").on(table.slug),
 		index("case_studies_brand_idx").on(table.brandId, table.generatedAt),
 	],
+).enableRLS();
+
+/**
+ * A public AI-visibility barometer for one sector and country: public questions and the brands to look for,
+ * set by the operator. Never built from customers' private data.
+ */
+export const barometerPanels = pgTable(
+	"barometer_panels",
+	{
+		id: uuid("id").defaultRandom().primaryKey().notNull(),
+		slug: text("slug").notNull(),
+		sectorFr: text("sector_fr").notNull(),
+		sectorEn: text("sector_en").notNull(),
+		/** ISO 3166 country and language the answers are read in. */
+		country: text("country").notNull(),
+		language: text("language").notNull(),
+		prompts: text("prompts").array().notNull(),
+		/** Brands looked for in answers: a name and its variants. */
+		brands: jsonb("brands").$type<Array<{ name: string; aliases: string[] }>>().notNull(),
+		enabled: boolean("enabled").notNull().default(true),
+		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+		updatedAt: timestamp("updated_at", { withTimezone: true })
+			.defaultNow()
+			.$onUpdate(() => new Date())
+			.notNull(),
+	},
+	(table) => [uniqueIndex("barometer_panels_slug_idx").on(table.slug)],
+).enableRLS();
+
+/** One answer read for a barometer, kept so every published figure can be traced back to its answers. */
+export const barometerAnswers = pgTable(
+	"barometer_answers",
+	{
+		id: uuid("id").defaultRandom().primaryKey().notNull(),
+		panelId: uuid("panel_id")
+			.notNull()
+			.references(() => barometerPanels.id, { onDelete: "cascade" }),
+		/** YYYY-MM */
+		month: text("month").notNull(),
+		model: text("model").notNull(),
+		provider: text("provider").notNull(),
+		prompt: text("prompt").notNull(),
+		text: text("text"),
+		mentioned: text("mentioned").array().notNull(),
+		/** How the country was honored: native | instruction | none. */
+		localization: text("localization"),
+		error: text("error"),
+		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+	},
+	(table) => [index("barometer_answers_panel_month_idx").on(table.panelId, table.month)],
+).enableRLS();
+
+/** A month's published figures for a panel (BarometerSnapshot). */
+export const barometerSnapshots = pgTable(
+	"barometer_snapshots",
+	{
+		id: uuid("id").defaultRandom().primaryKey().notNull(),
+		panelId: uuid("panel_id")
+			.notNull()
+			.references(() => barometerPanels.id, { onDelete: "cascade" }),
+		month: text("month").notNull(),
+		data: jsonb("data").$type<unknown>().notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+	},
+	(table) => [uniqueIndex("barometer_snapshots_panel_month_idx").on(table.panelId, table.month)],
 ).enableRLS();

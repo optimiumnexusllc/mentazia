@@ -9,7 +9,6 @@ import { buildCaseStudy, type CaseStudyData, displayNameFor } from "./build";
 import { ANONYMIZED_LABEL_MAX, consentText } from "./consent";
 import { type CaseStudyRequest, loadCaseStudyInput } from "./load";
 
-
 export interface ConsentView {
 	naming: CaseStudyNaming;
 	anonymizedLabel: string | null;

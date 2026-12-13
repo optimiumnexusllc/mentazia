@@ -64,3 +64,17 @@ export function caseStudyHead(study: PublicStudyView) {
 		],
 	});
 }
+
+export function barometerHead() {
+	return marketingHead({
+		path: PAGES.barometer,
+		title: { fr: "Baromètre de la visibilité IA · Mentazia", en: "AI Visibility Barometer · Mentazia" },
+		description: {
+			fr: "Quelles marques les IA citent-elles, secteur par secteur, en Afrique francophone ? Relevés mensuels, méthode publique, marge d’incertitude affichée.",
+			en: "Which brands do AI name, sector by sector, in French-speaking Africa? Monthly readings, public method, margin of uncertainty shown.",
+		},
+		jsonLd: [
+			breadcrumbLd([crumb(HOME, PAGES.home), crumb({ fr: "Baromètre IA", en: "AI barometer" }, PAGES.barometer)]),
+		],
+	});
+}

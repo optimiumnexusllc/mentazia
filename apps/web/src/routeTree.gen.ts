@@ -14,6 +14,7 @@ import { Route as AuthedRouteImport } from './routes/_authed'
 import { Route as AProposRouteImport } from './routes/a-propos'
 import { Route as AccompagnementGeoRouteImport } from './routes/accompagnement-geo'
 import { Route as AuditRouteImport } from './routes/audit'
+import { Route as BarometreRouteImport } from './routes/barometre'
 import { Route as CommentCaMarcheRouteImport } from './routes/comment-ca-marche'
 import { Route as FonctionnalitesRouteImport } from './routes/fonctionnalites'
 import { Route as GeoRouteImport } from './routes/geo'
@@ -41,6 +42,7 @@ import { Route as AuthResetPasswordRouteImport } from './routes/auth/reset-passw
 import { Route as BadgeTokenRouteImport } from './routes/badge.$token'
 import { Route as EnIndexRouteImport } from './routes/en/index'
 import { Route as EnAboutRouteImport } from './routes/en/about'
+import { Route as EnAiBarometerRouteImport } from './routes/en/ai-barometer'
 import { Route as EnAiCheckRouteImport } from './routes/en/ai-check'
 import { Route as EnAuditRouteImport } from './routes/en/audit'
 import { Route as EnFeaturesRouteImport } from './routes/en/features'
@@ -65,6 +67,7 @@ import { Route as DotwellKnownOauthProtectedResourceIndexRouteImport } from './r
 import { Route as DotwellKnownOauthProtectedResourceSplatRouteImport } from './routes/[.]well-known/oauth-protected-resource/$'
 import { Route as AuthedAcceptInvitationInvitationIdRouteImport } from './routes/_authed/accept-invitation/$invitationId'
 import { Route as AuthedAdminIndexRouteImport } from './routes/_authed/admin/index'
+import { Route as AuthedAdminBarometerRouteImport } from './routes/_authed/admin/barometer'
 import { Route as AuthedAdminCaseStudiesRouteImport } from './routes/_authed/admin/case-studies'
 import { Route as AuthedAdminIntegrationsRouteImport } from './routes/_authed/admin/integrations'
 import { Route as AuthedAdminLeadsRouteImport } from './routes/_authed/admin/leads'
@@ -208,6 +211,11 @@ const AuditRoute = AuditRouteImport.update({
   path: '/audit',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BarometreRoute = BarometreRouteImport.update({
+  id: '/barometre',
+  path: '/barometre',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CommentCaMarcheRoute = CommentCaMarcheRouteImport.update({
   id: '/comment-ca-marche',
   path: '/comment-ca-marche',
@@ -344,6 +352,11 @@ const EnAboutRoute = EnAboutRouteImport.update({
   path: '/en/about',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EnAiBarometerRoute = EnAiBarometerRouteImport.update({
+  id: '/en/ai-barometer',
+  path: '/en/ai-barometer',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EnAiCheckRoute = EnAiCheckRouteImport.update({
   id: '/en/ai-check',
   path: '/en/ai-check',
@@ -467,6 +480,11 @@ const AuthedAcceptInvitationInvitationIdRoute =
 const AuthedAdminIndexRoute = AuthedAdminIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AuthedAdminRoute,
+} as any)
+const AuthedAdminBarometerRoute = AuthedAdminBarometerRouteImport.update({
+  id: '/barometer',
+  path: '/barometer',
   getParentRoute: () => AuthedAdminRoute,
 } as any)
 const AuthedAdminCaseStudiesRoute = AuthedAdminCaseStudiesRouteImport.update({
@@ -1126,6 +1144,7 @@ export interface FileRoutesByFullPath {
   '/a-propos': typeof AProposRoute
   '/accompagnement-geo': typeof AccompagnementGeoRoute
   '/audit': typeof AuditRoute
+  '/barometre': typeof BarometreRoute
   '/comment-ca-marche': typeof CommentCaMarcheRoute
   '/fonctionnalites': typeof FonctionnalitesRoute
   '/geo': typeof GeoRoute
@@ -1152,6 +1171,7 @@ export interface FileRoutesByFullPath {
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/badge/$token': typeof BadgeTokenRoute
   '/en/about': typeof EnAboutRoute
+  '/en/ai-barometer': typeof EnAiBarometerRoute
   '/en/ai-check': typeof EnAiCheckRoute
   '/en/audit': typeof EnAuditRoute
   '/en/features': typeof EnFeaturesRoute
@@ -1174,6 +1194,7 @@ export interface FileRoutesByFullPath {
   '/.well-known/oauth-authorization-server/$': typeof DotwellKnownOauthAuthorizationServerSplatRoute
   '/.well-known/oauth-protected-resource/$': typeof DotwellKnownOauthProtectedResourceSplatRoute
   '/accept-invitation/$invitationId': typeof AuthedAcceptInvitationInvitationIdRoute
+  '/admin/barometer': typeof AuthedAdminBarometerRoute
   '/admin/case-studies': typeof AuthedAdminCaseStudiesRoute
   '/admin/integrations': typeof AuthedAdminIntegrationsRoute
   '/admin/leads': typeof AuthedAdminLeadsRoute
@@ -1301,6 +1322,7 @@ export interface FileRoutesByTo {
   '/a-propos': typeof AProposRoute
   '/accompagnement-geo': typeof AccompagnementGeoRoute
   '/audit': typeof AuditRoute
+  '/barometre': typeof BarometreRoute
   '/comment-ca-marche': typeof CommentCaMarcheRoute
   '/fonctionnalites': typeof FonctionnalitesRoute
   '/geo': typeof GeoRoute
@@ -1324,6 +1346,7 @@ export interface FileRoutesByTo {
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/badge/$token': typeof BadgeTokenRoute
   '/en/about': typeof EnAboutRoute
+  '/en/ai-barometer': typeof EnAiBarometerRoute
   '/en/ai-check': typeof EnAiCheckRoute
   '/en/audit': typeof EnAuditRoute
   '/en/features': typeof EnFeaturesRoute
@@ -1346,6 +1369,7 @@ export interface FileRoutesByTo {
   '/.well-known/oauth-authorization-server/$': typeof DotwellKnownOauthAuthorizationServerSplatRoute
   '/.well-known/oauth-protected-resource/$': typeof DotwellKnownOauthProtectedResourceSplatRoute
   '/accept-invitation/$invitationId': typeof AuthedAcceptInvitationInvitationIdRoute
+  '/admin/barometer': typeof AuthedAdminBarometerRoute
   '/admin/case-studies': typeof AuthedAdminCaseStudiesRoute
   '/admin/integrations': typeof AuthedAdminIntegrationsRoute
   '/admin/leads': typeof AuthedAdminLeadsRoute
@@ -1472,6 +1496,7 @@ export interface FileRoutesById {
   '/a-propos': typeof AProposRoute
   '/accompagnement-geo': typeof AccompagnementGeoRoute
   '/audit': typeof AuditRoute
+  '/barometre': typeof BarometreRoute
   '/comment-ca-marche': typeof CommentCaMarcheRoute
   '/fonctionnalites': typeof FonctionnalitesRoute
   '/geo': typeof GeoRoute
@@ -1498,6 +1523,7 @@ export interface FileRoutesById {
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/badge/$token': typeof BadgeTokenRoute
   '/en/about': typeof EnAboutRoute
+  '/en/ai-barometer': typeof EnAiBarometerRoute
   '/en/ai-check': typeof EnAiCheckRoute
   '/en/audit': typeof EnAuditRoute
   '/en/features': typeof EnFeaturesRoute
@@ -1520,6 +1546,7 @@ export interface FileRoutesById {
   '/.well-known/oauth-authorization-server/$': typeof DotwellKnownOauthAuthorizationServerSplatRoute
   '/.well-known/oauth-protected-resource/$': typeof DotwellKnownOauthProtectedResourceSplatRoute
   '/_authed/accept-invitation/$invitationId': typeof AuthedAcceptInvitationInvitationIdRoute
+  '/_authed/admin/barometer': typeof AuthedAdminBarometerRoute
   '/_authed/admin/case-studies': typeof AuthedAdminCaseStudiesRoute
   '/_authed/admin/integrations': typeof AuthedAdminIntegrationsRoute
   '/_authed/admin/leads': typeof AuthedAdminLeadsRoute
@@ -1649,6 +1676,7 @@ export interface FileRouteTypes {
     | '/a-propos'
     | '/accompagnement-geo'
     | '/audit'
+    | '/barometre'
     | '/comment-ca-marche'
     | '/fonctionnalites'
     | '/geo'
@@ -1675,6 +1703,7 @@ export interface FileRouteTypes {
     | '/auth/reset-password'
     | '/badge/$token'
     | '/en/about'
+    | '/en/ai-barometer'
     | '/en/ai-check'
     | '/en/audit'
     | '/en/features'
@@ -1697,6 +1726,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-authorization-server/$'
     | '/.well-known/oauth-protected-resource/$'
     | '/accept-invitation/$invitationId'
+    | '/admin/barometer'
     | '/admin/case-studies'
     | '/admin/integrations'
     | '/admin/leads'
@@ -1824,6 +1854,7 @@ export interface FileRouteTypes {
     | '/a-propos'
     | '/accompagnement-geo'
     | '/audit'
+    | '/barometre'
     | '/comment-ca-marche'
     | '/fonctionnalites'
     | '/geo'
@@ -1847,6 +1878,7 @@ export interface FileRouteTypes {
     | '/auth/reset-password'
     | '/badge/$token'
     | '/en/about'
+    | '/en/ai-barometer'
     | '/en/ai-check'
     | '/en/audit'
     | '/en/features'
@@ -1869,6 +1901,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-authorization-server/$'
     | '/.well-known/oauth-protected-resource/$'
     | '/accept-invitation/$invitationId'
+    | '/admin/barometer'
     | '/admin/case-studies'
     | '/admin/integrations'
     | '/admin/leads'
@@ -1994,6 +2027,7 @@ export interface FileRouteTypes {
     | '/a-propos'
     | '/accompagnement-geo'
     | '/audit'
+    | '/barometre'
     | '/comment-ca-marche'
     | '/fonctionnalites'
     | '/geo'
@@ -2020,6 +2054,7 @@ export interface FileRouteTypes {
     | '/auth/reset-password'
     | '/badge/$token'
     | '/en/about'
+    | '/en/ai-barometer'
     | '/en/ai-check'
     | '/en/audit'
     | '/en/features'
@@ -2042,6 +2077,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-authorization-server/$'
     | '/.well-known/oauth-protected-resource/$'
     | '/_authed/accept-invitation/$invitationId'
+    | '/_authed/admin/barometer'
     | '/_authed/admin/case-studies'
     | '/_authed/admin/integrations'
     | '/_authed/admin/leads'
@@ -2171,6 +2207,7 @@ export interface RootRouteChildren {
   AProposRoute: typeof AProposRoute
   AccompagnementGeoRoute: typeof AccompagnementGeoRoute
   AuditRoute: typeof AuditRoute
+  BarometreRoute: typeof BarometreRoute
   CommentCaMarcheRoute: typeof CommentCaMarcheRoute
   FonctionnalitesRoute: typeof FonctionnalitesRoute
   GeoRoute: typeof GeoRoute
@@ -2192,6 +2229,7 @@ export interface RootRouteChildren {
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
   BadgeTokenRoute: typeof BadgeTokenRoute
   EnAboutRoute: typeof EnAboutRoute
+  EnAiBarometerRoute: typeof EnAiBarometerRoute
   EnAiCheckRoute: typeof EnAiCheckRoute
   EnAuditRoute: typeof EnAuditRoute
   EnFeaturesRoute: typeof EnFeaturesRoute
@@ -2298,6 +2336,13 @@ declare module '@tanstack/react-router' {
       path: '/audit'
       fullPath: '/audit'
       preLoaderRoute: typeof AuditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/barometre': {
+      id: '/barometre'
+      path: '/barometre'
+      fullPath: '/barometre'
+      preLoaderRoute: typeof BarometreRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/comment-ca-marche': {
@@ -2489,6 +2534,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EnAboutRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/en/ai-barometer': {
+      id: '/en/ai-barometer'
+      path: '/en/ai-barometer'
+      fullPath: '/en/ai-barometer'
+      preLoaderRoute: typeof EnAiBarometerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/en/ai-check': {
       id: '/en/ai-check'
       path: '/en/ai-check'
@@ -2655,6 +2707,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/admin/'
       preLoaderRoute: typeof AuthedAdminIndexRouteImport
+      parentRoute: typeof AuthedAdminRoute
+    }
+    '/_authed/admin/barometer': {
+      id: '/_authed/admin/barometer'
+      path: '/barometer'
+      fullPath: '/admin/barometer'
+      preLoaderRoute: typeof AuthedAdminBarometerRouteImport
       parentRoute: typeof AuthedAdminRoute
     }
     '/_authed/admin/case-studies': {
@@ -3487,6 +3546,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthedAdminRouteChildren {
+  AuthedAdminBarometerRoute: typeof AuthedAdminBarometerRoute
   AuthedAdminCaseStudiesRoute: typeof AuthedAdminCaseStudiesRoute
   AuthedAdminIntegrationsRoute: typeof AuthedAdminIntegrationsRoute
   AuthedAdminLeadsRoute: typeof AuthedAdminLeadsRoute
@@ -3500,6 +3560,7 @@ interface AuthedAdminRouteChildren {
 }
 
 const AuthedAdminRouteChildren: AuthedAdminRouteChildren = {
+  AuthedAdminBarometerRoute: AuthedAdminBarometerRoute,
   AuthedAdminCaseStudiesRoute: AuthedAdminCaseStudiesRoute,
   AuthedAdminIntegrationsRoute: AuthedAdminIntegrationsRoute,
   AuthedAdminLeadsRoute: AuthedAdminLeadsRoute,
@@ -3786,6 +3847,7 @@ const rootRouteChildren: RootRouteChildren = {
   AProposRoute: AProposRoute,
   AccompagnementGeoRoute: AccompagnementGeoRoute,
   AuditRoute: AuditRoute,
+  BarometreRoute: BarometreRoute,
   CommentCaMarcheRoute: CommentCaMarcheRoute,
   FonctionnalitesRoute: FonctionnalitesRoute,
   GeoRoute: GeoRoute,
@@ -3807,6 +3869,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthResetPasswordRoute: AuthResetPasswordRoute,
   BadgeTokenRoute: BadgeTokenRoute,
   EnAboutRoute: EnAboutRoute,
+  EnAiBarometerRoute: EnAiBarometerRoute,
   EnAiCheckRoute: EnAiCheckRoute,
   EnAuditRoute: EnAuditRoute,
   EnFeaturesRoute: EnFeaturesRoute,

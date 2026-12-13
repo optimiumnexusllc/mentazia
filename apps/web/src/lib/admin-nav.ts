@@ -1,6 +1,7 @@
 import {
 	IconBarrierBlock,
 	IconCertificate,
+	IconChartBar,
 	IconLifebuoy,
 	IconMail,
 	IconPlugConnected,
@@ -34,6 +35,7 @@ export function adminNavItems({
 		{ title: "Accompagnement", link: { to: "/admin/services" }, icon: IconLifebuoy },
 		{ title: "Outils", link: { to: "/admin/tools" }, icon: IconTool },
 		{ title: "Études de cas", link: { to: "/admin/case-studies" }, icon: IconCertificate },
+		{ title: "Baromètre", link: { to: "/admin/barometer" }, icon: IconChartBar },
 		{ title: "Intégrations", link: { to: "/admin/integrations" }, icon: IconPlugConnected },
 		{ title: "Maintenance", link: { to: "/admin/maintenance" }, icon: IconBarrierBlock },
 	];

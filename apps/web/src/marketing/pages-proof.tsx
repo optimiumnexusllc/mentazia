@@ -1,6 +1,7 @@
 /** The proof pages of the public site: published case studies and how Mentazia measures. */
 
 import { getLocale } from "@workspace/i18n";
+import type { PublicBarometer } from "@workspace/lib/proof/barometer/store";
 import { formatDay, wilsonInterval } from "@workspace/lib/proof/case-study";
 import { buttonVariants } from "@workspace/ui/components/button";
 import { useId, useState } from "react";
@@ -402,6 +403,156 @@ export function MethodologyPage() {
 					en: "The free AI check reads what ChatGPT, Gemini and Google answer about your industry.",
 				})}
 			/>
+		</MarketingShell>
+	);
+}
+
+function countryName(code: string, current: "fr" | "en"): string {
+	try {
+		return new Intl.DisplayNames([current], { type: "region" }).of(code) ?? code;
+	} catch {
+		return code;
+	}
+}
+
+function monthLabel(month: string, current: "fr" | "en"): string {
+	return new Intl.DateTimeFormat(current === "fr" ? "fr-FR" : "en-US", {
+		month: "long",
+		year: "numeric",
+		timeZone: "UTC",
+	}).format(new Date(`${month}-01T00:00:00Z`));
+}
+
+function BarometerPanel({ panel }: { panel: PublicBarometer }) {
+	const current = locale();
+	const snapshot = panel.snapshot;
+	const pct = (value: number) => `${Math.round(value * 100)}${current === "fr" ? " %" : "%"}`;
+	const max = Math.max(0.05, ...snapshot.brands.map((brand) => brand.interval.high));
+	const at = (value: number) => `${(value / max) * 100}%`;
+	return (
+		<section id={panel.slug} className="scroll-mt-24 border-t py-10">
+			<h2 className="text-2xl font-bold">
+				{snapshot.sector[current]} · {countryName(snapshot.country, current)}
+			</h2>
+			<p className="mt-2 text-sm text-muted-foreground">
+				{l({
+					fr: `${monthLabel(snapshot.month, current)} : ${snapshot.answers} réponses à ${snapshot.prompts} questions publiques, sur ${snapshot.engines.length} moteur(s).`,
+					en: `${monthLabel(snapshot.month, current)}: ${snapshot.answers} answers to ${snapshot.prompts} public questions, on ${snapshot.engines.length} engine(s).`,
+				})}
+				{snapshot.unlocalized > 0
+					? l({
+							fr: ` Dont ${snapshot.unlocalized} lues sans localisation dans ce pays.`,
+							en: ` Of which ${snapshot.unlocalized} read without localization in this country.`,
+						})
+					: ""}
+			</p>
+			<ol className="mt-6 space-y-4">
+				{snapshot.brands.map((brand, index) => (
+					<li key={brand.name} className="grid gap-2 sm:grid-cols-[14rem_1fr_7rem] sm:items-center sm:gap-6">
+						<p className="font-medium">
+							<span className="mr-2 tabular-nums text-muted-foreground">{index + 1}.</span>
+							{brand.name}
+						</p>
+						<div className="relative h-5 rounded-sm bg-slate-100" aria-hidden>
+							<span
+								className="absolute inset-y-1 rounded-sm bg-indigo-200"
+								style={{
+									left: at(brand.interval.low),
+									width: `calc(${at(brand.interval.high)} - ${at(brand.interval.low)})`,
+								}}
+							/>
+							<span
+								className="absolute top-0 h-5 w-1 -translate-x-1/2 rounded-sm bg-indigo-700"
+								style={{ left: at(brand.visibility) }}
+							/>
+						</div>
+						<p className="text-sm tabular-nums">
+							<span className="font-semibold">{pct(brand.visibility)}</span>{" "}
+							<span className="text-muted-foreground">
+								({pct(brand.interval.low)}–{pct(brand.interval.high)})
+							</span>
+						</p>
+					</li>
+				))}
+			</ol>
+			<p className="mt-4 text-xs text-muted-foreground">
+				{l({
+					fr: "Part des réponses qui citent la marque ; entre parenthèses et en bande, l’intervalle de confiance à 95 %. Deux marques dont les bandes se chevauchent ne se distinguent pas avec certitude.",
+					en: "Share of answers naming the brand; in brackets and as a band, the 95% confidence interval. Two brands whose bands overlap cannot be told apart with confidence.",
+				})}
+			</p>
+			{panel.history.length > 1 ? (
+				<details className="mt-4 text-sm">
+					<summary className="cursor-pointer text-muted-foreground">
+						{l({ fr: "Mois précédents", en: "Previous months" })}
+					</summary>
+					<table className="mt-2 w-full text-left text-xs tabular-nums">
+						<thead>
+							<tr className="text-muted-foreground">
+								<th className="py-1 font-medium">{l({ fr: "Mois", en: "Month" })}</th>
+								<th className="py-1 font-medium">{l({ fr: "Réponses", en: "Answers" })}</th>
+								<th className="py-1 font-medium">{l({ fr: "Marques en tête", en: "Leading brands" })}</th>
+							</tr>
+						</thead>
+						<tbody>
+							{panel.history.map((month) => (
+								<tr key={month.month} className="border-t">
+									<td className="py-1">{monthLabel(month.month, current)}</td>
+									<td className="py-1">{month.answers}</td>
+									<td className="py-1">
+										{month.leaders.map((leader) => `${leader.name} ${pct(leader.visibility)}`).join(", ")}
+									</td>
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</details>
+			) : null}
+		</section>
+	);
+}
+
+export function BarometerPage({ panels }: { panels: PublicBarometer[] }) {
+	return (
+		<MarketingShell alternate={PAGES.barometer}>
+			<section className="mx-auto max-w-4xl px-6 pt-10 pb-6">
+				<Breadcrumbs items={[home(), { name: l({ fr: "Baromètre IA", en: "AI barometer" }) }]} />
+				<h1 className="mt-6 text-balance text-4xl font-extrabold tracking-tight sm:text-5xl">
+					{l({ fr: "Baromètre de la visibilité IA", en: "AI visibility barometer" })}
+				</h1>
+				<p className="mt-5 max-w-3xl text-pretty text-lg text-muted-foreground">
+					{l({
+						fr: "Chaque mois, nous posons les mêmes questions publiques aux IA, secteur par secteur et pays par pays, en commençant par l’Afrique francophone, et nous comptons les marques qu’elles citent. Ces relevés sont faits pour ce baromètre : aucune donnée de nos clients n’y entre.",
+						en: "Every month we ask AI the same public questions, sector by sector and country by country, starting with French-speaking Africa, and count the brands they name. These readings are made for this barometer: none of our customers’ data goes in.",
+					})}
+				</p>
+				{panels.length > 1 ? (
+					<nav className="mt-6 flex flex-wrap gap-2 text-sm" aria-label={l({ fr: "Secteurs", en: "Sectors" })}>
+						{panels.map((panel) => (
+							<a key={panel.slug} href={`#${panel.slug}`} className="rounded-full border px-3 py-1 hover:bg-muted">
+								{panel.snapshot.sector[locale()]} · {panel.snapshot.country}
+							</a>
+						))}
+					</nav>
+				) : null}
+			</section>
+			<div className="mx-auto max-w-4xl px-6 pb-12">
+				{panels.length === 0 ? (
+					<p className="rounded-2xl border border-dashed p-8 text-muted-foreground">
+						{l({
+							fr: "Le premier baromètre sera publié dès qu’un mois de relevés réunira assez de réponses.",
+							en: "The first barometer will be published as soon as a month of readings has enough answers.",
+						})}
+					</p>
+				) : (
+					panels.map((panel) => <BarometerPanel key={panel.slug} panel={panel} />)
+				)}
+				<p className="mt-8 text-sm text-muted-foreground">
+					<a href={`${l(PAGES.methodology)}#variance`} className="underline">
+						{l({ fr: "Méthodologie et marge d’incertitude", en: "Methodology and margin of uncertainty" })}
+					</a>
+				</p>
+			</div>
 		</MarketingShell>
 	);
 }

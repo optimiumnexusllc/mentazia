@@ -16,6 +16,7 @@ import { getBoss } from "./boss";
 import { registerHandlers } from "./handlers";
 import { AGENT_FEEDS_CRON, AGENT_FEEDS_QUEUE } from "./jobs/agent-feeds";
 import { AI_BOTS_CRON, AI_BOTS_QUEUE } from "./jobs/ai-bots";
+import { BAROMETER_CRON, BAROMETER_QUEUE, barometerEnabled } from "./jobs/barometer";
 import { clientReportsEnabled } from "./jobs/client-reports";
 import { CONTENT_DEMAND_CRON, CONTENT_DEMAND_QUEUE } from "./jobs/content-demand";
 import { DERIVE_RUNS_QUEUE, DERIVE_RUNS_QUEUE_OPTIONS, reprocessDays, requestUnjudgedRuns } from "./jobs/derive-runs";
@@ -44,6 +45,12 @@ async function createOrUpdateQueue(
 ) {
 	await boss.createQueue(name, options);
 	await boss.updateQueue(name, options);
+}
+
+/** Schedules a job the instance can switch off, and removes its schedule when it is off. */
+async function scheduleIf(boss: PgBoss, enabled: boolean, queue: string, cron: string): Promise<void> {
+	if (enabled) await boss.schedule(queue, cron, { source: "scheduled" }, { tz: "UTC" });
+	else await boss.unschedule(queue).catch(() => undefined);
 }
 
 async function main() {
@@ -163,6 +170,7 @@ async function main() {
 	await boss.createQueue(DERIVE_SHOPPING_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 30 });
 	// A failed brand keeps yesterday's feed and is retried the next night.
 	await boss.createQueue(AGENT_FEEDS_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 60 * 2 });
+	await boss.createQueue(BAROMETER_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 60 * 3 });
 	await boss.createQueue(INTEGRATION_CHECKS_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 10 });
 	console.log("Queues created");
 
@@ -198,11 +206,8 @@ async function main() {
 
 	await boss.schedule(DERIVE_SHOPPING_QUEUE, DERIVE_SHOPPING_CRON, { source: "scheduled" }, { tz: "UTC" });
 	await boss.schedule(AGENT_FEEDS_QUEUE, AGENT_FEEDS_CRON, { source: "scheduled" }, { tz: "UTC" });
-	if (integrationChecksEnabled()) {
-		await boss.schedule(INTEGRATION_CHECKS_QUEUE, INTEGRATION_CHECKS_CRON, { source: "scheduled" }, { tz: "UTC" });
-	} else {
-		await boss.unschedule(INTEGRATION_CHECKS_QUEUE).catch(() => undefined);
-	}
+	await scheduleIf(boss, barometerEnabled(), BAROMETER_QUEUE, BAROMETER_CRON);
+	await scheduleIf(boss, integrationChecksEnabled(), INTEGRATION_CHECKS_QUEUE, INTEGRATION_CHECKS_CRON);
 	console.log("Scheduled product feed refresh (nightly 04:17 UTC)");
 	console.log("Scheduled AI shopping extraction (every 15 minutes)");
 

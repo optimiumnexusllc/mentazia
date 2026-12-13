@@ -10,6 +10,7 @@ import type { Job, PgBoss } from "pg-boss";
 import { AGENT_FEEDS_QUEUE, type AgentFeedsData, agentFeedsJob } from "./jobs/agent-feeds";
 import { AI_BOTS_QUEUE, type AiBotsData, aiBotsJob } from "./jobs/ai-bots";
 import { type AnalyzeBrandData, analyzeBrandJob } from "./jobs/analyze-brand";
+import { BAROMETER_QUEUE, type BarometerData, barometerEnabled, barometerJob } from "./jobs/barometer";
 import { type ClientReportsData, clientReportsEnabled, clientReportsJob } from "./jobs/client-reports";
 import { CONTENT_DEMAND_QUEUE, type ContentDemandData, contentDemandJob } from "./jobs/content-demand";
 import { DERIVE_RUNS_QUEUE, type DeriveRunsData, deriveRunsJob } from "./jobs/derive-runs";
@@ -237,6 +238,14 @@ export async function registerHandlers(boss: PgBoss): Promise<void> {
 		withSentry(AGENT_FEEDS_QUEUE, agentFeedsJob, { sampleRate: JOB_TRACE_RATE.rare }),
 	);
 	console.log(`Registered handler: ${AGENT_FEEDS_QUEUE}`);
+	if (barometerEnabled()) {
+		await boss.work<BarometerData>(
+			BAROMETER_QUEUE,
+			{ localConcurrency: 1 },
+			withSentry(BAROMETER_QUEUE, barometerJob, { sampleRate: JOB_TRACE_RATE.rare }),
+		);
+		console.log(`Registered handler: ${BAROMETER_QUEUE}`);
+	}
 	if (integrationChecksEnabled()) {
 		await boss.work<IntegrationChecksData>(
 			INTEGRATION_CHECKS_QUEUE,
