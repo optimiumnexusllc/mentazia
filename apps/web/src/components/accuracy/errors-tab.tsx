@@ -146,6 +146,8 @@ function SourceList({ sources }: { sources: ErrorRow["sources"] }) {
 	);
 }
 
+const isWebUrl = (url: string) => url.startsWith("https://") || url.startsWith("http://");
+
 function ErrorDetail({ brandId, errorId }: { brandId: string; errorId: string }) {
 	const { data, isPending, error } = useQuery({
 		queryKey: ["accuracy-error", brandId, errorId],
@@ -175,9 +177,18 @@ function ErrorDetail({ brandId, errorId }: { brandId: string; errorId: string })
 								<ul className="space-y-0.5 text-xs">
 									{occurrence.sources.map((url) => (
 										<li key={url} className="truncate">
-											<a href={url} target="_blank" rel="noreferrer noopener" className="underline underline-offset-2">
-												{url}
-											</a>
+											{isWebUrl(url) ? (
+												<a
+													href={url}
+													target="_blank"
+													rel="noreferrer noopener"
+													className="underline underline-offset-2"
+												>
+													{url}
+												</a>
+											) : (
+												url
+											)}
 										</li>
 									))}
 								</ul>
