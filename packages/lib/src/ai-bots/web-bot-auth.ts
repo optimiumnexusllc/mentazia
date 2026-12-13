@@ -267,12 +267,16 @@ function pickSignature(evidence: SignatureEvidence): SignatureParams | null {
 	return candidates.find((params) => params.params.tag === "web-bot-auth") ?? candidates[0] ?? null;
 }
 
+/** Web Bot Auth requires both bounds: a signature without them would stay valid forever once captured. */
+function hasValidityWindow(params: SignatureParams): boolean {
+	return typeof params.params.created === "number" && typeof params.params.expires === "number";
+}
+
 function inValidity(params: SignatureParams, at: Date): boolean {
 	const seconds = at.getTime() / MS_PER_S;
-	const created = typeof params.params.created === "number" ? params.params.created : null;
-	const expires = typeof params.params.expires === "number" ? params.params.expires : null;
-	if (created !== null && seconds < created - CLOCK_SKEW_S) return false;
-	return expires === null || seconds <= expires + CLOCK_SKEW_S;
+	const created = params.params.created as number;
+	const expires = params.params.expires as number;
+	return seconds >= created - CLOCK_SKEW_S && seconds <= expires + CLOCK_SKEW_S;
 }
 
 /**
@@ -289,6 +293,7 @@ export async function checkSignature(
 	const signature = parseSignatures(evidence.signature).get(params.label);
 	const keyid = params.params.keyid;
 	if (!signature || typeof keyid !== "string") return "invalid";
+	if (!hasValidityWindow(params)) return "unchecked";
 	if (!inValidity(params, options.at ?? new Date())) return "invalid";
 	const base = signatureBase(params, evidence);
 	if (base === null) return "unchecked";
