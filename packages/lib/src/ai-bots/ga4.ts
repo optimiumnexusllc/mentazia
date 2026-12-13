@@ -24,7 +24,7 @@ const YEAR_END = 4;
 const MONTH_END = 6;
 
 /** Sources that can only be an AI assistant, so the report stays small. */
-const AI_SOURCE_PATTERN =
+export const AI_SOURCE_PATTERN =
 	"chatgpt|openai|perplexity|claude|gemini|bard|copilot|deepseek|mistral|grok|meta\\.ai|you\\.com|phind|kimi|doubao";
 
 const PROPERTY_PREFIX = "properties/";
