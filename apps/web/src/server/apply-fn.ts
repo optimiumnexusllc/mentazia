@@ -20,6 +20,7 @@ import {
 	refreshWordPress,
 	revertAsset,
 	type Verification,
+	verifyAfterApply,
 	verifyApplied,
 } from "@workspace/lib/apply";
 import { z } from "zod";
@@ -165,7 +166,7 @@ async function rerunAudit(brandId: string, kind: string, verification: Verificat
 
 async function checkAfterApply(brandId: string, assetId: string, actorUserId: string): Promise<Verification | null> {
 	try {
-		return await verifyApplied(brandId, assetId, { actorUserId });
+		return await verifyAfterApply(brandId, assetId, { actorUserId });
 	} catch {
 		return null;
 	}

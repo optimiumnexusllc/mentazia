@@ -30,6 +30,10 @@ const SERVED = 3;
 const SERVED_TO_GPTBOT = 2;
 const fakeToken = (char: string) => `mze_${char.repeat(TOKEN_CHARS)}`;
 const GPTBOT = "Mozilla/5.0 (compatible; GPTBot/1.3; +https://openai.com/gptbot)";
+const STATS_DAYS = 30;
+const OUTSIDE = 100;
+const FIRST_DAY = 7;
+const TODAY = 5;
 
 const paragraph = (words: string) =>
 	`<p>${words} Acme accompagne les PME d’Afrique de l’Ouest avec des offres claires, un support en français, une facturation locale et des délais tenus pour chaque projet.</p>`;
@@ -163,6 +167,19 @@ describe("AI version of a page", () => {
 		expect(await (await call("page?path=/tarifs", token)).text()).not.toContain("2027");
 	});
 
+	it("refuses a page whose redirects end on another site", async () => {
+		const id = await pageId(brandId, "/tarifs");
+		const elsewhere = async () => ({
+			url: `${OTHER}/tarifs`,
+			status: HTTP_OK,
+			headers: new Headers({ "content-type": "text/html; charset=utf-8" }),
+			body: pageHtml("Rival", "Tout autre chose."),
+		});
+		await expect(edge.refreshEdgePage(brandId, id, { fetchPage: elsewhere })).rejects.toMatchObject({
+			code: "off-domain",
+		});
+	});
+
 	it("refuses a page with too little text rather than inventing one", async () => {
 		const page = await edge.addEdgePage(brandId, `${SITE}/app`, admin);
 		html = '<html><body><div id="root"></div><script src="/app.js"></script></body></html>';
@@ -236,6 +253,18 @@ describe("the public endpoint", () => {
 		const rivalStats = await db.select().from(edgeServeDaily).where(eq(edgeServeDaily.brandId, rivalId));
 		expect(rivalStats).toEqual([]);
 	});
+
+	it("counts exactly the last 30 days, today included", async () => {
+		const now = new Date("2031-03-31T12:00:00Z");
+		const row = (day: string, count: number) => ({ brandId: rivalId, day, botId: "gptbot", kind: "markdown", count });
+		await db
+			.insert(edgeServeDaily)
+			.values([row("2031-03-01", OUTSIDE), row("2031-03-02", FIRST_DAY), row("2031-03-31", TODAY)]);
+		const stats = await edge.edgeStats(rivalId, now);
+		expect(stats.days).toBe(STATS_DAYS);
+		expect(stats.markdown).toBe(FIRST_DAY + TODAY);
+		await db.delete(edgeServeDaily).where(eq(edgeServeDaily.brandId, rivalId));
+	});
 });
 
 describe("Kit GEO through the edge channel", () => {
@@ -300,6 +329,34 @@ describe("Kit GEO through the edge channel", () => {
 		await expect(
 			apply.applyAsset(brandId, meta, { mode: "draft", actorUserId: admin, channel: "edge" }),
 		).rejects.toThrow();
+	});
+
+	it("does not report a change as missing right after applying it while the interceptor's copy is a minute old", async () => {
+		const id = await addAsset("jsonld", { scope: "site", json: { "@type": "Organization", name: "Acme Check" } });
+		await apply.applyAsset(brandId, id, { mode: "draft", actorUserId: admin, channel: "edge" });
+		const fetchPage = vi.fn();
+		const verification = await apply.verifyAfterApply(brandId, id, { actorUserId: admin }, { verify: { fetchPage } });
+		expect(verification.status).toBe("skipped");
+		expect(verification.note).toMatch(/minute/);
+		expect(fetchPage).not.toHaveBeenCalled();
+		await apply.revertAsset(brandId, id, { actorUserId: admin });
+	});
+
+	it("waits for a change a platform has not published yet before checking it", async () => {
+		const id = await addAsset("meta", { url: `${SITE}/tarifs`, title: "Tarifs en attente" });
+		await db
+			.update(geoKitAssets)
+			.set({
+				status: "applied",
+				revertData: { channel: "webflow", mode: "publish", payloadHash: "h", answer: { status: "pending" } },
+			})
+			.where(eq(geoKitAssets.id, id));
+		const fetchPage = vi.fn();
+		const verification = await apply.verifyAfterApply(brandId, id, { actorUserId: admin }, { verify: { fetchPage } });
+		expect(verification.status).toBe("skipped");
+		expect(fetchPage).not.toHaveBeenCalled();
+		const log = await apply.applyHistory(brandId, { assetId: id });
+		expect(log.filter((event) => event.action === "verify")).toEqual([]);
 	});
 
 	it("lets the interceptor pass everything through when paused", async () => {

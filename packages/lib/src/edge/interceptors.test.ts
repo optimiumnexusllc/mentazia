@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseHTML } from "linkedom";
 import { describe, expect, it } from "vitest";
-import { markdownAgentTokens } from "./agents";
 import {
 	apacheInterceptor,
 	caddyInterceptor,
@@ -12,9 +11,10 @@ import {
 	EDGE_TIMEOUT_MS,
 	EDGE_VERSION,
 	fastlyInterceptor,
+	HTML_REWRITER_PACKAGE,
+	HTML_REWRITER_VERSION,
 	interceptorFiles,
 	netlifyInterceptor,
-	nginxInterceptor,
 	syncScript,
 	vercelInterceptor,
 	vercelJsonLdComponent,
@@ -35,6 +35,11 @@ const BROWSER = "Mozilla/5.0 (Macintosh) AppleWebKit/537.36 Chrome/141 Safari/53
 const GOOGLEBOT = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)";
 const HTTP_OK = 200;
 const HTTP_MOVED = 301;
+const HTTP_NOT_MODIFIED = 304;
+const HTTP_UNAUTHORIZED = 401;
+const HTTP_NOT_FOUND = 404;
+const HALF_LIMIT = 0.7;
+const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const PAGE_HTML =
 	'<!doctype html><html lang="fr"><head><title>Ancien</title><meta name="description" content="old"></head><body><header>Menu</header><main><h1>Acme</h1><p>Bonjour</p></main><footer>Pied</footer></body></html>';
 const MARKDOWN = "# Acme\n\nBonjour\n";
@@ -81,6 +86,7 @@ interface Worker {
 }
 
 type Route = (url: URL, init: RequestInit | undefined) => Promise<Response> | Response;
+type Origin = (request: Request) => Response | null;
 
 interface Harness {
 	worker: Worker;
@@ -112,8 +118,17 @@ function manifestFor(overrides: Partial<EdgeManifest> = {}): EdgeManifest {
 	return { ...base, ...overrides };
 }
 
+function siteOrigin(url: URL): Response {
+	if (url.pathname === "/robots.txt") {
+		return new Response("User-agent: *\nDisallow: /admin\n\nUser-agent: GPTBot\nAllow: /\n");
+	}
+	return new Response(PAGE_HTML, {
+		headers: { "content-type": "text/html; charset=utf-8", vary: "Accept-Encoding" },
+	});
+}
+
 /** The generated Cloudflare Worker, run in Node with a fake fetch for both the origin and Mentazia. */
-function harness(mentazia: Route, manifest = manifestFor()): Harness {
+function harness(mentazia: Route, manifest = manifestFor(), origin: Origin = () => null): Harness {
 	const calls: string[] = [];
 	const posted: unknown[] = [];
 	const waits: Promise<unknown>[] = [];
@@ -128,11 +143,7 @@ function harness(mentazia: Route, manifest = manifestFor()): Harness {
 			if (url.pathname.endsWith("/manifest")) return Response.json(manifest);
 			return mentazia(url, init);
 		}
-		if (url.pathname === "/robots.txt")
-			return new Response("User-agent: *\nDisallow: /admin\n\nUser-agent: GPTBot\nAllow: /\n");
-		return new Response(PAGE_HTML, {
-			headers: { "content-type": "text/html; charset=utf-8", vary: "Accept-Encoding" },
-		});
+		return origin(typeof input === "string" ? new Request(input) : input) ?? siteOrigin(url);
 	};
 	const source = cloudflareInterceptor(OPTIONS).replace("export default {", "return {");
 	const worker = new Function("fetch", "HTMLRewriter", source)(fakeFetch, TestRewriter) as Worker;
@@ -271,6 +282,81 @@ describe("the Cloudflare Worker", () => {
 		expect(report?.heartbeat).toMatchObject({ version: EDGE_VERSION, platform: "cloudflare" });
 	});
 
+	it("never redirects off the site or back to the same page, whatever the manifest says", async () => {
+		const redirects = {
+			"/a": ["//evil.example/x", HTTP_MOVED],
+			"/b": ["/\\evil.example/x", HTTP_MOVED],
+			"/c": ["https://rival.example/", HTTP_MOVED],
+			"/d": ["/d/", HTTP_MOVED],
+			"/e": ["/e?ref=1", HTTP_MOVED],
+			"/f": ["/nouveau?ref=1", HTTP_MOVED],
+		} as const;
+		const { run } = harness(markdownRoute, manifestFor({ redirects }));
+		for (const path of ["/a", "/b", "/c", "/d", "/e/"]) {
+			const response = await run(`${SITE}${path}`, { "user-agent": BROWSER });
+			expect(response.status, path).toBe(HTTP_OK);
+			expect(response.headers.get("location"), path).toBeNull();
+		}
+		const moved = await run(`${SITE}/f`, { "user-agent": BROWSER });
+		expect(moved.status).toBe(HTTP_MOVED);
+		expect(moved.headers.get("location")).toBe(`${SITE}/nouveau?ref=1`);
+	});
+
+	it("keeps the site's own robots.txt rules whatever the visitor's cache holds, and never hides an error", async () => {
+		const conditional: Origin = (request) => {
+			if (new URL(request.url).pathname !== "/robots.txt") return null;
+			if (request.headers.get("if-none-match") || request.headers.get("if-modified-since")) {
+				return new Response(null, { status: HTTP_NOT_MODIFIED });
+			}
+			return new Response("User-agent: *\nDisallow: /admin\n");
+		};
+		const cached = await harness(markdownRoute, manifestFor(), conditional).run(`${SITE}/robots.txt`, {
+			"if-none-match": '"v1"',
+			"if-modified-since": "Mon, 01 Jan 2024 00:00:00 GMT",
+		});
+		expect(cached.status).toBe(HTTP_OK);
+		const text = await cached.text();
+		expect(text).toContain("Disallow: /admin");
+		expect(text).toContain("User-agent: GPTBot\nAllow: /");
+
+		const status =
+			(code: number): Origin =>
+			(request) =>
+				new URL(request.url).pathname === "/robots.txt" ? new Response("private", { status: code }) : null;
+		const locked = await harness(markdownRoute, manifestFor(), status(HTTP_UNAUTHORIZED)).run(`${SITE}/robots.txt`);
+		expect(locked.status).toBe(HTTP_UNAUTHORIZED);
+		expect(await locked.text()).toBe("private");
+		const missing = await harness(markdownRoute, manifestFor(), status(HTTP_NOT_FOUND)).run(`${SITE}/robots.txt`);
+		expect(missing.status).toBe(HTTP_OK);
+		expect(await missing.text()).toContain("User-agent: GPTBot\nAllow: /");
+	});
+
+	it("marks the Markdown and text it serves as not to be sniffed", async () => {
+		const { run } = harness(markdownRoute);
+		for (const path of ["/index.md", "/llms.txt", "/robots.txt"]) {
+			expect((await run(`${SITE}${path}`)).headers.get("x-content-type-options"), path).toBe("nosniff");
+		}
+	});
+
+	it("gives Mentazia one time limit for the answer and its body together", async () => {
+		const half = EDGE_TIMEOUT_MS * HALF_LIMIT;
+		const trickle: Route = async () => {
+			await delay(half);
+			const body = new ReadableStream<Uint8Array>({
+				async start(controller) {
+					await delay(half);
+					controller.enqueue(new TextEncoder().encode(MARKDOWN));
+					controller.close();
+				},
+			});
+			return new Response(body, { headers: { "content-type": "text/markdown" } });
+		};
+		const started = Date.now();
+		const response = await harness(trickle).run(`${SITE}/`, { "user-agent": GPTBOT });
+		expect(Date.now() - started).toBeLessThan(half * 2);
+		expect(response.headers.get("content-type")).toContain("text/html");
+	});
+
 	it("leaves non-GET requests alone", async () => {
 		const { worker, calls } = harness(markdownRoute);
 		const ctx = { waitUntil: () => undefined, passThroughOnException: () => undefined };
@@ -314,31 +400,12 @@ describe("generated interceptors", () => {
 		expect(modules["fastly.mjs"]).toContain('backend: "mentazia"');
 	});
 
-	it("nginx proxies Markdown with the token, bounded timeouts and a fallback to the normal page", () => {
-		const conf = nginxInterceptor(OPTIONS);
-		expect(conf).toContain(`proxy_set_header Authorization "Bearer ${TOKEN}";`);
-		expect(conf).toContain(`proxy_read_timeout ${EDGE_TIMEOUT_MS}ms;`);
-		expect(conf).toContain(`proxy_connect_timeout ${EDGE_TIMEOUT_MS}ms;`);
-		expect(conf).toContain("proxy_intercept_errors on;");
-		expect(conf).toContain("= @mentazia_origin;");
-		expect(conf).toContain("location @mentazia_origin");
-		expect(conf).toContain("rewrite ^ /api/edge/v1/page? break;");
-		expect(conf).toContain('add_header Vary "Accept, User-Agent"');
-		expect(conf).toContain("map $http_user_agent $mentazia_agent");
-		expect(conf).not.toContain("googlebot");
-		markdownAgentTokens().forEach((token) => {
-			expect(conf.toLowerCase()).toContain(token.replace("/", "\\/").split("-")[0]);
-		});
-	});
-
-	it("Apache and Caddy serve synced files only, so nothing waits on Mentazia", () => {
+	it("Apache serves synced files only, so nothing waits on Mentazia", () => {
 		const apache = apacheInterceptor(OPTIONS);
 		expect(apache).toContain("RewriteCond %{DOCUMENT_ROOT}/.mentazia/md/$1.md -f");
 		expect(apache).toContain('Header merge Vary "Accept, User-Agent"');
 		expect(apache).not.toContain(TOKEN);
-		const caddy = caddyInterceptor(OPTIONS);
-		expect(caddy).toContain("try_files /.mentazia/md{path}.md /.mentazia/md{path}index.md");
-		expect(caddy).toContain('header Vary "Accept, User-Agent"');
+		expect(caddyInterceptor(OPTIONS)).not.toContain(TOKEN);
 	});
 
 	it("the sync script is valid shell, guards file names and keeps the last copy when Mentazia is down", () => {
@@ -351,11 +418,156 @@ describe("generated interceptors", () => {
 		expect(script).toContain("--data-urlencode");
 	});
 
+	it("Netlify loads a pinned, published HTML rewriter instead of an unversioned third-party URL", () => {
+		const files = interceptorFiles("netlify", OPTIONS);
+		const code = files.map((file) => file.content).join("\n");
+		expect(code).toContain(`from "${HTML_REWRITER_PACKAGE}/base64"`);
+		expect(code).toContain(`${HTML_REWRITER_PACKAGE}@${HTML_REWRITER_VERSION}`);
+		expect(code).not.toMatch(/https:\/\/ghuc\.cc|deno\.land\/x\/[a-z_]+\//);
+		expect(HTML_REWRITER_VERSION).toMatch(/^\d+\.\d+\.\d+(-[a-z0-9.]+)?$/);
+	});
+
 	it("lists the files to paste for each platform", () => {
 		expect(interceptorFiles("vercel", OPTIONS).map((file) => file.name)).toEqual([
 			"proxy.js",
 			"app/mentazia-jsonld.js",
 		]);
 		expect(interceptorFiles("apache", OPTIONS).map((file) => file.name)).toContain("mentazia-edge-sync.sh");
+	});
+});
+
+type Next = Response & { forwarded?: Headers };
+interface NextProxy {
+	proxy: (request: Request, event: { waitUntil: (promise: Promise<unknown>) => void }) => Promise<Next>;
+	config: { matcher: (string | { source: string; missing?: { type: string; key: string }[] })[] };
+}
+
+/** Next.js skips the proxy for a request that has a header listed in a matcher's `missing`. */
+function proxyRuns(config: NextProxy["config"], request: Request): boolean {
+	return config.matcher.some(
+		(matcher) =>
+			typeof matcher === "string" ||
+			!(matcher.missing ?? []).some((rule) => rule.type === "header" && request.headers.has(rule.key)),
+	);
+}
+
+describe("the Next.js proxy", () => {
+	const source = vercelInterceptor(OPTIONS)
+		.replace('import { NextResponse } from "next/server";', "")
+		.replace("export async function proxy", "async function proxy")
+		.replace("export const config", "const config");
+	const nextResponse = {
+		next: (init?: { request?: { headers?: Headers } }): Next =>
+			Object.assign(new Response(null, { headers: { "x-middleware-next": "1" } }), {
+				forwarded: init?.request?.headers,
+			}),
+	};
+	const fakeFetch = async (input: string | Request): Promise<Response> => {
+		const url = new URL(typeof input === "string" ? input : input.url);
+		if (url.pathname.endsWith("/manifest")) return Response.json(manifestFor());
+		return new Response(null, { status: HTTP_ACCEPTED });
+	};
+	const { proxy, config } = new Function("fetch", "NextResponse", "process", `${source}\nreturn { proxy, config };`)(
+		fakeFetch,
+		nextResponse,
+		{ env: { MENTAZIA_EDGE_TOKEN: TOKEN } },
+	) as NextProxy;
+
+	it("always tells the JSON-LD component the real page, whatever path header a visitor sends", async () => {
+		const forged: Record<string, string>[] = [
+			{ "x-mentazia-path": "/evil" },
+			{ "x-mentazia-edge": "1", "x-mentazia-path": "/evil" },
+		];
+		for (const headers of forged) {
+			const request = new Request(`${SITE}/tarifs/`, { headers: { "user-agent": BROWSER, ...headers } });
+			expect(proxyRuns(config, request)).toBe(true);
+			const response = await proxy(request, { waitUntil: () => undefined });
+			expect(response.forwarded?.get("x-mentazia-path")).toBe("/tarifs");
+			expect(response.forwarded?.has("x-mentazia-edge")).toBe(false);
+		}
+	});
+});
+
+type Handler = (element: Record<string, (content: string) => void>) => void;
+
+/** fastly:html-rewriter's stream, applied with linkedom once the page is read: same selectors, same element methods. */
+class TestRewritingStream {
+	private readonly handlers: [string, Handler][] = [];
+	readonly writable: WritableStream<Uint8Array>;
+	readonly readable: ReadableStream<Uint8Array>;
+
+	constructor() {
+		let html = "";
+		const decoder = new TextDecoder();
+		const handlers = this.handlers;
+		const stream = new TransformStream<Uint8Array, Uint8Array>({
+			transform(chunk) {
+				html += decoder.decode(chunk, { stream: true });
+			},
+			flush(controller) {
+				const { document } = parseHTML(html);
+				handlers.forEach(([selector, handler]) => {
+					Array.from(document.querySelectorAll(selector)).forEach((node) => {
+						handler({
+							replaceWith: (content) => node.replaceWith(content),
+							append: (content) => node.insertAdjacentHTML("beforeend", content),
+						});
+					});
+				});
+				controller.enqueue(new TextEncoder().encode(document.toString()));
+			},
+		});
+		this.writable = stream.writable;
+		this.readable = stream.readable;
+	}
+
+	onElement(selector: string, handler: Handler): this {
+		this.handlers.push([selector, handler]);
+		return this;
+	}
+}
+
+describe("the Fastly Compute program", () => {
+	it("adds the FAQ at the end of <body> on a page without <main>", async () => {
+		const page = `<!doctype html><html><head><title>Acme</title></head><body><div><p>Bonjour</p></div></body></html>`;
+		const fakeFetch = async (input: string | Request): Promise<Response> => {
+			const url = new URL(typeof input === "string" ? input : input.url);
+			if (url.href.startsWith(API)) {
+				return url.pathname.endsWith("/manifest")
+					? Response.json(manifestFor())
+					: new Response(null, { status: HTTP_ACCEPTED });
+			}
+			return new Response(page, { headers: { "content-type": "text/html; charset=utf-8" } });
+		};
+		const secrets = class {
+			get = async () => ({ plaintext: () => TOKEN });
+		};
+		let listener: ((event: unknown) => void) | null = null;
+		const source = fastlyInterceptor(OPTIONS).replace(/^import .*$/gm, "");
+		new Function("fetch", "SecretStore", "HTMLRewritingStream", "addEventListener", source)(
+			fakeFetch,
+			secrets,
+			TestRewritingStream,
+			(_type: string, handler: (event: unknown) => void) => {
+				listener = handler;
+			},
+		);
+		let answer: Promise<Response> | null = null;
+		const waits: Promise<unknown>[] = [];
+		(listener as ((event: unknown) => void) | null)?.({
+			request: new Request(`${SITE}/`, { headers: { "user-agent": BROWSER } }),
+			client: { address: "203.0.113.9" },
+			waitUntil: (promise: Promise<unknown>) => waits.push(promise),
+			respondWith: (promise: Promise<Response>) => {
+				answer = promise;
+			},
+		});
+		const response = await (answer as Promise<Response> | null);
+		const { document } = parseHTML((await response?.text()) ?? "");
+		const body = document.querySelector("body")?.innerHTML ?? "";
+		expect(body).toContain("<p>Bonjour</p>");
+		expect(body).toContain('data-mentazia="faq"');
+		expect(body.indexOf("Bonjour")).toBeLessThan(body.indexOf("Prix ?"));
+		await Promise.all(waits);
 	});
 });

@@ -6,6 +6,7 @@
 
 import { createHash } from "node:crypto";
 import type { KitAssetKind } from "../db/schema-kit";
+import { normalizePath } from "../edge/paths";
 import { adviceOnly, type KitPayloads, kitPayloads, SAFE_FILENAME } from "../kit/contract";
 import { hostInDomain } from "../search-engines/site-verification";
 
@@ -182,16 +183,46 @@ function onDomain(url: string | undefined, domain: string): void {
 	}
 }
 
+const PATH_BASE = "https://path.invalid";
+
+/** The text as a path on this site only: a browser resolves "//evil.example/x" or "/\\evil.example" to another site. */
+function ownPath(text: string): string {
+	if (!text.startsWith("/") || text.startsWith("//") || UNSAFE_PATH_CHARS.test(text) || text.length > MAX_PATH) {
+		throw new AssetValidationError("bad-redirect", text);
+	}
+	let resolved: URL;
+	try {
+		resolved = new URL(text, PATH_BASE);
+	} catch {
+		throw new AssetValidationError("bad-redirect", text);
+	}
+	if (resolved.origin !== PATH_BASE) throw new AssetValidationError("bad-redirect", text);
+	return text;
+}
+
 /** A redirect source or target as a path on the site; a full URL must be on the brand's domain. */
 export function sitePath(value: string, domain: string): string {
 	const text = value.trim();
-	if (text.startsWith("/") && !text.startsWith("//")) {
-		if (UNSAFE_PATH_CHARS.test(text) || text.length > MAX_PATH) throw new AssetValidationError("bad-redirect", text);
-		return text;
-	}
+	if (text.startsWith("/") && !text.startsWith("//")) return ownPath(text);
 	onDomain(text, domain);
 	const url = new URL(text);
-	return `${url.pathname}${url.search}`;
+	return ownPath(`${url.pathname}${url.search}`);
+}
+
+/**
+ * A redirect any channel may set up (edge, Shopify, WordPress…): both ends become paths on the brand's
+ * site, the source has no query (it would never match) and is not the home page, and the target is not
+ * the source again once "/old/" and "/old?ref=1" are seen as "/old", which would loop forever.
+ */
+export function checkRedirect(fromValue: string, toValue: string, domain: string): { from: string; to: string } {
+	const from = sitePath(fromValue, domain);
+	const to = sitePath(toValue, domain);
+	if (from.includes("?") || from.includes("#")) throw new AssetValidationError("bad-redirect", from);
+	const source = normalizePath(from);
+	if (source === "/" || normalizePath(new URL(to, PATH_BASE).pathname) === source) {
+		throw new AssetValidationError("bad-redirect", from);
+	}
+	return { from, to };
 }
 
 function tooLong(text: string | undefined, max: number, what: string): void {
@@ -246,9 +277,7 @@ const checkers: { readonly [K in KitAssetKind]: Checker<K> } = {
 		return { kind: "robots-rules", payload: { allow, disallow } };
 	},
 	redirect: (asset, domain) => {
-		const from = sitePath(asset.payload.from, domain);
-		const to = sitePath(asset.payload.to, domain);
-		if (from === to || from === "/") throw new AssetValidationError("bad-redirect", from);
+		const { from, to } = checkRedirect(asset.payload.from, asset.payload.to, domain);
 		return { kind: "redirect", payload: { ...asset.payload, from, to } };
 	},
 	file: (asset) => {
