@@ -24,7 +24,7 @@ Ces outils sont inclus dans les offres **Pro, Business et Agency** (comme la mar
 
 ### Limite d’utilisateurs
 
-Mentazia n’impose aucune limite d’utilisateurs par offre (la grille dit « illimité »). La bibliothèque d’authentification (better-auth, plugin organisation) applique toutefois ses valeurs par défaut, faute de réglage : **100 membres au plus par organisation** et **100 invitations en attente au plus**. Au-delà, l’invitation est refusée avec « ORGANIZATION_MEMBERSHIP_LIMIT_REACHED ». Pour lever ces plafonds, régler `membershipLimit` et `invitationLimit` dans les options du plugin `organization` (`packages/lib/src/auth/server.ts`).
+Mentazia n’impose aucune limite d’utilisateurs par offre (la grille dit « illimité »). Le plafond technique du plugin organisation de better-auth est relevé à 5 000 membres et 500 invitations en attente par organisation (`MAX_ORG_MEMBERS`, `MAX_PENDING_INVITATIONS` dans `packages/config/src/roles.ts`), une simple protection contre les abus. Voir aussi `docs/features/portefeuille-agences.md` (rôle « client »).
 
 ## 2. Pour l’opérateur
 
@@ -57,7 +57,7 @@ La grille du site lit `PLAN_KEYS` : la carte Agency y apparaîtra seule (5 carte
 - passer la grille à 5 colonnes et ajouter, sous la grille, un encart « Commencer gratuitement — 1 marque, ChatGPT, relevé hebdomadaire, sans carte bancaire » menant à l’inscription ;
 - `feeds.ts` : la ligne « white-label reports » ne cite que Pro et Business (test `key === "pro" || key === "business"`) ; utiliser `AGENCY_TOOLS_PLANS` de `@workspace/config/plans` pour inclure Agency ;
 - `seo.ts` : `highPrice` passe à 999 automatiquement ; envisager une offre à 0 $ dans les données structurées si Free y figure ;
-- mentionner « Partage client, rapports automatiques et flux Looker Studio » dans les fonctionnalités Pro, Business et Agency, et la FAQ « Combien d’utilisateurs ? » (illimité dans les offres, plafond technique de 100 membres par organisation, voir plus haut).
+- mentionner « Partage client, rapports automatiques et flux Looker Studio » dans les fonctionnalités Pro, Business et Agency, et la FAQ « Combien d’utilisateurs ? » (illimité dans les offres, plafond technique de 5 000 membres par organisation, voir plus haut).
 
 ## 4. Limites honnêtes
 
