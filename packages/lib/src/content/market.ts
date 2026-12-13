@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { db } from "../db/db";
 import { brandSearchSettings, brands } from "../db/schema";
-import { defaultMarket, type Market, marketFor } from "../search-engines/ranks";
+import { type Market, marketFor, resolveAiLocale } from "../markets";
 
 export interface BrandMarket {
 	market: Market;
@@ -9,14 +9,16 @@ export interface BrandMarket {
 }
 
 /**
- * The country and language a brand's demand is measured in. Today: the market
- * chosen for keyword positions, else the one its domain suggests. Kept apart so
- * it can read the brand's own AI market once `brands` carries one.
+ * The country and language a brand's demand is measured in: the market its AI
+ * answers are read in when chosen, else the one picked for keyword positions,
+ * else the one its domain suggests.
  */
 export async function brandMarket(brandId: string, locale: "fr" | "en" = "fr"): Promise<BrandMarket> {
 	const [row] = await db
 		.select({
 			website: brands.website,
+			aiCountry: brands.aiCountry,
+			aiLanguage: brands.aiLanguage,
 			rankCountry: brandSearchSettings.rankCountry,
 			rankLanguage: brandSearchSettings.rankLanguage,
 		})
@@ -25,6 +27,10 @@ export async function brandMarket(brandId: string, locale: "fr" | "en" = "fr"): 
 		.where(eq(brands.id, brandId))
 		.limit(1);
 	if (!row) throw new Error("brand");
-	const market = marketFor(row.rankCountry) ?? defaultMarket(row.website, locale);
-	return { market, language: row.rankLanguage ?? market.language };
+	if (!row.aiCountry) {
+		const ranked = marketFor(row.rankCountry);
+		if (ranked) return { market: ranked, language: row.rankLanguage ?? ranked.language };
+	}
+	const resolved = resolveAiLocale(row, locale);
+	return { market: resolved.market, language: resolved.language };
 }
