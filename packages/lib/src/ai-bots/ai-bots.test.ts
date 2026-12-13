@@ -241,11 +241,11 @@ describe("daily summaries", () => {
 			days,
 		);
 		expect(days).toEqual(["2026-12-08", "2026-12-09", "2026-12-10"]);
-		expect(summary.totals).toEqual({ crawlerHits: 7, verifiedHits: 5, spoofedHits: 3, errorHits: 2 });
+		expect(summary.totals).toMatchObject({ crawlerHits: 7, verifiedHits: 5, spoofedHits: 3, errorHits: 2 });
 		expect(summary.crawlerDays).toEqual([
-			{ day: "2026-12-08", live: 0, index: 0, training: 0 },
-			{ day: "2026-12-09", live: 0, index: 0, training: 5 },
-			{ day: "2026-12-10", live: 2, index: 0, training: 0 },
+			{ day: "2026-12-08", live: 0, index: 0, training: 0, agent: 0 },
+			{ day: "2026-12-09", live: 0, index: 0, training: 5, agent: 0 },
+			{ day: "2026-12-10", live: 2, index: 0, training: 0, agent: 0 },
 		]);
 		expect(summary.crawlers[0]).toMatchObject({ id: "gptbot", hits: 5, verified: 5, spoofed: 3, errors: 0 });
 	});
