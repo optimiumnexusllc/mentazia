@@ -699,3 +699,44 @@ export async function edgeStats(brandId: string, now = new Date(), days = STATS_
 		byBot,
 	};
 }
+
+// ── Keeping the AI versions up to date ────────────────────────────────────
+
+export const EDGE_REFRESH_QUEUE = "edge-refresh";
+
+export interface RefreshSummary {
+	readonly pages: number;
+	readonly changed: number;
+	readonly failed: number;
+}
+
+/** Reads every followed page of a brand again; a page that changed waits for approval, the served one stays. */
+export async function refreshEdgeBrand(brandId: string, deps: EdgeDeps = {}): Promise<RefreshSummary> {
+	if (!(await verifiedDomain(brandId))) return { pages: 0, changed: 0, failed: 0 };
+	const ids = await edgePagesToRefresh(brandId);
+	const outcomes = await ids.reduce<Promise<(RefreshOutcome | "failed")[]>>(async (previous, id) => {
+		const done = await previous;
+		const outcome = await refreshEdgePage(brandId, id, deps).catch(() => "failed" as const);
+		return [...done, outcome];
+	}, Promise.resolve([]));
+	return {
+		pages: ids.length,
+		changed: outcomes.filter((outcome) => outcome === "new-revision").length,
+		failed: outcomes.filter((outcome) => outcome === "failed").length,
+	};
+}
+
+/** The nightly pass: every brand with Edge set up and a paid plan. */
+export async function refreshAllEdgeSites(deps: EdgeDeps = {}): Promise<RefreshSummary> {
+	const totals = { pages: 0, changed: 0, failed: 0 };
+	const brandIds = await edgeBrands();
+	await brandIds.reduce(async (previous, brandId) => {
+		await previous;
+		if (!(await edgeAllowed(brandId))) return;
+		const result = await refreshEdgeBrand(brandId, deps).catch(() => ({ pages: 0, changed: 0, failed: 1 }));
+		totals.pages += result.pages;
+		totals.changed += result.changed;
+		totals.failed += result.failed;
+	}, Promise.resolve());
+	return totals;
+}

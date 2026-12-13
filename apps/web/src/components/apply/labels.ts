@@ -2,7 +2,7 @@
 
 import { tl } from "@workspace/i18n";
 
-export type ApplyChannelName = "wordpress" | "hosted" | "manual";
+export type ApplyChannelName = "wordpress" | "edge" | "hosted" | "manual";
 export type KitStatus = "proposed" | "approved" | "applied" | "dismissed" | "failed" | "reverted";
 
 const KIND_LABELS: Readonly<Record<string, () => string>> = {
@@ -25,6 +25,7 @@ export function kindLabel(kind: string): string {
 
 const CHANNEL_LABELS: Readonly<Record<ApplyChannelName, () => string>> = {
 	wordpress: () => tl("Extension WordPress", "WordPress plugin"),
+	edge: () => tl("Mentazia Edge (CDN ou serveur)", "Mentazia Edge (CDN or server)"),
 	hosted: () => tl("Hébergé par Mentazia", "Hosted by Mentazia"),
 	manual: () => tl("À la main", "By hand"),
 };

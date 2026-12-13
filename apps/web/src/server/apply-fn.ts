@@ -60,7 +60,7 @@ export interface ApplyOutcomeView {
 
 const brandInput = z.object({ brandId: z.string().min(1) });
 const assetInput = brandInput.extend({ assetId: z.string().uuid() });
-const channelInput = z.enum(["wordpress", "hosted", "manual"]).optional();
+const channelInput = z.enum(["wordpress", "edge", "hosted", "manual"]).optional();
 const CHECK_GAP_MS = 10_000;
 const PAIRING_GAP_MS = 5_000;
 const HISTORY_MAX = 200;
