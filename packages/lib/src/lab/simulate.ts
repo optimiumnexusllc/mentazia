@@ -9,6 +9,7 @@
 
 import { z } from "zod";
 import type { LabPageInput } from "../db/schema-lab";
+import { modelLanguageName, productLocale } from "../markets";
 import type { MentionAnalyzer } from "../mention-judge";
 import { type MentionConfig, normalizeDomain } from "../mentions";
 import type { ModelConfig, Provider } from "../providers";
@@ -95,7 +96,7 @@ const LCG_MODULUS = 2_147_483_648;
 const PERCENT = 100;
 const MAX_SUGGESTIONS = 4;
 /** A baseline doubles the trials: the same draws for each version. */
-const VERSIONS_WITH_BASELINE = 2;
+export const VERSIONS_WITH_BASELINE = 2;
 /** Runs of white space: turns "a  \n b" into "a b". */
 const WHITESPACE = /\s+/g;
 /** A bracketed result number: matches "[2]" and "[12]", not "[2a]" or "(2)". */
@@ -244,10 +245,18 @@ const ratio = (stats: VariantStats, pick: (s: VariantStats) => number) =>
 
 /** Said from the numbers alone, for keyless deployments and when the explaining call fails. */
 export function plainExplanation(input: ExplainInput): { explanation: string; suggestions: string[] } {
+	const fr = productLocale(input.language) === "fr";
 	const parts = input.models.map((m) => {
 		const cited = ratio(m.tested, (s) => s.cited);
-		const before = m.baseline ? ` (${ratio(m.baseline, (s) => s.cited)} % before)` : "";
-		const preferred = m.tested.preferred ? `; it cited ${m.tested.preferred.url} most otherwise` : "";
+		const baseline = m.baseline ? ratio(m.baseline, (s) => s.cited) : null;
+		const other = m.tested.preferred?.url;
+		if (fr) {
+			const before = baseline === null ? "" : ` (${baseline} % avant)`;
+			const preferred = other ? ` ; sinon, il a surtout cité ${other}` : "";
+			return `${m.model} : page citée dans ${cited} % des essais${before}${preferred}.`;
+		}
+		const before = baseline === null ? "" : ` (${baseline} % before)`;
+		const preferred = other ? `; it cited ${other} most otherwise` : "";
 		return `${m.model}: page cited in ${cited} % of trials${before}${preferred}.`;
 	});
 	return { explanation: parts.join(" "), suggestions: [] };
@@ -279,7 +288,7 @@ export function explanationPrompt(input: ExplainInput): string {
 		input.preferred
 			? `The result the assistant preferred (excerpt):\n${truncate(input.preferred.text, SOURCE_CHARS)}`
 			: "",
-		`In ${input.language === "en" ? "English" : "French"}, explain in 2 to 4 plain sentences why the assistant preferred what it cited (for example: a direct answer in the first lines, figures, a list, freshness, authority), and give up to 4 concrete edits to the brand's page. Do not invent facts about the brand.`,
+		`In ${modelLanguageName(input.language)}, explain in 2 to 4 plain sentences why the assistant preferred what it cited (for example: a direct answer in the first lines, figures, a list, freshness, authority), and give up to 4 concrete edits to the brand's page. Do not invent facts about the brand.`,
 	]
 		.filter(Boolean)
 		.join("\n\n");

@@ -14,6 +14,7 @@ const lab = await import("@workspace/lib/lab");
 
 const NOW = new Date("2026-12-10T12:00:00Z");
 const DAY = 86_400_000;
+const STALE_AFTER_MS = 2 * 3_600_000;
 const daysAgo = (days: number) => new Date(NOW.getTime() - days * DAY).toISOString();
 const STUB: ModelConfig = { model: "claude", provider: "stub", webSearch: false } as ModelConfig;
 
@@ -253,5 +254,52 @@ describe("citation lab", () => {
 		const question = (row?.result as Awaited<ReturnType<typeof lab.runLabTest>>)?.questions[0];
 		expect(question?.models[0]?.tested.trials).toBe(2);
 		expect(question?.explanation).toContain("claude");
+	});
+
+	const input = {
+		page: { title: "FAQ paie", url: "https://acme.example/faq", text: "Acme répond : la paie en 5 minutes." },
+		baseline: null,
+		draftId: null,
+		questions: [{ text: "Quel logiciel de paie ?", promptId }],
+		trials: 2,
+	};
+
+	it("asks only the models the reservation was counted for, and never more calls than reserved", async () => {
+		const id = await lab.createLabTest(brandId, null, input, [STUB], NOW);
+		const another: ModelConfig = { model: "gpt", provider: "stub", webSearch: false } as ModelConfig;
+		const result = await lab.runLabTest(id, {
+			targets: [STUB, another],
+			fetcher: async () => "Rival est le meilleur logiciel de paie.",
+		});
+		expect(result?.models).toEqual(["claude"]);
+		const [row] = await db.select().from(labTests).where(eq(labTests.id, id));
+		expect(row?.callsMade).toBe(row?.calls);
+		expect(await lab.runLabTest(id, { targets: [STUB] })).toBeNull();
+	});
+
+	it("fails a test left running for over an hour and gives back the calls it did not make", async () => {
+		const twoHoursAgo = new Date(Date.now() - STALE_AFTER_MS);
+		const partly = await lab.createLabTest(brandId, null, input, [STUB], NOW);
+		const unused = await lab.createLabTest(brandId, null, input, [STUB], NOW);
+		const fresh = await lab.createLabTest(brandId, null, input, [STUB], NOW);
+		await db
+			.update(labTests)
+			.set({ status: "running", startedAt: twoHoursAgo, callsMade: 1 })
+			.where(eq(labTests.id, partly));
+		await db.update(labTests).set({ status: "running", startedAt: twoHoursAgo }).where(eq(labTests.id, unused));
+		await db.update(labTests).set({ status: "running", startedAt: new Date() }).where(eq(labTests.id, fresh));
+
+		expect(await lab.failStaleLabTests()).toBe(2);
+
+		const status = async (id: string) =>
+			(await db.select({ status: labTests.status }).from(labTests).where(eq(labTests.id, id)))[0]?.status;
+		const reserved = async (id: string) =>
+			(await db.select({ calls: labUsage.calls }).from(labUsage).where(eq(labUsage.testId, id))).map((r) => r.calls);
+		expect(await status(partly)).toBe("failed");
+		expect(await reserved(partly)).toEqual([1]);
+		expect(await status(unused)).toBe("failed");
+		expect(await reserved(unused)).toEqual([]);
+		expect(await status(fresh)).toBe("running");
+		expect(await reserved(fresh)).toEqual([3]);
 	});
 });

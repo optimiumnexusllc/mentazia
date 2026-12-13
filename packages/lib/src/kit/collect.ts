@@ -12,6 +12,7 @@ import { db } from "../db/db";
 import { citations, prompts } from "../db/schema";
 import { aiCollectSettings } from "../db/schema-ai-bots";
 import { listErrors, listFacts } from "../facts";
+import { productLocale } from "../markets";
 import type { BacklinksSnapshot } from "../search-engines/backlinks-sync";
 import { brandContext } from "../search-engines/brand-context";
 import type { CitedSourcesSnapshot } from "../search-engines/cited-sources";
@@ -117,7 +118,7 @@ export async function collectSignals(brandId: string, profile: KitProfile, deps:
 		deps.audit().catch(() => null),
 		deps.citedDomains().catch(() => []),
 	]);
-	const language: KitLocale = place.language === "en" ? "en" : "fr";
+	const language: KitLocale = productLocale(place.language);
 	const [fanout, cited, backlinks, unindexed, queries, linked, ownPages, sitemapUrls, wikidata] = await Promise.all([
 		fanoutQueries(brandId, new Date(now.getTime() - VISIBILITY_DAYS * DAY_MS)),
 		latestSnapshot<CitedSourcesSnapshot>(brandId, "cited-sources").catch(() => null),
@@ -127,7 +128,7 @@ export async function collectSignals(brandId: string, profile: KitProfile, deps:
 		connections(brandId),
 		ownCitedPages(brandId, context.domains, new Date(now.getTime() - CITATION_DAYS * DAY_MS)),
 		(deps.sitemap ?? defaultSitemap)(context.website).catch(() => []),
-		findWikidataItem(context.name, context.domains, language, deps.wikidata),
+		findWikidataItem(context.name, context.domains, place.language, deps.wikidata),
 	]);
 	const origin = new URL(context.website.includes("://") ? context.website : `https://${context.website}`).origin;
 	const site = await scanSite(
@@ -145,6 +146,7 @@ export async function collectSignals(brandId: string, profile: KitProfile, deps:
 			country: place.market.code,
 			countryName: place.market[language],
 			language,
+			marketLanguage: place.language,
 		},
 		profile: { city: place.market.city, ...profile },
 		facts: facts.map((item) => ({

@@ -122,13 +122,10 @@ export const BRAND_TOOLS: readonly ToolDef[] = [
 		},
 		run: (knowledge, args) => {
 			const query = stringArg(args, "query", true) ?? "";
-			const ids = new Set(
-				searchKnowledge(knowledge, query, { kinds: ["product"], limit: MAX_RESULTS }).map(
-					(hit) => (hit.item as { sku?: string }).sku,
-				),
-			);
-			const products = knowledge.products
-				.filter((item) => ids.has(item.item_id))
+			const byId = new Map(knowledge.products.map((item) => [item.item_id, item]));
+			const products = searchKnowledge(knowledge, query, { kinds: ["product"], limit: MAX_RESULTS })
+				.map((hit) => byId.get((hit.item as { sku?: string }).sku ?? ""))
+				.filter((item): item is NonNullable<typeof item> => item !== undefined)
 				.filter((item) => args.in_stock_only !== true || item.availability === "in_stock");
 			return { products: products.slice(0, limitArg(args)).map(productSummary) };
 		},

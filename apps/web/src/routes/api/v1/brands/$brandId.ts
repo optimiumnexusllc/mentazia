@@ -15,6 +15,7 @@ import {
 	BrandNotFoundError,
 	buildBrandResult,
 	InvalidDomainsError,
+	LanguageNotOfferedError,
 	updateBrand,
 	updateBrandBodySchema,
 } from "@/server/onboarding-core";
@@ -39,7 +40,7 @@ export const Route = createFileRoute("/api/v1/brands/$brandId")({
 					"At least one of brandName, domains, aliases, enabled, aiCountry, or aiLanguage must be provided",
 				),
 				mapError: (err) => {
-					if (err instanceof InvalidDomainsError) {
+					if (err instanceof InvalidDomainsError || err instanceof LanguageNotOfferedError) {
 						return new ApiError(400, "Validation Error", err.message);
 					}
 					if (err instanceof BrandNotFoundError) {

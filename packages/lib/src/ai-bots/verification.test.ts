@@ -168,17 +168,63 @@ describe("Web Bot Auth signatures", () => {
 		expect(calls[0]).toBe("https://agent.bot.goog/.well-known/http-message-signatures-directory");
 	});
 
-	it("refuses a signature for another site, from another key, or used after it expired", async () => {
+	it("refuses a signature for another site, or used after it expired", async () => {
 		const key = signer();
-		const other = signer();
 		const { fetcher } = directoryFetch([key.jwk]);
 		const agent = '"https://chatgpt.com"';
 		expect(
 			await checkSignature(signedRequest(key, agent, "sig1", { authority: "other.example" }), { at: AT, fetcher }),
 		).toBe("invalid");
-		expect(await checkSignature(signedRequest(other, agent), { at: AT, fetcher })).toBe("invalid");
 		const later = new Date(AT.getTime() + AN_HOUR_MS);
 		expect(await checkSignature(signedRequest(key, agent), { at: later, fetcher })).toBe("invalid");
+	});
+
+	it("reads the directory again for a key rotated in since it was cached", async () => {
+		const old = signer();
+		const rotated = signer();
+		const published = [old.jwk];
+		const calls: string[] = [];
+		const fetcher = (async (input: string | URL) => {
+			calls.push(String(input));
+			return new Response(JSON.stringify({ keys: published }), { status: HTTP_OK });
+		}) as typeof fetch;
+		const agent = '"https://chatgpt.com"';
+		const now = AT.getTime();
+		expect(await checkSignature(signedRequest(old, agent), { at: AT, fetcher, now })).toBe("valid");
+		published.push(rotated.jwk);
+		expect(await checkSignature(signedRequest(rotated, agent), { at: AT, fetcher, now })).toBe("valid");
+		expect(calls).toHaveLength(2);
+	});
+
+	it("leaves a key still unknown unchecked, and reads the directory again at most once a minute", async () => {
+		const { fetcher, calls } = directoryFetch([signer().jwk]);
+		const agent = '"https://chatgpt.com"';
+		const now = AT.getTime();
+		expect(await checkSignature(signedRequest(signer(), agent), { at: AT, fetcher, now })).toBe("unchecked");
+		expect(calls).toHaveLength(2);
+		expect(await checkSignature(signedRequest(signer(), agent), { at: AT, fetcher, now: now + 1_000 })).toBe(
+			"unchecked",
+		);
+		expect(calls).toHaveLength(2);
+		const minuteLater = now + 61_000;
+		expect(await checkSignature(signedRequest(signer(), agent), { at: AT, fetcher, now: minuteLater })).toBe(
+			"unchecked",
+		);
+		expect(calls).toHaveLength(3);
+	});
+
+	it("checks the address of an agent signing with an unknown key instead of calling it an impostor", async () => {
+		const directory = JSON.stringify({ keys: [signer().jwk] });
+		const ranges = JSON.stringify({ prefixes: [{ ipv4Prefix: "203.0.113.0/24" }] });
+		const fetcher = (async (input: string | URL) =>
+			new Response(String(input).includes("signatures-directory") ? directory : ranges, {
+				status: HTTP_OK,
+			})) as typeof fetch;
+		const unknown = signedRequest(signer(), 'g="https://agent.bot.goog"', "g");
+		expect(await verifyRequest("google-agent", "203.0.113.9", { at: AT, fetcher, signature: unknown })).toEqual({
+			verification: "verified",
+			by: "ip",
+		});
 	});
 
 	it("never fetches the directory of an agent outside the catalog", async () => {

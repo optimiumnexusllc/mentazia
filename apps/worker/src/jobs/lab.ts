@@ -1,5 +1,11 @@
 import { sendEmail } from "@workspace/deployment/email";
-import { type EvaluationResult, evaluateAllAlerts, LAB_SIMULATION_QUEUE, runLabTest } from "@workspace/lib/lab";
+import {
+	type EvaluationResult,
+	evaluateAllAlerts,
+	failStaleLabTests,
+	LAB_SIMULATION_QUEUE,
+	runLabTest,
+} from "@workspace/lib/lab";
 import type { Job } from "pg-boss";
 import { mentionAnalyzer } from "../mention-judge";
 
@@ -16,7 +22,13 @@ export interface LabAlertsData {
 	source?: "scheduled" | "manual";
 }
 
+async function sweepStaleTests(): Promise<void> {
+	const failed = await failStaleLabTests();
+	if (failed > 0) console.log(`[lab] ${failed} test(s) stuck running failed, unused calls given back`);
+}
+
 export async function labSimulationJob(jobs: Job<LabSimulationData>[]): Promise<void> {
+	await sweepStaleTests();
 	for (const job of jobs) {
 		await runLabTest(job.data.testId, { analyzer: mentionAnalyzer() });
 	}
@@ -28,6 +40,7 @@ function emailSender() {
 }
 
 export async function labAlertsJob(_jobs: Job<LabAlertsData>[]): Promise<EvaluationResult> {
+	await sweepStaleTests();
 	const result = await evaluateAllAlerts({ sendEmail: emailSender() });
 	console.log(
 		`[alerts] ${result.rules} rules: ${result.sent} sent, ${result.failed} failed, ${result.deduplicated} already sent, ${result.throttled} held back`,

@@ -3,7 +3,16 @@ import type { MentionConfig } from "../mentions";
 import type { ConversationInput, ModelConfig, Provider } from "../providers";
 import { stub } from "../providers/registry/stub";
 import { conversationTargets, conversationVariants, personaInstruction, summarizeConversations } from "./conversations";
-import { plannedCalls, searchPrompt, shuffled, simulateQuestion, summarize } from "./simulate";
+import {
+	type ExplainInput,
+	explanationPrompt,
+	plainExplanation,
+	plannedCalls,
+	searchPrompt,
+	shuffled,
+	simulateQuestion,
+	summarize,
+} from "./simulate";
 
 const config: MentionConfig = {
 	brand: { name: "Acme", aliases: [], domains: ["acme.example"] },
@@ -111,6 +120,29 @@ describe("citation lab (simulated search)", () => {
 	it("plans the calls a test will cost", () => {
 		expect(plannedCalls({ questions: 2, models: 3, trials: 3, baseline: true })).toBe(2 * (3 * 3 * 2 + 1));
 		expect(searchPrompt("Q ?", competing)).toMatch(/^Search results:\n\n\[1\] Rival guide/);
+	});
+});
+
+describe("explanation language", () => {
+	const explainInput = (language: string): ExplainInput => ({
+		brandName: "Acme",
+		question: "Q ?",
+		page: { title: "Acme", url: "https://acme.example/", text: "Acme." },
+		preferred: null,
+		models: [{ model: "chatgpt", tested: summarize([]), baseline: null }],
+		language,
+	});
+
+	it.each([
+		["de", "German", "en"],
+		["es", "Spanish", "en"],
+		["ja", "Japanese", "en"],
+		["fr", "French", "fr"],
+		["en", "English", "en"],
+	])("explains a %s market in %s, with fixed wording in %s", (language, name, wording) => {
+		expect(explanationPrompt(explainInput(language))).toContain(`In ${name}, explain`);
+		const plain = plainExplanation(explainInput(language)).explanation;
+		expect(plain).toContain(wording === "fr" ? "page citée" : "page cited");
 	});
 });
 

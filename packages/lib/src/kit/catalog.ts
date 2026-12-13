@@ -1264,7 +1264,7 @@ const content: Recommendation[] = [
 		evaluate: siteRule((signals) => {
 			const home = pagesOf(signals, "home")[0];
 			if (!home) return UNKNOWN;
-			return home.lang.startsWith(signals.brand.language)
+			return home.lang.startsWith(signals.brand.marketLanguage ?? signals.brand.language)
 				? OK
 				: hit(`lang="${home.lang || "—"}".`, `lang="${home.lang || "—"}".`);
 		}),

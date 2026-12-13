@@ -44,6 +44,7 @@ export interface SignatureParams {
 const DIRECTORY_PATH = "/.well-known/http-message-signatures-directory";
 const KEY_CACHE_MS = 3_600_000;
 const KEY_RETRY_MS = 600_000;
+const ROTATION_REFRESH_MS = 60_000;
 const FETCH_TIMEOUT_MS = 5_000;
 /** A collector sends events minutes after the request: the signature must have been valid when it was made. */
 const CLOCK_SKEW_S = 120;
@@ -186,9 +187,12 @@ interface Directory {
 }
 
 const directories = new Map<string, Directory>();
+/** When each directory was last read again for an unknown key, so forged key ids can't make us fetch it on every hit. */
+const rotationRefreshes = new Map<string, number>();
 
 export function clearSignatureKeyCache(): void {
 	directories.clear();
+	rotationRefreshes.clear();
 }
 
 function keysFrom(json: unknown): Directory["keys"] {
@@ -206,9 +210,14 @@ function keysFrom(json: unknown): Directory["keys"] {
 	return keys;
 }
 
-async function directoryFor(agentUrl: string, fetcher: typeof fetch, now: number): Promise<Directory["keys"]> {
+async function directoryFor(
+	agentUrl: string,
+	fetcher: typeof fetch,
+	now: number,
+	fresh = false,
+): Promise<Directory["keys"]> {
 	const cached = directories.get(agentUrl);
-	if (cached && cached.expiresAt > now) return cached.keys;
+	if (!fresh && cached && cached.expiresAt > now) return cached.keys;
 	let keys: Directory["keys"] = new Map();
 	try {
 		const response = await fetcher(`${agentUrl}${DIRECTORY_PATH}`, {
@@ -223,6 +232,19 @@ async function directoryFor(agentUrl: string, fetcher: typeof fetch, now: number
 	const kept = keys.size > 0 ? keys : (cached?.keys ?? keys);
 	directories.set(agentUrl, { keys: kept, expiresAt: now + (keys.size > 0 ? KEY_CACHE_MS : KEY_RETRY_MS) });
 	return kept;
+}
+
+/**
+ * The key a signature names. An unknown key id may be a key the agent has just rotated in, so the directory is read
+ * again, at most once a minute; a key still unknown proves nothing either way.
+ */
+async function keyFor(agentUrl: string, keyid: string, fetcher: typeof fetch, now: number) {
+	const key = (await directoryFor(agentUrl, fetcher, now)).get(keyid);
+	if (key) return key;
+	const last = rotationRefreshes.get(agentUrl);
+	if (last !== undefined && now - last < ROTATION_REFRESH_MS) return undefined;
+	rotationRefreshes.set(agentUrl, now);
+	return (await directoryFor(agentUrl, fetcher, now, true)).get(keyid);
 }
 
 function pickSignature(evidence: SignatureEvidence): SignatureParams | null {
@@ -257,10 +279,8 @@ export async function checkSignature(
 	if (!inValidity(params, options.at ?? new Date())) return "invalid";
 	const base = signatureBase(params, evidence);
 	if (base === null) return "unchecked";
-	const keys = await directoryFor(entry.signatureAgent, options.fetcher ?? fetch, options.now ?? Date.now());
-	if (keys.size === 0) return "unchecked";
-	const key = keys.get(keyid);
-	if (!key) return "invalid";
+	const key = await keyFor(entry.signatureAgent, keyid, options.fetcher ?? fetch, options.now ?? Date.now());
+	if (!key) return "unchecked";
 	try {
 		return verify(null, Buffer.from(base), key, signature) ? "valid" : "invalid";
 	} catch {

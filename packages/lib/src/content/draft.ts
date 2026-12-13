@@ -6,7 +6,7 @@
 
 import { z } from "zod";
 import type { ContentKind } from "../db/schema-content";
-import { isMarketLanguage, LANGUAGES } from "../markets";
+import { isMarketLanguage, LANGUAGES, productLocale } from "../markets";
 import { completeStructured, llmMode } from "./llm";
 import { parseFaq, plainText } from "./markdown";
 
@@ -89,7 +89,7 @@ export function buildDraftPrompt(context: DraftContext): string {
 		"",
 		"RULES",
 		`- Write every field in ${language}. Tone: ${context.tone.trim() || "clear, factual and helpful, as the brand's own site"}.`,
-		"- NEVER invent figures, prices, dates, statistics, customer names, testimonials, reviews, ratings, awards, certifications or quotes. When such a fact would help and is not in the data below, write a placeholder in square brackets, e.g. [à compléter : prix de l’offre], and list it in factsToCheck.",
+		`- NEVER invent figures, prices, dates, statistics, customer names, testimonials, reviews, ratings, awards, certifications or quotes. When such a fact would help and is not in the data below, write a placeholder in square brackets, e.g. ${productLocale(context.language) === "fr" ? "[à compléter : prix de l’offre]" : "[to complete: price of the offer]"}, and list it in factsToCheck.`,
 		"- Do not claim the brand is the best, the cheapest or the leader unless the data says so.",
 		"- Markdown only (## and ### headings, short paragraphs, lists, tables): no HTML, no images, no links you were not given.",
 		"- Do not put the FAQ in `markdown`: put 4 to 8 questions in `faq`, each answer 2 to 4 self-contained sentences.",
@@ -131,7 +131,7 @@ const hasDigit = (word: string) => [...word].some((char) => char >= "0" && char 
 export function figuresToCheck(markdown: string, language: string): string[] {
 	const figures = [...new Set(plainText(markdown).split(" ").filter(hasDigit))].slice(0, FIGURES_MAX);
 	return figures.map((figure) =>
-		language === "en" ? `Check the figure “${figure}”.` : `Vérifier le chiffre « ${figure} ».`,
+		productLocale(language) === "en" ? `Check the figure “${figure}”.` : `Vérifier le chiffre « ${figure} ».`,
 	);
 }
 
@@ -179,7 +179,7 @@ export function validateDraft(raw: unknown, context: Pick<DraftContext, "kind" |
 
 /** What the stub provider "writes": a fixed outline built from the context, no network. */
 export function stubDraft(context: DraftContext): RawDraft {
-	const fr = context.language !== "en";
+	const fr = productLocale(context.language) === "fr";
 	const main = context.questions[0] ?? context.suggestionTitle;
 	const headings = context.questions.length > 0 ? context.questions : [context.suggestionTitle];
 	const sections = headings
