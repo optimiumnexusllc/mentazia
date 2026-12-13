@@ -7,8 +7,8 @@
  * Browser-safe: no Node code.
  */
 
-import type { EdgePlatform } from "../db/schema-edge";
 import { eventBuilderJs } from "../ai-bots/collectors";
+import type { EdgePlatform } from "../db/schema-edge";
 import { markdownAgentTokens } from "./agents";
 
 export const EDGE_VERSION = "1.0.0";
@@ -84,7 +84,18 @@ export function isEdgePlatform(value: unknown): value is EdgePlatform {
 	return typeof value === "string" && (EDGE_PLATFORMS as readonly string[]).includes(value);
 }
 
-const STATIC_EXCLUDES = ["/*.css", "/*.js", "/*.png", "/*.jpg", "/*.jpeg", "/*.gif", "/*.svg", "/*.webp", "/*.ico", "/*.woff2"];
+const STATIC_EXCLUDES = [
+	"/*.css",
+	"/*.js",
+	"/*.png",
+	"/*.jpg",
+	"/*.jpeg",
+	"/*.gif",
+	"/*.svg",
+	"/*.webp",
+	"/*.ico",
+	"/*.woff2",
+];
 
 /**
  * The shared core, plain JavaScript (ES2020). `io` brings the platform: `pass()` the origin's response, `fetch` to
@@ -362,7 +373,7 @@ export function edgeCoreJs(platform: EdgePlatform, api: string): string {
 	return `${eventBuilderJs()}\n\n${core(platform, api)}`;
 }
 
-const HTML_REWRITER_GLUE = String.raw`
+const HTML_REWRITER_GLUE = `
 function mzRewrite(response, plan) {
   let inMain = false;
   let rewriter = new HTMLRewriter();

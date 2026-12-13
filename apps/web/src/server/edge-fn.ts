@@ -11,6 +11,7 @@ import type { EdgeInstallTest, EdgePlatform } from "@workspace/lib/db/schema-edg
 import {
 	addEdgePage,
 	approveRevision,
+	discoverEdgePages,
 	EDGE_PLATFORMS,
 	EDGE_REFRESH_QUEUE,
 	type EdgeChannel,
@@ -20,16 +21,15 @@ import {
 	edgePageDetail,
 	edgeSite,
 	edgeStats,
-	discoverEdgePages,
 	type InterceptorFile,
 	interceptorFiles,
 	listEdgePages,
 	MAX_EDGE_PAGES,
+	type RevisionView,
 	refreshEdgePage,
 	rejectRevision,
 	removeEdgePage,
 	revealEdgeToken,
-	type RevisionView,
 	rotateEdgeToken,
 	type ServeStats,
 	setUpEdge,
@@ -83,7 +83,10 @@ const EDGE_MESSAGES: Record<EdgeError["code"], () => string> = {
 			"First verify that you own the site (Search engines → Connections).",
 		),
 	"off-domain": () =>
-		tl("Cette adresse n’est pas sur le domaine vérifié de la marque.", "This address is not on the brand’s verified domain."),
+		tl(
+			"Cette adresse n’est pas sur le domaine vérifié de la marque.",
+			"This address is not on the brand’s verified domain.",
+		),
 	"too-many-pages": () =>
 		tl(
 			`Au plus ${MAX_EDGE_PAGES} pages suivies : retirez-en une avant d’en ajouter.`,
@@ -217,10 +220,12 @@ export const listEdgePagesFn = createServerFn({ method: "GET" })
 
 export const getEdgePageFn = createServerFn({ method: "GET" })
 	.validator(pageInput)
-	.handler(async ({ data }): Promise<{ page: EdgePageView; live: RevisionView | null; latest: RevisionView | null }> => {
-		await requireBrandSession(data.brandId);
-		return friendly(() => edgePageDetail(data.brandId, data.pageId));
-	});
+	.handler(
+		async ({ data }): Promise<{ page: EdgePageView; live: RevisionView | null; latest: RevisionView | null }> => {
+			await requireBrandSession(data.brandId);
+			return friendly(() => edgePageDetail(data.brandId, data.pageId));
+		},
+	);
 
 export const discoverEdgePagesFn = createServerFn({ method: "POST" })
 	.validator(brandInput)

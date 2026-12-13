@@ -73,8 +73,7 @@ const STATE_LABELS: Readonly<Record<string, () => string>> = {
 		),
 	installed: () => tl("Installé et actif", "Installed and active"),
 	paused: () => tl("En pause : l’intercepteur laisse tout passer", "Paused: the interceptor lets everything through"),
-	"plan-required": () =>
-		tl("Disponible avec une offre payante", "Available with a paid plan"),
+	"plan-required": () => tl("Disponible avec une offre payante", "Available with a paid plan"),
 };
 
 export function edgeStateLabel(state: string): string {

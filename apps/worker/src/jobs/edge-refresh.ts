@@ -15,6 +15,8 @@ export async function edgeRefreshJob(jobs: Job<EdgeRefreshData>[]): Promise<void
 	await jobs.reduce(async (previous, job) => {
 		await previous;
 		const result = job.data.brandId ? await refreshEdgeBrand(job.data.brandId) : await refreshAllEdgeSites();
-		console.log(`[edge-refresh] ${result.pages} pages read, ${result.changed} new versions to review, ${result.failed} failed`);
+		console.log(
+			`[edge-refresh] ${result.pages} pages read, ${result.changed} new versions to review, ${result.failed} failed`,
+		);
 	}, Promise.resolve());
 }

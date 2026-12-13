@@ -62,7 +62,12 @@ function htmlChecks(page: Page | null, manifest: EdgeManifest, path: string, edg
 				]
 			: []),
 		...(ld
-			? [check(tl("Données structurées ajoutées à la page", "Structured data added to the page"), page.body.includes('data-mentazia="ld"'))]
+			? [
+					check(
+						tl("Données structurées ajoutées à la page", "Structured data added to the page"),
+						page.body.includes('data-mentazia="ld"'),
+					),
+				]
 			: []),
 		...(manifest.md[path] && edgeHeader
 			? [
@@ -83,16 +88,24 @@ function markdownChecks(page: Page | null, expected: string | null, edgeHeader: 
 			check(
 				tl("Version IA servie aux robots IA", "AI version served to AI crawlers"),
 				false,
-				tl("Aucune page validée : validez une version IA pour la tester.", "No approved page: approve an AI version to test it."),
+				tl(
+					"Aucune page validée : validez une version IA pour la tester.",
+					"No approved page: approve an AI version to test it.",
+				),
 			),
 		];
 	}
-	const served = Boolean(page && page.status === HTTP_OK && (page.headers.get("content-type") ?? "").includes("text/markdown"));
+	const served = Boolean(
+		page && page.status === HTTP_OK && (page.headers.get("content-type") ?? "").includes("text/markdown"),
+	);
 	const same = served && page?.body.trim() === expected.trim();
 	return [
 		check(tl("Version IA servie aux robots IA", "AI version served to AI crawlers"), served),
 		check(tl("C’est bien la version validée", "It is the approved version"), same),
-		check(tl("En-tête Vary (Accept, User-Agent)", "Vary header (Accept, User-Agent)"), Boolean(page && served && hasVary(page))),
+		check(
+			tl("En-tête Vary (Accept, User-Agent)", "Vary header (Accept, User-Agent)"),
+			Boolean(page && served && hasVary(page)),
+		),
 	];
 }
 
@@ -128,9 +141,7 @@ export async function testInstallation(brandId: string, deps: InstallTestDeps = 
 	const markdown = await fetchPage(url, TEST_AI_USER_AGENT, "text/markdown, text/html;q=0.5").catch(() => null);
 	const checks = [
 		check(tl("Le site répond", "The site answers"), html?.status === HTTP_OK, html ? String(html.status) : undefined),
-		...(manifest.enabled
-			? []
-			: [check(tl("Edge activé pour cette marque", "Edge turned on for this brand"), false)]),
+		...(manifest.enabled ? [] : [check(tl("Edge activé pour cette marque", "Edge turned on for this brand"), false)]),
 		...htmlChecks(html, manifest, path, edgeHeader),
 		...markdownChecks(markdown, expected, edgeHeader),
 		...(expected !== null

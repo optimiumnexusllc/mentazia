@@ -341,7 +341,8 @@ export async function previewAsset(
 	const publishAllowed = channel !== "wordpress" || Boolean(info.wordpress.capabilities?.publishAllowed);
 	const preview = { ...base, publishAllowed };
 	if (channel === "hosted") return { ...preview, changes: await hostedBefore(brandId, asset, assetId) };
-	if (channel === "edge") return { ...preview, changes: edgeChangeLines(asset).map((line) => ({ ...line, after: clip(line.after) })) };
+	if (channel === "edge")
+		return { ...preview, changes: edgeChangeLines(asset).map((line) => ({ ...line, after: clip(line.after) })) };
 	if (channel === "manual") {
 		return {
 			...preview,

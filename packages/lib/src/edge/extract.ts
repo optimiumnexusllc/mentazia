@@ -150,7 +150,28 @@ function tableOf(element: Element, ctx: Context): string {
 	return [line(head), `|${" --- |".repeat(width)}`, ...body.map(line)].join("\n");
 }
 
-const INLINE_TAGS = new Set(["a", "abbr", "b", "br", "cite", "code", "em", "i", "img", "small", "span", "strong", "sub", "sup", "time", "u", "mark", "q", "s", "label"]);
+const INLINE_TAGS = new Set([
+	"a",
+	"abbr",
+	"b",
+	"br",
+	"cite",
+	"code",
+	"em",
+	"i",
+	"img",
+	"small",
+	"span",
+	"strong",
+	"sub",
+	"sup",
+	"time",
+	"u",
+	"mark",
+	"q",
+	"s",
+	"label",
+]);
 
 function isInlineTag(tag: string): boolean {
 	return INLINE_TAGS.has(tag);
@@ -207,7 +228,9 @@ function metaDescription(document: Document): string | null {
 }
 
 function stripInjected(document: Document): void {
-	Array.from(document.querySelectorAll("[data-mentazia]")).forEach((node) => node.remove());
+	Array.from(document.querySelectorAll("[data-mentazia]")).forEach((node) => {
+		node.remove();
+	});
 }
 
 function pageTitle(document: Document): string {
@@ -230,7 +253,9 @@ function wholeBody(html: string): Element | null {
 	stripInjected(document);
 	const body = document.body;
 	if (!body) return null;
-	Array.from(body.querySelectorAll([...PAGE_CHROME].join(","))).forEach((node) => node.remove());
+	Array.from(body.querySelectorAll([...PAGE_CHROME].join(","))).forEach((node) => {
+		node.remove();
+	});
 	return body;
 }
 

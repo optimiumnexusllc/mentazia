@@ -73,6 +73,56 @@ function RevisionColumn({ title, revision, empty }: { title: string; revision: R
 	);
 }
 
+function ReviewActions({
+	busy,
+	waiting,
+	onRemove,
+	onRefresh,
+	onReject,
+	onApprove,
+}: {
+	busy: boolean;
+	waiting: RevisionView | null;
+	onRemove: () => void;
+	onRefresh: () => void;
+	onReject: (revisionId: string) => void;
+	onApprove: (revisionId: string) => void;
+}) {
+	return (
+		<>
+			<Button variant="ghost" disabled={busy} onClick={onRemove}>
+				{tl("Retirer la page", "Remove the Page")}
+			</Button>
+			<Button variant="outline" disabled={busy} onClick={onRefresh}>
+				<IconRefresh aria-hidden />
+				{tl("Relire la page", "Read the Page Again")}
+			</Button>
+			{waiting && (
+				<>
+					<Button variant="outline" disabled={busy} onClick={() => onReject(waiting.id)}>
+						{tl("Refuser", "Refuse")}
+					</Button>
+					<Button disabled={busy} onClick={() => onApprove(waiting.id)}>
+						{tl("Valider et servir aux IA", "Approve and Serve to AI")}
+					</Button>
+				</>
+			)}
+		</>
+	);
+}
+
+function MessageLine({ message }: { message: { ok: boolean; text: string } | null }) {
+	if (!message) return null;
+	return (
+		<p
+			role={message.ok ? "status" : "alert"}
+			className={message.ok ? "text-sm text-emerald-700" : "text-sm text-destructive"}
+		>
+			{message.text}
+		</p>
+	);
+}
+
 function ReviewDialog({
 	brandId,
 	pageId,
@@ -86,7 +136,10 @@ function ReviewDialog({
 }) {
 	const queryClient = useQueryClient();
 	const queryKey = ["edge-page", brandId, pageId];
-	const { data, isPending, error } = useQuery({ queryKey, queryFn: () => getEdgePageFn({ data: { brandId, pageId } }) });
+	const { data, isPending, error } = useQuery({
+		queryKey,
+		queryFn: () => getEdgePageFn({ data: { brandId, pageId } }),
+	});
 	const [busy, setBusy] = useState(false);
 	const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -107,7 +160,7 @@ function ReviewDialog({
 
 	const latest = data?.latest ?? null;
 	const live = data?.live ?? null;
-	const waiting = latest && latest.status === "pending" ? latest : null;
+	const waiting = latest?.status === "pending" ? latest : null;
 
 	const refresh = () =>
 		act(async () => {
@@ -178,40 +231,27 @@ function ReviewDialog({
 						{waiting && (
 							<section aria-label={tl("Différences", "Differences")} className="space-y-2">
 								<h3 className="text-sm font-semibold">{tl("Différences", "Differences")}</h3>
-								<ChangeDiff changes={[{ label: "Markdown", before: live?.markdown ?? null, after: waiting.markdown }]} />
+								<ChangeDiff
+									changes={[{ label: "Markdown", before: live?.markdown ?? null, after: waiting.markdown }]}
+								/>
 							</section>
 						)}
 					</div>
 				)}
-				{message && (
-					<p role={message.ok ? "status" : "alert"} className={message.ok ? "text-sm text-emerald-700" : "text-sm text-destructive"}>
-						{message.text}
-					</p>
-				)}
+				<MessageLine message={message} />
 				<DialogFooter className="flex-wrap gap-2">
 					<Button variant="outline" onClick={onClose}>
 						{tl("Fermer", "Close")}
 					</Button>
 					{canManage && data && data.page.status !== "removed" && (
-						<>
-							<Button variant="ghost" disabled={busy} onClick={remove}>
-								{tl("Retirer la page", "Remove the Page")}
-							</Button>
-							<Button variant="outline" disabled={busy} onClick={refresh}>
-								<IconRefresh aria-hidden />
-								{tl("Relire la page", "Read the Page Again")}
-							</Button>
-							{waiting && (
-								<>
-									<Button variant="outline" disabled={busy} onClick={() => reject(waiting.id)}>
-										{tl("Refuser", "Refuse")}
-									</Button>
-									<Button disabled={busy} onClick={() => approve(waiting.id)}>
-										{tl("Valider et servir aux IA", "Approve and Serve to AI")}
-									</Button>
-								</>
-							)}
-						</>
+						<ReviewActions
+							busy={busy}
+							waiting={waiting}
+							onRemove={remove}
+							onRefresh={refresh}
+							onReject={reject}
+							onApprove={approve}
+						/>
 					)}
 				</DialogFooter>
 			</DialogContent>
@@ -334,11 +374,7 @@ export function EdgePagesCard({
 						<AddPage brandId={brandId} onAdded={() => void refresh()} />
 					</div>
 				)}
-				{message && (
-					<p role={message.ok ? "status" : "alert"} className={message.ok ? "text-sm text-emerald-700" : "text-sm text-destructive"}>
-						{message.text}
-					</p>
-				)}
+				<MessageLine message={message} />
 				{isPending && <Skeleton className="h-40 w-full" />}
 				{error && <p className="text-sm text-destructive">{error.message}</p>}
 				{data && !visible.length && (

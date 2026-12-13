@@ -15,12 +15,12 @@ import { startBackfills } from "./backfills";
 import { getBoss } from "./boss";
 import { registerHandlers } from "./handlers";
 import { AGENT_FEEDS_CRON, AGENT_FEEDS_QUEUE } from "./jobs/agent-feeds";
-import { EDGE_REFRESH_CRON, EDGE_REFRESH_QUEUE } from "./jobs/edge-refresh";
 import { AI_BOTS_CRON, AI_BOTS_QUEUE } from "./jobs/ai-bots";
 import { clientReportsEnabled } from "./jobs/client-reports";
 import { CONTENT_DEMAND_CRON, CONTENT_DEMAND_QUEUE } from "./jobs/content-demand";
 import { DERIVE_RUNS_QUEUE, DERIVE_RUNS_QUEUE_OPTIONS, reprocessDays, requestUnjudgedRuns } from "./jobs/derive-runs";
 import { DERIVE_SHOPPING_CRON, DERIVE_SHOPPING_QUEUE } from "./jobs/derive-shopping";
+import { EDGE_REFRESH_CRON, EDGE_REFRESH_QUEUE } from "./jobs/edge-refresh";
 import { LAB_ALERTS_CRON, LAB_ALERTS_QUEUE, LAB_SIMULATION_QUEUE } from "./jobs/lab";
 import {
 	adoptCurrentStamps,

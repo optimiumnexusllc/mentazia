@@ -8,9 +8,9 @@
  */
 
 import { createHash } from "node:crypto";
+import { AssetValidationError, type ValidAsset, validateAsset } from "../apply/validate";
 import { escapeHtml, faqJsonLd } from "../content/markdown";
 import type { KitAssetKind } from "../db/schema-kit";
-import { AssetValidationError, type ValidAsset, validateAsset } from "../apply/validate";
 import { markdownAgentTokens } from "./agents";
 import { normalizePath, pathOfUrl } from "./paths";
 
@@ -105,7 +105,10 @@ function paragraphs(text: string): string {
 }
 
 /** The FAQ people see on the page, and its FAQPage markup, together: never one without the other. */
-export function faqSection(heading: string | undefined, items: readonly { question: string; answer: string }[]): string {
+export function faqSection(
+	heading: string | undefined,
+	items: readonly { question: string; answer: string }[],
+): string {
 	const title = escapeHtml(heading?.trim() || DEFAULT_FAQ_HEADING);
 	const entries = items
 		.map((item) => `<dt>${escapeHtml(item.question.trim())}</dt><dd>${paragraphs(item.answer)}</dd>`)
@@ -208,6 +211,8 @@ export function buildManifest(input: ManifestInput): EdgeManifest {
 		});
 	}
 	const domain = input.domain;
-	input.assets.forEach((asset) => place(draft, asset, domain));
+	input.assets.forEach((asset) => {
+		place(draft, asset, domain);
+	});
 	return sealed({ ...EMPTY, ...draft, enabled: true, domain, agents: markdownAgentTokens() });
 }

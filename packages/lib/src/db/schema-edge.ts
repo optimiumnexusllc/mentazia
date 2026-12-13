@@ -4,7 +4,19 @@
  * with every revision and who approved it, and what the interceptor served.
  */
 
-import { boolean, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import {
+	boolean,
+	date,
+	index,
+	integer,
+	jsonb,
+	pgTable,
+	primaryKey,
+	text,
+	timestamp,
+	uniqueIndex,
+	uuid,
+} from "drizzle-orm/pg-core";
 import { brands } from "./schema";
 
 export type EdgePlatform = "cloudflare" | "vercel" | "netlify" | "fastly" | "nginx" | "caddy" | "apache";

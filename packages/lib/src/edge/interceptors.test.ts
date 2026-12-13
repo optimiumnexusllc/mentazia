@@ -65,7 +65,9 @@ class TestRewriter {
 						});
 					});
 				});
-				endTags.forEach((run) => run());
+				endTags.forEach((run) => {
+					run();
+				});
 				controller.enqueue(new TextEncoder().encode(document.toString()));
 				controller.close();
 			},
@@ -126,12 +128,18 @@ function harness(mentazia: Route, manifest = manifestFor()): Harness {
 			if (url.pathname.endsWith("/manifest")) return Response.json(manifest);
 			return mentazia(url, init);
 		}
-		if (url.pathname === "/robots.txt") return new Response("User-agent: *\nDisallow: /admin\n\nUser-agent: GPTBot\nAllow: /\n");
-		return new Response(PAGE_HTML, { headers: { "content-type": "text/html; charset=utf-8", vary: "Accept-Encoding" } });
+		if (url.pathname === "/robots.txt")
+			return new Response("User-agent: *\nDisallow: /admin\n\nUser-agent: GPTBot\nAllow: /\n");
+		return new Response(PAGE_HTML, {
+			headers: { "content-type": "text/html; charset=utf-8", vary: "Accept-Encoding" },
+		});
 	};
 	const source = cloudflareInterceptor(OPTIONS).replace("export default {", "return {");
 	const worker = new Function("fetch", "HTMLRewriter", source)(fakeFetch, TestRewriter) as Worker;
-	const ctx = { waitUntil: (promise: Promise<unknown>) => waits.push(promise), passThroughOnException: () => undefined };
+	const ctx = {
+		waitUntil: (promise: Promise<unknown>) => waits.push(promise),
+		passThroughOnException: () => undefined,
+	};
 	const run = async (url: string, headers: Record<string, string> = {}) => {
 		const response = await worker.fetch(new Request(url, { headers }), { MENTAZIA_EDGE_TOKEN: TOKEN }, ctx);
 		await Promise.all(waits);
@@ -194,7 +202,10 @@ describe("the Cloudflare Worker", () => {
 
 	it("fails open: Mentazia slower than the limit or failing means the normal page", async () => {
 		const slow = harness(
-			() => new Promise<Response>((resolve) => setTimeout(() => resolve(new Response(MARKDOWN)), EDGE_TIMEOUT_MS * SLOW_FACTOR)),
+			() =>
+				new Promise<Response>((resolve) =>
+					setTimeout(() => resolve(new Response(MARKDOWN)), EDGE_TIMEOUT_MS * SLOW_FACTOR),
+				),
 		);
 		const started = Date.now();
 		const response = await slow.run(`${SITE}/`, { "user-agent": GPTBOT });
@@ -219,7 +230,11 @@ describe("the Cloudflare Worker", () => {
 		};
 		const worker = new Function("fetch", "HTMLRewriter", source)(origin, TestRewriter) as Worker;
 		const ctx = { waitUntil: () => undefined, passThroughOnException: () => undefined };
-		const plain = await worker.fetch(new Request(`${SITE}/`, { headers: { "user-agent": GPTBOT } }), { MENTAZIA_EDGE_TOKEN: TOKEN }, ctx);
+		const plain = await worker.fetch(
+			new Request(`${SITE}/`, { headers: { "user-agent": GPTBOT } }),
+			{ MENTAZIA_EDGE_TOKEN: TOKEN },
+			ctx,
+		);
 		expect(await plain.text()).toBe(PAGE_HTML);
 		expect(offline.calls).toEqual([]);
 
@@ -259,7 +274,11 @@ describe("the Cloudflare Worker", () => {
 	it("leaves non-GET requests alone", async () => {
 		const { worker, calls } = harness(markdownRoute);
 		const ctx = { waitUntil: () => undefined, passThroughOnException: () => undefined };
-		const response = await worker.fetch(new Request(`${SITE}/form`, { method: "POST", body: "x=1" }), { MENTAZIA_EDGE_TOKEN: TOKEN }, ctx);
+		const response = await worker.fetch(
+			new Request(`${SITE}/form`, { method: "POST", body: "x=1" }),
+			{ MENTAZIA_EDGE_TOKEN: TOKEN },
+			ctx,
+		);
 		expect(response.status).toBe(HTTP_OK);
 		expect(calls).toEqual([`${SITE}/form`]);
 	});
@@ -307,7 +326,9 @@ describe("generated interceptors", () => {
 		expect(conf).toContain('add_header Vary "Accept, User-Agent"');
 		expect(conf).toContain("map $http_user_agent $mentazia_agent");
 		expect(conf).not.toContain("googlebot");
-		markdownAgentTokens().forEach((token) => expect(conf.toLowerCase()).toContain(token.replace("/", "\\/").split("-")[0]));
+		markdownAgentTokens().forEach((token) => {
+			expect(conf.toLowerCase()).toContain(token.replace("/", "\\/").split("-")[0]);
+		});
 	});
 
 	it("Apache and Caddy serve synced files only, so nothing waits on Mentazia", () => {
@@ -326,12 +347,15 @@ describe("generated interceptors", () => {
 		writeFileSync(path, script);
 		expect(() => execFileSync("sh", ["-n", path], { stdio: "pipe" })).not.toThrow();
 		expect(script).toContain("''|/*|*..*) continue");
-		expect(script).toContain('|| exit 0');
+		expect(script).toContain("|| exit 0");
 		expect(script).toContain("--data-urlencode");
 	});
 
 	it("lists the files to paste for each platform", () => {
-		expect(interceptorFiles("vercel", OPTIONS).map((file) => file.name)).toEqual(["proxy.js", "app/mentazia-jsonld.js"]);
+		expect(interceptorFiles("vercel", OPTIONS).map((file) => file.name)).toEqual([
+			"proxy.js",
+			"app/mentazia-jsonld.js",
+		]);
 		expect(interceptorFiles("apache", OPTIONS).map((file) => file.name)).toContain("mentazia-edge-sync.sh");
 	});
 });

@@ -24,7 +24,9 @@ export function EdgePolicyCard() {
 	return (
 		<Card>
 			<CardHeader>
-				<CardTitle>{tl("Même information pour tous : notre règle", "Same Information for Everyone: Our Rule")}</CardTitle>
+				<CardTitle>
+					{tl("Même information pour tous : notre règle", "Same Information for Everyone: Our Rule")}
+				</CardTitle>
 			</CardHeader>
 			<CardContent className="space-y-3 text-sm">
 				<p className="max-w-3xl">

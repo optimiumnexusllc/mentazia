@@ -99,7 +99,15 @@ function Heartbeat({ overview }: { overview: EdgeOverview }) {
 	);
 }
 
-function TokenRow({ brandId, overview, onChanged }: { brandId: string; overview: EdgeOverview; onChanged: () => void }) {
+function TokenRow({
+	brandId,
+	overview,
+	onChanged,
+}: {
+	brandId: string;
+	overview: EdgeOverview;
+	onChanged: () => void;
+}) {
 	const [token, setToken] = useState<string | null>(null);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -159,7 +167,15 @@ function TokenRow({ brandId, overview, onChanged }: { brandId: string; overview:
 	);
 }
 
-function Settings({ brandId, overview, onChanged }: { brandId: string; overview: EdgeOverview; onChanged: () => void }) {
+function Settings({
+	brandId,
+	overview,
+	onChanged,
+}: {
+	brandId: string;
+	overview: EdgeOverview;
+	onChanged: () => void;
+}) {
 	const markdownId = useId();
 	const [error, setError] = useState<string | null>(null);
 	const site = overview.site;

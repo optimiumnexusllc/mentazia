@@ -5,6 +5,7 @@
  */
 
 import { and, asc, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
+import { entryForUserAgent } from "../ai-bots/catalog";
 import { assertApplyAdmin } from "../apply/service";
 import { db } from "../db/db";
 import { brandPageIndex, brands } from "../db/schema";
@@ -21,11 +22,10 @@ import {
 import { geoKitAssets } from "../db/schema-kit";
 import { listFacts } from "../facts/store";
 import { kitPayloads } from "../kit/contract";
-import { entryForUserAgent } from "../ai-bots/catalog";
-import { openSecret, sealSecret } from "../secret-box";
 import { verifiedDomain } from "../search-engines/site-ownership";
 import { hostInDomain } from "../search-engines/site-verification";
 import { keyPagesFrom, siteSitemap } from "../search-engines/sync";
+import { openSecret, sealSecret } from "../secret-box";
 import { type FetchedPage, normalizeAuditUrl, safeFetch } from "../site-audit/safe-fetch";
 import { composePage } from "./compose";
 import { extractPage } from "./extract";
@@ -162,7 +162,11 @@ async function brandOrigin(brandId: string): Promise<{ website: string; name: st
 		.where(eq(brands.id, brandId))
 		.limit(1);
 	if (!brand) throw new EdgeError("not-found");
-	return { website: normalizeAuditUrl(brand.website).toString(), name: brand.name, domain: await verifiedDomain(brandId) };
+	return {
+		website: normalizeAuditUrl(brand.website).toString(),
+		name: brand.name,
+		domain: await verifiedDomain(brandId),
+	};
 }
 
 function onDomain(url: string, domain: string): boolean {
@@ -540,11 +544,7 @@ async function edgeAssets(brandId: string): Promise<ManifestAsset[]> {
 		.select({ id: geoKitAssets.id, kind: geoKitAssets.kind, payload: geoKitAssets.payload })
 		.from(geoKitAssets)
 		.where(
-			and(
-				eq(geoKitAssets.brandId, brandId),
-				eq(geoKitAssets.status, "applied"),
-				eq(geoKitAssets.appliedVia, "edge"),
-			),
+			and(eq(geoKitAssets.brandId, brandId), eq(geoKitAssets.status, "applied"), eq(geoKitAssets.appliedVia, "edge")),
 		)
 		.orderBy(asc(geoKitAssets.appliedAt));
 }
@@ -680,7 +680,11 @@ export interface ServeStats {
 export async function edgeStats(brandId: string, now = new Date(), days = STATS_DAYS): Promise<ServeStats> {
 	const since = new Date(now.getTime() - days * DAY_MS).toISOString().slice(0, ISO_DAY);
 	const rows = await db
-		.select({ botId: edgeServeDaily.botId, kind: edgeServeDaily.kind, count: sql<number>`sum(${edgeServeDaily.count})::int` })
+		.select({
+			botId: edgeServeDaily.botId,
+			kind: edgeServeDaily.kind,
+			count: sql<number>`sum(${edgeServeDaily.count})::int`,
+		})
 		.from(edgeServeDaily)
 		.where(and(eq(edgeServeDaily.brandId, brandId), gte(edgeServeDaily.day, since)))
 		.groupBy(edgeServeDaily.botId, edgeServeDaily.kind);

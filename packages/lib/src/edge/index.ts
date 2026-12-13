@@ -5,7 +5,7 @@ export * from "./install-test";
 export * from "./interceptors";
 export * from "./manifest";
 export * from "./paths";
+export * from "./preview";
 export * from "./service";
 export * from "./state";
 export * from "./token";
-export * from "./preview";

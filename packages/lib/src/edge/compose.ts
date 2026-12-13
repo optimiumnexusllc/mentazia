@@ -99,9 +99,7 @@ export function composePage(input: ComposeInput): ComposedPage {
 		header.join("\n"),
 		input.body.trim(),
 		faq.length
-			? [`## ${words.faq}`, ...faq.map((item) => `### ${oneLine(item.question)}\n\n${item.answer.trim()}`)].join(
-					"\n\n",
-				)
+			? [`## ${words.faq}`, ...faq.map((item) => `### ${oneLine(item.question)}\n\n${item.answer.trim()}`)].join("\n\n")
 			: "",
 		facts.length
 			? [

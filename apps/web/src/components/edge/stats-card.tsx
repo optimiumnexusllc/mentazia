@@ -63,7 +63,9 @@ export function EdgeStatsCard({ brandId, collects }: { brandId: string; collects
 								</TableBody>
 							</Table>
 						) : (
-							<p className="text-sm text-muted-foreground">{tl("Rien de signalé pour l’instant.", "Nothing reported yet.")}</p>
+							<p className="text-sm text-muted-foreground">
+								{tl("Rien de signalé pour l’instant.", "Nothing reported yet.")}
+							</p>
 						)}
 					</>
 				)}

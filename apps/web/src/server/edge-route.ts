@@ -123,7 +123,13 @@ function notModified(request: Request, etag: string): boolean {
 }
 
 function body(request: Request, text: string, type: string, etag: string, cache: string): Response {
-	const headers = { ...BASE_HEADERS, "Content-Type": type, ETag: quoted(etag), "Cache-Control": cache, "X-Mentazia-Edge": "1" };
+	const headers = {
+		...BASE_HEADERS,
+		"Content-Type": type,
+		ETag: quoted(etag),
+		"Cache-Control": cache,
+		"X-Mentazia-Edge": "1",
+	};
 	if (notModified(request, etag)) return new Response(null, { status: HTTP.notModified, headers });
 	return new Response(request.method === "HEAD" ? null : text, { status: HTTP.ok, headers });
 }
@@ -132,7 +138,8 @@ type Auth = { site: BrandEdgeSite } | Response;
 
 async function authenticate(request: Request, deps: EdgeRouteDeps): Promise<Auth> {
 	const address = clientAddress(request.headers, deps.env);
-	if (!limiter(deps, "address").take(address)) return json({ error: "rate_limited" }, HTTP.tooMany, { "Retry-After": "10" });
+	if (!limiter(deps, "address").take(address))
+		return json({ error: "rate_limited" }, HTTP.tooMany, { "Retry-After": "10" });
 	if (!limiter(deps, "failedTokens").has(address)) {
 		return json({ error: "rate_limited" }, HTTP.tooMany, { "Retry-After": "60" });
 	}
@@ -219,7 +226,8 @@ export async function edgeReport(request: Request, deps: EdgeRouteDeps = {}): Pr
 	const brandId = auth.site.brandId;
 	const batch = parsed.events?.length ? parseBatch({ events: parsed.events }, { origin: "server" }) : null;
 	const cost = (batch?.events.length ?? 0) + (parsed.served?.length ?? 0) + 1;
-	if (!limiter(deps, "reports").take(brandId, cost)) return json({ error: "rate_limited" }, HTTP.tooMany, { "Retry-After": "60" });
+	if (!limiter(deps, "reports").take(brandId, cost))
+		return json({ error: "rate_limited" }, HTTP.tooMany, { "Retry-After": "60" });
 	if (parsed.heartbeat) await recordHeartbeat(brandId, parsed.heartbeat);
 	if (parsed.served?.length) await recordServed(brandId, parsed.served);
 	const crawls = batch?.events.filter((event) => event.type === "crawl") ?? [];
