@@ -1,7 +1,7 @@
 /**
  * Every paid DataForSEO call of the demand pages is booked against the brand's
  * monthly budget first, under a lock, so parallel jobs can't overspend it; a
- * call that fails gives its share back. Answers that don't depend on the brand
+ * call DataForSEO refused gives its share back. Answers that don't depend on the brand
  * are cached for a month and shared.
  */
 
@@ -11,6 +11,7 @@ import { db } from "../db/db";
 import { brands } from "../db/schema";
 import { brandDemandState, demandApiCache, demandBudget } from "../db/schema-demand";
 import { getOrgEntitlements } from "../entitlements";
+import { definitelyNotBilled } from "../search-engines/dataforseo";
 
 const MONTH_CHARS = 7;
 const DAY_MS = 86_400_000;
@@ -62,38 +63,46 @@ export async function budgetStatus(brandId: string, now = new Date()): Promise<B
 	return { month, limitUsd, spentUsd: row?.reservedUsd ?? 0, calls: row?.calls ?? 0 };
 }
 
+const budgetLock = (brandId: string) =>
+	sql`select pg_advisory_xact_lock(hashtext('mentazia-demand-budget'), hashtext(${brandId}))`;
+
 /** Books `usd` if it fits in what is left of the month; false (and nothing booked) when it doesn't. */
 export async function reserveBudget(brandId: string, usd: number, now = new Date(), limit?: number): Promise<boolean> {
 	if (!(usd > 0)) return true;
 	const allowed = limit ?? (await monthlyBudget(brandId));
 	const month = budgetMonth(now);
 	return db.transaction(async (tx) => {
-		await tx.execute(sql`select pg_advisory_xact_lock(hashtext('mentazia-demand-budget'), hashtext(${brandId}))`);
+		await tx.execute(budgetLock(brandId));
 		const [row] = await tx
 			.select()
 			.from(demandBudget)
 			.where(and(eq(demandBudget.brandId, brandId), eq(demandBudget.month, month)));
-		const spent = row?.reservedUsd ?? 0;
-		if (spent + usd > allowed + EPSILON) return false;
+		if ((row?.reservedUsd ?? 0) + usd > allowed + EPSILON) return false;
 		await tx
 			.insert(demandBudget)
-			.values({ brandId, month, reservedUsd: spent + usd, calls: (row?.calls ?? 0) + 1 })
+			.values({ brandId, month, reservedUsd: usd, calls: 1 })
 			.onConflictDoUpdate({
 				target: [demandBudget.brandId, demandBudget.month],
-				set: { reservedUsd: spent + usd, calls: (row?.calls ?? 0) + 1 },
+				set: {
+					reservedUsd: sql`${demandBudget.reservedUsd} + ${usd}`,
+					calls: sql`${demandBudget.calls} + 1`,
+				},
 			});
 		return true;
 	});
 }
 
-/** Replaces a reservation by what was really spent (nothing when the call failed). */
+/** Replaces a reservation by what was really spent (nothing when the call failed), under the same lock. */
 export async function settleBudget(brandId: string, reserved: number, spent: number, now = new Date()): Promise<void> {
 	const delta = Math.max(0, spent) - reserved;
 	if (Math.abs(delta) < EPSILON) return;
-	await db
-		.update(demandBudget)
-		.set({ reservedUsd: sql`greatest(0, ${demandBudget.reservedUsd} + ${delta})` })
-		.where(and(eq(demandBudget.brandId, brandId), eq(demandBudget.month, budgetMonth(now))));
+	await db.transaction(async (tx) => {
+		await tx.execute(budgetLock(brandId));
+		await tx
+			.update(demandBudget)
+			.set({ reservedUsd: sql`greatest(0, ${demandBudget.reservedUsd} + ${delta})` })
+			.where(and(eq(demandBudget.brandId, brandId), eq(demandBudget.month, budgetMonth(now))));
+	});
 }
 
 export async function cachedPayload<T>(key: string, now = new Date()): Promise<T | null> {
@@ -126,14 +135,18 @@ export async function paidCall<T>(input: {
 	const cached = await cachedPayload<T>(input.key, now);
 	if (cached !== null) return { ok: true, value: cached, cached: true, costUsd: 0 };
 	if (!(await reserveBudget(input.brandId, input.costUsd, now, input.limit))) return { ok: false, code: "budget" };
+	let value: T;
 	try {
-		const value = await input.call();
-		await storePayload(input.key, value, now);
-		return { ok: true, value, cached: false, costUsd: input.costUsd };
+		value = await input.call();
 	} catch (error) {
-		await settleBudget(input.brandId, input.costUsd, 0, now);
+		// A timeout or a dropped connection may still have been billed: only a refusal gives the share back.
+		if (definitelyNotBilled(error)) await settleBudget(input.brandId, input.costUsd, 0, now);
 		return { ok: false, code: "error", error };
 	}
+	await storePayload(input.key, value, now).catch((error) =>
+		console.warn("[demand] could not cache a paid answer", input.key, error),
+	);
+	return { ok: true, value, cached: false, costUsd: input.costUsd };
 }
 
 export async function saveDemandState(

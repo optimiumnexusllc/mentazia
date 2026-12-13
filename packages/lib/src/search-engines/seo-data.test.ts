@@ -11,7 +11,7 @@ import {
 	planInspections,
 	stateFromInspection,
 } from "./coverage";
-import { DataForSeoError, dataForSeoErrorCode, dfsPost } from "./dataforseo";
+import { DataForSeoError, dataForSeoErrorCode, dfsPost, failsEveryKeyword } from "./dataforseo";
 import { clearGoogleTokenCache, pagesWithImpressions } from "./google";
 import {
 	cleanKeywords,
@@ -200,6 +200,15 @@ describe("DataForSEO", () => {
 		expect(dataForSeoErrorCode(await dfsPost("/p", {}, failing(40501)).catch((e) => e))).toBe("invalid");
 		const unauthorized = (async () => new Response("{}", { status: 401 })) as unknown as typeof fetch;
 		expect(dataForSeoErrorCode(await dfsPost("/p", {}, unauthorized).catch((e) => e))).toBe("credentials");
+	});
+
+	it("tells a keyword DataForSEO rejects from a request every keyword would fail", () => {
+		expect(failsEveryKeyword(new DataForSeoError(40501, "Invalid Field: 'keyword'."))).toBe(false);
+		expect(failsEveryKeyword(new DataForSeoError(40501, "Invalid Field: 'location_code'."))).toBe(true);
+		expect(failsEveryKeyword(new DataForSeoError(40505, "You are using old data."))).toBe(true);
+		expect(failsEveryKeyword(new DataForSeoError(40210, "Payment required."))).toBe(true);
+		expect(failsEveryKeyword(new DataForSeoError(50000, "Internal error."))).toBe(false);
+		expect(failsEveryKeyword(new TypeError("fetch failed"))).toBe(false);
 	});
 
 	it("says when no account is set", async () => {

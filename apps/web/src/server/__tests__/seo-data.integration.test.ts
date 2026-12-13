@@ -157,4 +157,37 @@ describe("keyword positions", () => {
 		const [settings] = await db.select().from(brandSearchSettings).where(eq(brandSearchSettings.brandId, brandId));
 		expect(settings?.ranksError).toBe("balance");
 	});
+
+	it("skips a keyword DataForSEO rejects and checks the others", async () => {
+		const other = await createBrand({ name: "Beta", website: "https://beta.example" });
+		try {
+			await db.insert(brandKeywords).values({ brandId: other, keyword: "mot clé refusé" });
+			for (let index = 0; index < 6; index++) {
+				await db.insert(brandKeywords).values({ brandId: other, keyword: `logiciel ${index}` });
+			}
+			const fetcher = (async (_url: string, init?: RequestInit) => {
+				const [task] = JSON.parse(String(init?.body)) as { keyword: string }[];
+				if (task?.keyword === "mot clé refusé") {
+					return new Response(
+						JSON.stringify({
+							status_code: 20000,
+							tasks: [{ status_code: 40501, status_message: "Invalid Field: 'keyword'." }],
+						}),
+					);
+				}
+				await new Promise((resolve) => setTimeout(resolve, 30));
+				return new Response(
+					JSON.stringify({ status_code: 20000, tasks: [{ status_code: 20000, result: [{ items: [] }] }] }),
+				);
+			}) as typeof fetch;
+			expect(await ranks.checkRanks(other, { fetcher })).toMatchObject({
+				ok: true,
+				checked: 12,
+				failed: 2,
+				engines: { google: "invalid", bing: "invalid" },
+			});
+		} finally {
+			await deleteBrand(other);
+		}
+	});
 });

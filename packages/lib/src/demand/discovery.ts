@@ -101,9 +101,9 @@ async function mentionCandidates(
 	context: BrandContext,
 	place: BrandMarket,
 	options: { fetcher?: typeof fetch; now: Date },
-): Promise<{ candidates: Candidate[]; note: string | null }> {
+): Promise<Paid<Candidate>> {
 	const domains = context.competitors.flatMap((rival) => rival.domains);
-	if (domains.length === 0 || !dataForSeoConfigured()) return { candidates: [], note: null };
+	if (domains.length === 0 || !dataForSeoConfigured()) return { candidates: [], note: null, costUsd: 0 };
 	const outcome = await paidCall({
 		brandId,
 		key: `mentions-gap:${place.market.location}:${place.language}:${[...domains].sort().join(",")}:${[...context.domains].sort().join(",")}`,
@@ -111,7 +111,7 @@ async function mentionCandidates(
 		now: options.now,
 		call: () => fetchMentionQuestions({ domains, exclude: context.domains, place }, options.fetcher),
 	});
-	if (!outcome.ok) return { candidates: [], note: outcome.code === "budget" ? "budget" : null };
+	if (!outcome.ok) return { candidates: [], note: outcome.code === "budget" ? "budget" : null, costUsd: 0 };
 	return {
 		candidates: outcome.value.map((question) => ({
 			query: question.question,
@@ -122,6 +122,7 @@ async function mentionCandidates(
 			competitors: competitorNames(question.domains, context),
 		})),
 		note: null,
+		costUsd: outcome.costUsd,
 	};
 }
 
@@ -130,9 +131,10 @@ async function autocompleteCandidates(
 	seeds: readonly string[],
 	place: BrandMarket,
 	options: { fetcher?: typeof fetch; now: Date },
-): Promise<{ candidates: Candidate[]; note: string | null }> {
-	if (!dataForSeoConfigured()) return { candidates: [], note: null };
+): Promise<Paid<Candidate>> {
+	if (!dataForSeoConfigured()) return { candidates: [], note: null, costUsd: 0 };
 	const found: Candidate[] = [];
+	let costUsd = 0;
 	for (const seed of seeds.slice(0, AUTOCOMPLETE_SEEDS)) {
 		const outcome = await paidCall({
 			brandId,
@@ -141,11 +143,13 @@ async function autocompleteCandidates(
 			now: options.now,
 			call: () => fetchAutocomplete(seed, place, options.fetcher),
 		});
-		if (!outcome.ok && outcome.code === "budget") return { candidates: found, note: "budget" };
-		if (outcome.ok)
+		if (!outcome.ok && outcome.code === "budget") return { candidates: found, note: "budget", costUsd };
+		if (outcome.ok) {
 			found.push(...outcome.value.map((query) => ({ query, origin: "autocomplete" as const, monthly: 0 })));
+			costUsd += outcome.costUsd;
+		}
 	}
-	return { candidates: found, note: null };
+	return { candidates: found, note: null, costUsd };
 }
 
 function languageName(language: string): string {
@@ -227,6 +231,13 @@ interface Gathered {
 	candidates: Candidate[];
 	notes: string[];
 	sources: string[];
+	costUsd: number;
+}
+
+interface Paid<T> {
+	candidates: T[];
+	note: string | null;
+	costUsd: number;
 }
 
 async function gather(
@@ -271,7 +282,7 @@ async function gather(
 		...(expanded.length > 0 ? ["expansion"] : []),
 	];
 	const notes = [mentions.note, suggestions.note].filter((note): note is string => note !== null);
-	return { candidates, notes, sources };
+	return { candidates, notes, sources, costUsd: mentions.costUsd + suggestions.costUsd };
 }
 
 /** Questions keep their wording; queries become questions (with a model when configured). */
@@ -404,7 +415,7 @@ export async function discoverPrompts(
 	await storeDiscovered(brandId, scored, now);
 	const notes = [...new Set([...gathered.notes, ...(volumes.note ? [volumes.note] : [])])];
 	await saveDemandState(brandId, { discoveryAt: now, discoveryNote: notes[0] ?? null });
-	return { prompts: scored.length, costUsd: volumes.costUsd, notes, sources: gathered.sources };
+	return { prompts: scored.length, costUsd: volumes.costUsd + gathered.costUsd, notes, sources: gathered.sources };
 }
 
 type Scored = ReturnType<typeof scoreCandidates>[number];

@@ -101,3 +101,24 @@ export function dataForSeoErrorCode(error: unknown): string {
 	if (error.code >= 40500 && error.code < 40600) return "invalid";
 	return "api";
 }
+
+/** Codes where DataForSEO refuses the request itself (old location data, a parameter the engine lacks). */
+const REQUEST_WIDE_INVALID_CODES = new Set([40505, 40507]);
+/** Fields that are the same for every keyword of a run: location_code matches, keyword does not. */
+const REQUEST_WIDE_FIELDS = /location|language|se_domain|device|\bos\b/i;
+
+/**
+ * True when the same request would fail for every other keyword too (credentials, access, balance, a market the
+ * engine refuses), so a run should stop asking; false for a failure tied to one keyword or a passing fault.
+ */
+export function failsEveryKeyword(error: unknown): boolean {
+	const code = dataForSeoErrorCode(error);
+	if (code === "credentials" || code === "access" || code === "balance" || code === "not-configured") return true;
+	if (code !== "invalid" || !(error instanceof DataForSeoError)) return false;
+	return REQUEST_WIDE_INVALID_CODES.has(error.code) || REQUEST_WIDE_FIELDS.test(error.message);
+}
+
+/** True when DataForSEO answered with a refusal, so the call was not billed (or was never sent). */
+export function definitelyNotBilled(error: unknown): boolean {
+	return error instanceof DataForSeoError && (error.code !== 0 || error.message === "not-configured");
+}

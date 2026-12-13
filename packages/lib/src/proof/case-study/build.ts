@@ -116,7 +116,7 @@ const PERCENT = 100;
 const day = (date: Date) => date.toISOString().slice(0, 10);
 const countOn = (rows: readonly EngineCount[], scope: Scope) =>
 	rows.reduce((total, row) => total + (inScope(row, scope) ? row.count : 0), 0);
-const sum = (rows: readonly ModelWindowRow[], key: keyof Omit<ModelWindowRow, "model">) =>
+const sum = (rows: readonly ModelWindowRow[], key: keyof Omit<ModelWindowRow, "model" | "prompt">) =>
 	rows.reduce((total, row) => total + row[key], 0);
 
 interface Scope {
