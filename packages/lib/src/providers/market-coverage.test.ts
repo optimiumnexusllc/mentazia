@@ -35,6 +35,23 @@ describe("marketCoverage", () => {
 		});
 	});
 
+	it("judges the brand's chosen country in its chosen language", async () => {
+		const copilot = [{ config: { model: "bing-ai-mode", provider: "searchapi", webSearch: true }, label: "Copilot" }];
+		const swiss = ["CH", "BE"].map((code) => marketFor(code)).filter((market) => market !== undefined);
+
+		const byDefault = await marketCoverage(copilot, swiss);
+		expect(byDefault.CH).toEqual({ level: "full", unlocalized: [] });
+		expect(byDefault.BE).toEqual({ level: "full", unlocalized: [] });
+
+		const italian = await marketCoverage(copilot, swiss, { country: "CH", language: "it" });
+		expect(italian.CH).toEqual({ level: "none", unlocalized: ["Copilot"] });
+		expect(italian.BE).toEqual({ level: "full", unlocalized: [] });
+
+		const german = await marketCoverage(copilot, swiss, { country: "BE", language: "de" });
+		expect(german.BE).toEqual({ level: "none", unlocalized: ["Copilot"] });
+		expect(german.CH).toEqual({ level: "full", unlocalized: [] });
+	});
+
 	it("trusts a provider whose live list can't be read: the run will say if it couldn't localize", async () => {
 		vi.stubEnv("CLORO_API_KEY", "test-key");
 		vi.stubGlobal(

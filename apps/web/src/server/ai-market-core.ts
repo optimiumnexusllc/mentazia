@@ -83,7 +83,7 @@ export async function aiMarketView(brandId: string, locale: "fr" | "en"): Promis
 			provider: config.provider,
 			expected: expectedLocalization(config, market),
 		})),
-		coverage: await marketCoverage(labelled),
+		coverage: await marketCoverage(labelled, MARKETS, market),
 		recent: {
 			runs: rows.reduce((sum, row) => sum + row.runs, 0),
 			unlocalized: [...unlocalized].map(([label, runs]) => ({ label, runs })),
