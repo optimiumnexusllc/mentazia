@@ -16,6 +16,9 @@ export const EDGE_TIMEOUT_MS = 300;
 export const EDGE_TOKEN_ENV = "MENTAZIA_EDGE_TOKEN";
 /** Under the document root, for the web servers that serve synced static files. */
 export const STATIC_DIR = ".mentazia";
+/** The HTML rewriter for Netlify, pinned: https://www.npmjs.com/package/@worker-tools/html-rewriter */
+export const HTML_REWRITER_PACKAGE = "@worker-tools/html-rewriter";
+export const HTML_REWRITER_VERSION = "0.1.0-pre.19";
 
 export interface InterceptorOptions {
 	/** e.g. https://app.mentazia.com/api/edge/v1 */
@@ -119,14 +122,18 @@ function mzTimeout(promise, ms) {
   return Promise.race([promise, late]).finally(() => clearTimeout(timer));
 }
 
-async function mzApi(io, path, extra) {
-  try {
-    const headers = Object.assign({ authorization: "Bearer " + io.token, "x-mentazia-edge-version": MZ_VERSION }, extra || {});
-    const response = await mzTimeout(io.fetch(MZ_API + path, { headers }), MZ_TIMEOUT_MS);
-    return response && (response.ok || response.status === 304) ? response : null;
-  } catch (e) {
-    return null;
-  }
+// One timer for the call and its body: a slow body counts against the same limit as a slow answer.
+function mzApi(io, path, read, extra) {
+  const headers = Object.assign({ authorization: "Bearer " + io.token, "x-mentazia-edge-version": MZ_VERSION }, extra || {});
+  const call = Promise.resolve()
+    .then(() => io.fetch(MZ_API + path, { headers }))
+    .then(async (response) => {
+      if (!response || response.status === 304) return response ? { status: 304, body: null } : null;
+      if (!response.ok) return null;
+      return { status: response.status, body: read === "json" ? await response.json() : await response.text() };
+    })
+    .catch(() => null);
+  return mzTimeout(call, MZ_TIMEOUT_MS);
 }
 
 function mzUsable() {
@@ -137,13 +144,10 @@ function mzLoad(io) {
   const s = mzState;
   s.at = Date.now();
   const etag = s.manifest ? { "if-none-match": '"' + s.manifest.etag + '"' } : {};
-  s.loading = mzApi(io, "/manifest", etag)
-    .then((response) => {
-      if (!response) return null;
-      if (response.status === 304) { s.ok = Date.now(); return null; }
-      return mzTimeout(response.json(), MZ_TIMEOUT_MS);
-    })
-    .then((manifest) => {
+  s.loading = mzApi(io, "/manifest", "json", etag)
+    .then((answer) => {
+      if (answer && answer.status === 304) s.ok = Date.now();
+      const manifest = answer && answer.body;
       if (manifest && manifest.v === 1) { s.manifest = manifest; s.ok = Date.now(); }
     })
     .catch(() => undefined)
@@ -229,7 +233,8 @@ function mzRobots(text, rules) {
 }
 
 function mzText(request, text, type, extra) {
-  const headers = new Headers(Object.assign({ "content-type": type, "cache-control": "public, max-age=300", "x-mentazia-edge": MZ_VERSION }, extra || {}));
+  const base = { "content-type": type, "cache-control": "public, max-age=300", "x-content-type-options": "nosniff", "x-mentazia-edge": MZ_VERSION };
+  const headers = new Headers(Object.assign(base, extra || {}));
   return new Response(request.method === "HEAD" ? null : text, { status: 200, headers });
 }
 
@@ -237,9 +242,8 @@ async function mzMarkdown(io, m, path) {
   const etag = m.md[path];
   const hit = mzState.pages.get(path);
   if (hit && hit.etag === etag) return hit.text;
-  const response = await mzApi(io, "/page?path=" + encodeURIComponent(path));
-  if (!response || response.status !== 200) return null;
-  const text = await mzTimeout(response.text(), MZ_TIMEOUT_MS);
+  const answer = await mzApi(io, "/page?path=" + encodeURIComponent(path), "text");
+  const text = answer && answer.status === 200 ? answer.body : null;
   if (typeof text !== "string") return null;
   mzState.pages.delete(path);
   mzState.pages.set(path, { etag, text });
@@ -258,25 +262,41 @@ async function mzMarkdownResponse(request, io, m, url, path, negotiated) {
 
 async function mzSiteFile(request, io, m, url) {
   if (url.pathname === "/llms.txt" && m.llms) {
-    const response = await mzApi(io, "/llms.txt");
-    const text = response && response.status === 200 ? await mzTimeout(response.text(), MZ_TIMEOUT_MS) : null;
+    const answer = await mzApi(io, "/llms.txt", "text");
+    const text = answer && answer.status === 200 ? answer.body : null;
     return typeof text === "string" ? { response: mzText(request, text, "text/plain; charset=utf-8"), served: "llms" } : null;
   }
   if (url.pathname === "/robots.txt" && m.robots.length) {
     const origin = await (io.fetchOrigin || io.pass)();
-    if (origin.status >= 500) return { response: origin, served: null };
+    // The site's own rules are kept: only a full robots.txt is extended, and only a missing one is started afresh.
+    if (origin.status !== 200 && origin.status !== 404 && origin.status !== 410) return { response: origin, served: null };
     const base = origin.status === 200 ? await origin.text() : "";
     return { response: mzText(request, mzRobots(base, m.robots), "text/plain; charset=utf-8"), served: "robots" };
   }
   return null;
 }
 
+function mzUnconditional(request) {
+  const plain = new Request(request);
+  ["if-none-match", "if-modified-since", "if-match", "if-unmodified-since", "if-range", "range"].forEach((name) => plain.headers.delete(name));
+  return plain;
+}
+
+function mzRedirect(m, url, path) {
+  const redirect = m.redirects[path];
+  if (!redirect) return null;
+  const target = new URL(redirect[0], url.origin);
+  // Never off the site, never back to the same page.
+  if (target.origin !== url.origin || mzPath(target.pathname) === path) return null;
+  return { location: target.toString(), status: redirect[1] };
+}
+
 async function mzServe(request, io, m, url) {
   const path = mzPath(url.pathname);
-  const redirect = m.redirects[path];
+  const redirect = mzRedirect(m, url, path);
   if (redirect) {
-    const headers = { location: new URL(redirect[0], url.origin).toString(), "x-mentazia-edge": MZ_VERSION };
-    return { response: new Response(null, { status: redirect[1], headers }), served: "redirect" };
+    const headers = { location: redirect.location, "x-mentazia-edge": MZ_VERSION };
+    return { response: new Response(null, { status: redirect.status, headers }), served: "redirect" };
   }
   const file = await mzSiteFile(request, io, m, url);
   if (file) return file;
@@ -406,6 +426,7 @@ export default {
       token: env.${EDGE_TOKEN_ENV},
       fetch: (url, init) => fetch(url, init),
       pass: () => fetch(request),
+      fetchOrigin: () => fetch(mzUnconditional(request)),
       waitUntil: (promise) => ctx.waitUntil(promise),
       rewrite: mzRewrite,
       ip: () => request.headers.get("cf-connecting-ip") || undefined,
@@ -423,10 +444,11 @@ export default {
 export function netlifyInterceptor({ api }: InterceptorOptions): string {
 	return `// netlify/edge-functions/mentazia-edge.js: Mentazia Edge ${EDGE_VERSION} for Netlify. If Mentazia is slow or down,
 // your site serves its normal page (and onError: "bypass" skips this function if it ever fails).
-// 1. import_map.json at the root: {"imports": {"html-rewriter": "https://ghuc.cc/worker-tools/html-rewriter/index.ts"}}
-// 2. netlify.toml: [functions] deno_import_map = "./import_map.json"
-// 3. Site configuration → Environment variables → ${EDGE_TOKEN_ENV} (your site token), then deploy.
-import { HTMLRewriter } from "html-rewriter";
+// 1. At the root of the site: npm install --save-exact ${HTML_REWRITER_PACKAGE}@${HTML_REWRITER_VERSION} (and commit the lock
+//    file): a published npm version never changes, and the base64 build carries its WebAssembly, so nothing is
+//    downloaded from a third party at run time.
+// 2. Site configuration → Environment variables → ${EDGE_TOKEN_ENV} (your site token), then deploy.
+import { HTMLRewriter } from "${HTML_REWRITER_PACKAGE}/base64";
 
 ${edgeCoreJs("netlify", api)}
 ${HTML_REWRITER_GLUE.trim()}
@@ -462,7 +484,9 @@ import { NextResponse } from "next/server";
 ${edgeCoreJs("vercel", api)}
 
 export async function proxy(request, event) {
+  // The JSON-LD component trusts this header: it is always set here, whatever the visitor sent.
   const forwarded = new Headers(request.headers);
+  forwarded.delete("x-mentazia-edge");
   forwarded.set("x-mentazia-path", mzPath(new URL(request.url).pathname));
   const io = {
     token: process.env.${EDGE_TOKEN_ENV},
@@ -480,17 +504,12 @@ export async function proxy(request, event) {
   try {
     return await mzHandle(request, io);
   } catch (e) {
-    return NextResponse.next();
+    return NextResponse.next({ request: { headers: forwarded } });
   }
 }
 
 export const config = {
-  matcher: [
-    {
-      source: "/((?!_next/static|_next/image|favicon.ico).*)",
-      missing: [{ type: "header", key: "x-mentazia-edge" }],
-    },
-  ],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
 };
 `;
 }
@@ -567,28 +586,43 @@ async function mzFastlyToken() {
   return mzToken;
 }
 
-function mzRewrite(response, plan) {
-  let inMain = false;
+function mzStream(plan, hasMain) {
+  let placed = false;
   let stream = new HTMLRewritingStream();
   if (plan.dropTitle) stream = stream.onElement("head > title", (e) => e.replaceWith(""));
   if (plan.dropDesc) stream = stream.onElement('head > meta[name="description"]', (e) => e.replaceWith(""));
   if (plan.head) stream = stream.onElement("head", (e) => e.append(plan.head));
-  if (plan.body) stream = stream.onElement("main", (e) => { if (!inMain) { inMain = true; e.append(plan.body); } });
-  return new Response(response.body.pipeThrough(stream), { status: response.status, headers: response.headers });
+  if (plan.body) {
+    stream = stream.onElement(hasMain ? "main" : "body", (e) => { if (!placed) { placed = true; e.append(plan.body); } });
+  }
+  return stream;
+}
+
+// Fastly's rewriter has no end-tag hook: a page with a FAQ to add is read whole first to know whether it has a <main>.
+function mzRewrite(response, plan) {
+  const init = { status: response.status, headers: response.headers };
+  if (!plan.body) return new Response(response.body.pipeThrough(mzStream(plan, false)), init);
+  const { readable, writable } = new TransformStream();
+  response.text()
+    .then((html) => new Response(html).body.pipeThrough(mzStream(plan, /<main[s>]/i.test(html))).pipeTo(writable))
+    .catch((e) => writable.abort(e));
+  return new Response(readable, init);
 }
 
 async function mzFastly(event) {
   const request = event.request;
-  const pass = () => {
-    const origin = new Request(request);
+  const toOrigin = (base) => {
+    const origin = new Request(base);
     origin.headers.delete("accept-encoding");
     return fetch(origin, { backend: MZ_ORIGIN });
   };
+  const pass = () => toOrigin(request);
   try {
     const io = {
       token: await mzFastlyToken(),
       fetch: (url, init) => fetch(url, Object.assign({}, init, { backend: "mentazia" })),
       pass,
+      fetchOrigin: () => toOrigin(mzUnconditional(request)),
       waitUntil: (promise) => (typeof event.waitUntil === "function" ? event.waitUntil(promise) : undefined),
       rewrite: mzRewrite,
       ip: () => (event.client ? event.client.address : undefined),
@@ -618,25 +652,76 @@ function nginxAgentPattern(): string {
 	return agentAlternation();
 }
 
-export function nginxInterceptor({ api, token }: InterceptorOptions): string {
-	const url = new URL(api);
-	const proxy = (route: string) => `    rewrite ^ ${url.pathname}/${route}? break;
-    proxy_pass ${url.origin};
-    proxy_set_header Host ${url.host};
+/** Where nginx keeps the cached Markdown and which CA bundle verifies Mentazia's certificate. */
+export interface NginxSetup {
+	readonly cacheDir?: string;
+	/** Debian, Ubuntu, Alpine: /etc/ssl/certs/ca-certificates.crt; RHEL, Rocky, Fedora: /etc/pki/tls/certs/ca-bundle.crt. */
+	readonly caFile?: string;
+}
+
+export const NGINX_CACHE_DIR = "/var/cache/nginx/mentazia";
+export const NGINX_CA_FILE = "/etc/ssl/certs/ca-certificates.crt";
+const NGINX_UPSTREAM = "mentazia_edge";
+const NGINX_FALLBACK_CODES = "400 401 403 404 429 500 502 503 504";
+
+/** The four pieces of the nginx setup: http { }, server { }, the lines for location / and the normal page. */
+export interface NginxParts {
+	readonly http: string;
+	readonly server: string;
+	readonly mainLocation: string;
+	readonly origin: string;
+}
+
+function nginxProxy(api: URL, token: string, route: string, setup: NginxSetup): string {
+	const tls =
+		api.protocol === "https:"
+			? `
+    proxy_ssl_server_name on;
+    proxy_ssl_name ${api.hostname};
+    proxy_ssl_verify on;
+    proxy_ssl_verify_depth 3;
+    proxy_ssl_trusted_certificate ${setup.caFile ?? NGINX_CA_FILE};
+    proxy_ssl_session_reuse on;`
+			: "";
+	return `    set $mentazia_route ${api.pathname}/${route};
+    proxy_pass ${api.protocol}//${NGINX_UPSTREAM}$mentazia_route;
+    proxy_http_version 1.1;
+    proxy_pass_request_headers off;
+    proxy_pass_request_body off;
+    proxy_set_header Host ${api.host};
+    proxy_set_header Connection "";
     proxy_set_header Authorization "Bearer ${token}";
     proxy_set_header X-Mentazia-Path $request_uri;
-    proxy_set_header Accept-Encoding "";
-    proxy_ssl_server_name on;
+    proxy_set_header Accept "text/markdown, text/plain";
+    proxy_set_header User-Agent "MentaziaEdge-nginx/${EDGE_VERSION}";${tls}
     proxy_connect_timeout ${EDGE_TIMEOUT_MS}ms;
     proxy_send_timeout ${EDGE_TIMEOUT_MS}ms;
     proxy_read_timeout ${EDGE_TIMEOUT_MS}ms;
+    proxy_next_upstream off;
+    proxy_cache ${NGINX_UPSTREAM};
+    proxy_cache_key "$host $mentazia_route $uri";
+    proxy_cache_valid 200 5m;
+    proxy_cache_valid 404 1m;
+    proxy_ignore_headers Cache-Control Expires Set-Cookie Vary;
+    proxy_cache_lock on;
+    proxy_cache_lock_timeout ${EDGE_TIMEOUT_MS}ms;
+    proxy_cache_use_stale error timeout updating http_429 http_500 http_502 http_503 http_504;
+    proxy_cache_background_update on;
+    proxy_hide_header X-Robots-Tag;
+    proxy_hide_header Set-Cookie;
     proxy_intercept_errors on;
-    error_page 304 400 401 403 404 429 500 502 503 504 = @mentazia_origin;`;
-	return `# Mentazia Edge ${EDGE_VERSION} for nginx: AI agents (and anyone asking for text/markdown) get the approved Markdown
-# version of a page; /<page>.md and /llms.txt come from Mentazia. If Mentazia is slow (over ${EDGE_TIMEOUT_MS} ms), down or has
-# no AI version for a page, nginx serves the normal page. Keep this file private: it holds your site token.
+    error_page ${NGINX_FALLBACK_CODES} = @mentazia_origin;`;
+}
 
-# 1. In the http { } block:
+export function nginxParts({ api, token }: InterceptorOptions, setup: NginxSetup = {}): NginxParts {
+	const url = new URL(api);
+	const port = url.port || (url.protocol === "https:" ? "443" : "80");
+	const proxy = (route: string) => nginxProxy(url, token, route, setup);
+	const http = `proxy_cache_path ${setup.cacheDir ?? NGINX_CACHE_DIR} levels=1:2 keys_zone=${NGINX_UPSTREAM}:1m max_size=50m inactive=1h use_temp_path=off;
+upstream ${NGINX_UPSTREAM} {
+    server ${url.hostname}:${port};
+    keepalive 4;
+}
 map $http_user_agent $mentazia_agent {
     default 0;
     "~*(${nginxAgentPattern()})" 1;
@@ -645,13 +730,18 @@ map $http_accept $mentazia_accept {
     default 0;
     "~*(^|,)\\s*text/markdown(?!\\s*;\\s*q=0(\\.0*)?\\s*(,|$))" 1;
 }
-map "$mentazia_agent$mentazia_accept" $mentazia_markdown {
+map "$request_method:$mentazia_agent$mentazia_accept" $mentazia_markdown {
     default 0;
-    "~1" 1;
+    "~^(GET|HEAD):.*1" 1;
 }
-
-# 2. In your server { } block, next to your other locations:
-location = /llms.txt {
+# $mentazia_done is set once the normal page was chosen and nginx keeps it when that page moves on to another
+# address (index.html, index.php…): Mentazia is asked once per request, never again on the way back.
+map "$mentazia_markdown$mentazia_done" $mentazia_go {
+    volatile;
+    default 0;
+    1 1;
+}`;
+	const server = `location = /llms.txt {
 ${proxy("llms.txt")}
 }
 
@@ -660,20 +750,54 @@ ${proxy("page")}
 }
 
 location @mentazia_markdown {
+    recursive_error_pages on;
 ${proxy("page")}
     add_header Vary "Accept, User-Agent" always;
+}`;
+	const mainLocation = `recursive_error_pages on;
+uninitialized_variable_warn off;
+error_page 418 = @mentazia_markdown;
+if ($mentazia_go) { return 418; }
+add_header Vary "Accept, User-Agent";`;
+	const origin = `location @mentazia_origin {
+    set $mentazia_done 1;
+    add_header Vary "Accept, User-Agent";
+    try_files $uri $uri/ =404;
+}`;
+	return { http, server, mainLocation, origin };
 }
 
-# 3. In your main location (location / { … }), first line:
-#     error_page 418 = @mentazia_markdown;
-#     if ($mentazia_markdown) { return 418; }
-#    and add to it: add_header Vary "Accept, User-Agent";
-
-# 4. The normal page, used whenever Mentazia has nothing to serve: copy here what your location / does
-#    (for example try_files $uri $uri/ /index.php?$args; or proxy_pass http://your_app;).
-location @mentazia_origin {
-    try_files $uri $uri/ /index.html =404;
+function indent(text: string, prefix: string): string {
+	return text
+		.split("\n")
+		.map((line) => (line ? `${prefix}${line}` : line))
+		.join("\n");
 }
+
+export function nginxInterceptor(options: InterceptorOptions, setup: NginxSetup = {}): string {
+	const parts = nginxParts(options, setup);
+	return `# Mentazia Edge ${EDGE_VERSION} for nginx: AI agents (and anyone asking for text/markdown) get the approved Markdown
+# version of a page; /<page>.md and /llms.txt come from Mentazia. If Mentazia is slow (over ${EDGE_TIMEOUT_MS} ms), down or has
+# no AI version for a page, nginx serves the normal page. Answers are cached 5 minutes (and kept if Mentazia goes
+# down); no visitor header or cookie is sent to Mentazia, only the page address. Keep this file private: it holds
+# your site token. Check with nginx -t, then reload.
+
+# 1. In the http { } block. Create the cache folder (mkdir -p ${setup.cacheDir ?? NGINX_CACHE_DIR}, owned by nginx's user).
+#    Mentazia's certificate is checked against ${setup.caFile ?? NGINX_CA_FILE} (Debian, Ubuntu, Alpine);
+#    on RHEL, Rocky or Fedora use /etc/pki/tls/certs/ca-bundle.crt in each proxy_ssl_trusted_certificate line.
+${parts.http}
+
+# 2. In your server { } block, next to your other locations:
+${parts.server}
+
+# 3. At the top of your main location (location / { … }), keeping what it already does:
+${indent(parts.mainLocation, "#     ")}
+
+# 4. The normal page, used whenever Mentazia has nothing to serve: put here what your location / does.
+#    Static site: keep try_files as below (single-page app: try_files $uri $uri/ /index.html;).
+#    Application behind nginx: replace try_files with the same proxy_pass (or fastcgi_pass and its params) as location /,
+#    for example proxy_pass http://127.0.0.1:3000; with its proxy_set_header lines.
+${parts.origin}
 `;
 }
 
@@ -687,9 +811,13 @@ ROOT="\${1:?usage: mentazia-edge-sync.sh /path/to/document/root}"
 API="${api}"
 TOKEN="\${${EDGE_TOKEN_ENV}:-${token}}"
 DEST="$ROOT/${STATIC_DIR}"
+umask 077
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-AUTH="Authorization: Bearer $TOKEN"
+# The token goes to curl in a file, never on its command line (which any user can read with ps).
+printf 'Authorization: Bearer %s\\n' "$TOKEN" > "$TMP/auth"
+AUTH="@$TMP/auth"
+umask 022
 curl -fsS --max-time 30 -H "$AUTH" "$API/files.txt" -o "$TMP/list" || exit 0
 mkdir -p "$TMP/site/md"
 TAB="$(printf '\\t')"
@@ -705,6 +833,7 @@ while IFS="$TAB" read -r kind file path; do
 done < "$TMP/list"
 rm -rf "$DEST.old"
 if [ -d "$DEST" ]; then mv "$DEST" "$DEST.old"; fi
+chmod -R a+rX "$TMP/site"
 mv "$TMP/site" "$DEST"
 rm -rf "$DEST.old"
 NOW="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -744,14 +873,24 @@ Header merge Vary "Accept, User-Agent"
 
 export function caddyInterceptor(_options: InterceptorOptions): string {
 	const agents = agentAlternation("\\\\");
-	return `# Mentazia Edge ${EDGE_VERSION} for Caddy: inside your site block, before file_server or reverse_proxy. Uses the
-# Markdown the sync script copies into ${STATIC_DIR}/ (nothing is fetched while visitors browse). AI agents and anyone
-# asking for text/markdown get the Markdown; everyone can read /<page>.md and /llms.txt.
+	return `# Mentazia Edge ${EDGE_VERSION} for Caddy: inside your site block. Uses the Markdown the sync script copies into
+# ${STATIC_DIR}/ (nothing is fetched while visitors browse). AI agents and anyone asking for text/markdown get the
+# Markdown; everyone can read /<page>.md and /llms.txt. These files are served by Caddy itself, so this works in front
+# of reverse_proxy too: set root to the folder the sync script writes to (root * /var/www/html).
+map {path} {mentazia_page} {
+	~^(.*[^/])/+$ \${1}
+	default {path}
+}
+
 @mentazia_llms {
 	path /llms.txt
 	file /${STATIC_DIR}/llms.txt
 }
-rewrite @mentazia_llms /${STATIC_DIR}/llms.txt
+handle @mentazia_llms {
+	rewrite * /${STATIC_DIR}/llms.txt
+	header Content-Type "text/plain; charset=utf-8"
+	file_server
+}
 
 @mentazia_md_file {
 	path *.md
@@ -764,9 +903,10 @@ handle @mentazia_md_file {
 }
 
 @mentazia_md {
+	method GET HEAD
 	expression \`{header.User-Agent}.matches("(?i)(${agents})") || {header.Accept}.contains("text/markdown")\`
 	file {
-		try_files /${STATIC_DIR}/md{path}.md /${STATIC_DIR}/md{path}index.md
+		try_files /${STATIC_DIR}/md{mentazia_page}.md /${STATIC_DIR}/md{path}index.md
 	}
 }
 handle @mentazia_md {
@@ -784,16 +924,12 @@ export interface InterceptorFile {
 	readonly content: string;
 }
 
-const JSON_INDENT = 2;
-const IMPORT_MAP = `${JSON.stringify({ imports: { "html-rewriter": "https://ghuc.cc/worker-tools/html-rewriter/index.ts" } }, null, JSON_INDENT)}\n`;
-
 /** The files to paste for a platform, in order. */
 export function interceptorFiles(platform: EdgePlatform, options: InterceptorOptions): InterceptorFile[] {
 	const files: Record<EdgePlatform, () => InterceptorFile[]> = {
 		cloudflare: () => [{ name: "worker.js", language: "javascript", content: cloudflareInterceptor(options) }],
 		netlify: () => [
 			{ name: "netlify/edge-functions/mentazia-edge.js", language: "javascript", content: netlifyInterceptor(options) },
-			{ name: "import_map.json", language: "json", content: IMPORT_MAP },
 		],
 		vercel: () => [
 			{ name: "proxy.js", language: "javascript", content: vercelInterceptor(options) },
