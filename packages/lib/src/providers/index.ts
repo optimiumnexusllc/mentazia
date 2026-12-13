@@ -10,9 +10,18 @@ import { openrouter } from "./registry/openrouter";
 import { oxylabs } from "./registry/oxylabs";
 import { searchapi } from "./registry/searchapi";
 import { stub } from "./registry/stub";
+import type { AiLocale, ExpectedLocalization } from "./localization";
 import type { ModelConfig, Provider, ProviderAccess } from "./types";
 
 export { validateScrapeTargets } from "./config";
+export {
+	type AiLocale,
+	type ExpectedLocalization,
+	type Localization,
+	type LocalizationMethod,
+	localeInstruction,
+	runLocaleColumns,
+} from "./localization";
 export { selectTargetsForBrand } from "./runner";
 export type {
 	ModelConfig,
@@ -82,6 +91,11 @@ export function describeProvider(id: string): { id: string; name: string; access
 		access: provider.access,
 		docsUrl: provider.docsAnchor ? `${PROVIDERS_DOCS_URL}#${provider.docsAnchor}` : PROVIDERS_DOCS_URL,
 	};
+}
+
+/** What a configured target will most likely do for a market, before any run says for sure. */
+export function expectedLocalization(config: ModelConfig, locale: AiLocale): ExpectedLocalization {
+	return getProvider(config.provider).expectedLocalization?.(config, locale) ?? "none";
 }
 
 export function getAvailableProviders(): Provider[] {

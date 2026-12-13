@@ -1,7 +1,9 @@
 import { getCredential } from "../../secrets";
 import { type Citation, normalizeCitationTitle } from "../../text-extraction";
 import { API_PROVIDER_MAX_OUTPUT_TOKENS, configuredWhen, reportedWebQueries, warnIfOutputCapped } from "../config";
+import { type AiLocale, INSTRUCTED, type Localization, localeInstruction, NATIVE } from "../localization";
 import type {
+	ModelConfig,
 	Provider,
 	ProviderOptions,
 	ScrapeResult,
@@ -23,6 +25,28 @@ function openrouterHeaders(): Record<string, string> {
 		"HTTP-Referer": process.env.APP_URL ?? "https://www.mentazia.com",
 		"X-Title": "Mentazia",
 	};
+}
+
+/**
+ * OpenRouter forwards `user_location` only to a model's own search, which per its
+ * docs OpenAI, Anthropic and xAI have; the Exa fallback the rest get ignores it.
+ */
+const NATIVE_SEARCH_PREFIXES = ["openai/", "anthropic/", "x-ai/"];
+
+function searchesNatively(modelSlug: string, webSearch: boolean): boolean {
+	return webSearch && NATIVE_SEARCH_PREFIXES.some((prefix) => modelSlug.startsWith(prefix));
+}
+
+function openrouterLocalization(
+	modelSlug: string,
+	webSearch: boolean,
+	locale: AiLocale | undefined,
+): { userLocation?: Record<string, string>; system?: string; localization?: Localization } {
+	if (!locale) return {};
+	if (searchesNatively(modelSlug, webSearch)) {
+		return { userLocation: { type: "approximate", country: locale.country }, localization: NATIVE };
+	}
+	return { system: localeInstruction(locale), localization: INSTRUCTED };
 }
 
 function extractCitationsFromOpenRouterResponse(data: any): Citation[] {
@@ -60,6 +84,12 @@ export const openrouter: Provider = {
 	docsAnchor: "direct-model-apis",
 
 	isConfigured: configuredWhen("OPENROUTER_API_KEY"),
+
+	expectedLocalization(config: ModelConfig) {
+		const slug = (config.version ?? "").replace(/:online$/, "");
+		const searches = config.webSearch && !slug.startsWith("perplexity/");
+		return searchesNatively(slug, searches) ? "native" : "instruction";
+	},
 
 	async runStructuredResearch<T>({
 		prompt,
@@ -107,15 +137,21 @@ export const openrouter: Provider = {
 		}
 
 		const modelSlug = version.replace(/:online$/, "");
+		// Perplexity always searches and has no tool-use endpoint.
+		const searchTool = Boolean(options?.webSearch) && !modelSlug.startsWith("perplexity/");
+		const { userLocation, system, localization } = openrouterLocalization(modelSlug, searchTool, options?.locale);
 
 		const body: Record<string, unknown> = {
 			model: modelSlug,
-			messages: [{ role: "user", content: prompt }],
+			messages: [...(system ? [{ role: "system", content: system }] : []), { role: "user", content: prompt }],
 			max_tokens: API_PROVIDER_MAX_OUTPUT_TOKENS.openrouter,
 		};
-		// Perplexity always searches and has no tool-use endpoint.
-		if (options?.webSearch && !modelSlug.startsWith("perplexity/")) {
-			body.tools = [{ type: "openrouter:web_search" }];
+		if (searchTool) {
+			body.tools = [
+				userLocation
+					? { type: "openrouter:web_search", parameters: { user_location: userLocation } }
+					: { type: "openrouter:web_search" },
+			];
 		}
 		// xAI ignores OpenRouter's search caps and runs eight or more searches per
 		// grounded answer, so reasoning effort is the only lever on Grok's cost.
@@ -144,6 +180,7 @@ export const openrouter: Provider = {
 			// OpenRouter doesn't expose the search queries the model made internally.
 			webQueries: reportedWebQueries([], { searchProven: citations.length > 0 }),
 			modelVersion: data?.model ?? modelSlug,
+			localization,
 		};
 	},
 };

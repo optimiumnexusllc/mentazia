@@ -1,5 +1,6 @@
 import type { ModelConfig } from "@workspace/config/scrape-targets";
 import type { z } from "zod";
+import type { AiLocale, ExpectedLocalization, Localization } from "./localization";
 
 export type { ModelConfig };
 
@@ -8,11 +9,15 @@ export interface ScrapeResult {
 	rawOutput: unknown;
 	webQueries: string[];
 	modelVersion?: string;
+	/** How the requested market was honored; omitted when none was requested. */
+	localization?: Localization;
 }
 
 export interface ProviderOptions {
 	webSearch?: boolean;
 	version?: string;
+	/** The market the answer should be read from. */
+	locale?: AiLocale;
 }
 
 export interface StructuredResearchOptions<T> {
@@ -47,6 +52,8 @@ export interface Provider {
 	run(model: string, prompt: string, options?: ProviderOptions): Promise<ScrapeResult>;
 	/** An error message for a target this provider can't serve. Omitted by providers that accept any model. */
 	validateTarget?(config: ModelConfig): string | null;
+	/** Omitted by providers that can't localize at all. */
+	expectedLocalization?(config: ModelConfig, locale: AiLocale): ExpectedLocalization;
 
 	/** Direct API providers only; a deployment needs at least one. */
 	runStructuredResearch?<T>(options: StructuredResearchOptions<T>): Promise<StructuredResearchResult<T>>;

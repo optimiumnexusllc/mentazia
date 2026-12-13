@@ -2,10 +2,18 @@ import Olostep from "olostep";
 import { getCredential } from "../../secrets";
 import { type Citation, normalizeCitationTitle } from "../../text-extraction";
 import { configuredWhen, reportedWebQueries } from "../config";
+import { type AiLocale, NATIVE } from "../localization";
 import type { ModelConfig, Provider, ProviderOptions, ScrapeResult } from "../types";
 import { nonEmptyStrings } from "./scrape-shared";
 
-const OLOSTEP_PARSERS: Record<string, { parserId: string; urlTemplate: (q: string) => string; credits: number }> = {
+const googleLocale = (locale?: AiLocale) =>
+	locale ? `&gl=${locale.country.toLowerCase()}&hl=${encodeURIComponent(locale.language)}` : "";
+
+/** Olostep's batch `country` routes the browser; Google pages also take their own `gl`/`hl`. */
+const OLOSTEP_PARSERS: Record<
+	string,
+	{ parserId: string; urlTemplate: (q: string, locale?: AiLocale) => string; credits: number }
+> = {
 	chatgpt: {
 		parserId: "@olostep/chatgpt-results",
 		urlTemplate: (q) => `https://chatgpt.com/?q=${encodeURIComponent(q)}`,
@@ -13,12 +21,12 @@ const OLOSTEP_PARSERS: Record<string, { parserId: string; urlTemplate: (q: strin
 	},
 	"google-ai-mode": {
 		parserId: "@olostep/google-aimode-results",
-		urlTemplate: (q) => `https://google.com/aimode?q=${encodeURIComponent(q)}`,
+		urlTemplate: (q, locale) => `https://google.com/aimode?q=${encodeURIComponent(q)}${googleLocale(locale)}`,
 		credits: 3,
 	},
 	"google-ai-overview": {
 		parserId: "@olostep/google-ai-overview-results",
-		urlTemplate: (q) => `https://www.google.com/search?q=${encodeURIComponent(q)}`,
+		urlTemplate: (q, locale) => `https://www.google.com/search?q=${encodeURIComponent(q)}${googleLocale(locale)}`,
 		credits: 3,
 	},
 	gemini: {
@@ -94,15 +102,23 @@ export const olostep: Provider = {
 		return null;
 	},
 
-	async run(model: string, prompt: string, _options?: ProviderOptions): Promise<ScrapeResult> {
+	expectedLocalization(config) {
+		return OLOSTEP_PARSERS[config.model] ? "native" : "none";
+	},
+
+	async run(model: string, prompt: string, options?: ProviderOptions): Promise<ScrapeResult> {
 		const parserConfig = OLOSTEP_PARSERS[model];
 		if (!parserConfig) throw new Error(`Olostep does not support model "${model}"`);
 
 		const client = getClient();
-		const url = parserConfig.urlTemplate(prompt);
+		const locale = options?.locale;
+		const url = parserConfig.urlTemplate(prompt, locale);
 
 		// Use batch API — the /scrapes endpoint doesn't support all parsers
-		const batch = await client.batches.create([{ url, customId: "1" }], { parser: { id: parserConfig.parserId } });
+		const batch = await client.batches.create([{ url, customId: "1" }], {
+			parser: { id: parserConfig.parserId },
+			...(locale ? { country: locale.country } : {}),
+		});
 
 		await batch.waitTillDone({ checkEveryNSecs: 5, timeoutSeconds: 1200 });
 
@@ -130,6 +146,7 @@ export const olostep: Provider = {
 			rawOutput: parsed,
 			webQueries: reportedWebQueries(webQueries, { searchProven: citations.length > 0 }),
 			modelVersion: parsed?.model ?? undefined,
+			localization: locale ? NATIVE : undefined,
 		};
 	},
 };

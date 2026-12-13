@@ -95,14 +95,18 @@ export function isMarketLanguage(value: string | null | undefined): value is Mar
 	return MARKET_LANGUAGES.includes(value as MarketLanguage);
 }
 
-/** The market a brand most likely targets: its country domain (.ci, .sn…), else France or the US by language. */
-export function defaultMarket(website: string, locale: "fr" | "en" = "fr"): Market {
+/** The market a country domain (.ci, .sn, .co.uk…) names, if any. */
+export function marketFromDomain(website: string): Market | undefined {
 	let tld = "";
 	try {
-		tld = new URL(website).hostname.split(".").pop()?.toUpperCase() ?? "";
+		tld = new URL(website.includes("://") ? website : `https://${website}`).hostname.split(".").pop()?.toUpperCase() ?? "";
 	} catch {}
-	const byTld = marketFor(tld === "UK" ? "GB" : tld);
-	return byTld ?? (marketFor(locale === "fr" ? "FR" : "US") as Market);
+	return marketFor(tld === "UK" ? "GB" : tld);
+}
+
+/** The market a brand most likely targets: its country domain (.ci, .sn…), else France or the US by language. */
+export function defaultMarket(website: string, locale: "fr" | "en" = "fr"): Market {
+	return marketFromDomain(website) ?? (marketFor(locale === "fr" ? "FR" : "US") as Market);
 }
 
 /** Where and in which language a brand's AI answers are read. */

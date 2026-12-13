@@ -11,8 +11,7 @@ import { type Attempt, nonEmptyStrings } from "./scrape-shared";
 
 const MAX_PROMPT_CHARS = 500;
 
-// Country localization is intentionally not exposed via SCRAPE_TARGETS yet
-// because support differs by DataForSEO surface and underlying model.
+/** The audience a run without a market, or with one a surface doesn't serve, is read for: the US in English. */
 export const DFS_LOCATION_CODE = 2840;
 export const DFS_LANGUAGE_CODE = "en";
 
@@ -63,6 +62,20 @@ function authFetch(url: string | URL | Request, init?: RequestInit): Promise<Res
 		...init,
 		headers: { ...init?.headers, Authorization: `Basic ${token}`, "Content-Type": "application/json" },
 	});
+}
+
+/** Free endpoints listing where a surface works, e.g. `/v3/ai_optimization/chat_gpt/llm_scraper/locations`. */
+export async function dfsLocationCountries(path: string): Promise<string[]> {
+	const res = await authFetch(`https://api.dataforseo.com${path}`, { method: "GET" });
+	if (!res.ok) throw new Error(`DataForSEO locations request failed (${res.status})`);
+	const result = dfsFirstResultList<{ country_iso_code?: unknown }>((await res.json()) as DfsResponse);
+	return result.map((row) => row.country_iso_code).filter((code): code is string => typeof code === "string");
+}
+
+function dfsFirstResultList<T>(response: DfsResponse): T[] {
+	const task = response.tasks?.[0];
+	if (task?.status_code !== DFS_STATUS_OK) throw new Error(`${task?.status_code} ${task?.status_message}`);
+	return (task.result ?? []) as T[];
 }
 
 export function createDfsSerpApi() {

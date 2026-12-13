@@ -5,7 +5,8 @@ import { getDefaultDelayHours } from "@workspace/lib/constants";
 import { db } from "@workspace/lib/db/db";
 import { type Brand, brands, promptRuns, prompts, usageEvents } from "@workspace/lib/db/schema";
 import { getOrgEntitlements } from "@workspace/lib/entitlements";
-import { getProvider, type ModelConfig, type Provider } from "@workspace/lib/providers";
+import { type AiLocale, resolveAiLocale } from "@workspace/lib/markets";
+import { getProvider, type ModelConfig, type Provider, runLocaleColumns } from "@workspace/lib/providers";
 import { PROCESS_PROMPT_QUEUE, PROMPT_JOB_OPTIONS, promptSingletonKey } from "@workspace/lib/queues/prompt-jobs";
 import {
 	afterPromptCycle,
@@ -184,6 +185,7 @@ async function runModelIteration({
 	config,
 	providerImpl,
 	runIndex,
+	locale,
 }: {
 	promptId: string;
 	promptValue: string;
@@ -191,6 +193,7 @@ async function runModelIteration({
 	config: ModelConfig;
 	providerImpl: Provider;
 	runIndex: number;
+	locale: AiLocale;
 }): Promise<void> {
 	const logPrefix = `[${config.model}_${runIndex}]`;
 
@@ -198,7 +201,11 @@ async function runModelIteration({
 		const result = await providerImpl.run(config.model, promptValue, {
 			webSearch: config.webSearch,
 			version: config.version,
+			locale,
 		});
+		if (result.localization?.method === "none") {
+			console.warn(`${logPrefix} Read without ${locale.country} localization: ${result.localization.note ?? "unsupported"}`);
+		}
 
 		// `webQueries` is stored exactly as the provider reported it — engines do
 		// sometimes genuinely search the prompt verbatim, and that's real data. The
@@ -221,6 +228,7 @@ async function runModelIteration({
 				webSearchEnabled: config.webSearch,
 				rawOutput,
 				webQueries,
+				...runLocaleColumns(locale, result.localization ?? { method: "none" }),
 			})
 			.returning({ id: promptRuns.id });
 		console.log(`${logPrefix} Saved prompt run ${promptRunId}`);
@@ -323,6 +331,9 @@ async function runCycle(
 	targets: TargetPlan[],
 ): Promise<{ attempted: number; succeeded: number }> {
 	const { prompt, brand } = context;
+	// Read at every cycle, so a market change applies from the next run on.
+	const { country, language } = resolveAiLocale(brand);
+	const locale = { country, language };
 	const runPromises = targets.flatMap((target) => {
 		const providerImpl = getProvider(target.config.provider);
 		return Array.from({ length: target.replication }, (_, i) =>
@@ -333,6 +344,7 @@ async function runCycle(
 				config: target.config,
 				providerImpl,
 				runIndex: i + 1,
+				locale,
 			}),
 		);
 	});

@@ -1,6 +1,8 @@
 import { getCredential } from "../../secrets";
 import { type Citation, extractCitationsFromOxylabs } from "../../text-extraction";
 import { configuredWhen, reportedWebQueries } from "../config";
+import { marketFor } from "../../markets";
+import { type AiLocale, type Localization, NATIVE, unlocalized } from "../localization";
 import type { ModelConfig, Provider, ProviderOptions, ScrapeResult } from "../types";
 import { pollTask, type TaskState } from "./poll-task";
 import {
@@ -23,6 +25,33 @@ const OXYLABS_SOURCES: Record<string, { source: string; field: "prompt" | "query
 	"google-ai-mode": { source: "google_ai_mode", field: "query", render: "html" },
 	"google-ai-overview": { source: "google_search", field: "query", render: "html" },
 };
+
+/** Oxylabs takes country names, spelled its own way for a few (its "List of supported geo_location values"). */
+const OXYLABS_COUNTRY_NAMES: Record<string, string> = {
+	CI: "Côte dIvoire",
+	CG: "Congo",
+	CD: "Congo the Democratic Republic of the",
+};
+
+/** Oxylabs documents AI Mode as unavailable in these countries. */
+const AI_MODE_UNAVAILABLE = new Set(["FR", "TR", "CN", "IR", "KP", "SY", "CU"]);
+
+function geoLocation(model: string, locale: AiLocale): string | null {
+	const market = marketFor(locale.country);
+	if (!market) return null;
+	if (model === "google-ai-mode" && AI_MODE_UNAVAILABLE.has(market.code)) return null;
+	return OXYLABS_COUNTRY_NAMES[market.code] ?? market.en;
+}
+
+function oxylabsLocale(
+	model: string,
+	locale: AiLocale | undefined,
+): { geo_location?: string; localization?: Localization } {
+	if (!locale) return {};
+	const place = geoLocation(model, locale);
+	if (!place) return { localization: unlocalized(`Oxylabs can't read ${model} from ${locale.country}`) };
+	return { geo_location: place, localization: NATIVE };
+}
 
 // AI answers can outlive the Realtime API's connection TTL. Use single-job
 // Push-Pull for every source; ChatGPT does not support batch jobs.
@@ -151,6 +180,10 @@ export const oxylabs: Provider = {
 		return null;
 	},
 
+	expectedLocalization(config, locale) {
+		return geoLocation(config.model, locale) ? "native" : "none";
+	},
+
 	async run(model: string, prompt: string, options?: ProviderOptions): Promise<ScrapeResult> {
 		const sourceConfig = OXYLABS_SOURCES[model];
 		if (!sourceConfig) {
@@ -165,6 +198,8 @@ export const oxylabs: Provider = {
 			parse: true,
 		};
 		if (sourceConfig.render) body.render = sourceConfig.render;
+		const { geo_location, localization } = oxylabsLocale(model, options?.locale);
+		if (geo_location) body.geo_location = geo_location;
 		if (hasWebSearchToggle(model)) body.search = options?.webSearch ?? false;
 
 		const payload = await runAsyncQuery(body);
@@ -185,6 +220,7 @@ export const oxylabs: Provider = {
 					: typeof content.model === "string"
 						? content.model
 						: undefined,
+			localization,
 		};
 	},
 };

@@ -1,4 +1,11 @@
-import type { Provider, ScrapeResult, StructuredResearchOptions, StructuredResearchResult } from "../types";
+import { NATIVE } from "../localization";
+import type {
+	Provider,
+	ProviderOptions,
+	ScrapeResult,
+	StructuredResearchOptions,
+	StructuredResearchResult,
+} from "../types";
 
 /**
  * Reachable only when a target names "stub" explicitly, as e2e and keyless local
@@ -25,9 +32,18 @@ export const stub: Provider = {
 		return true;
 	},
 
+	expectedLocalization() {
+		return "native";
+	},
+
 	// Answers with the prompt itself, so a test chooses the answer the rest of the pipeline reads.
-	async run(_model: string, prompt: string): Promise<ScrapeResult> {
-		return { rawOutput: { answer_markdown: prompt }, webQueries: [], modelVersion: "stub" };
+	async run(_model: string, prompt: string, options?: ProviderOptions): Promise<ScrapeResult> {
+		return {
+			rawOutput: { answer_markdown: prompt },
+			webQueries: [],
+			modelVersion: "stub",
+			localization: options?.locale ? NATIVE : undefined,
+		};
 	},
 
 	async runStructuredResearch<T>({ schema }: StructuredResearchOptions<T>): Promise<StructuredResearchResult<T>> {
