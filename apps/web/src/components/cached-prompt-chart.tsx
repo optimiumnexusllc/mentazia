@@ -3,6 +3,7 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@workspace
 import { Separator } from "@workspace/ui/components/separator";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Fragment, memo, useCallback, useMemo } from "react";
+import { PromptDemandBadge } from "@/components/content/prompt-demand";
 import { useOptionalChartDataContext } from "@/contexts/chart-data-context";
 import { useChartExport } from "@/hooks/use-chart-export";
 import { visibilityBadgeProps } from "@/lib/chart-utils";
@@ -226,14 +227,17 @@ export const CachedPromptChart = memo(function CachedPromptChart({
 			<Card className="py-3 gap-3">
 				<CardHeader className="flex justify-between items-center px-3">
 					<PromptTitle name={promptName} highlight={searchHighlight} />
-					{lastBrandVisibility !== null && (
-						<Badge
-							variant={visibilityBadgeProps(lastBrandVisibility).variant}
-							className={visibilityBadgeProps(lastBrandVisibility).className}
-						>
-							{lastBrandVisibility}% de visibilité
-						</Badge>
-					)}
+					<div className="flex shrink-0 items-center gap-2">
+						<PromptDemandBadge promptId={promptId} />
+						{lastBrandVisibility !== null && (
+							<Badge
+								variant={visibilityBadgeProps(lastBrandVisibility).variant}
+								className={visibilityBadgeProps(lastBrandVisibility).className}
+							>
+								{lastBrandVisibility}% de visibilité
+							</Badge>
+						)}
+					</div>
 				</CardHeader>
 				<Separator className="py-0 my-0" />
 				<CardContent className="pl-0 pr-6">

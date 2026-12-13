@@ -123,6 +123,17 @@ describe("orderPrompts", () => {
 		]);
 	});
 
+	it("orders by estimated demand, unmeasured prompts last in both directions", () => {
+		const demand = [
+			prompt("unmeasured"),
+			prompt("small", { searchVolume: 20 }),
+			prompt("large", { searchVolume: 900 }),
+			prompt("none", { searchVolume: 0 }),
+		];
+		expect(values(orderPrompts(demand, "volume-desc"))).toEqual(["large", "small", "none", "unmeasured"]);
+		expect(values(orderPrompts(demand, "volume-asc"))).toEqual(["none", "small", "large", "unmeasured"]);
+	});
+
 	it("keeps every field of each prompt", () => {
 		const withIds = [
 			{ ...prompt("how to brew coffee"), id: "prompt-2" },

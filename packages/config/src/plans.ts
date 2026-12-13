@@ -376,3 +376,11 @@ export function summarizeSubscriptionCost(input: {
 export const CLOUD_SIGNUP_URL = `${CLOUD_APP_URL}/auth/register`;
 
 export const CLOUD_ENTRY_PRICE_USD = Math.min(...PLAN_KEYS.map((key) => PLANS[key].monthlyPriceUsd));
+
+/** Content drafts an organization can generate per month (one model call each); custom plans get Business's. */
+export const CONTENT_GENERATIONS_PER_MONTH: Record<PlanKey, number> = {
+	starter: 5,
+	basic: 15,
+	pro: 40,
+	business: 100,
+};

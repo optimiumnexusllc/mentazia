@@ -257,4 +257,11 @@ export const EN_EXTRA: Record<string, string> = {
 		"The products AI assistants recommend: yours, your competitors’, the merchants and the prices.",
 	// Markdown version check (site audit)
 	"Version Markdown pour les IA": "Markdown version for AI",
+	Contenus: "Content",
+	"Les pages à écrire pour être cité par les IA, rédigées avec vous, et la demande réelle derrière vos prompts.":
+		"The pages to write to get cited by AI, drafted with you, and the real demand behind your prompts.",
+	"Contenus à créer pour être cité par les IA, brouillons, demande réelle derrière vos prompts.":
+		"Content to create to get cited by AI, drafts, and the real demand behind your prompts.",
+	"Demande estimée ↓": "Estimated Demand ↓",
+	"Demande estimée ↑": "Estimated Demand ↑",
 };
