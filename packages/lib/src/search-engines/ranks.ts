@@ -11,62 +11,10 @@ export const RANK_DEPTH = 30;
 /** Keywords a brand can follow. */
 export const RANK_KEYWORD_LIMIT = 100;
 
-export interface Market {
-	code: string;
-	fr: string;
-	en: string;
-	/** DataForSEO location code (Google Ads geotarget id). */
-	location: number;
-	language: string;
-}
-
-/** Markets offered in the app, French-speaking Africa first. Location codes are Google Ads geotargets. */
-export const MARKETS: Market[] = [
-	{ code: "CI", fr: "Côte d’Ivoire", en: "Côte d’Ivoire", location: 2384, language: "fr" },
-	{ code: "SN", fr: "Sénégal", en: "Senegal", location: 2686, language: "fr" },
-	{ code: "CM", fr: "Cameroun", en: "Cameroon", location: 2120, language: "fr" },
-	{ code: "BJ", fr: "Bénin", en: "Benin", location: 2204, language: "fr" },
-	{ code: "TG", fr: "Togo", en: "Togo", location: 2768, language: "fr" },
-	{ code: "BF", fr: "Burkina Faso", en: "Burkina Faso", location: 2854, language: "fr" },
-	{ code: "ML", fr: "Mali", en: "Mali", location: 2466, language: "fr" },
-	{ code: "NE", fr: "Niger", en: "Niger", location: 2562, language: "fr" },
-	{ code: "GN", fr: "Guinée", en: "Guinea", location: 2324, language: "fr" },
-	{ code: "GA", fr: "Gabon", en: "Gabon", location: 2266, language: "fr" },
-	{ code: "CG", fr: "Congo", en: "Republic of the Congo", location: 2178, language: "fr" },
-	{ code: "CD", fr: "RD Congo", en: "DR Congo", location: 2180, language: "fr" },
-	{ code: "MG", fr: "Madagascar", en: "Madagascar", location: 2450, language: "fr" },
-	{ code: "MA", fr: "Maroc", en: "Morocco", location: 2504, language: "fr" },
-	{ code: "TN", fr: "Tunisie", en: "Tunisia", location: 2788, language: "fr" },
-	{ code: "DZ", fr: "Algérie", en: "Algeria", location: 2012, language: "fr" },
-	{ code: "FR", fr: "France", en: "France", location: 2250, language: "fr" },
-	{ code: "BE", fr: "Belgique", en: "Belgium", location: 2056, language: "fr" },
-	{ code: "CH", fr: "Suisse", en: "Switzerland", location: 2756, language: "fr" },
-	{ code: "LU", fr: "Luxembourg", en: "Luxembourg", location: 2442, language: "fr" },
-	{ code: "CA", fr: "Canada", en: "Canada", location: 2124, language: "fr" },
-	{ code: "NG", fr: "Nigeria", en: "Nigeria", location: 2566, language: "en" },
-	{ code: "GH", fr: "Ghana", en: "Ghana", location: 2288, language: "en" },
-	{ code: "KE", fr: "Kenya", en: "Kenya", location: 2404, language: "en" },
-	{ code: "ZA", fr: "Afrique du Sud", en: "South Africa", location: 2710, language: "en" },
-	{ code: "GB", fr: "Royaume-Uni", en: "United Kingdom", location: 2826, language: "en" },
-	{ code: "US", fr: "États-Unis", en: "United States", location: 2840, language: "en" },
-];
+export { defaultMarket, MARKETS, type Market, marketFor } from "../markets";
 
 export const RANK_LANGUAGES = ["fr", "en"] as const;
 export type RankDevice = "mobile" | "desktop";
-
-export function marketFor(code: string | null | undefined): Market | undefined {
-	return MARKETS.find((market) => market.code === code?.toUpperCase());
-}
-
-/** The market a brand most likely targets: its country domain (.ci, .sn…), else France or the US by language. */
-export function defaultMarket(website: string, locale: "fr" | "en" = "fr"): Market {
-	let tld = "";
-	try {
-		tld = new URL(website).hostname.split(".").pop()?.toUpperCase() ?? "";
-	} catch {}
-	const byTld = marketFor(tld === "UK" ? "GB" : tld);
-	return byTld ?? (marketFor(locale === "fr" ? "FR" : "US") as Market);
-}
 
 export function bareHost(value: string): string {
 	try {

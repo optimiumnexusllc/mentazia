@@ -8,6 +8,7 @@ import {
 	RESEARCH_WEB_SEARCH_MAX_USES,
 	warnIfOutputCapped,
 } from "../config";
+import { INSTRUCTED, type Localization, localeInstruction, NATIVE } from "../localization";
 import type {
 	Provider,
 	ProviderOptions,
@@ -32,18 +33,27 @@ function getClient(): Anthropic {
 async function runAnthropic(prompt: string, model: string, options?: ProviderOptions): Promise<ScrapeResult> {
 	const client = getClient();
 	const tools: Anthropic.Messages.ToolUnion[] = [];
+	const locale = options?.locale;
+	let localization: Localization | undefined;
+	let system: string | undefined;
 	if (options?.webSearch) {
 		tools.push({
 			type: "web_search_20250305",
 			name: "web_search",
 			max_uses: ANTHROPIC_WEB_SEARCH_MAX_USES,
+			...(locale ? { user_location: { type: "approximate" as const, country: locale.country } } : {}),
 		});
+		if (locale) localization = NATIVE;
+	} else if (locale) {
+		system = localeInstruction(locale);
+		localization = INSTRUCTED;
 	}
 
 	const makeRequest = () =>
 		client.messages.create({
 			model,
 			max_tokens: API_PROVIDER_MAX_OUTPUT_TOKENS["anthropic-api"],
+			...(system ? { system } : {}),
 			messages: [{ role: "user", content: prompt }],
 			...(tools.length > 0 ? { tools } : {}),
 		});
@@ -89,6 +99,7 @@ async function runAnthropic(prompt: string, model: string, options?: ProviderOpt
 		rawOutput: sanitizeForJson({ ...response, content: trimmedContent }),
 		webQueries,
 		modelVersion: model,
+		localization,
 	};
 }
 
@@ -99,6 +110,10 @@ export const anthropicApi: Provider = {
 	docsAnchor: "direct-model-apis",
 
 	isConfigured: configuredWhen("ANTHROPIC_API_KEY"),
+
+	expectedLocalization(config) {
+		return config.webSearch ? "native" : "instruction";
+	},
 
 	async run(model: string, prompt: string, options?: ProviderOptions): Promise<ScrapeResult> {
 		const version = options?.version ?? DEFAULT_RESEARCH_MODEL;

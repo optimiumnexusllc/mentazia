@@ -5,6 +5,7 @@
  */
 
 import { extractDomain } from "@workspace/lib/citations/domain-categories";
+import type { AiLocale } from "@workspace/lib/markets";
 import { cleanOnboardingUrl, type OnboardingSuggestion } from "@workspace/lib/onboarding";
 import { getBoss } from "@/lib/boss-client";
 import { cancelLatestBrandJob, IN_FLIGHT_STATES, latestBrandJob, readBrandJob } from "@/lib/brand-jobs";
@@ -24,6 +25,8 @@ export interface AnalyzeBrandInput {
 	brandId: string;
 	website: string;
 	brandName?: string;
+	/** The market prompts are suggested for, as the person confirmed it. */
+	market?: AiLocale;
 }
 
 /**

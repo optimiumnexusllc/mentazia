@@ -1,9 +1,10 @@
 /** The model gets a JSON schema derived from the Zod schema, so the prompt carries only context and guidelines. */
 
 import { z } from "zod";
+import type { AiLocale } from "../markets";
 import { wholeWordPattern } from "../mentions";
 import { getWebsiteExcerpt } from "../website-excerpt";
-import { interfaceLanguage } from "./language";
+import { marketGuidance, promptLanguage } from "./language";
 import { runStructuredResearchPrompt } from "./llm";
 import {
 	cleanAndValidateDomain,
@@ -110,6 +111,8 @@ export interface AnalyzeBrandOptions {
 	maxCompetitors?: number;
 	/** 0 disables prompt generation entirely. */
 	maxPrompts?: number;
+	/** Where the brand's AI answers will be read; prompts are phrased for it. */
+	market?: AiLocale;
 }
 
 const DEFAULT_MAX_COMPETITORS = 10;
@@ -150,6 +153,7 @@ export async function buildAnalysisContext(options: AnalyzeBrandOptions): Promis
 		websiteExcerpt,
 		includeCompetitors: maxCompetitors > 0,
 		includePrompts: maxPrompts > 0,
+		market: options.market,
 	});
 
 	return {
@@ -232,8 +236,12 @@ function buildPrompt(args: {
 	websiteExcerpt: string;
 	includeCompetitors: boolean;
 	includePrompts: boolean;
+	market?: AiLocale;
 }): string {
 	const excerptBlock = websiteExcerptBlock(args.analysisUrl, args.websiteExcerpt) || "\n";
+	const languageLine = args.market
+		? `Write suggestedPrompts and tags in ${promptLanguage(args.market)}, the language the brand's customers search in.`
+		: `Write suggestedPrompts and tags in the language the brand's customers search in, judged from the website's language and market (for example French for a French-language site). When unsure, use ${promptLanguage()}.`;
 
 	const nameLine = args.brandNameWasProvided
 		? `Brand name (given by the user — keep it; correct only formatting): ${args.brandNameHint}`
@@ -254,8 +262,8 @@ ${nameLine}
 ${scopeNote}${excerptBlock}
 Use web search to verify facts. Never invent information — return empty arrays when uncertain.
 
-Write suggestedPrompts and tags in the language the brand's customers search in, judged from the website's language and market (for example French for a French-language site). When unsure, use ${interfaceLanguage()}.
-
+${languageLine}
+${marketGuidance(args.market)}
 You MUST return the structured JSON object — even if you can find nothing about this brand. In that case set brandName to the likely name above and return empty arrays for every other field. Refusing to produce JSON, or replying with prose explaining what you don't know, is a failure mode; an object with mostly-empty arrays is the correct answer when information is genuinely unavailable.${skipNotes.length > 0 ? `\n\n${skipNotes.join(" ")}` : ""}`;
 }
 

@@ -9,6 +9,7 @@ import { Label } from "@workspace/ui/components/label";
 import { TagsInput } from "@workspace/ui/components/tags-input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@workspace/ui/components/tooltip";
 import { useCallback, useState } from "react";
+import { AiMarketCard } from "@/components/ai-market/ai-market";
 import { SlugField } from "@/components/slug-field";
 import { WriteErrorMessage } from "@/components/write-error-message";
 import { useBrand } from "@/hooks/use-brands";
@@ -230,6 +231,8 @@ function BrandSettingsPage() {
 					</Button>
 				</div>
 			</form>
+
+			<AiMarketCard brandId={brand.id} />
 		</div>
 	);
 }

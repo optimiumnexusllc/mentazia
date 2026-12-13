@@ -1,8 +1,9 @@
-import { tl } from "@workspace/i18n";
+import { getLocale, tl } from "@workspace/i18n";
 import { dedupeKey } from "@workspace/lib/bulk-prompts";
 import { PROMPT_SUGGESTION_RUNS_PER_DAY } from "@workspace/lib/constants";
 import { db } from "@workspace/lib/db/db";
 import { brands, competitors, prompts } from "@workspace/lib/db/schema";
+import { resolveAiLocale } from "@workspace/lib/markets";
 import type { OnboardingPrompt } from "@workspace/lib/onboarding";
 import { eq } from "drizzle-orm";
 import { getBoss } from "@/lib/boss-client";
@@ -69,6 +70,7 @@ export async function enqueuePromptSuggestions(input: PromptSuggestionsInput): P
 		if (key && !existing.has(key)) existing.set(key, value.trim());
 	}
 
+	const { country, language } = resolveAiLocale(brand, getLocale() === "en" ? "en" : "fr");
 	const boss = await getBoss();
 	await boss.send(SUGGEST_PROMPTS_QUEUE, {
 		brandId: input.brandId,
@@ -78,6 +80,7 @@ export async function enqueuePromptSuggestions(input: PromptSuggestionsInput): P
 		existingTags: [...new Set(brandPrompts.flatMap((p) => p.tags ?? []))].sort(),
 		competitors: brandCompetitors.map((c) => c.name),
 		count: SUGGESTIONS_PER_RUN,
+		market: { country, language },
 	});
 
 	return { remaining: PROMPT_SUGGESTION_RUNS_PER_DAY - used - 1 };

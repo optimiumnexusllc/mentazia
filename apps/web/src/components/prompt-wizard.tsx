@@ -7,7 +7,9 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
+import { getLocale, tl } from "@workspace/i18n";
 import { cleanAndValidateDomain, validateAdditionalDomain } from "@workspace/lib/citations/domain-categories";
+import { resolveAiLocale } from "@workspace/lib/markets";
 import { Button } from "@workspace/ui/components/button";
 import { Input } from "@workspace/ui/components/input";
 import { Separator } from "@workspace/ui/components/separator";
@@ -15,6 +17,7 @@ import { Spinner } from "@workspace/ui/components/spinner";
 import { TagsInput } from "@workspace/ui/components/tags-input";
 import { AlertCircle, Play, Rocket } from "lucide-react";
 import { memo, useCallback, useMemo, useState } from "react";
+import { type AiMarket, AiMarketFields } from "@/components/ai-market/ai-market";
 import { type CompetitorEntry, CompetitorsEditor, newCompetitorEntry } from "@/components/competitors-editor";
 import { type EditablePrompt, newPromptEntry, PromptsListEditor } from "@/components/prompts-list-editor";
 import { WriteErrorMessage } from "@/components/write-error-message";
@@ -43,6 +46,31 @@ interface WizardData {
 	aliases: string[];
 	competitors: CompetitorEntry[];
 	prompts: EditablePrompt[];
+}
+
+function MarketPicker({
+	value,
+	onChange,
+	disabled,
+}: {
+	value: AiMarket;
+	onChange: (next: AiMarket) => void;
+	disabled?: boolean;
+}) {
+	return (
+		<div className="space-y-2">
+			<h3 className="text-sm font-semibold">
+				{tl("Pays et langue des relevés IA", "Country and Language of AI Readings")}
+			</h3>
+			<p className="text-xs text-muted-foreground">
+				{tl(
+					"Les IA répondent différemment selon le pays. Nous les interrogerons comme un internaute de ce pays, et les prompts suggérés en tiendront compte (ville, devise). Vous pourrez le changer dans les paramètres de la marque.",
+					"AI answers differ by country. We’ll ask them as a user in this country, and suggested prompts will reflect it (city, currency). You can change it in the brand settings.",
+				)}
+			</p>
+			<AiMarketFields value={value} onChange={onChange} disabled={disabled} idPrefix="wizard-market" />
+		</div>
+	);
 }
 
 const DOMAIN_PASTE_SPLITTER = /[\n,\t]+/;
@@ -107,12 +135,18 @@ export default function PromptWizard({ onComplete }: PromptWizardProps) {
 	});
 
 	const brandId = brand?.id;
+	const [chosenMarket, setMarket] = useState<AiMarket | null>(null);
+	const deduced = brand ? resolveAiLocale(brand, getLocale()) : null;
+	const market: AiMarket | null =
+		chosenMarket ?? (deduced ? { country: deduced.country, language: deduced.language } : null);
 
 	const analysis = usePolledBrandJob({
 		queryKey: ["analyze-brand", brandId],
 		start: () => {
 			if (!brand?.id || !brand.website) throw new Error("Brand isn't loaded yet.");
-			return startAnalyzeBrandFn({ data: { brandId: brand.id, website: brand.website, brandName: brand.name } });
+			return startAnalyzeBrandFn({
+				data: { brandId: brand.id, website: brand.website, brandName: brand.name, ...(market && { market }) },
+			});
 		},
 		poll: () => getAnalyzeBrandStatusFn({ data: { brandId: brandId! } }),
 		cancel: () => cancelAnalyzeBrandFn({ data: { brandId: brandId! } }),
@@ -205,6 +239,7 @@ export default function PromptWizard({ onComplete }: PromptWizardProps) {
 					aliases: data.aliases,
 					competitors: competitorsPayload,
 					prompts: promptsPayload,
+					...(market && { market }),
 				},
 			});
 
@@ -228,7 +263,7 @@ export default function PromptWizard({ onComplete }: PromptWizardProps) {
 		} finally {
 			setIsSaving(false);
 		}
-	}, [brand, data, queryClient, router, onComplete, writeError]);
+	}, [brand, data, market, queryClient, router, onComplete, writeError]);
 
 	if (!reviewing) {
 		return (
@@ -237,6 +272,7 @@ export default function PromptWizard({ onComplete }: PromptWizardProps) {
 					Nous allons analyser <strong>{brand?.website}</strong> grâce à la recherche web pour vous suggérer des
 					concurrents, des domaines et alias supplémentaires, et une première série de prompts IA à suivre.
 				</p>
+				{market && <MarketPicker value={market} onChange={setMarket} disabled={analysis.running} />}
 				{error && (
 					<div className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 p-2 text-sm text-red-800">
 						<AlertCircle className="h-4 w-4 flex-shrink-0 mt-0.5" />
@@ -319,6 +355,8 @@ export default function PromptWizard({ onComplete }: PromptWizardProps) {
 					</div>
 				</div>
 			</div>
+
+			{market && <MarketPicker value={market} onChange={setMarket} disabled={isSaving} />}
 
 			<Separator />
 

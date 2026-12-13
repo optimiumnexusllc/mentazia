@@ -1,7 +1,9 @@
 import { bdclient } from "@brightdata/sdk";
+import { marketFor } from "../../markets";
 import { getCredential } from "../../secrets";
 import { extractCitationsFromBrightdata } from "../../text-extraction";
 import { configuredWhen, reportedWebQueries } from "../config";
+import { type AiLocale, type Localization, NATIVE, unlocalized } from "../localization";
 import type { ModelConfig, Provider, ProviderOptions, ScrapeResult } from "../types";
 import { pollTask, type TaskState } from "./poll-task";
 import { type Attempt, hasWebSearchToggle, nonEmptyStrings, retryTransient } from "./scrape-shared";
@@ -27,18 +29,38 @@ function createClient(): bdclient {
 const BRIGHTDATA_REQUEST_URL = "https://api.brightdata.com/request";
 
 /**
+ * Bright Data publishes each scraper's countries (github.com/brightdata/answer-engines-country-codes);
+ * every market the app offers is on the ChatGPT, Gemini and AI Mode lists, so a
+ * market outside the app's list is the only one read unlocalized.
+ */
+function brightdataLocale(locale: AiLocale | undefined): { locale: AiLocale | null; localization?: Localization } {
+	if (!locale) return { locale: null };
+	if (!marketFor(locale.country)) {
+		return { locale: null, localization: unlocalized(`Bright Data's lists don't include ${locale.country}`) };
+	}
+	return { locale, localization: NATIVE };
+}
+
+/** The AI Mode scraper alone also takes an interface language. */
+const BD_LANGUAGE_MODELS = new Set(["google-ai-mode"]);
+
+/**
  * AI Overview isn't a dataset, so it comes through the SERP API. Without
  * `brd_ai_overview=2` the overview appears in only a fraction of SERPs. The
  * default `sdk_serp` zone is the one the BrightData SDK auto-provisions.
  */
-function runGoogleAiOverview(prompt: string): Promise<ScrapeResult> {
+async function runGoogleAiOverview(prompt: string, requested: AiLocale | undefined): Promise<ScrapeResult> {
 	const zone = process.env.BRIGHTDATA_SERP_ZONE ?? "sdk_serp";
-	const url = `https://www.google.com/search?q=${encodeURIComponent(prompt)}&brd_json=1&brd_ai_overview=2&gl=us&hl=en`;
+	const { locale, localization } = brightdataLocale(requested);
+	const gl = locale?.country.toLowerCase() ?? "us";
+	const hl = locale?.language ?? "en";
+	const url = `https://www.google.com/search?q=${encodeURIComponent(prompt)}&brd_json=1&brd_ai_overview=2&gl=${gl}&hl=${hl}`;
 
-	return retryTransient(
+	const result = await retryTransient(
 		() => attemptGoogleAiOverview(zone, url),
 		(lastError) => `BrightData SERP request failed after 3 attempts — ${lastError}`,
 	);
+	return { ...result, localization };
 }
 
 async function attemptGoogleAiOverview(zone: string, url: string): Promise<Attempt<ScrapeResult>> {
@@ -147,9 +169,13 @@ export const brightdata: Provider = {
 		return null;
 	},
 
+	expectedLocalization(_config, locale) {
+		return marketFor(locale.country) ? "native" : "none";
+	},
+
 	async run(model: string, prompt: string, options?: ProviderOptions): Promise<ScrapeResult> {
 		if (model === AI_OVERVIEW_MODEL) {
-			return runGoogleAiOverview(prompt);
+			return runGoogleAiOverview(prompt, options?.locale);
 		}
 
 		const datasetId = options?.version ?? BD_DATASET_IDS[model];
@@ -164,8 +190,9 @@ export const brightdata: Provider = {
 		const client = createClient();
 		let snapshotId: string | undefined;
 		let consumed = false;
+		const { locale, localization } = brightdataLocale(options?.locale);
 		try {
-			snapshotId = await triggerSnapshot(datasetId, model, prompt, options?.webSearch ?? false);
+			snapshotId = await triggerSnapshot({ datasetId, model, prompt, webSearch: options?.webSearch ?? false, locale });
 			await pollUntilReady(snapshotId);
 			const payload = await client.scrape.snapshot.fetch(snapshotId, { format: "json" });
 			consumed = true;
@@ -187,6 +214,7 @@ export const brightdata: Provider = {
 					searchProven: citations.length > 0,
 				}),
 				modelVersion: record?.model ?? undefined,
+				localization,
 			};
 		} finally {
 			// An abandoned snapshot keeps running and counts against the per-dataset
@@ -198,7 +226,19 @@ export const brightdata: Provider = {
 	},
 };
 
-async function triggerSnapshot(datasetId: string, model: string, prompt: string, webSearch: boolean): Promise<string> {
+async function triggerSnapshot({
+	datasetId,
+	model,
+	prompt,
+	webSearch,
+	locale,
+}: {
+	datasetId: string;
+	model: string;
+	prompt: string;
+	webSearch: boolean;
+	locale: AiLocale | null;
+}): Promise<string> {
 	const response = await fetch(
 		`https://api.brightdata.com/datasets/v3/trigger?dataset_id=${datasetId}&notify=false&include_errors=true&format=json`,
 		{
@@ -213,6 +253,8 @@ async function triggerSnapshot(datasetId: string, model: string, prompt: string,
 					prompt,
 					index: 1,
 					...(hasWebSearchToggle(model) ? { web_search: webSearch } : {}),
+					...(locale ? { country: locale.country } : {}),
+					...(locale && BD_LANGUAGE_MODELS.has(model) ? { hl: locale.language } : {}),
 				},
 			]),
 		},

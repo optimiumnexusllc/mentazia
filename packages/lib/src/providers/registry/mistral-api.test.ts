@@ -44,3 +44,26 @@ describe("mistral-api run", () => {
 		expect(sentBody(fetchMock).max_tokens).toBe(CAP);
 	});
 });
+
+describe("mistral-api localization", () => {
+	it("passes the market as neutral instructions, Mistral's search having no location", async () => {
+		const fetchMock = stubFetch({ model: "mistral-medium-latest", outputs: [] });
+
+		const result = await mistralApi.run("mistral", "meilleure banque", {
+			webSearch: true,
+			locale: { country: "CM", language: "fr" },
+		});
+
+		expect(sentBody(fetchMock).instructions).toMatch(/approximate location Cameroon \(CM\); interface language French/);
+		expect(result.localization).toEqual({ method: "instruction" });
+	});
+
+	it("leaves the request untouched without a market", async () => {
+		const fetchMock = stubFetch({ model: "mistral-medium-latest", choices: [{ message: { content: "a" } }] });
+
+		const result = await mistralApi.run("mistral", "prompt", { webSearch: false });
+
+		expect(sentBody(fetchMock).messages).toEqual([{ role: "user", content: "prompt" }]);
+		expect(result.localization).toBeUndefined();
+	});
+});

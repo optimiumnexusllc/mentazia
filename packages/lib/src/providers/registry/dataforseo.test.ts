@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { extractRun } from "../../text-extraction";
 
 const dataforseoClient = vi.hoisted(() => ({
@@ -61,6 +61,7 @@ vi.mock("dataforseo-client", () => ({
 }));
 
 import { extractCitations, extractTextContent } from "../../text-extraction";
+import { clearCountryLists } from "../localization";
 import { dataforseo } from "./dataforseo";
 
 /** What a run stores: extraction reads the payload, so a provider is right only if its payload yields this. */
@@ -373,5 +374,103 @@ describe("dataforseo provider", () => {
 		};
 		const rawUrl = raw.tasks[0].result[0].items[0].sections[0].annotations[0].url;
 		expect(rawUrl).toBe(realUrl);
+	});
+});
+
+describe("dataforseo localization", () => {
+	const ok = (result: Record<string, unknown>) => ({
+		tasks: [{ status_code: 20000, status_message: "Ok.", result: [result] }],
+	});
+	const ABIDJAN = { country: "CI", language: "fr" } as const;
+
+	function locationsFetch(countries: string[]) {
+		return vi.fn(async (_url: string) =>
+			jsonResponse({ tasks: [{ status_code: 20000, result: countries.map((c) => ({ country_iso_code: c })) }] }),
+		);
+	}
+
+	function jsonResponse(body: unknown): Response {
+		return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+	}
+
+	beforeEach(() => {
+		clearCountryLists();
+		vi.stubEnv("DATAFORSEO_LOGIN", "login");
+		vi.stubEnv("DATAFORSEO_PASSWORD", "password");
+	});
+
+	afterEach(() => vi.unstubAllEnvs());
+
+	it("reads AI Mode from the market's Google location and language", async () => {
+		dataforseoClient.googleAiModeLiveAdvanced.mockResolvedValueOnce(AI_OVERVIEW_OK);
+
+		const result = await dataforseo.run("google-ai-mode", "meilleure banque", { webSearch: true, locale: ABIDJAN });
+
+		expect(dataforseoClient.googleAiModeLiveAdvanced.mock.calls[0][0][0]).toMatchObject({
+			location_code: 2384,
+			language_code: "fr",
+		});
+		expect(result.localization).toEqual({ method: "native" });
+	});
+
+	it("reads the ChatGPT scraper from the market when DataForSEO lists it", async () => {
+		const fetchMock = locationsFetch(["CI", "US"]);
+		vi.stubGlobal("fetch", fetchMock);
+		dataforseoClient.chatGptLlmScraperLiveAdvanced.mockResolvedValueOnce(ok({ model: "gpt-5-5", markdown: "Oui." }));
+
+		const result = await dataforseo.run("chatgpt", "meilleure banque", { webSearch: true, locale: ABIDJAN });
+
+		expect(String(fetchMock.mock.calls[0][0])).toBe(
+			"https://api.dataforseo.com/v3/ai_optimization/chat_gpt/llm_scraper/locations",
+		);
+		expect(dataforseoClient.chatGptLlmScraperLiveAdvanced.mock.calls[0][0][0]).toMatchObject({
+			location_code: 2384,
+			language_code: "fr",
+		});
+		expect(result.localization?.method).toBe("native");
+	});
+
+	it("falls back to the US and says so when the scraper doesn't serve the market", async () => {
+		vi.stubGlobal("fetch", locationsFetch(["US", "FR"]));
+		dataforseoClient.geminiLlmScraperLiveAdvanced.mockResolvedValueOnce(ok({ model: "gemini", markdown: "Oui." }));
+
+		const result = await dataforseo.run("gemini", "meilleure banque", { webSearch: true, locale: ABIDJAN });
+
+		expect(dataforseoClient.geminiLlmScraperLiveAdvanced.mock.calls[0][0][0]).toMatchObject({
+			location_code: 2840,
+			language_code: "en",
+		});
+		expect(result.localization?.method).toBe("none");
+	});
+
+	it("localizes a pinned ChatGPT model's web search by country", async () => {
+		dataforseoClient.chatgptLlmResponsesLive.mockResolvedValueOnce(ok({ model_name: "gpt-5.5", items: [] }));
+
+		const result = await dataforseo.run("chatgpt", "meilleure banque", {
+			webSearch: true,
+			version: "gpt-5.5",
+			locale: ABIDJAN,
+		});
+
+		const body = dataforseoClient.chatgptLlmResponsesLive.mock.calls[0][0][0];
+		expect(body).toMatchObject({ web_search_country_iso_code: "CI" });
+		expect(body).not.toHaveProperty("system_message");
+		expect(result.localization?.method).toBe("native");
+	});
+
+	it("tells Gemini's LLM Responses the user's market, which has no country setting", async () => {
+		dataforseoClient.geminiLlmResponsesLive.mockResolvedValueOnce(ok({ model_name: "gemini-2.5-flash", items: [] }));
+
+		const result = await dataforseo.run("gemini", "meilleure banque", {
+			webSearch: true,
+			version: "gemini-2.5-flash",
+			locale: ABIDJAN,
+		});
+
+		const body = dataforseoClient.geminiLlmResponsesLive.mock.calls[0][0][0];
+		expect(body.system_message).toContain("Côte d’Ivoire (CI)");
+		expect(body.system_message).toContain("French");
+		expect(body).not.toHaveProperty("web_search_country_iso_code");
+		expect(result.localization?.method).toBe("instruction");
 	});
 });

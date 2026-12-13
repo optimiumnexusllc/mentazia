@@ -1,10 +1,20 @@
 import * as client from "dataforseo-client";
+import { marketFor } from "../../markets";
 import {
 	extractCitationsFromDataforseoLlm,
 	extractCitationsFromDataforseoScraper,
 	extractCitationsFromGoogle,
 } from "../../text-extraction";
 import { reportedWebQueries } from "../config";
+import {
+	type AiLocale,
+	INSTRUCTED,
+	type Localization,
+	localeInstruction,
+	NATIVE,
+	supportedCountries,
+	unlocalized,
+} from "../localization";
 import type { ModelConfig, Provider, ProviderAccess, ProviderOptions, ScrapeResult } from "../types";
 import {
 	assertPromptLength,
@@ -13,6 +23,7 @@ import {
 	DFS_LANGUAGE_CODE,
 	DFS_LOCATION_CODE,
 	dfsFirstResult,
+	dfsLocationCountries,
 	dfsResultOrError,
 	fanOutQueries,
 	isDataforseoConfigured,
@@ -35,29 +46,44 @@ const LLM_MODELS: Record<string, { defaultModelName: string; call: keyof typeof 
 	gemini: { defaultModelName: "gemini-2.5-flash", call: "gemini" },
 };
 
+interface DfsPlace {
+	location_code: number;
+	language_code: string;
+}
+
+const US_PLACE: DfsPlace = { location_code: DFS_LOCATION_CODE, language_code: DFS_LANGUAGE_CODE };
+
+/** A market outside the shared list can't be given a location code, so it reads as unlocalized. */
+function placeFor(locale: AiLocale | undefined): { place: DfsPlace; localization?: Localization } {
+	if (!locale) return { place: US_PLACE };
+	const market = marketFor(locale.country);
+	if (!market) return { place: US_PLACE, localization: unlocalized(`No DataForSEO location for ${locale.country}`) };
+	return { place: { location_code: market.location, language_code: locale.language }, localization: NATIVE };
+}
+
 /** LLM Scraper API: the default route, since it drives the real consumer products. */
 const SCRAPER_CALLS = {
-	chatgpt: (api: client.AiOptimizationApi, prompt: string) =>
+	chatgpt: (api: client.AiOptimizationApi, prompt: string, place: DfsPlace) =>
 		api.chatGptLlmScraperLiveAdvanced([
 			new client.AiOptimizationChatGptLlmScraperLiveAdvancedRequestInfo({
 				keyword: prompt,
-				location_code: DFS_LOCATION_CODE,
-				language_code: DFS_LANGUAGE_CODE,
+				...place,
 				// ChatGPT decides per prompt whether to search; force it so a tracked
 				// run always reflects the browsing experience. Gemini always searches
 				// and has no equivalent flag.
 				force_web_search: true,
 			}),
 		]),
-	gemini: (api: client.AiOptimizationApi, prompt: string) =>
+	gemini: (api: client.AiOptimizationApi, prompt: string, place: DfsPlace) =>
 		api.geminiLlmScraperLiveAdvanced([
-			new client.AiOptimizationGeminiLlmScraperLiveAdvancedRequestInfo({
-				keyword: prompt,
-				location_code: DFS_LOCATION_CODE,
-				language_code: DFS_LANGUAGE_CODE,
-			}),
+			new client.AiOptimizationGeminiLlmScraperLiveAdvancedRequestInfo({ keyword: prompt, ...place }),
 		]),
 } as const;
+
+const SCRAPER_LOCATIONS: Record<keyof typeof SCRAPER_CALLS, string> = {
+	chatgpt: "/v3/ai_optimization/chat_gpt/llm_scraper/locations",
+	gemini: "/v3/ai_optimization/gemini/llm_scraper/locations",
+};
 
 // AI Overview comes from the Organic SERP endpoint, not AI Mode's, so it has its own runner.
 const AI_OVERVIEW_MODEL = "google-ai-overview";
@@ -73,6 +99,18 @@ interface DataForSeoLlmRequest {
 	user_prompt: string;
 	model_name: string;
 	web_search: boolean;
+	web_search_country_iso_code?: string;
+	system_message?: string;
+}
+
+// Per DataForSEO's docs: ChatGPT localizes its web search except on these models,
+// Perplexity only on Sonar models, Gemini not at all.
+const CHATGPT_UNLOCALIZED_MODELS = new Set(["o1", "o1-pro", "o3-mini"]);
+
+function llmCountrySupported(call: keyof typeof LLM_CALLS, modelName: string, webSearch: boolean): boolean {
+	if (call === "chatgpt") return webSearch && !CHATGPT_UNLOCALIZED_MODELS.has(modelName);
+	if (call === "perplexity") return modelName.startsWith("sonar");
+	return false;
 }
 
 const LLM_CALLS = {
@@ -84,15 +122,11 @@ const LLM_CALLS = {
 		api.geminiLlmResponsesLive(body.map((b) => new client.AiOptimizationGeminiLlmResponsesLiveRequestInfo(b))),
 } as const;
 
-async function runGoogleAiMode(prompt: string): Promise<ScrapeResult> {
+async function runGoogleAiMode(prompt: string, locale: AiLocale | undefined): Promise<ScrapeResult> {
 	assertPromptLength(prompt);
 	const api = createDfsSerpApi();
-	const requestInfo = new client.SerpGoogleAiModeLiveAdvancedRequestInfo({
-		keyword: prompt,
-		location_code: DFS_LOCATION_CODE,
-		language_code: DFS_LANGUAGE_CODE,
-		depth: 10,
-	});
+	const { place, localization } = placeFor(locale);
+	const requestInfo = new client.SerpGoogleAiModeLiveAdvancedRequestInfo({ keyword: prompt, ...place, depth: 10 });
 
 	const response = await api.googleAiModeLiveAdvanced([requestInfo]);
 	dfsFirstResult(response);
@@ -105,16 +139,17 @@ async function runGoogleAiMode(prompt: string): Promise<ScrapeResult> {
 		rawOutput: sanitizeForJson(response),
 		webQueries: reportedWebQueries([], { searchProven: citations.length > 0 }),
 		modelVersion: "dataforseo",
+		localization,
 	};
 }
 
-function runGoogleAiOverview(prompt: string): Promise<ScrapeResult> {
+async function runGoogleAiOverview(prompt: string, locale: AiLocale | undefined): Promise<ScrapeResult> {
 	assertPromptLength(prompt);
 	const api = createDfsSerpApi();
+	const { place, localization } = placeFor(locale);
 	const requestInfo = new client.SerpGoogleOrganicLiveAdvancedRequestInfo({
 		keyword: prompt,
-		location_code: DFS_LOCATION_CODE,
-		language_code: DFS_LANGUAGE_CODE,
+		...place,
 		depth: 10,
 		// AI Overviews are generated on demand; without this DataForSEO only
 		// returns whatever it had cached, so most runs would come back empty.
@@ -123,10 +158,11 @@ function runGoogleAiOverview(prompt: string): Promise<ScrapeResult> {
 
 	// Async AI Overview loads intermittently fail with "Internal SE Server Error";
 	// a couple of retries clear it.
-	return retryTransient(
+	const result = await retryTransient(
 		() => attemptGoogleAiOverview(api, requestInfo),
 		(lastError) => `DataForSEO API Error: ${lastError}`,
 	);
+	return { ...result, localization };
 }
 
 async function attemptGoogleAiOverview(
@@ -205,9 +241,15 @@ async function runLlmResponse(model: string, prompt: string, options?: ProviderO
 		model_name: modelName,
 		web_search: webSearch,
 	};
-	// Do not expose country localization yet: DataForSEO's LLM Responses
-	// support differs by surface/model (ChatGPT has model caveats, Perplexity
-	// only documents it for Sonar models, and Gemini does not document it).
+	let localization: Localization | undefined;
+	const locale = options?.locale;
+	if (locale && llmCountrySupported(spec.call, modelName, webSearch)) {
+		body.web_search_country_iso_code = locale.country;
+		localization = NATIVE;
+	} else if (locale) {
+		body.system_message = localeInstruction(locale);
+		localization = INSTRUCTED;
+	}
 
 	const response = await LLM_CALLS[spec.call](api, [body]);
 	const result = dfsFirstResult<{ model_name?: string; fan_out_queries?: unknown }>(response);
@@ -219,11 +261,35 @@ async function runLlmResponse(model: string, prompt: string, options?: ProviderO
 		rawOutput: raw,
 		webQueries: reportedWebQueries(fanOutQueries(result), { webSearch, searchProven: citations.length > 0 }),
 		modelVersion: result.model_name ?? modelName,
+		localization,
 	};
 }
 
-async function runLlmScraper(model: keyof typeof SCRAPER_CALLS, prompt: string): Promise<ScrapeResult> {
-	const response = await SCRAPER_CALLS[model](createDfsAiApi(), prompt);
+async function scraperPlace(
+	model: keyof typeof SCRAPER_CALLS,
+	locale: AiLocale | undefined,
+): Promise<{ place: DfsPlace; localization?: Localization }> {
+	const placed = placeFor(locale);
+	if (!locale || placed.localization?.method !== "native") return placed;
+	const served = await supportedCountries(`dataforseo:${model}-scraper`, () =>
+		dfsLocationCountries(SCRAPER_LOCATIONS[model]),
+	);
+	if (served && !served.has(locale.country)) {
+		return {
+			place: US_PLACE,
+			localization: unlocalized(`DataForSEO's ${model} scraper doesn't serve ${locale.country}`),
+		};
+	}
+	return placed;
+}
+
+async function runLlmScraper(
+	model: keyof typeof SCRAPER_CALLS,
+	prompt: string,
+	locale: AiLocale | undefined,
+): Promise<ScrapeResult> {
+	const { place, localization } = await scraperPlace(model, locale);
+	const response = await SCRAPER_CALLS[model](createDfsAiApi(), prompt, place);
 	const result = dfsFirstResult<{ model?: string; fan_out_queries?: unknown }>(response);
 	const raw = sanitizeForJson(response);
 	const citations = extractCitationsFromDataforseoScraper(raw);
@@ -233,6 +299,7 @@ async function runLlmScraper(model: keyof typeof SCRAPER_CALLS, prompt: string):
 		// Gemini's scraper response carries no fan_out_queries field.
 		webQueries: reportedWebQueries(fanOutQueries(result), { searchProven: citations.length > 0 }),
 		modelVersion: result.model ?? model,
+		localization,
 	};
 }
 
@@ -258,16 +325,26 @@ export const dataforseo: Provider = {
 		return null;
 	},
 
+	expectedLocalization(config, locale) {
+		if (!marketFor(locale.country)) return "none";
+		if (SERP_MODELS.has(config.model) || config.model === AI_OVERVIEW_MODEL) return "native";
+		if (!config.version && config.model in SCRAPER_CALLS) return "varies";
+		const spec = LLM_MODELS[config.model];
+		if (!spec) return "none";
+		const modelName = config.version ?? spec.defaultModelName;
+		return llmCountrySupported(spec.call, modelName, config.webSearch) ? "native" : "instruction";
+	},
+
 	async run(model: string, prompt: string, options?: ProviderOptions): Promise<ScrapeResult> {
 		assertPromptLength(prompt);
 		if (SERP_MODELS.has(model)) {
-			return runGoogleAiMode(prompt);
+			return runGoogleAiMode(prompt, options?.locale);
 		}
 		if (model === AI_OVERVIEW_MODEL) {
-			return runGoogleAiOverview(prompt);
+			return runGoogleAiOverview(prompt, options?.locale);
 		}
 		if (!options?.version && model in SCRAPER_CALLS) {
-			return runLlmScraper(model as keyof typeof SCRAPER_CALLS, prompt);
+			return runLlmScraper(model as keyof typeof SCRAPER_CALLS, prompt, options?.locale);
 		}
 		if (LLM_MODELS[model]) {
 			return runLlmResponse(model, prompt, options);

@@ -11,7 +11,7 @@ import {
 	getAnalyzeBrandStatus,
 } from "@/lib/analyze-brand-job";
 import { requireBrandSession } from "@/lib/auth/helpers";
-import { saveWizardOnboarding, wizardOnboardingInputSchema } from "@/server/onboarding-core";
+import { aiMarketSchema, saveWizardOnboarding, wizardOnboardingInputSchema } from "@/server/onboarding-core";
 
 /**
  * A background job because analysis routinely runs about a minute, past
@@ -23,6 +23,7 @@ export const startAnalyzeBrandFn = createServerFn({ method: "POST" })
 			brandId: z.string().min(1),
 			website: z.string().min(1),
 			brandName: z.string().optional(),
+			market: aiMarketSchema.optional(),
 		}),
 	)
 	.handler(async ({ data }) => {

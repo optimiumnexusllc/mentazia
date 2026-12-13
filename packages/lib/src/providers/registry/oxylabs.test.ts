@@ -137,3 +137,45 @@ describe("oxylabs provider", () => {
 		);
 	});
 });
+
+describe("oxylabs localization", () => {
+	function jobFetch() {
+		return vi
+			.fn()
+			.mockResolvedValueOnce(jsonResponse({ id: "job-1", status: "done" }, 202))
+			.mockResolvedValueOnce(jsonResponse({ id: "job-1", status: "done" }))
+			.mockResolvedValueOnce(jsonResponse(RESULT_PAYLOAD));
+	}
+
+	it("routes ChatGPT through the country named the way Oxylabs spells it", async () => {
+		vi.useFakeTimers();
+		const fetchMock = jobFetch();
+		vi.stubGlobal("fetch", fetchMock);
+
+		const promise = oxylabs.run("chatgpt", "meilleure banque", {
+			webSearch: true,
+			locale: { country: "CI", language: "fr" },
+		});
+		await vi.runAllTimersAsync();
+		const result = await promise;
+
+		expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ geo_location: "Côte dIvoire" });
+		expect(result.localization).toEqual({ method: "native" });
+	});
+
+	it("reads AI Mode unlocalized and says so where Oxylabs documents it as unavailable", async () => {
+		vi.useFakeTimers();
+		const fetchMock = jobFetch();
+		vi.stubGlobal("fetch", fetchMock);
+
+		const promise = oxylabs.run("google-ai-mode", "meilleure banque", {
+			webSearch: true,
+			locale: { country: "FR", language: "fr" },
+		});
+		await vi.runAllTimersAsync();
+		const result = await promise;
+
+		expect(JSON.parse(fetchMock.mock.calls[0][1].body)).not.toHaveProperty("geo_location");
+		expect(result.localization?.method).toBe("none");
+	});
+});

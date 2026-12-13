@@ -492,6 +492,17 @@
 						"type": "string",
 						"description": "Organization to create the brand in.\n\n| | Omitted | Present |\n| --- | --- | --- |\n| **Organization key** | creates in the key's own organization | must name the key's own organization; any other value is a `400` |\n| **Admin key** | provisions a new organization named after the brand id | creates in the named organization, which must already exist — `404` if it does not |\n\nAn admin key omitting this field is currently the only way to create an organization over the API.",
 						"minLength": 1
+					},
+					"aiCountry": {
+						"type": "string",
+						"minLength": 2,
+						"maxLength": 2,
+						"description": "ISO 3166-1 alpha-2 country the brand's AI answers are read from (ChatGPT, Gemini, AI Overviews… answer differently by country). One of: CI, SN, CM, BJ, TG, BF, ML, NE, GN, GA, CG, CD, MG, MA, TN, DZ, FR, BE, CH, LU, CA, NG, GH, KE, ZA, GB, US. Omitted, it is deduced from the website."
+					},
+					"aiLanguage": {
+						"type": "string",
+						"enum": ["fr", "en"],
+						"description": "Language the brand's AI answers are read in. Omitted, the country's language."
 					}
 				},
 				"required": ["id", "name", "domains"]
@@ -522,6 +533,17 @@
 					"enabled": {
 						"type": "boolean",
 						"description": "Whether the brand is sampled at all. **Modifiable only with an instance admin key**: setting it with an organization key is a `403`, because disabling ends tracking silently while the plan keeps being billed and no dashboard control does it at any role."
+					},
+					"aiCountry": {
+						"type": ["string", "null"],
+						"minLength": 2,
+						"maxLength": 2,
+						"description": "ISO 3166-1 alpha-2 country the brand's AI answers are read from (ChatGPT, Gemini, AI Overviews… answer differently by country). One of: CI, SN, CM, BJ, TG, BF, ML, NE, GN, GA, CG, CD, MG, MA, TN, DZ, FR, BE, CH, LU, CA, NG, GH, KE, ZA, GB, US. Takes effect from the next readings; `null` goes back to the deduced market. Past answers keep the market they were read in."
+					},
+					"aiLanguage": {
+						"type": ["string", "null"],
+						"enum": ["fr", "en", null],
+						"description": "Language the brand's AI answers are read in. `null` goes back to the country's language."
 					}
 				}
 			},
@@ -576,6 +598,17 @@
 					"delayOverrideHours": {
 						"type": ["integer", "null"],
 						"description": "Sampling cadence override in hours. Null means the plan cadence."
+					},
+					"aiCountry": {
+						"type": "string",
+						"minLength": 2,
+						"maxLength": 2,
+						"description": "ISO 3166-1 alpha-2 country the brand's AI answers are read from (ChatGPT, Gemini, AI Overviews… answer differently by country). One of: CI, SN, CM, BJ, TG, BF, ML, NE, GN, GA, CG, CD, MG, MA, TN, DZ, FR, BE, CH, LU, CA, NG, GH, KE, ZA, GB, US. Deduced from the website (national domain, else France) until set."
+					},
+					"aiLanguage": {
+						"type": "string",
+						"enum": ["fr", "en"],
+						"description": "Language the brand's AI answers are read in. Defaults to the country's language until set."
 					}
 				},
 				"required": [
@@ -589,7 +622,9 @@
 					"updatedAt",
 					"organizationId",
 					"enabledModels",
-					"delayOverrideHours"
+					"delayOverrideHours",
+					"aiCountry",
+					"aiLanguage"
 				]
 			},
 			"BrandsList": {

@@ -14,6 +14,7 @@ import {
 	getBrandOrganizationId,
 	withQuotaLock,
 } from "@workspace/lib/entitlements";
+import { MARKET_LANGUAGES, type MarketLanguage, marketFor, resolveAiLocale } from "@workspace/lib/markets";
 import { computeSystemTags, sanitizeUserTags } from "@workspace/lib/tag-utils";
 import { count, desc, eq, type SQL } from "drizzle-orm";
 import { z } from "zod";
@@ -45,6 +46,16 @@ const promptInputSchema = z.object({
 	enabled: z.boolean().optional().default(true),
 });
 
+const aiCountrySchema = z
+	.string()
+	.length(2)
+	.transform((code) => code.toUpperCase())
+	.refine((code) => marketFor(code) !== undefined, { message: "Unsupported country" });
+const aiLanguageSchema = z.enum(MARKET_LANGUAGES);
+
+/** A market the app offers: one of its countries, read in French or English. */
+export const aiMarketSchema = z.object({ country: aiCountrySchema, language: aiLanguageSchema });
+
 type CompetitorInput = z.infer<typeof competitorInputSchema>;
 type PromptInput = z.infer<typeof promptInputSchema>;
 
@@ -58,6 +69,8 @@ export const createBrandInputSchema = z.object({
 	/** Omitted, an admin key provisions a new organization — the only way to
 	 * create one over the API. */
 	organizationId: z.string().min(1).optional(),
+	aiCountry: aiCountrySchema.optional(),
+	aiLanguage: aiLanguageSchema.optional(),
 });
 
 export const updateBrandBodySchema = z.object({
@@ -65,6 +78,9 @@ export const updateBrandBodySchema = z.object({
 	domains: z.array(z.string()).min(1).optional(),
 	aliases: z.array(z.string()).optional(),
 	enabled: z.boolean().optional(),
+	/** Null goes back to the market deduced from the website. */
+	aiCountry: aiCountrySchema.nullable().optional(),
+	aiLanguage: aiLanguageSchema.nullable().optional(),
 });
 
 export const wizardOnboardingInputSchema = z.object({
@@ -75,6 +91,7 @@ export const wizardOnboardingInputSchema = z.object({
 	aliases: z.array(z.string()).optional(),
 	competitors: z.array(competitorInputSchema).optional(),
 	prompts: z.array(promptInputSchema).optional(),
+	market: aiMarketSchema.optional(),
 });
 
 export interface CreateBrandInput {
@@ -88,6 +105,8 @@ export interface CreateBrandInput {
 	/** Null provisions one named after the brand id, which is right for an admin
 	 * key standing up a tenant and wrong inside an existing workspace. */
 	organizationId?: string | null;
+	aiCountry?: string;
+	aiLanguage?: string;
 	conn?: DbConnection;
 	afterCommit?: (task: () => Promise<unknown>) => void;
 }
@@ -99,6 +118,8 @@ export interface UpdateBrandInput {
 	additionalDomains?: string[];
 	aliases?: string[];
 	enabled?: boolean;
+	aiCountry?: string | null;
+	aiLanguage?: string | null;
 }
 
 export type WizardOnboardingInput = z.infer<typeof wizardOnboardingInputSchema>;
@@ -113,6 +134,9 @@ export interface BrandResult {
 	onboarded: boolean;
 	enabledModels: string[] | null;
 	delayOverrideHours: number | null;
+	/** Where AI answers are read, deduced from the website until someone chooses. */
+	aiCountry: string;
+	aiLanguage: MarketLanguage;
 	createdAt: Date;
 	updatedAt: Date;
 }
@@ -132,6 +156,7 @@ function validateAndFormatWebsite(url: string): string {
 
 export function buildBrandResult(row: typeof brands.$inferSelect): BrandResult {
 	const websiteHost = new URL(row.website).hostname.replace(/^www\./, "");
+	const locale = resolveAiLocale(row);
 	return {
 		id: row.id,
 		name: row.name,
@@ -142,6 +167,8 @@ export function buildBrandResult(row: typeof brands.$inferSelect): BrandResult {
 		onboarded: row.onboarded,
 		enabledModels: row.enabledModels,
 		delayOverrideHours: row.delayOverrideHours,
+		aiCountry: locale.country,
+		aiLanguage: locale.language,
 		createdAt: row.createdAt,
 		updatedAt: row.updatedAt,
 	};
@@ -172,6 +199,8 @@ export function apiCreateInputToInternal(input: z.infer<typeof createBrandInputS
 		competitors: input.competitors,
 		prompts: input.prompts,
 		organizationId: input.organizationId ?? null,
+		aiCountry: input.aiCountry,
+		aiLanguage: input.aiLanguage,
 	};
 }
 
@@ -184,6 +213,8 @@ export function apiUpdateInputToInternal(
 		brandName: input.brandName,
 		aliases: input.aliases,
 		enabled: input.enabled,
+		aiCountry: input.aiCountry,
+		aiLanguage: input.aiLanguage,
 	};
 	if (input.domains !== undefined) {
 		const { website, additionalDomains } = splitDomainsForStorage(input.domains);
@@ -306,6 +337,8 @@ export async function createBrand(input: CreateBrandInput): Promise<BrandResult>
 				aliases,
 				enabled: true,
 				onboarded: true,
+				aiCountry: input.aiCountry ?? null,
+				aiLanguage: input.aiLanguage ?? null,
 			})
 			.onConflictDoNothing({ target: brands.id })
 			.returning({ id: brands.id });
@@ -367,6 +400,8 @@ export async function updateBrand(input: UpdateBrandInput): Promise<BrandResult>
 	}
 	if (input.aliases !== undefined) patch.aliases = dedupeAliases(input.aliases);
 	if (input.enabled !== undefined) patch.enabled = input.enabled;
+	if (input.aiCountry !== undefined) patch.aiCountry = input.aiCountry;
+	if (input.aiLanguage !== undefined) patch.aiLanguage = input.aiLanguage;
 
 	await db.update(brands).set(patch).where(eq(brands.id, input.brandId));
 	const refreshed = await db.query.brands.findFirst({ where: eq(brands.id, input.brandId) });
@@ -380,6 +415,8 @@ export async function saveWizardOnboarding(input: WizardOnboardingInput): Promis
 		website: input.website,
 		additionalDomains: input.additionalDomains,
 		aliases: input.aliases,
+		aiCountry: input.market?.country,
+		aiLanguage: input.market?.language,
 	});
 
 	await db.update(brands).set({ onboarded: true, updatedAt: new Date() }).where(eq(brands.id, input.brandId));

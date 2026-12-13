@@ -11,6 +11,7 @@ import {
 	reportedWebQueries,
 	warnIfOutputCapped,
 } from "../config";
+import { INSTRUCTED, type Localization, localeInstruction, NATIVE } from "../localization";
 import type {
 	Provider,
 	ProviderOptions,
@@ -55,19 +56,39 @@ function rebuildRawOutput(result: { text: string; sources: readonly { sourceType
 	};
 }
 
+/** The search tool takes the user's country; an answer without search gets the neutral note instead. */
+export function openaiLocalization(options?: ProviderOptions): {
+	userLocation?: { type: "approximate"; country: string };
+	system?: string;
+	localization?: Localization;
+} {
+	const locale = options?.locale;
+	if (!locale) return {};
+	if (options?.webSearch)
+		return { userLocation: { type: "approximate", country: locale.country }, localization: NATIVE };
+	return { system: localeInstruction(locale), localization: INSTRUCTED };
+}
+
 async function runOpenAI(prompt: string, model: string, options?: ProviderOptions): Promise<ScrapeResult> {
 	const webSearch = options?.webSearch === true;
+	const { userLocation, system, localization } = openaiLocalization(options);
 
 	const result = await generateText({
 		// Routed through getOpenAIResponsesModel (not the bare `openai` global,
 		// which reads process.env internally) so overlay credentials apply here.
 		model: getOpenAIResponsesModel(model),
+		...(system ? { system } : {}),
 		prompt,
 		maxOutputTokens: API_PROVIDER_MAX_OUTPUT_TOKENS["openai-api"],
 		toolChoice: webSearch ? "auto" : "none",
 		...(webSearch
 			? {
-					tools: { web_search: openai.tools.webSearch({ searchContextSize: OPENAI_WEB_SEARCH_CONTEXT_SIZE }) },
+					tools: {
+						web_search: openai.tools.webSearch({
+							searchContextSize: OPENAI_WEB_SEARCH_CONTEXT_SIZE,
+							...(userLocation ? { userLocation } : {}),
+						}),
+					},
 					providerOptions: { openai: { maxToolCalls: OPENAI_WEB_SEARCH_MAX_TOOL_CALLS } },
 				}
 			: {}),
@@ -88,6 +109,7 @@ async function runOpenAI(prompt: string, model: string, options?: ProviderOption
 		rawOutput,
 		webQueries: reportedWebQueries(webQueries, { webSearch: options?.webSearch ?? false }),
 		modelVersion: model,
+		localization,
 	};
 }
 
@@ -98,6 +120,10 @@ export const openaiApi: Provider = {
 	docsAnchor: "direct-model-apis",
 
 	isConfigured: configuredWhen("OPENAI_API_KEY"),
+
+	expectedLocalization(config) {
+		return config.webSearch ? "native" : "instruction";
+	},
 
 	async run(model: string, prompt: string, options?: ProviderOptions): Promise<ScrapeResult> {
 		const version = options?.version ?? DEFAULT_RESEARCH_MODEL;

@@ -1,5 +1,6 @@
 import { getCredential } from "../../secrets";
 import { API_PROVIDER_MAX_OUTPUT_TOKENS, configuredWhen, warnIfOutputCapped } from "../config";
+import { INSTRUCTED, localeInstruction } from "../localization";
 import type {
 	Provider,
 	ProviderOptions,
@@ -76,8 +77,15 @@ export const mistralApi: Provider = {
 
 	isConfigured: configuredWhen("MISTRAL_API_KEY"),
 
+	// Mistral's web search takes no location, so the market always travels as the neutral note.
+	expectedLocalization() {
+		return "instruction";
+	},
+
 	async run(model: string, prompt: string, options?: ProviderOptions): Promise<ScrapeResult> {
 		const version = options?.version ?? DEFAULT_MODEL;
+		const instruction = options?.locale ? localeInstruction(options.locale) : undefined;
+		const localization = instruction ? INSTRUCTED : undefined;
 
 		if (options?.webSearch) {
 			// The web_search connector has no search-count knob, so the token cap is the
@@ -85,15 +93,21 @@ export const mistralApi: Provider = {
 			const data = await mistralPost("/v1/conversations", {
 				model: version,
 				inputs: prompt,
+				...(instruction ? { instructions: instruction } : {}),
 				tools: [{ type: "web_search" }],
 				completion_args: { max_tokens: API_PROVIDER_MAX_OUTPUT_TOKENS["mistral-api"] },
 			});
-			return { rawOutput: data, webQueries: conversationWebQueries(data), modelVersion: data?.model ?? version };
+			return {
+				rawOutput: data,
+				webQueries: conversationWebQueries(data),
+				modelVersion: data?.model ?? version,
+				localization,
+			};
 		}
 
 		const data = await mistralPost("/v1/chat/completions", {
 			model: version,
-			messages: [{ role: "user", content: prompt }],
+			messages: [...(instruction ? [{ role: "system", content: instruction }] : []), { role: "user", content: prompt }],
 			max_tokens: API_PROVIDER_MAX_OUTPUT_TOKENS["mistral-api"],
 		});
 		warnIfOutputCapped("mistral-api", version, data?.choices?.[0]?.finish_reason);
@@ -101,6 +115,7 @@ export const mistralApi: Provider = {
 			rawOutput: data,
 			webQueries: [],
 			modelVersion: data?.model ?? version,
+			localization,
 		};
 	},
 

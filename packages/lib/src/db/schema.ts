@@ -41,6 +41,10 @@ export const brands = pgTable(
 		onboarded: boolean("onboarded").default(false).notNull(),
 		delayOverrideHours: integer("delay_override_hours"),
 		enabledModels: text("enabled_models").array(),
+		/** ISO country AI answers are read from; null until chosen, then `resolveAiLocale` deduces it. */
+		aiCountry: text("ai_country"),
+		/** "fr" or "en"; null means the market's language. */
+		aiLanguage: text("ai_language"),
 		/**
 		 * Analysis name -> the stamp this brand's run history was last reprocessed to.
 		 * Null for brands that predate stamping until the worker adopts today's stamps.
@@ -135,6 +139,14 @@ export const promptRuns = pgTable(
 		 * because nothing can re-derive it from `raw_output` yet.
 		 */
 		webQueries: text("web_queries").array().notNull().default([]),
+		/** The market the brand asked for when this run was read; null for runs read before markets existed. */
+		aiCountry: text("ai_country"),
+		aiLanguage: text("ai_language"),
+		/**
+		 * How the provider honored that market: "native" (its own country setting),
+		 * "instruction" (a neutral note on the user's location) or "none" (read unlocalized).
+		 */
+		aiLocalization: text("ai_localization"),
 		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 	},
 	(table) => ({

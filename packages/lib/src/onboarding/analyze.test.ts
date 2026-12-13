@@ -161,6 +161,15 @@ describe("analyzeBrand", () => {
 		}
 	});
 
+	it("phrases suggested prompts for the chosen market", async () => {
+		const ctx = await buildAnalysisContext({ website: "example.com", market: { country: "SN", language: "fr" } });
+
+		expect(ctx.prompt).toContain("Senegal");
+		expect(ctx.prompt).toContain("Dakar");
+		expect(ctx.prompt).toContain("XOF");
+		expect(ctx.prompt).toContain("in French");
+	});
+
 	it("normalizes brand fields, dedupes domains, and filters self-referential competitors", async () => {
 		(runStructuredResearchPrompt as any).mockResolvedValueOnce({
 			brandName: "Acme",

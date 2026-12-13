@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { extractRun } from "../../text-extraction";
+import { clearCountryLists } from "../localization";
 import { cloro } from "./cloro";
 
 /** What a run stores: extraction reads the payload, so a provider is right only if its payload yields this. */
@@ -407,5 +408,51 @@ describe("cloro provider", () => {
 		await vi.runAllTimersAsync();
 
 		expect(stored(await promise).textContent).toContain("Sonos Era 300");
+	});
+});
+
+describe("cloro localization", () => {
+	function cloroFetch(countries: string[], response: unknown) {
+		return vi.fn(async (url: string) => {
+			if (url.startsWith("https://api.cloro.dev/v1/countries")) return jsonResponse(countries);
+			if (url.endsWith("/v1/async/task")) return jsonResponse({ task: { id: "t1", status: "QUEUED" } });
+			return jsonResponse({ task: { id: "t1", status: "COMPLETED" }, response });
+		});
+	}
+
+	function submitted(fetchMock: ReturnType<typeof vi.fn>): Record<string, unknown> {
+		const call = fetchMock.mock.calls.find(([url]) => String(url).endsWith("/v1/async/task"));
+		if (!call) throw new Error("no task submitted");
+		return JSON.parse((call[1] as RequestInit).body as string).payload;
+	}
+
+	beforeEach(() => clearCountryLists());
+
+	it("asks AI Mode from the brand's country and language when Cloro serves it there", async () => {
+		vi.useFakeTimers();
+		const fetchMock = cloroFetch(["CI", "SN", "US"], AI_MODE_RESPONSE);
+		vi.stubGlobal("fetch", fetchMock);
+
+		const promise = cloro.run("google-ai-mode", "meilleure banque", { locale: { country: "CI", language: "fr" } });
+		await vi.runAllTimersAsync();
+		const result = await promise;
+
+		expect(String(fetchMock.mock.calls[0][0])).toBe("https://api.cloro.dev/v1/countries?model=aimode");
+		expect(submitted(fetchMock)).toMatchObject({ prompt: "meilleure banque", country: "CI", hl: "fr" });
+		expect(result.localization).toEqual({ method: "native" });
+	});
+
+	it("falls back to a US reading and says so when Cloro doesn't serve the country", async () => {
+		vi.useFakeTimers();
+		const fetchMock = cloroFetch(["US", "GB"], CHATGPT_RESPONSE);
+		vi.stubGlobal("fetch", fetchMock);
+
+		const promise = cloro.run("chatgpt", "meilleure banque", { locale: { country: "CI", language: "fr" } });
+		await vi.runAllTimersAsync();
+		const result = await promise;
+
+		expect(submitted(fetchMock)).toMatchObject({ country: "US" });
+		expect(submitted(fetchMock)).not.toHaveProperty("hl");
+		expect(result.localization?.method).toBe("none");
 	});
 });

@@ -3,6 +3,7 @@ import { parseScrapeTargets } from "@workspace/config/scrape-targets";
 import { getRunsPerPrompt } from "@workspace/lib/constants";
 import { db } from "@workspace/lib/db/db";
 import { reports } from "@workspace/lib/db/schema";
+import { type MarketLanguage, marketFromDomain } from "@workspace/lib/markets";
 import type { MentionConfig } from "@workspace/lib/mentions";
 import { analyzeBrand } from "@workspace/lib/onboarding";
 import { getProvider, type ModelConfig } from "@workspace/lib/providers";
@@ -199,10 +200,14 @@ async function runPrompt(
 			domains: [competitor.domain],
 		})),
 	};
+	// A prospect has chosen no market; only a country domain says which one to read from.
+	const market = marketFromDomain(brandWebsite);
+	const locale = market ? { country: market.code, language: market.language as MarketLanguage } : undefined;
 	const callProvider = async (config: ModelConfig) => {
 		const result = await getProvider(config.provider).run(config.model, promptValue, {
 			webSearch: config.webSearch,
 			version: config.version,
+			locale,
 		});
 		return { config, result, textContent: extractRun(result.rawOutput, config.provider).textContent ?? "" };
 	};

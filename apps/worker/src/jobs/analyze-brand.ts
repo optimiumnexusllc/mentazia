@@ -1,3 +1,4 @@
+import type { AiLocale } from "@workspace/lib/markets";
 import { analyzeBrand, type OnboardingSuggestion } from "@workspace/lib/onboarding";
 import type { Job } from "pg-boss";
 
@@ -8,6 +9,7 @@ export interface AnalyzeBrandData {
 	brandName?: string;
 	maxCompetitors?: number;
 	maxPrompts?: number;
+	market?: AiLocale;
 }
 
 /**
@@ -26,6 +28,6 @@ export async function analyzeBrandJob(jobs: Job<AnalyzeBrandData>[]): Promise<On
 		throw new Error("analyze-brand handler received an empty batch");
 	}
 
-	const { website, brandName, maxCompetitors, maxPrompts } = job.data;
-	return analyzeBrand({ website, brandName, maxCompetitors, maxPrompts });
+	const { website, brandName, maxCompetitors, maxPrompts, market } = job.data;
+	return analyzeBrand({ website, brandName, maxCompetitors, maxPrompts, market });
 }

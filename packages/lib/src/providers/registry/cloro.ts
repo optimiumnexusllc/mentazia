@@ -1,7 +1,8 @@
 import { getCredential } from "../../secrets";
 import { type Citation, cloroAnswer, extractCitationsFromCloro } from "../../text-extraction";
 import { configuredWhen, reportedWebQueries } from "../config";
-import type { ModelConfig, Provider, ScrapeResult } from "../types";
+import { type AiLocale, type Localization, NATIVE, supportedCountries, unlocalized } from "../localization";
+import type { ModelConfig, Provider, ProviderOptions, ScrapeResult } from "../types";
 import { pollTask, type TaskState } from "./poll-task";
 import { failureDetails, isTransientStatus, queriesFromKeys, responseError } from "./scrape-shared";
 
@@ -12,6 +13,10 @@ type CloroTaskConfig = {
 	field: "prompt" | "query";
 	include: Record<string, unknown>;
 	params?: Record<string, unknown>;
+	/** The `model` Cloro's countries endpoint lists this surface under. */
+	countries: string;
+	/** Google surfaces also take an interface language. */
+	hl?: boolean;
 };
 
 const CLORO_TASKS: Record<string, CloroTaskConfig> = {
@@ -22,12 +27,24 @@ const CLORO_TASKS: Record<string, CloroTaskConfig> = {
 		field: "prompt",
 		include: { markdown: true, searchQueries: true },
 		params: { legacy: true },
+		countries: "chatgpt",
 	},
 	// bing.com/copilotsearch. Cloro's COPILOT task reads the Copilot app, which now requires a login.
-	"bing-ai-mode": { taskType: "BING_AIMODE", field: "prompt", include: { markdown: true } },
-	gemini: { taskType: "GEMINI", field: "prompt", include: { markdown: true } },
-	"google-ai-mode": { taskType: "AIMODE", field: "prompt", include: { markdown: true } },
-	"google-ai-overview": { taskType: "GOOGLE", field: "query", include: { aioverview: { markdown: true } } },
+	"bing-ai-mode": {
+		taskType: "BING_AIMODE",
+		field: "prompt",
+		include: { markdown: true },
+		countries: "bing_aimode",
+	},
+	gemini: { taskType: "GEMINI", field: "prompt", include: { markdown: true }, countries: "gemini" },
+	"google-ai-mode": { taskType: "AIMODE", field: "prompt", include: { markdown: true }, countries: "aimode", hl: true },
+	"google-ai-overview": {
+		taskType: "GOOGLE",
+		field: "query",
+		include: { aioverview: { markdown: true } },
+		countries: "aioverview",
+		hl: true,
+	},
 };
 
 // Answers can take minutes, so tasks go through the async queue. It absorbs work
@@ -43,8 +60,9 @@ const CLORO_GENERATION_TIMEOUT_MS = 10 * 60 * 1000;
 /** Sized past the deepest backlog one cycle can queue, so a queue that never drains can't pin a worker. */
 const CLORO_TOTAL_TIMEOUT_MS = 60 * 60 * 1000;
 
-// Cloro localizes every answer; default to a US audience.
-const CLORO_COUNTRY = "US";
+// Cloro requires a country on every task, so an unserved market falls back to this audience.
+const CLORO_FALLBACK_COUNTRY = "US";
+const CLORO_COUNTRIES_URL = "https://api.cloro.dev/v1/countries";
 
 /** Statuses meaning "accepted, not started" — see CLORO_GENERATION_TIMEOUT_MS. */
 const CLORO_QUEUED_STATUSES = new Set(["QUEUED", "PENDING", "CREATED", "SCHEDULED"]);
@@ -129,6 +147,31 @@ function chatgptShopping(): boolean {
 	return process.env.CLORO_CHATGPT_SHOPPING === "1";
 }
 
+async function loadCountries(model: string): Promise<string[]> {
+	const res = await fetch(`${CLORO_COUNTRIES_URL}?model=${model}`, { headers: requestHeaders() });
+	if (!res.ok) throw new Error(`Cloro countries request failed (${await responseError(res)})`);
+	const body = (await res.json()) as unknown;
+	return Array.isArray(body) ? body.filter((code): code is string => typeof code === "string") : [];
+}
+
+async function cloroLocale(
+	task: CloroTaskConfig,
+	locale: AiLocale | undefined,
+): Promise<{ fields: Record<string, string>; localization?: Localization }> {
+	if (!locale) return { fields: { country: CLORO_FALLBACK_COUNTRY } };
+	const served = await supportedCountries(`cloro:${task.countries}`, () => loadCountries(task.countries));
+	if (served && !served.has(locale.country)) {
+		return {
+			fields: { country: CLORO_FALLBACK_COUNTRY },
+			localization: unlocalized(`Cloro doesn't serve ${locale.country} for ${task.countries}`),
+		};
+	}
+	return {
+		fields: { country: locale.country, ...(task.hl ? { hl: locale.language } : {}) },
+		localization: NATIVE,
+	};
+}
+
 const CLORO_QUERY_KEYS = ["searchQueries", "mapSearchQueries"] as const;
 
 export const cloro: Provider = {
@@ -150,15 +193,20 @@ export const cloro: Provider = {
 		return null;
 	},
 
-	async run(model: string, prompt: string): Promise<ScrapeResult> {
+	expectedLocalization(config) {
+		return CLORO_TASKS[config.model] ? "varies" : "none";
+	},
+
+	async run(model: string, prompt: string, options?: ProviderOptions): Promise<ScrapeResult> {
 		const task = CLORO_TASKS[model];
 		if (!task) {
 			throw new Error(`Cloro: no task mapping for model "${model}". Supported: ${Object.keys(CLORO_TASKS).join(", ")}`);
 		}
 
+		const { fields, localization } = await cloroLocale(task, options?.locale);
 		const payload: Record<string, any> = {
 			[task.field]: prompt,
-			country: CLORO_COUNTRY,
+			...fields,
 			include: { ...task.include, ...(model === "chatgpt" && chatgptShopping() ? { shopping: true } : {}) },
 			...task.params,
 		};
@@ -176,6 +224,7 @@ export const cloro: Provider = {
 			// happened but no query strings came back.
 			webQueries: reportedWebQueries(webQueries, { searchProven: citations.length > 0 }),
 			modelVersion: typeof answer.model === "string" ? answer.model : undefined,
+			localization,
 		};
 	},
 };

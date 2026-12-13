@@ -1,6 +1,7 @@
 import { getCredential } from "../../secrets";
 import { type Citation, extractCitationsFromSearchapi, searchapiText } from "../../text-extraction";
 import { configuredWhen, reportedWebQueries } from "../config";
+import { type AiLocale, type Localization, NATIVE, unlocalized } from "../localization";
 import type { ModelConfig, Provider, ProviderOptions, ScrapeResult } from "../types";
 import {
 	type Attempt,
@@ -14,8 +15,16 @@ import {
 
 const SEARCHAPI_URL = "https://www.searchapi.io/api/v1/search";
 
-// SearchApi localizes every surface it can; default to a US audience.
-const GOOGLE_LOCALE = { gl: "us", hl: "en" } as const;
+/** A run without a market is read for a US audience, as SearchApi's own defaults do. */
+const DEFAULT_LOCALE: AiLocale = { country: "US", language: "en" };
+
+/**
+ * Bing serves only some language-country markets; SearchApi passes `market_code`
+ * straight through. These are the ones among the app's markets.
+ */
+const BING_MARKETS = new Set(["fr-FR", "fr-BE", "fr-CH", "fr-CA", "en-CA", "en-GB", "en-US", "en-ZA"]);
+
+type Localize = (locale: AiLocale) => Record<string, string> | null;
 
 const SEARCHAPI_TIMEOUT_MS = 3 * 60 * 1000;
 
@@ -23,19 +32,48 @@ type SearchapiTarget = {
 	engine: string;
 	params?: Record<string, string>;
 	nested?: "ai_overview";
+	/** The engine's own location parameters, or null for a market it doesn't serve. */
+	localize: Localize;
 };
+
+const googleLocale: Localize = (locale) => ({ gl: locale.country.toLowerCase(), hl: locale.language });
 
 // AI Overview rides on the SERP engine: Google inlines the overview on some
 // result pages, and on the rest hands back an ai_overview.page_token that only
 // the dedicated engine can redeem.
 const SEARCHAPI_TARGETS: Record<string, SearchapiTarget> = {
-	chatgpt: { engine: "chatgpt" },
+	chatgpt: { engine: "chatgpt", localize: (locale) => ({ country: locale.country.toLowerCase() }) },
 	// SearchApi's name for bing.com/copilotsearch, which Bing now titles AI Mode.
-	"bing-ai-mode": { engine: "bing_copilot" },
-	gemini: { engine: "gemini" },
-	"google-ai-mode": { engine: "google_ai_mode", params: { ...GOOGLE_LOCALE } },
-	"google-ai-overview": { engine: "google", params: { ...GOOGLE_LOCALE, link: "resolved" }, nested: "ai_overview" },
+	"bing-ai-mode": {
+		engine: "bing_copilot",
+		localize: (locale) => {
+			const market = `${locale.language}-${locale.country}`;
+			return BING_MARKETS.has(market) ? { market_code: market } : null;
+		},
+	},
+	// Gemini answers in the language of the question; only the country is a parameter.
+	gemini: { engine: "gemini", localize: (locale) => ({ gl: locale.country.toLowerCase() }) },
+	"google-ai-mode": { engine: "google_ai_mode", localize: googleLocale },
+	"google-ai-overview": {
+		engine: "google",
+		params: { link: "resolved" },
+		nested: "ai_overview",
+		localize: googleLocale,
+	},
 };
+
+function localeParams(
+	target: SearchapiTarget,
+	locale: AiLocale | undefined,
+): { params: Record<string, string>; localization?: Localization } {
+	if (!locale) return { params: target.localize(DEFAULT_LOCALE) ?? {} };
+	const params = target.localize(locale);
+	if (params) return { params, localization: NATIVE };
+	return {
+		params: target.localize(DEFAULT_LOCALE) ?? {},
+		localization: unlocalized(`${target.engine} has no ${locale.language}-${locale.country} market`),
+	};
+}
 
 const AI_OVERVIEW_ENGINE = "google_ai_overview";
 
@@ -135,6 +173,11 @@ export const searchapi: Provider = {
 		return null;
 	},
 
+	expectedLocalization(config, locale) {
+		const target = SEARCHAPI_TARGETS[config.model];
+		return target?.localize(locale) ? "native" : "none";
+	},
+
 	async run(model: string, prompt: string, options?: ProviderOptions): Promise<ScrapeResult> {
 		const target = SEARCHAPI_TARGETS[model];
 		if (!target) {
@@ -143,7 +186,8 @@ export const searchapi: Provider = {
 			);
 		}
 
-		const params = new URLSearchParams({ engine: target.engine, q: prompt, ...target.params });
+		const located = localeParams(target, options?.locale);
+		const params = new URLSearchParams({ engine: target.engine, q: prompt, ...target.params, ...located.params });
 		if (hasWebSearchToggle(model)) params.set("web_search", String(options?.webSearch ?? false));
 
 		const serp = await search(params);
@@ -160,6 +204,7 @@ export const searchapi: Provider = {
 				searchProven: citations.length > 0,
 			}),
 			modelVersion: typeof answer.response_metadata?.model === "string" ? answer.response_metadata.model : undefined,
+			localization: located.localization,
 		};
 	},
 };
