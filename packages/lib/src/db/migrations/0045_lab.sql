@@ -1,21 +1,3 @@
-CREATE TABLE "geo_kit_assets" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"brand_id" text NOT NULL,
-	"recommendation_key" text NOT NULL,
-	"kind" text NOT NULL,
-	"title" text NOT NULL,
-	"target" text,
-	"payload" jsonb NOT NULL,
-	"status" text DEFAULT 'proposed' NOT NULL,
-	"applied_via" text,
-	"applied_at" timestamp with time zone,
-	"revert_data" jsonb,
-	"error" text,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
-);
---> statement-breakpoint
-ALTER TABLE "geo_kit_assets" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "alert_channels" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"brand_id" text NOT NULL,
@@ -124,7 +106,6 @@ CREATE TABLE "prompt_conversations" (
 );
 --> statement-breakpoint
 ALTER TABLE "prompt_conversations" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
-ALTER TABLE "geo_kit_assets" ADD CONSTRAINT "geo_kit_assets_brand_id_brands_id_fk" FOREIGN KEY ("brand_id") REFERENCES "public"."brands"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "alert_channels" ADD CONSTRAINT "alert_channels_brand_id_brands_id_fk" FOREIGN KEY ("brand_id") REFERENCES "public"."brands"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "alert_events" ADD CONSTRAINT "alert_events_brand_id_brands_id_fk" FOREIGN KEY ("brand_id") REFERENCES "public"."brands"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "alert_events" ADD CONSTRAINT "alert_events_rule_id_alert_rules_id_fk" FOREIGN KEY ("rule_id") REFERENCES "public"."alert_rules"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
@@ -140,7 +121,6 @@ ALTER TABLE "lab_usage" ADD CONSTRAINT "lab_usage_organization_id_organization_i
 ALTER TABLE "lab_usage" ADD CONSTRAINT "lab_usage_brand_id_brands_id_fk" FOREIGN KEY ("brand_id") REFERENCES "public"."brands"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "prompt_conversations" ADD CONSTRAINT "prompt_conversations_prompt_id_prompts_id_fk" FOREIGN KEY ("prompt_id") REFERENCES "public"."prompts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "prompt_conversations" ADD CONSTRAINT "prompt_conversations_brand_id_brands_id_fk" FOREIGN KEY ("brand_id") REFERENCES "public"."brands"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "geo_kit_assets_brand_idx" ON "geo_kit_assets" USING btree ("brand_id","status");--> statement-breakpoint
 CREATE INDEX "alert_channels_brand_idx" ON "alert_channels" USING btree ("brand_id");--> statement-breakpoint
 CREATE INDEX "alert_events_brand_idx" ON "alert_events" USING btree ("brand_id","created_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "alert_events_dedupe_idx" ON "alert_events" USING btree ("rule_id","channel_id","dedupe_key");--> statement-breakpoint
