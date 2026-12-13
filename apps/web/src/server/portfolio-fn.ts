@@ -354,3 +354,26 @@ export const redeliverWebhookFn = createServerFn({ method: "POST" })
 		await friendly(() => redeliver(org.id, data.deliveryId));
 		return { ok: true };
 	});
+
+// ── Looker Studio ──────────────────────────────────────────────────────────
+
+export interface LookerStudioView {
+	apiUrl: string;
+	/** Null until the operator publishes the connector and sets LOOKER_STUDIO_CONNECTOR_ID. */
+	connectorUrl: string | null;
+	canCreateKeys: boolean;
+}
+
+export const getLookerStudioFn = createServerFn({ method: "GET" })
+	.validator(orgInput)
+	.handler(async ({ data }): Promise<LookerStudioView> => {
+		const { admin: isAdmin } = await staff(data.organizationId);
+		const connectorId = getEnv("LOOKER_STUDIO_CONNECTOR_ID", "").trim();
+		return {
+			apiUrl: `${appUrl()}/api/v1`,
+			connectorUrl: connectorId
+				? `https://lookerstudio.google.com/datasources/create?connectorId=${encodeURIComponent(connectorId)}`
+				: null,
+			canCreateKeys: isAdmin,
+		};
+	});
