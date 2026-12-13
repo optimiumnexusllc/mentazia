@@ -35,6 +35,20 @@ export function NoticeLine({ notice }: { notice: Notice }) {
 	);
 }
 
+/** Shown in place of a setting a member can't change. */
+export function AdminOnlyNote({ children }: { children?: ReactNode }) {
+	return (
+		<p className="rounded-lg bg-muted/60 p-3 text-sm text-muted-foreground">
+			{children}
+			{children ? " " : ""}
+			{tl(
+				"Seul un administrateur de l’organisation peut modifier cette connexion.",
+				"Only an organization admin can change this connection.",
+			)}
+		</p>
+	);
+}
+
 export function Stat({ label, value }: { label: string; value: string }) {
 	return (
 		<div className="rounded-lg border p-3">

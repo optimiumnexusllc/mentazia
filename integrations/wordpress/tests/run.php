@@ -169,6 +169,9 @@ function is_paged() {
 function esc_url( $url ) {
 	return $url;
 }
+function esc_attr( $text ) {
+	return htmlspecialchars( (string) $text, ENT_QUOTES, 'UTF-8' );
+}
 
 require __DIR__ . '/../mentazia-geo/mentazia-geo.php';
 require_once __DIR__ . '/../mentazia-geo/includes/class-admin.php';
@@ -398,6 +401,31 @@ check( 'admin explains 403', false !== strpos( Mentazia_GEO_Admin::indexnow_stat
 ob_start();
 $plugin->print_canonical();
 check( 'seo plugin present: no canonical', '' === ob_get_clean() );
+
+// --- Site verification -----------------------------------------------------------
+$code = '0123456789abcdef0123456789abcdef';
+check( 'verification from the code', $code === Mentazia_GEO_Plugin::verification_token( " $code " ) );
+check( 'verification from the meta tag', $code === Mentazia_GEO_Plugin::verification_token( '<meta name="mentazia-site-verification" content="' . strtoupper( $code ) . '">' ) );
+check( 'verification from the DNS value', $code === Mentazia_GEO_Plugin::verification_token( "mentazia-site-verification=$code" ) );
+check( 'verification refuses other text', null === Mentazia_GEO_Plugin::verification_token( '"><script>alert(1)</script>' ) );
+check( 'verification empty when cleared', '' === Mentazia_GEO_Plugin::verification_token( '' ) );
+$saved = Mentazia_GEO_Admin::sanitize( array( 'site_verification' => '<meta name="mentazia-site-verification" content="' . $code . '" />' ) );
+check( 'verification saved from a pasted tag', $code === $saved['site_verification'] );
+update_option( 'mentazia_geo_settings', array( 'site_verification' => $code ) );
+$kept = Mentazia_GEO_Admin::sanitize( array( 'site_verification' => 'not a code' ) );
+check( 'invalid verification keeps the saved one', $code === $kept['site_verification'] );
+ob_start();
+$plugin->print_verification();
+check( 'verification meta on the homepage', '<meta name="mentazia-site-verification" content="' . $code . '">' . "\n" === ob_get_clean() );
+$GLOBALS['front'] = false;
+ob_start();
+$plugin->print_verification();
+check( 'no verification meta elsewhere', '' === ob_get_clean() );
+$GLOBALS['front'] = true;
+delete_option( 'mentazia_geo_settings' );
+ob_start();
+$plugin->print_verification();
+check( 'no verification meta without a code', '' === ob_get_clean() );
 
 // --- French -------------------------------------------------------------------
 $GLOBALS['locale'] = 'fr_CA';

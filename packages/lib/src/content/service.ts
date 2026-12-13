@@ -267,7 +267,11 @@ async function brandCredentials(brandId: string): Promise<WordPressCredentials> 
 	};
 }
 
-/** Saves the link and checks it at once; the password is kept when left empty. */
+/**
+ * Saves the link and checks it at once. An empty password keeps the saved one,
+ * but only for the same site and username: the password is never sent anywhere
+ * it wasn't entered for.
+ */
 export async function saveWordPress(
 	brandId: string,
 	input: { siteUrl: string; username: string; password?: string; type: WordPressType },
@@ -279,14 +283,32 @@ export async function saveWordPress(
 	} catch (error) {
 		return { ok: false, code: error instanceof WordPressError ? error.code : "unsafe-url" };
 	}
+	const current = await contentSettings(brandId);
+	const username = input.username.trim();
+	const password = input.password?.trim() ?? "";
+	const siteChanged = current?.wordpressUrl !== siteUrl;
+	const sameAccount = !siteChanged && current?.wordpressUser && openSecret(current.wordpressUser) === username;
 	await saveContentSettings(brandId, {
 		wordpressUrl: siteUrl,
-		wordpressUser: sealSecret(input.username.trim()),
-		...(input.password?.trim() ? { wordpressPassword: sealSecret(input.password.trim()) } : {}),
+		wordpressUser: sealSecret(username),
+		...(password ? { wordpressPassword: sealSecret(password) } : sameAccount ? {} : { wordpressPassword: null }),
 		wordpressType: input.type,
 		wordpressStatus: null,
 	});
+	if (siteChanged) await forgetWordPressPosts(brandId);
+	if (!password && !sameAccount) {
+		await saveContentSettings(brandId, { wordpressStatus: "password-required", wordpressCheckedAt: new Date() });
+		return { ok: false, code: "password-required" };
+	}
 	return testWordPress(brandId, deps);
+}
+
+/** Post ids belong to one site: after a move, the next send creates a new draft. */
+async function forgetWordPressPosts(brandId: string): Promise<void> {
+	await db
+		.update(contentDrafts)
+		.set({ wordpressPostId: null, wordpressSiteUrl: null })
+		.where(eq(contentDrafts.brandId, brandId));
 }
 
 export async function testWordPress(
@@ -312,6 +334,7 @@ export async function removeWordPress(brandId: string): Promise<void> {
 		wordpressStatus: null,
 		wordpressCheckedAt: null,
 	});
+	await forgetWordPressPosts(brandId);
 }
 
 export async function pushDraft(
@@ -321,15 +344,22 @@ export async function pushDraft(
 ): Promise<{ ok: true; link: string; id: number } | { ok: false; code: string }> {
 	const draft = await getDraft(brandId, id);
 	try {
+		const credentials = await brandCredentials(brandId);
+		const sameSite = draft.wordpressSiteUrl === credentials.siteUrl;
 		const pushed = await pushToWordPress(
-			await brandCredentials(brandId),
+			credentials,
 			{ title: draft.title, content: articleHtml(draft.markdown), excerpt: draft.metaDescription },
-			draft.wordpressPostId,
+			sameSite ? draft.wordpressPostId : null,
 			deps,
 		);
 		await db
 			.update(contentDrafts)
-			.set({ wordpressPostId: pushed.id, wordpressLink: pushed.link, wordpressPushedAt: new Date() })
+			.set({
+				wordpressPostId: pushed.id,
+				wordpressSiteUrl: credentials.siteUrl,
+				wordpressLink: pushed.link,
+				wordpressPushedAt: new Date(),
+			})
 			.where(eq(contentDrafts.id, id));
 		return { ok: true, link: pushed.link, id: pushed.id };
 	} catch (error) {

@@ -84,6 +84,7 @@ function SharingPage() {
 						kind="dashboard"
 						links={data.links}
 						onChanged={refresh}
+						canManage={data.canManage}
 						title={tl("Tableau de bord partagé", "Shared Dashboard")}
 						description={tl(
 							"Un lien en lecture seule vers la visibilité de cette marque, à vos couleurs : évolution, part de voix, sources citées, ton des réponses et extraits récents. Votre client choisit la période. Aucune autre marque n’est visible.",
@@ -95,6 +96,7 @@ function SharingPage() {
 						brandId={brandId}
 						schedule={data.schedule}
 						emailConfigured={data.emailConfigured}
+						canManage={data.canManage}
 						onSaved={refresh}
 					/>
 					<DeliveriesCard deliveries={data.deliveries} />
@@ -103,6 +105,7 @@ function SharingPage() {
 						kind="feed"
 						links={data.links}
 						onChanged={refresh}
+						canManage={data.canManage}
 						title={tl("Flux de données (Google Sheets, Looker Studio)", "Data Feed (Google Sheets, Looker Studio)")}
 						description={tl(
 							"Une adresse qui renvoie les chiffres quotidiens de la marque par modèle IA, en CSV ou JSON, pour vos propres tableaux de bord.",

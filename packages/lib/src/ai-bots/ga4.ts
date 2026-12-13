@@ -9,7 +9,9 @@ import { and, eq, gte } from "drizzle-orm";
 import { db } from "../db/db";
 import { aiCollectSettings, aiGa4Daily } from "../db/schema-ai-bots";
 import { accessToken, GoogleError, type ServiceAccount } from "../search-engines/google";
+import { ga4Refusal, type OwnershipRefusal } from "../search-engines/site-ownership";
 import { assistantFor } from "./classify";
+import { ga4WebStreamHosts } from "./ga4-admin";
 
 export const GA4_SCOPE = "https://www.googleapis.com/auth/analytics.readonly";
 const API = "https://analyticsdata.googleapis.com/v1beta";
@@ -132,8 +134,14 @@ export async function syncGa4(
 	const [settings] = await db.select().from(aiCollectSettings).where(eq(aiCollectSettings.brandId, brandId)).limit(1);
 	if (!account) return { ok: false, code: "not-configured" };
 	if (!settings?.ga4Property) return { ok: false, code: "no-property" };
+	const property = settings.ga4Property;
 	try {
-		const days = await runGa4Report(account, settings.ga4Property, { ...options, now });
+		const refusal = await ga4Refusal(brandId, property, () => ga4WebStreamHosts(account, property, options.fetcher));
+		if (refusal) {
+			await markGa4(brandId, refusal, now);
+			return { ok: false, code: refusal };
+		}
+		const days = await runGa4Report(account, property, { ...options, now });
 		const since = new Date(now.getTime() - GA4_LOOKBACK_DAYS * DAY_MS).toISOString().slice(0, DAY_LENGTH);
 		await db.transaction(async (tx) => {
 			// GA4 revises recent days, so the window is replaced rather than added to.
@@ -147,10 +155,30 @@ export async function syncGa4(
 		return { ok: true, days: days.length };
 	} catch (error) {
 		const code = ga4ErrorCode(error);
-		await db
-			.update(aiCollectSettings)
-			.set({ ga4Status: "error", ga4Error: code, ga4CheckedAt: now })
-			.where(eq(aiCollectSettings.brandId, brandId));
+		await markGa4(brandId, code, now);
 		return { ok: false, code };
+	}
+}
+
+async function markGa4(brandId: string, code: OwnershipRefusal | string, now: Date): Promise<void> {
+	await db
+		.update(aiCollectSettings)
+		.set({ ga4Status: "error", ga4Error: code, ga4CheckedAt: now })
+		.where(eq(aiCollectSettings.brandId, brandId));
+}
+
+/** Whether the brand may link this property: its own verified site, and not another organization's link. */
+export async function ga4LinkRefusal(
+	brandId: string,
+	property: string,
+	account: ServiceAccount,
+	fetcher?: typeof fetch,
+): Promise<OwnershipRefusal | "no-access" | "token" | "api" | "network" | null> {
+	try {
+		return await ga4Refusal(brandId, property, () => ga4WebStreamHosts(account, property, fetcher), {
+			checkElsewhere: true,
+		});
+	} catch (error) {
+		return ga4ErrorCode(error) as "no-access" | "token" | "api" | "network";
 	}
 }

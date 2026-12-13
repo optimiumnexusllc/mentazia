@@ -3,6 +3,7 @@ import { getDeployment } from "@workspace/deployment";
 import { db } from "@workspace/lib/db/db";
 import { brands, member, organization } from "@workspace/lib/db/schema";
 import { and, eq } from "drizzle-orm";
+import { assertBrandAdmin } from "./brand-admin";
 import { auth } from "./server";
 import { AuthenticationRequiredError } from "./session-errors";
 
@@ -118,4 +119,11 @@ export async function requireOrganization(userId: string, organizationId: string
 		.limit(1);
 	if (!row) throw new Error("Forbidden: No access to this organization");
 	return row;
+}
+
+/** A brand member who is also an admin of its organization. */
+export async function requireBrandAdmin(brandId: string) {
+	const session = await requireBrandSession(brandId);
+	await assertBrandAdmin(session.user.id, brandId);
+	return session;
 }

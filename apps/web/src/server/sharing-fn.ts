@@ -12,7 +12,8 @@ import { brands } from "@workspace/lib/db/schema";
 import { verifyEmailToken } from "@workspace/lib/digest/token";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { requireBrandSession } from "@/lib/auth/helpers";
+import { canManageBrand } from "@/lib/auth/brand-admin";
+import { requireBrandAdmin, requireBrandSession } from "@/lib/auth/helpers";
 import { MAX_PUBLIC_TOKEN_LENGTH, sharePeriodSchema } from "@/lib/share-periods";
 import {
 	createShareLink,
@@ -36,8 +37,8 @@ const MAX_UNSUBSCRIBE_TOKEN = 600;
 export const getSharingSettingsFn = createServerFn({ method: "GET" })
 	.validator(brandInput)
 	.handler(async ({ data }): Promise<SharingSettings> => {
-		await requireBrandSession(data.brandId);
-		return await readSharingSettings(data.brandId);
+		const session = await requireBrandSession(data.brandId);
+		return await readSharingSettings(data.brandId, await canManageBrand(session.user.id, data.brandId));
 	});
 
 export const createShareLinkFn = createServerFn({ method: "POST" })
@@ -49,14 +50,14 @@ export const createShareLinkFn = createServerFn({ method: "POST" })
 		}),
 	)
 	.handler(async ({ data }): Promise<{ link: AccessLinkSummary; url: string }> => {
-		const session = await requireBrandSession(data.brandId);
+		const session = await requireBrandAdmin(data.brandId);
 		return await createShareLink(data.brandId, session.user.id, data);
 	});
 
 export const revokeShareLinkFn = createServerFn({ method: "POST" })
 	.validator(brandInput.extend({ linkId: z.string().uuid() }))
 	.handler(async ({ data }): Promise<{ ok: true }> => {
-		await requireBrandSession(data.brandId);
+		await requireBrandAdmin(data.brandId);
 		await revokeShareLink(data.brandId, data.linkId);
 		return { ok: true };
 	});
@@ -71,7 +72,7 @@ export const saveReportScheduleFn = createServerFn({ method: "POST" })
 		}),
 	)
 	.handler(async ({ data }): Promise<ReportScheduleSettings> => {
-		await requireBrandSession(data.brandId);
+		await requireBrandAdmin(data.brandId);
 		const { brandId, ...input } = data;
 		return await saveSchedule(brandId, input);
 	});

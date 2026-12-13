@@ -57,7 +57,31 @@ export function indexNowMessage(code: string | null, count = 0): string {
 	return code ? (messages[code]?.() ?? code) : "";
 }
 
+/** Why a Google property (Search Console or GA4) is refused or paused. */
+export function ownershipMessage(code: string | null): string | null {
+	const messages: Record<string, () => string> = {
+		unverified: () =>
+			tl(
+				"Vérifiez d’abord votre site (carte « Vérifier votre site ») : en attendant, rien n’est lu et la synchronisation est en pause. Vos données déjà relevées sont conservées.",
+				"Verify your site first (“Verify Your Site” card): until then nothing is read and syncing is paused. Data already collected is kept.",
+			),
+		"domain-mismatch": () =>
+			tl(
+				"Cette propriété ne correspond pas au site vérifié de la marque. Indiquez une propriété de ce domaine (ou de l’un de ses sous-domaines).",
+				"This property doesn’t match the brand’s verified site. Enter a property for that domain (or one of its subdomains).",
+			),
+		"linked-elsewhere": () =>
+			tl(
+				"Cette propriété est déjà reliée à une marque d’une autre organisation. Contactez le support si elle vous appartient.",
+				"This property is already linked to a brand in another organization. Contact support if it is yours.",
+			),
+	};
+	return code ? (messages[code]?.() ?? null) : null;
+}
+
 export function googleMessage(code: string | null): string {
+	const ownership = ownershipMessage(code);
+	if (ownership) return ownership;
 	const messages: Record<string, () => string> = {
 		"no-access": () =>
 			tl(

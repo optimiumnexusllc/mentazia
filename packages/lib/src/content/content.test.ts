@@ -416,6 +416,20 @@ describe("WordPress", () => {
 		expect(published.calls).toHaveLength(1);
 	});
 
+	it("makes a new draft when the earlier post was binned or deleted", async () => {
+		for (const gone of [Response.json({ id: 7, status: "trash" }), new Response("{}", { status: 404 })]) {
+			const binned = deps((_url, init) =>
+				init.method === "GET" ? gone.clone() : Response.json({ id: 8, link: "l", status: "draft" }, { status: 201 }),
+			);
+			const pushed = await pushToWordPress(credentials, { title: "T", content: "C", excerpt: "" }, 7, binned.deps);
+			expect(pushed.id).toBe(8);
+			expect(binned.calls.map((call) => `${call.init.method} ${call.url}`)).toEqual([
+				"GET https://blog.acme.example/site/wp-json/wp/v2/posts/7?context=edit",
+				"POST https://blog.acme.example/site/wp-json/wp/v2/posts",
+			]);
+		}
+	});
+
 	it("explains refusals", async () => {
 		const push = (status: number) =>
 			pushToWordPress(

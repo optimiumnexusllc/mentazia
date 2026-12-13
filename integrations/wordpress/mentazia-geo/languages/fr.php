@@ -85,4 +85,8 @@ return array(
 	'Delete the saved collection key'            => 'Supprimer la clé de collecte enregistrée',
 	'Mentazia → your brand → AI traffic → Installation.' => 'Mentazia → votre marque → Trafic IA → Installation.',
 	'This collection key is not valid: copy it again from Mentazia.' => 'Cette clé de collecte n’est pas valide : copiez-la à nouveau depuis Mentazia.',
+	// Site verification.
+	'Site verification code'                     => 'Code de vérification du site',
+	'Mentazia → your brand → Search engines → Connections → "Verify your site": paste the meta tag or its code. The tag is added to your homepage, then click "Verify" in Mentazia.' => 'Mentazia → votre marque → Référencement → Connexions → « Vérifier votre site » : collez la balise meta ou son code. La balise est ajoutée à votre page d’accueil ; cliquez ensuite sur « Vérifier » dans Mentazia.',
+	'This verification code is not valid: copy it again from Mentazia.' => 'Ce code de vérification n’est pas valide : copiez-le à nouveau depuis Mentazia.',
 );

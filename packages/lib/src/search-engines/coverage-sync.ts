@@ -18,6 +18,7 @@ import {
 	stateFromInspection,
 } from "./coverage";
 import { GoogleError, inspectPage, pagesWithImpressions } from "./google";
+import { searchConsoleRefusal } from "./site-ownership";
 import {
 	bingAccess,
 	brandWebsite,
@@ -125,6 +126,8 @@ async function coverGoogle(
 	const account = googleServiceAccount();
 	const property = (await searchSettings(brandId))?.googleProperty;
 	if (!account || !property) return { status: "skipped", inspected: 0 };
+	const refusal = await searchConsoleRefusal(brandId, property);
+	if (refusal) return { status: refusal, inspected: 0 };
 	try {
 		const traffic = await pagesWithImpressions(account, property, now);
 		await savePages(applyTraffic(rows, traffic, now));

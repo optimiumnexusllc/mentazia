@@ -117,5 +117,27 @@ export const organizationFreePlans = pgTable(
 		activatedByUserId: text("activated_by_user_id").notNull(),
 		activatedAt: timestamp("activated_at", { withTimezone: true }).defaultNow().notNull(),
 	},
-	(table) => [index("organization_free_plans_user_idx").on(table.activatedByUserId)],
+	(table) => [uniqueIndex("organization_free_plans_user_idx").on(table.activatedByUserId)],
 ).enableRLS();
+
+/**
+ * Proof that a brand controls its website (a file, a meta tag or a DNS record
+ * carrying the token). Search Console and GA4 data are only read for a property
+ * on the proven domain, since every customer shares one Google service account.
+ */
+export const brandSiteVerifications = pgTable("brand_site_verifications", {
+	brandId: text("brand_id")
+		.primaryKey()
+		.notNull()
+		.references(() => brands.id, { onDelete: "cascade" }),
+	token: text("token").notNull(),
+	/** The domain proven, without "www."; the proof lapses if the brand's website moves elsewhere. */
+	domain: text("domain"),
+	/** "file", "meta" or "dns". */
+	method: text("method"),
+	verifiedAt: timestamp("verified_at", { withTimezone: true }),
+	checkedAt: timestamp("checked_at", { withTimezone: true }),
+	createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}).enableRLS();
+
+export type BrandSiteVerification = typeof brandSiteVerifications.$inferSelect;

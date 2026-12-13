@@ -1,6 +1,7 @@
 export * from "./batch";
 export * from "./classify";
 export * from "./ga4";
+export * from "./ga4-admin";
 export * from "./ingest";
 export * from "./keys";
 export * from "./rate-limit";

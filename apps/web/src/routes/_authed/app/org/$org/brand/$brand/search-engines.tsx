@@ -16,6 +16,7 @@ import { BingCard, GoogleCard } from "@/components/search-engines/engine-cards";
 import { IndexNowCard } from "@/components/search-engines/indexnow-card";
 import { LinksTab } from "@/components/search-engines/links-tab";
 import { RanksTab } from "@/components/search-engines/ranks-tab";
+import { SiteVerificationCard } from "@/components/search-engines/site-verification-card";
 import { useBrandId } from "@/hooks/use-brand-id";
 import { pageHead } from "@/lib/route-head";
 import { getSearchEnginesFn } from "@/server/search-engines-fn";
@@ -81,8 +82,9 @@ function SearchEnginesPage() {
 					</TabsContent>
 					<TabsContent value="connections" className="space-y-6">
 						<IndexNowCard brandId={brandId} view={data.indexnow} onChanged={refresh} />
-						<GoogleCard brandId={brandId} view={data.google} onChanged={refresh} />
-						<BingCard brandId={brandId} view={data.bing} onChanged={refresh} />
+						<SiteVerificationCard brandId={brandId} onVerified={refresh} />
+						<GoogleCard brandId={brandId} view={data.google} canManage={data.canManage} onChanged={refresh} />
+						<BingCard brandId={brandId} view={data.bing} canManage={data.canManage} onChanged={refresh} />
 						<p className="text-sm text-muted-foreground">
 							{tl(
 								"La vitesse, les liens cassés, la balise canonical et hreflang sont vérifiés dans l’",

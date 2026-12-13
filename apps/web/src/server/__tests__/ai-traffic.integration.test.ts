@@ -165,17 +165,25 @@ describe("AI traffic collection", () => {
 			privateKey: privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
 		};
 		const yyyymmdd = today.replaceAll("-", "");
+		const { siteVerification, verifySite } = await import("@workspace/lib/search-engines/site-ownership");
+		const { token } = await siteVerification(brandId);
+		await verifySite(brandId, {
+			resolveTxt: async () => [[`mentazia-site-verification=${token}`]],
+			fetchPage: async () => null,
+		});
 		const fetcher = (async (url: string | URL) =>
 			String(url).includes("oauth2")
 				? Response.json({ access_token: "tok", expires_in: 3600 })
-				: Response.json({
-						rows: [
-							{
-								dimensionValues: [{ value: yyyymmdd }, { value: "chatgpt.com" }],
-								metricValues: [{ value: "7" }, { value: "1" }, { value: "20" }],
-							},
-						],
-					})) as typeof fetch;
+				: String(url).includes("analyticsadmin")
+					? Response.json({ dataStreams: [{ type: "WEB_DATA_STREAM", webStreamData: { defaultUri: SITE } }] })
+					: Response.json({
+							rows: [
+								{
+									dimensionValues: [{ value: yyyymmdd }, { value: "chatgpt.com" }],
+									metricValues: [{ value: "7" }, { value: "1" }, { value: "20" }],
+								},
+							],
+						})) as typeof fetch;
 		await bots.setGa4Property(brandId, "123456789");
 		expect(await bots.syncGa4(brandId, account, { fetcher })).toEqual({ ok: true, days: 1 });
 		expect(await db.select().from(aiGa4Daily).where(eq(aiGa4Daily.brandId, brandId))).toHaveLength(1);

@@ -86,13 +86,15 @@ async function requireSharing(brandId: string): Promise<void> {
 
 export interface SharingSettings {
 	allowed: boolean;
+	/** Org admins create links and schedules; other members see them. */
+	canManage: boolean;
 	emailConfigured: boolean;
 	links: AccessLinkSummary[];
 	schedule: ReportScheduleSettings;
 	deliveries: DeliveryEntry[];
 }
 
-export async function readSharingSettings(brandId: string): Promise<SharingSettings> {
+export async function readSharingSettings(brandId: string, canManage = false): Promise<SharingSettings> {
 	const brand = await loadReportBrand(brandId);
 	const [allowed, links, schedule, deliveries] = await Promise.all([
 		whiteLabelAllowed(brand.organizationId),
@@ -100,7 +102,7 @@ export async function readSharingSettings(brandId: string): Promise<SharingSetti
 		readReportSchedule(brandId),
 		listDeliveries(brandId),
 	]);
-	return { allowed, emailConfigured: emailConfigured(), links, schedule, deliveries };
+	return { allowed, canManage, emailConfigured: emailConfigured(), links, schedule, deliveries };
 }
 
 export async function createShareLink(

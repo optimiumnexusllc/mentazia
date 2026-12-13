@@ -58,10 +58,12 @@ function LinksTable({
 	links,
 	onRevoke,
 	busyId,
+	canManage,
 }: {
 	links: AccessLinkSummary[];
 	onRevoke: (link: AccessLinkSummary) => void;
 	busyId: string | null;
+	canManage: boolean;
 }) {
 	if (links.length === 0) {
 		return <p className="text-sm text-muted-foreground">{tl("Aucun lien pour l’instant.", "No links yet.")}</p>;
@@ -103,7 +105,7 @@ function LinksTable({
 								<Badge variant={status.variant}>{status.label}</Badge>
 							</TableCell>
 							<TableCell className="text-right">
-								{link.active && (
+								{link.active && canManage && (
 									<Button
 										type="button"
 										variant="ghost"
@@ -125,6 +127,18 @@ function LinksTable({
 	);
 }
 
+/** Links and schedules reach people outside the organization, so only admins make or change them. */
+export function AdminOnlyNotice() {
+	return (
+		<p className="rounded-lg bg-muted/60 p-3 text-sm text-muted-foreground">
+			{tl(
+				"Seul un administrateur de l’organisation peut créer, révoquer ou programmer des envois.",
+				"Only an organization admin can create, revoke or schedule sends.",
+			)}
+		</p>
+	);
+}
+
 export function ShareLinksCard({
 	brandId,
 	kind,
@@ -132,6 +146,7 @@ export function ShareLinksCard({
 	title,
 	description,
 	onChanged,
+	canManage,
 	children,
 }: {
 	brandId: string;
@@ -140,6 +155,7 @@ export function ShareLinksCard({
 	title: string;
 	description: string;
 	onChanged: () => void;
+	canManage: boolean;
 	children?: ReactNode;
 }) {
 	const labelId = useId();
@@ -193,31 +209,34 @@ export function ShareLinksCard({
 				<CardDescription>{description}</CardDescription>
 			</CardHeader>
 			<CardContent className="space-y-5">
-				<div className="flex flex-wrap items-end gap-4">
-					<div className="min-w-56 flex-1 space-y-1.5">
-						<Label htmlFor={labelId}>{tl("Libellé (pour vous retrouver)", "Label (for your reference)")}</Label>
-						<Input
-							id={labelId}
-							value={label}
-							maxLength={80}
-							placeholder={tl("Ex. : Direction marketing du client", "E.g. Client marketing team")}
-							onChange={(e) => setLabel(e.target.value)}
-						/>
+				{!canManage && <AdminOnlyNotice />}
+				{canManage && (
+					<div className="flex flex-wrap items-end gap-4">
+						<div className="min-w-56 flex-1 space-y-1.5">
+							<Label htmlFor={labelId}>{tl("Libellé (pour vous retrouver)", "Label (for your reference)")}</Label>
+							<Input
+								id={labelId}
+								value={label}
+								maxLength={80}
+								placeholder={tl("Ex. : Direction marketing du client", "E.g. Client marketing team")}
+								onChange={(e) => setLabel(e.target.value)}
+							/>
+						</div>
+						<div className="space-y-1.5">
+							<p className="text-sm font-medium">{tl("Expiration", "Expiry")}</p>
+							<ChoiceGroup
+								label={tl("Expiration", "Expiry")}
+								value={expiry}
+								onChange={setExpiry}
+								options={EXPIRY_OPTIONS.map((value) => ({ value, label: expiryLabel(value) }))}
+							/>
+						</div>
+						<Button type="button" onClick={create} disabled={busy !== null}>
+							<IconPlus className="size-4" />
+							{tl("Créer un lien", "Create Link")}
+						</Button>
 					</div>
-					<div className="space-y-1.5">
-						<p className="text-sm font-medium">{tl("Expiration", "Expiry")}</p>
-						<ChoiceGroup
-							label={tl("Expiration", "Expiry")}
-							value={expiry}
-							onChange={setExpiry}
-							options={EXPIRY_OPTIONS.map((value) => ({ value, label: expiryLabel(value) }))}
-						/>
-					</div>
-					<Button type="button" onClick={create} disabled={busy !== null}>
-						<IconPlus className="size-4" />
-						{tl("Créer un lien", "Create Link")}
-					</Button>
-				</div>
+				)}
 				{created && (
 					<div className="space-y-2 rounded-md border border-primary/30 bg-primary/5 p-4" role="status">
 						<p className="text-sm font-medium">
@@ -235,7 +254,12 @@ export function ShareLinksCard({
 					</p>
 				)}
 				{children}
-				<LinksTable links={links.filter((link) => link.kind === kind)} onRevoke={revoke} busyId={busy} />
+				<LinksTable
+					links={links.filter((link) => link.kind === kind)}
+					onRevoke={revoke}
+					busyId={busy}
+					canManage={canManage}
+				/>
 			</CardContent>
 		</Card>
 	);

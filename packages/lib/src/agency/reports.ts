@@ -88,11 +88,7 @@ export async function saveReportSchedule(
 		.insert(clientReportSchedules)
 		.values({ brandId, ...values })
 		.onConflictDoUpdate({ target: clientReportSchedules.brandId, set: values });
-	// Someone added back by hand wants the report again.
-	const previous = new Set(existing?.recipients ?? []);
-	for (const email of recipients) {
-		if (!previous.has(email)) await resubscribeRecipient(brandId, email);
-	}
+	// An opt-out stands even if the sender adds the address back: only the recipient can lift it.
 	return readReportSchedule(brandId);
 }
 
@@ -106,6 +102,7 @@ export async function unsubscribeRecipient(brandId: string, email: string): Prom
 	return true;
 }
 
+/** Only for the recipient, through the signed link in their e-mail. */
 export async function resubscribeRecipient(brandId: string, email: string): Promise<void> {
 	await db
 		.delete(clientReportUnsubscribes)

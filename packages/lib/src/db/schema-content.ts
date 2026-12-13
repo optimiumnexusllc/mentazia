@@ -141,6 +141,8 @@ export const contentDrafts = pgTable(
 		source: jsonb("source").$type<ContentSource>().notNull(),
 		model: text("model"),
 		wordpressPostId: integer("wordpress_post_id"),
+		/** The site the post id belongs to: an id from another site is never reused. */
+		wordpressSiteUrl: text("wordpress_site_url"),
 		wordpressLink: text("wordpress_link"),
 		wordpressPushedAt: timestamp("wordpress_pushed_at", { withTimezone: true }),
 		deliverableId: uuid("deliverable_id").references(() => geoServiceDeliverables.id, { onDelete: "set null" }),

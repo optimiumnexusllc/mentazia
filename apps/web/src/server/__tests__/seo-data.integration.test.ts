@@ -45,12 +45,18 @@ const { createBrand, deleteBrand } = await import("@/test/integration/stats-fixt
 const coverage = await import("@workspace/lib/search-engines/coverage-sync");
 const ranks = await import("@workspace/lib/search-engines/ranks-sync");
 const google = await import("../../../../../packages/lib/src/search-engines/google");
+const ownership = await import("@workspace/lib/search-engines/site-ownership");
 
 let brandId: string;
 
 beforeAll(async () => {
 	brandId = await createBrand({ name: "Acme", website: SITE });
 	await db.insert(brandSearchSettings).values({ brandId, googleProperty: "sc-domain:acme.example" });
+	const { token } = await ownership.siteVerification(brandId);
+	await ownership.verifySite(brandId, {
+		resolveTxt: async () => [[`mentazia-site-verification=${token}`]],
+		fetchPage: async () => null,
+	});
 	await db.insert(competitors).values({ brandId, name: "Rival", domains: ["rival.example"] });
 });
 

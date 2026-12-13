@@ -194,4 +194,62 @@ describe("content agent", () => {
 		expect(sent[1]?.auth).toBe(`Basic ${Buffer.from("editrice:aaaabbbb").toString("base64")}`);
 		expect(await content.wordpressView(brandId)).toMatchObject({ username: "editrice", hasPassword: true });
 	});
+
+	it("never sends the saved password to another site or account", async () => {
+		const sent: string[] = [];
+		const wordpress = {
+			checkUrl: async () => undefined,
+			fetcher: (async (url: URL) => {
+				sent.push(String(url));
+				return String(url).includes("users/me")
+					? Response.json({ id: 1, name: "Autre" })
+					: Response.json({ id: 5, link: "https://other.example/?p=5", status: "draft" });
+			}) as unknown as typeof fetch,
+		};
+		const moved = await content.saveWordPress(
+			brandId,
+			{ siteUrl: "https://other.example", username: "editrice", type: "posts" },
+			wordpress,
+		);
+		expect(moved).toEqual({ ok: false, code: "password-required" });
+		expect(sent).toEqual([]);
+		expect(await content.wordpressView(brandId)).toMatchObject({ hasPassword: false, status: "password-required" });
+		const [draft] = await content.listDrafts(brandId);
+		expect((await content.getDraft(brandId, draft?.id ?? "")).wordpressPostId).toBeNull();
+
+		expect(
+			await content.saveWordPress(
+				brandId,
+				{ siteUrl: "https://other.example", username: "editrice", password: "cccc", type: "posts" },
+				wordpress,
+			),
+		).toEqual({ ok: true, name: "Autre" });
+		expect(
+			await content.saveWordPress(
+				brandId,
+				{ siteUrl: "https://other.example", username: "someone-else", type: "posts" },
+				wordpress,
+			),
+		).toEqual({ ok: false, code: "password-required" });
+		await content.saveWordPress(
+			brandId,
+			{ siteUrl: "https://other.example", username: "editrice", password: "cccc", type: "posts" },
+			wordpress,
+		);
+		// Same site and username: an empty field keeps the password.
+		expect(
+			await content.saveWordPress(
+				brandId,
+				{ siteUrl: "other.example/", username: "editrice", type: "pages" },
+				wordpress,
+			),
+		).toEqual({ ok: true, name: "Autre" });
+
+		sent.length = 0;
+		const pushed = await content.pushDraft(brandId, draft?.id ?? "", wordpress);
+		expect(pushed).toEqual({ ok: true, id: 5, link: "https://other.example/?p=5" });
+		// A new draft on the new site, not an update of post 99 from the old one.
+		expect(sent).toEqual(["https://other.example/wp-json/wp/v2/pages"]);
+		expect((await content.getDraft(brandId, draft?.id ?? "")).wordpressSiteUrl).toBe("https://other.example");
+	});
 });

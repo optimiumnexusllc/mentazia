@@ -87,6 +87,32 @@ function ContextCard({
 	);
 }
 
+function WordPressReadOnly({ view }: { view: ContentOverview["wordpress"] }) {
+	return (
+		<Card>
+			<CardHeader>
+				<CardTitle className="flex items-center gap-2">
+					<IconBrandWordpress className="size-5" />
+					WordPress
+				</CardTitle>
+			</CardHeader>
+			<CardContent className="space-y-2 text-sm">
+				<p>
+					{view.siteUrl
+						? tl(`Site relié : ${view.siteUrl}.`, `Linked site: ${view.siteUrl}.`)
+						: tl("Aucun site relié.", "No site linked.")}
+				</p>
+				<p className="rounded-lg bg-muted/60 p-3 text-muted-foreground">
+					{tl(
+						"Seul un administrateur de l’organisation peut modifier la connexion WordPress. Vous pouvez envoyer des brouillons au site relié.",
+						"Only an organization admin can change the WordPress connection. You can send drafts to the linked site.",
+					)}
+				</p>
+			</CardContent>
+		</Card>
+	);
+}
+
 function WordPressCard({
 	brandId,
 	overview,
@@ -162,7 +188,11 @@ function WordPressCard({
 							id="wp-password"
 							type="password"
 							autoComplete="new-password"
-							placeholder={view.hasPassword ? tl("Inchangé si laissé vide", "Unchanged if left empty") : ""}
+							placeholder={
+								view.hasPassword
+									? tl("Inchangé si vide (même site et identifiant)", "Unchanged if empty (same site and username)")
+									: ""
+							}
 							value={password}
 							onChange={(e) => setPassword(e.target.value)}
 						/>
@@ -247,7 +277,11 @@ export function ContentSettingsTab({
 	return (
 		<div className="space-y-6">
 			<ContextCard brandId={brandId} overview={overview} onChanged={onChanged} />
-			<WordPressCard brandId={brandId} overview={overview} onChanged={onChanged} />
+			{overview.canManage ? (
+				<WordPressCard brandId={brandId} overview={overview} onChanged={onChanged} />
+			) : (
+				<WordPressReadOnly view={overview.wordpress} />
+			)}
 		</div>
 	);
 }

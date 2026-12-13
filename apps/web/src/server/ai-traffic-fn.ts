@@ -8,6 +8,7 @@ import { tl } from "@workspace/i18n";
 import {
 	type AiTrafficLive,
 	collectSettings,
+	ga4LinkRefusal,
 	liveView,
 	normalizeGa4Property,
 	revokeCollectKey,
@@ -18,15 +19,19 @@ import {
 import { googleServiceAccount } from "@workspace/lib/search-engines/sync";
 import { z } from "zod";
 import { AI_TRAFFIC_WINDOWS, DEFAULT_AI_TRAFFIC_DAYS } from "@/lib/ai-traffic-windows";
-import { requireBrandSession } from "@/lib/auth/helpers";
+import { canManageBrand } from "@/lib/auth/brand-admin";
+import { requireBrandAdmin, requireBrandSession } from "@/lib/auth/helpers";
 import { takeManualSlot } from "@/lib/manual-slot";
 
 const brandInput = z.object({ brandId: z.string() });
 const iso = (date: Date | null | undefined) => date?.toISOString() ?? null;
 const KEY_ROTATION_GAP_MS = 10_000;
 const MAX_PROPERTY_INPUT = 100;
+const PAUSED_UNTIL_VERIFIED = new Set(["unverified", "domain-mismatch"]);
 
 export interface AiTrafficSetup {
+	/** Keys and GA4 are for org admins; other members see the setup read-only. */
+	canManage: boolean;
 	keyHint: string | null;
 	keyCreatedAt: string | null;
 	siteId: string;
@@ -56,13 +61,15 @@ export const getAiTrafficFn = createServerFn({ method: "GET" })
 		}),
 	)
 	.handler(async ({ data }): Promise<AiTrafficView> => {
-		await requireBrandSession(data.brandId);
-		const [settings, live] = await Promise.all([
+		const session = await requireBrandSession(data.brandId);
+		const [settings, live, canManage] = await Promise.all([
 			collectSettings(data.brandId),
 			liveView(data.brandId, { days: data.days }),
+			canManageBrand(session.user.id, data.brandId),
 		]);
 		return {
 			setup: {
+				canManage,
 				keyHint: settings.keyHint,
 				keyCreatedAt: iso(settings.keyCreatedAt),
 				siteId: settings.siteId,
@@ -75,14 +82,15 @@ export const getAiTrafficFn = createServerFn({ method: "GET" })
 					checkedAt: iso(settings.ga4CheckedAt),
 				},
 			},
-			live,
+			// Figures read before the site was verified stay stored but are not shown.
+			live: PAUSED_UNTIL_VERIFIED.has(settings.ga4Error ?? "") ? { ...live, ga4: [] } : live,
 		};
 	});
 
 export const rotateCollectKeyFn = createServerFn({ method: "POST" })
 	.validator(brandInput)
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandAdmin(data.brandId);
 		takeManualSlot(`collect-key:${data.brandId}`, KEY_ROTATION_GAP_MS);
 		return rotateCollectKey(data.brandId);
 	});
@@ -90,7 +98,7 @@ export const rotateCollectKeyFn = createServerFn({ method: "POST" })
 export const revokeCollectKeyFn = createServerFn({ method: "POST" })
 	.validator(brandInput)
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandAdmin(data.brandId);
 		await revokeCollectKey(data.brandId);
 		return { ok: true };
 	});
@@ -98,7 +106,7 @@ export const revokeCollectKeyFn = createServerFn({ method: "POST" })
 export const connectGa4Fn = createServerFn({ method: "POST" })
 	.validator(z.object({ brandId: z.string(), property: z.string().max(MAX_PROPERTY_INPUT) }))
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandAdmin(data.brandId);
 		const account = googleServiceAccount();
 		if (!account) {
 			throw new Error(
@@ -118,6 +126,8 @@ export const connectGa4Fn = createServerFn({ method: "POST" })
 			);
 		}
 		takeManualSlot(`ga4:${data.brandId}`);
+		const refusal = await ga4LinkRefusal(data.brandId, property, account);
+		if (refusal) return { ok: false as const, code: refusal };
 		await setGa4Property(data.brandId, property);
 		return syncGa4(data.brandId, account);
 	});
@@ -133,7 +143,7 @@ export const syncGa4Fn = createServerFn({ method: "POST" })
 export const disconnectGa4Fn = createServerFn({ method: "POST" })
 	.validator(brandInput)
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandAdmin(data.brandId);
 		await setGa4Property(data.brandId, null);
 		return { ok: true };
 	});
