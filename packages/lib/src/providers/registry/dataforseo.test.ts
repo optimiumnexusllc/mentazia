@@ -382,7 +382,7 @@ describe("dataforseo localization", () => {
 	const ABIDJAN = { country: "CI", language: "fr" } as const;
 
 	function locationsFetch(countries: string[]) {
-		return vi.fn(async () =>
+		return vi.fn(async (_url: string) =>
 			jsonResponse({ tasks: [{ status_code: 20000, result: countries.map((c) => ({ country_iso_code: c })) }] }),
 		);
 	}
