@@ -19,6 +19,8 @@ import type { ExtractedProduct } from "./types";
 
 type Json = Record<string, unknown>;
 
+const AI_OVERVIEW_MODEL = "google-ai-overview";
+
 function asArray(value: unknown): unknown[] {
 	return Array.isArray(value) ? value : [];
 }
@@ -117,8 +119,14 @@ function cloroCard(card: Json): Draft[] {
 	return [googleProduct(card)].filter((item): item is Draft => item !== null);
 }
 
-export function cloroProducts(rawOutput: unknown): Draft[] {
-	const answer = cloroAnswer(rawOutput);
+/** The overview alone for an AI Overview run: without one, the payload is the search page and its cards are ads and listings. */
+function cloroAnswerFor(rawOutput: unknown, model: string | undefined): Json | null {
+	if (model !== AI_OVERVIEW_MODEL) return cloroAnswer(rawOutput);
+	return asObject(asObject(rawOutput)?.aioverview);
+}
+
+export function cloroProducts(rawOutput: unknown, model?: string): Draft[] {
+	const answer = cloroAnswerFor(rawOutput, model);
 	if (!answer) return [];
 	return [...asArray(answer.shoppingCards), ...asArray(answer.inlineProducts)]
 		.map(asObject)
@@ -150,7 +158,7 @@ export function dataforseoProducts(rawOutput: unknown): Draft[] {
 		.filter((item): item is Draft => item !== null);
 }
 
-const STRUCTURED: Record<string, (rawOutput: unknown) => Draft[]> = {
+const STRUCTURED: Record<string, (rawOutput: unknown, model?: string) => Draft[]> = {
 	cloro: cloroProducts,
 	dataforseo: dataforseoProducts,
 };
@@ -158,12 +166,12 @@ const STRUCTURED: Record<string, (rawOutput: unknown) => Draft[]> = {
 const FULL_CONFIDENCE = 1;
 
 /** Products the provider returned as data, in the order shown; empty for providers without any. */
-export function structuredProducts(rawOutput: unknown, extractorKey: string): ExtractedProduct[] {
+export function structuredProducts(rawOutput: unknown, extractorKey: string, model?: string): ExtractedProduct[] {
 	const read = Object.hasOwn(STRUCTURED, extractorKey) ? STRUCTURED[extractorKey] : undefined;
 	if (!read) return [];
 	let drafts: Draft[];
 	try {
-		drafts = read(rawOutput);
+		drafts = read(rawOutput, model);
 	} catch {
 		return [];
 	}

@@ -199,6 +199,12 @@ describe("structured products", () => {
 		expect(products[0]).toMatchObject({ name: "GNC Total Lean Shake 25", price: 34.99, currency: "USD" });
 	});
 
+	it("reads nothing from an AI Overview run whose payload has no overview", () => {
+		const { aioverview: _, ...searchPageOnly } = AI_OVERVIEW;
+		expect(structuredProducts(searchPageOnly, "cloro", "google-ai-overview")).toEqual([]);
+		expect(structuredProducts(AI_OVERVIEW, "cloro", "google-ai-overview")).toHaveLength(1);
+	});
+
 	it("reads DataForSEO's ChatGPT products", () => {
 		expect(structuredProducts(DATAFORSEO, "dataforseo")).toEqual([
 			expect.objectContaining({

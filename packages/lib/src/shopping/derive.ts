@@ -73,7 +73,7 @@ export async function deriveShopping(
 	);
 	const derived = runs.map((run) => ({
 		run,
-		result: extractShopping(raw.get(run.id), extractorFor(run), run.textContent, config),
+		result: extractShopping(raw.get(run.id), extractorFor(run), run.textContent, config, run.model),
 	}));
 	const products: NewRunProduct[] = derived.flatMap(({ run, result }) =>
 		result.products.map((product) => ({
