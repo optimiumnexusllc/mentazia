@@ -5,7 +5,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getLocale } from "@workspace/i18n";
 import { z } from "zod";
-import { requireBrandSession } from "@/lib/auth/helpers";
+import { requireBrandSession, requireBrandWrite } from "@/lib/auth/helpers";
 import { type AiMarketView, aiMarketView, saveAiMarket } from "@/server/ai-market-core";
 import { aiMarketSchema } from "@/server/onboarding-core";
 
@@ -23,7 +23,7 @@ export const getAiMarketFn = createServerFn({ method: "GET" })
 export const setAiMarketFn = createServerFn({ method: "POST" })
 	.validator(z.object({ brandId: z.string().min(1), market: aiMarketSchema.nullable() }))
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		await saveAiMarket(data.brandId, data.market);
 		return { ok: true };
 	});

@@ -15,14 +15,12 @@ import { brands } from "@workspace/lib/db/schema";
 import type { ProspectSummary } from "@workspace/lib/db/schema-portfolio";
 import { loadPortfolio, organizationAccess, type Portfolio } from "@workspace/lib/portfolio";
 import {
-	createProspect,
 	DEFAULT_SHARE_DAYS,
 	deleteProspect,
 	getProspect,
 	listItem,
 	listProspects,
 	MAX_SHARE_DAYS,
-	PROSPECT_AUDIT_QUEUE,
 	type ProspectAnswer,
 	ProspectError,
 	type ProspectErrorCode,
@@ -52,13 +50,15 @@ import {
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { requireAuthSession, requireOrganization } from "@/lib/auth/helpers";
-import { getBoss } from "@/lib/boss-client";
 import { MAX_PUBLIC_TOKEN_LENGTH } from "@/lib/share-periods";
 import {
+	BrandCreationDisabledError,
 	convertProspectToBrand,
 	type PitchResult,
 	ProspectConvertedError,
+	ProspectQueueError,
 	readPitchReport,
+	startProspectAudit,
 } from "@/server/portfolio-core";
 
 const orgInput = z.object({ organizationId: z.string().min(1) });
@@ -112,6 +112,19 @@ async function friendly<T>(work: () => Promise<T>): Promise<T> {
 		if (error instanceof WebhookSetupError) throw new Error(WEBHOOK_MESSAGES[error.code]());
 		if (error instanceof ProspectConvertedError) {
 			throw new Error(tl("Ce prospect est déjà devenu une marque.", "This prospect is already a brand."));
+		}
+		if (error instanceof BrandCreationDisabledError) {
+			throw new Error(
+				tl("Cette installation ne permet pas d’ajouter des marques.", "This deployment doesn't allow adding brands."),
+			);
+		}
+		if (error instanceof ProspectQueueError) {
+			throw new Error(
+				tl(
+					"L’audit n’a pas pu démarrer ; il n’est pas décompté. Réessayez dans un instant.",
+					"The audit couldn't start and wasn't counted. Try again in a moment.",
+				),
+			);
 		}
 		throw error;
 	}
@@ -175,9 +188,7 @@ export const createProspectFn = createServerFn({ method: "POST" })
 	)
 	.handler(async ({ data }): Promise<ProspectListItem> => {
 		const { session, org } = await staff(data.organizationId);
-		const row = await friendly(() => createProspect(org.id, data, session.user.id));
-		const boss = await getBoss();
-		await boss.send(PROSPECT_AUDIT_QUEUE, { prospectId: row.id });
+		const row = await friendly(() => startProspectAudit(org.id, data, session.user.id));
 		return listItem(row);
 	});
 

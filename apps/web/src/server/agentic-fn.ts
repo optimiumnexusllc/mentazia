@@ -16,7 +16,7 @@ import {
 import type { RecommendedFeedProduct } from "@workspace/lib/agentic/store";
 import type { AgentProfile, FeedRefreshStats } from "@workspace/lib/db/schema-agentic";
 import { z } from "zod";
-import { requireBrandAdmin, requireBrandSession } from "@/lib/auth/helpers";
+import { requireBrandAdmin, requireBrandSession, requireBrandWrite } from "@/lib/auth/helpers";
 import { takeManualSlot } from "@/lib/manual-slot";
 
 const AUDIT_GAP_MS = 60_000;
@@ -159,7 +159,7 @@ function auditError(error: unknown): never {
 export const runReadinessFn = createServerFn({ method: "POST" })
 	.validator(z.object({ brandId: z.string() }))
 	.handler(async ({ data }): Promise<ReadinessResult> => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		takeManualSlot(`agent-readiness:${data.brandId}`, AUDIT_GAP_MS);
 		const store = await import("@workspace/lib/agentic/store");
 		const { auditAgentReadiness } = await import("@workspace/lib/agentic");
@@ -186,7 +186,7 @@ export const runReadinessFn = createServerFn({ method: "POST" })
 export const runJourneyFn = createServerFn({ method: "POST" })
 	.validator(z.object({ brandId: z.string(), query: z.string().trim().min(2).max(120) }))
 	.handler(async ({ data }): Promise<JourneyReport> => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		takeManualSlot(`agent-journey:${data.brandId}`, AUDIT_GAP_MS);
 		const store = await import("@workspace/lib/agentic/store");
 		const { simulateAgentJourney } = await import("@workspace/lib/agentic");
@@ -313,7 +313,7 @@ export const testBrandMcpFn = createServerFn({ method: "POST" })
 		}),
 	)
 	.handler(async ({ data }): Promise<McpTestResult> => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		const { loadBrandKnowledge } = await import("@workspace/lib/agentic/store");
 		const { MCP_SERVER_VERSION } = await import("@/server/agentic");
 		const args = data.tool === "get_brand_profile" ? {} : { query: data.question };

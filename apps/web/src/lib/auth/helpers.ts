@@ -60,8 +60,8 @@ export async function requireOrgAccess(userId: string, orgId: string): Promise<v
 }
 
 /**
- * Server functions declared GET only read; anything else writes. A client role
- * is read-only, so its writes are refused here, for every brand function at once.
+ * A request that is not a GET can't be a read, whatever the function says: a
+ * second line behind the explicit `write` flag, never the only one.
  */
 function isReadRequest(): boolean {
 	try {
@@ -71,24 +71,42 @@ function isReadRequest(): boolean {
 	}
 }
 
+export interface BrandAccessOptions {
+	/** The caller changes the brand's data or settings, or spends its quota: refused to read-only roles. */
+	write?: boolean;
+}
+
 /** Access to a brand is membership of the organization that owns it; a client also needs the brand in its scope. */
-export async function requireBrandAccess(userId: string, brandId: string): Promise<void> {
+export async function requireBrandAccess(
+	userId: string,
+	brandId: string,
+	options: BrandAccessOptions = {},
+): Promise<void> {
 	const access = await brandAccess(userId, brandId);
 	if (!access) throw new Error("Forbidden: No access to this brand");
-	if (access.readOnly && !isReadRequest()) {
+	if (access.readOnly && (options.write === true || !isReadRequest())) {
 		throw new ClientAccessError("Forbidden: Client access is read-only");
 	}
 }
 
-export async function requireBrandSession(brandId: string) {
+export async function requireBrandSession(brandId: string, options: BrandAccessOptions = {}) {
 	const session = await requireAuthSession();
-	await requireBrandAccess(session.user.id, brandId);
+	await requireBrandAccess(session.user.id, brandId, options);
 	return session;
 }
 
+/** Every server function that changes a brand calls this (or requireBrandAdmin) rather than requireBrandSession. */
+export async function requireBrandWrite(brandId: string) {
+	return requireBrandSession(brandId, { write: true });
+}
+
 /** A missing brand and one in someone else's org are deliberately the same error. */
-export async function requireBrandOrganization(userId: string, brandId: string): Promise<UserOrganization> {
-	await requireBrandAccess(userId, brandId);
+export async function requireBrandOrganization(
+	userId: string,
+	brandId: string,
+	options: BrandAccessOptions = {},
+): Promise<UserOrganization> {
+	await requireBrandAccess(userId, brandId, options);
 	const [row] = await db
 		.select({ id: organization.id, slug: organization.slug, name: organization.name, role: member.role })
 		.from(brands)
@@ -132,9 +150,9 @@ export async function requireOrganization(userId: string, organizationId: string
 	return row;
 }
 
-/** A brand member who is also an admin of its organization. */
+/** A brand member who is also an admin of its organization; a client never is. */
 export async function requireBrandAdmin(brandId: string) {
-	const session = await requireBrandSession(brandId);
+	const session = await requireBrandWrite(brandId);
 	await assertBrandAdmin(session.user.id, brandId);
 	return session;
 }

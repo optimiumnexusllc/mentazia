@@ -34,7 +34,7 @@ import { normalizeAuditUrl } from "@workspace/lib/site-audit";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { canManageBrand } from "@/lib/auth/brand-admin";
-import { requireBrandAdmin, requireBrandSession } from "@/lib/auth/helpers";
+import { requireBrandAdmin, requireBrandSession, requireBrandWrite } from "@/lib/auth/helpers";
 import { takeManualSlot } from "@/lib/manual-slot";
 
 const brandInput = z.object({ brandId: z.string() });
@@ -175,7 +175,7 @@ export const getSearchEnginesFn = createServerFn({ method: "GET" })
 export const setupIndexNowFn = createServerFn({ method: "POST" })
 	.validator(z.object({ brandId: z.string(), enabled: z.boolean() }))
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		const current = await searchSettings(data.brandId);
 		await save(data.brandId, {
 			indexnowKey: current?.indexnowKey ?? generateIndexNowKey(),
@@ -187,7 +187,7 @@ export const setupIndexNowFn = createServerFn({ method: "POST" })
 export const runIndexNowFn = createServerFn({ method: "POST" })
 	.validator(z.object({ brandId: z.string(), all: z.boolean().default(false) }))
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		takeManualSlot(`indexnow:${data.brandId}`);
 		return runIndexNow(data.brandId, { all: data.all });
 	});
@@ -242,7 +242,7 @@ export const connectGoogleFn = createServerFn({ method: "POST" })
 export const syncGoogleFn = createServerFn({ method: "POST" })
 	.validator(brandInput)
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		takeManualSlot(`google:${data.brandId}`);
 		return syncGoogle(data.brandId);
 	});
@@ -302,7 +302,7 @@ export const connectBingFn = createServerFn({ method: "POST" })
 export const syncBingFn = createServerFn({ method: "POST" })
 	.validator(brandInput)
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		takeManualSlot(`bing:${data.brandId}`);
 		return syncBing(data.brandId);
 	});

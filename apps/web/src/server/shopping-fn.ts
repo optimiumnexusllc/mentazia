@@ -4,7 +4,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { deriveShopping } from "@workspace/lib/shopping/derive";
 import { type ShoppingView, shoppingView } from "@workspace/lib/shopping/view";
 import { z } from "zod";
-import { requireBrandSession } from "@/lib/auth/helpers";
+import { requireBrandSession, requireBrandWrite } from "@/lib/auth/helpers";
 import { takeManualSlot } from "@/lib/manual-slot";
 
 export type { ShoppingView };
@@ -33,7 +33,7 @@ export const getShoppingFn = createServerFn({ method: "GET" })
 export const refreshShoppingFn = createServerFn({ method: "POST" })
 	.validator(z.object({ brandId: z.string() }))
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		takeManualSlot(`shopping:${data.brandId}`, REFRESH_GAP_MS);
 		return deriveShopping(data.brandId);
 	});

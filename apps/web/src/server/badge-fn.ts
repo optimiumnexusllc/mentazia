@@ -1,7 +1,7 @@
 /** Server-function wrappers for the GEO badge. */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireBrandSession } from "@/lib/auth/helpers";
+import { requireBrandSession, requireBrandWrite } from "@/lib/auth/helpers";
 import {
 	type BadgeSettings,
 	type PublicBadge,
@@ -25,14 +25,14 @@ export const getBadgeSettingsFn = createServerFn({ method: "GET" })
 export const setBadgeEnabledFn = createServerFn({ method: "POST" })
 	.validator(brandInput.extend({ enabled: z.boolean() }))
 	.handler(async ({ data }): Promise<BadgeSettings> => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		return await setBadgeEnabled(data.brandId, data.enabled);
 	});
 
 export const refreshBadgeFn = createServerFn({ method: "POST" })
 	.validator(brandInput)
 	.handler(async ({ data }): Promise<BadgeSettings> => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		await refreshBadge(data.brandId);
 		return await readBadgeSettings(data.brandId);
 	});
@@ -40,7 +40,7 @@ export const refreshBadgeFn = createServerFn({ method: "POST" })
 export const rotateBadgeTokenFn = createServerFn({ method: "POST" })
 	.validator(brandInput)
 	.handler(async ({ data }): Promise<BadgeSettings> => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		return await rotateBadgeToken(data.brandId);
 	});
 

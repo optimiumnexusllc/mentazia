@@ -25,7 +25,7 @@ import {
 } from "@workspace/lib/apply";
 import { z } from "zod";
 import { canManageBrand } from "@/lib/auth/brand-admin";
-import { requireBrandAdmin, requireBrandSession } from "@/lib/auth/helpers";
+import { requireBrandAdmin, requireBrandSession, requireBrandWrite } from "@/lib/auth/helpers";
 import { takeManualSlot } from "@/lib/manual-slot";
 import { auditBrandSite } from "@/server/site-audit";
 
@@ -213,7 +213,7 @@ export const revertAssetFn = createServerFn({ method: "POST" })
 export const verifyAssetFn = createServerFn({ method: "POST" })
 	.validator(assetInput)
 	.handler(async ({ data }): Promise<{ verification: Verification; auditScore: number | null }> => {
-		const session = await requireBrandSession(data.brandId);
+		const session = await requireBrandWrite(data.brandId);
 		takeManualSlot(`apply-verify:${data.assetId}`, CHECK_GAP_MS);
 		const verification = await verifyApplied(data.brandId, data.assetId, { actorUserId: session.user.id });
 		const [event] = await applyHistory(data.brandId, { assetId: data.assetId, limit: 1 });

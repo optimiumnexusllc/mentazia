@@ -26,7 +26,7 @@ import {
 import { type FactProposal, proposeFacts } from "@workspace/lib/facts/prefill";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { requireBrandSession } from "@/lib/auth/helpers";
+import { requireBrandSession, requireBrandWrite } from "@/lib/auth/helpers";
 import { getBoss } from "@/lib/boss-client";
 import { takeManualSlot } from "@/lib/manual-slot";
 
@@ -64,7 +64,7 @@ export const getAccuracyErrorFn = createServerFn({ method: "GET" })
 export const setAccuracyErrorStatusFn = createServerFn({ method: "POST" })
 	.validator(z.object({ brandId: z.string(), errorId: z.uuid(), status: z.enum(ERROR_STATUSES) }))
 	.handler(async ({ data }): Promise<{ ok: boolean }> => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		return { ok: await setErrorStatus(data.brandId, data.errorId, data.status) };
 	});
 
@@ -86,7 +86,7 @@ async function catchUp(brandId: string): Promise<void> {
 export const saveFactsFn = createServerFn({ method: "POST" })
 	.validator(z.object({ brandId: z.string(), facts: z.array(factInputSchema).max(MAX_FACTS) }))
 	.handler(async ({ data }): Promise<FactView[]> => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		const saved = await saveFacts(data.brandId, data.facts);
 		if (saved > 0) await catchUp(data.brandId).catch((error) => console.error("[accuracy] catch-up failed:", error));
 		return listFacts(data.brandId);
@@ -95,7 +95,7 @@ export const saveFactsFn = createServerFn({ method: "POST" })
 export const proposeFactsFn = createServerFn({ method: "POST" })
 	.validator(brandInput)
 	.handler(async ({ data }): Promise<FactProposal[]> => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		takeManualSlot(`facts-prefill:${data.brandId}`, PREFILL_GAP_MS);
 		const [brand] = await db
 			.select({ name: brands.name, website: brands.website })

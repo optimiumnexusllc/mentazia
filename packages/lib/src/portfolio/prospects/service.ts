@@ -2,7 +2,7 @@
 
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { PROSPECT_MAX_COMPETITORS, PROSPECT_PROMPTS, prospectAuditsPerMonth } from "@workspace/config/plans";
-import { and, desc, eq, gte, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, ne, sql } from "drizzle-orm";
 import { db } from "../../db/db";
 import { type ProspectAudit, type ProspectCompetitor, prospectAudits, prospectRuns } from "../../db/schema-portfolio";
 import { getOrgEntitlements } from "../../entitlements";
@@ -49,7 +49,7 @@ function nextMonthStart(now: Date): Date {
 
 type Conn = Pick<typeof db, "select">;
 
-/** A failed audit gives its slot back: the agency got nothing for it. */
+/** A failed audit gives its slot back (the agency got nothing for it); a deleted one doesn't. */
 async function usedThisMonth(organizationId: string, now: Date, conn: Conn = db): Promise<number> {
 	const [row] = await conn
 		.select({ count: sql<number>`count(*)::int` })
@@ -195,7 +195,7 @@ export async function listProspects(organizationId: string, now = new Date()): P
 	const rows = await db
 		.select()
 		.from(prospectAudits)
-		.where(eq(prospectAudits.organizationId, organizationId))
+		.where(and(eq(prospectAudits.organizationId, organizationId), isNull(prospectAudits.deletedAt)))
 		.orderBy(desc(prospectAudits.createdAt))
 		.limit(LISTED);
 	return rows.map((row) => listItem(row, now));
@@ -206,18 +206,39 @@ export async function getProspect(organizationId: string, prospectId: string): P
 	const [row] = await db
 		.select()
 		.from(prospectAudits)
-		.where(and(eq(prospectAudits.id, prospectId), eq(prospectAudits.organizationId, organizationId)))
+		.where(
+			and(
+				eq(prospectAudits.id, prospectId),
+				eq(prospectAudits.organizationId, organizationId),
+				isNull(prospectAudits.deletedAt),
+			),
+		)
 		.limit(1);
 	if (!row) throw new ProspectError("not-found");
 	return row;
 }
 
-export async function deleteProspect(organizationId: string, prospectId: string): Promise<void> {
+/** The answers and the share link go; the row stays, hidden, so the month's count doesn't drop. */
+export async function deleteProspect(organizationId: string, prospectId: string, now = new Date()): Promise<void> {
 	const removed = await db
-		.delete(prospectAudits)
-		.where(and(eq(prospectAudits.id, prospectId), eq(prospectAudits.organizationId, organizationId)))
+		.update(prospectAudits)
+		.set({
+			deletedAt: now,
+			summary: null,
+			shareTokenHash: null,
+			shareTokenHint: null,
+			shareExpiresAt: null,
+		})
+		.where(
+			and(
+				eq(prospectAudits.id, prospectId),
+				eq(prospectAudits.organizationId, organizationId),
+				isNull(prospectAudits.deletedAt),
+			),
+		)
 		.returning({ id: prospectAudits.id });
 	if (removed.length === 0) throw new ProspectError("not-found");
+	await db.delete(prospectRuns).where(eq(prospectRuns.prospectId, prospectId));
 }
 
 export interface ProspectAnswer {

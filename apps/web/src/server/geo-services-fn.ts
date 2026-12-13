@@ -8,7 +8,7 @@ import { getRequestHeaders } from "@tanstack/react-start/server";
 import { getLocale, tl } from "@workspace/i18n";
 import { DELIVERABLE_STATUSES, REQUEST_STATUSES } from "@workspace/lib/geo-services/workflow";
 import { z } from "zod";
-import { isAdmin, requireAuthSession, requireBrandSession } from "@/lib/auth/helpers";
+import { isAdmin, requireAuthSession, requireBrandSession, requireBrandWrite } from "@/lib/auth/helpers";
 import {
 	type Actor,
 	brandMissions,
@@ -157,7 +157,7 @@ export const requestBrandServicesFn = createServerFn({ method: "POST" })
 		}),
 	)
 	.handler(async ({ data }) => {
-		const session = await requireBrandSession(data.brandId);
+		const session = await requireBrandWrite(data.brandId);
 		return run(() => createAppRequest(actorOf(session), data.brandId, { ...data, locale: locale() }));
 	});
 

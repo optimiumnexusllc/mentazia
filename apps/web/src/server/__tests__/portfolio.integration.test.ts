@@ -2,19 +2,58 @@ import { createHmac, randomUUID } from "node:crypto";
 import { db } from "@workspace/lib/db/db";
 import { brands, member, organization, promptRuns, prompts, rollupPromptRuns, user } from "@workspace/lib/db/schema";
 import { accuracyErrors } from "@workspace/lib/db/schema-facts";
-import { prospectAudits, webhookDeliveries, webhookEndpoints } from "@workspace/lib/db/schema-portfolio";
-import { eq, inArray } from "drizzle-orm";
+import {
+	prospectAudits,
+	webhookDeliveries,
+	webhookEndpoints,
+	webhookEvents,
+	webhookPromptStates,
+} from "@workspace/lib/db/schema-portfolio";
+import { and, eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const request = vi.hoisted(() => ({ method: "GET" }));
 const plan = vi.hoisted(() => ({ planKey: "pro" as string | null, unlimited: false }));
+const queue = vi.hoisted(() => ({ down: false }));
+const features = vi.hoisted(() => ({ canCreateBrands: true }));
+/** Holds a conversion right after its brand is created, so a second request can arrive mid-way. */
+const gate = vi.hoisted(() => ({ hold: null as Promise<void> | null, breakAfter: false }));
 
 vi.mock("@tanstack/react-start/server", () => ({
 	getRequest: () => ({ method: request.method }),
 	getRequestHeaders: () => new Headers(),
 }));
 vi.mock("@/lib/auth/server", () => ({ auth: {} }));
-vi.mock("@/lib/boss-client", () => ({ getBoss: async () => ({ send: vi.fn(async () => "job") }) }));
+vi.mock("@/lib/boss-client", () => ({
+	getBoss: async () => ({
+		send: vi.fn(async () => {
+			if (queue.down) throw new Error("queue unreachable");
+			return "job";
+		}),
+	}),
+}));
+vi.mock("@/server/onboarding-core", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("@/server/onboarding-core")>();
+	return {
+		...actual,
+		createBrand: async (input: Parameters<typeof actual.createBrand>[0]) => {
+			const created = await actual.createBrand(input);
+			if (gate.hold) await gate.hold;
+			if (gate.breakAfter) throw new Error("copy failed");
+			return created;
+		},
+	};
+});
+vi.mock("@workspace/deployment", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("@workspace/deployment")>();
+	return {
+		...actual,
+		getDeployment: () => {
+			const deployment = actual.getDeployment();
+			return { ...deployment, features: { ...deployment.features, ...features } };
+		},
+	};
+});
 // Only the quota reads the plan through this module's index; everything else keeps the local deployment's limits.
 vi.mock("../../../../../packages/lib/src/entitlements", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@workspace/lib/entitlements")>();
@@ -30,7 +69,9 @@ const { brandAccess, organizationAccess, setMemberBrandScopes, loadPortfolio } =
 );
 const prospects = await import("@workspace/lib/portfolio/prospects");
 const webhooks = await import("@workspace/lib/portfolio/webhooks");
-const { convertProspectToBrand } = await import("@/server/portfolio-core");
+const { convertProspectToBrand, startProspectAudit, BrandCreationDisabledError, ProspectQueueError } = await import(
+	"@/server/portfolio-core"
+);
 
 const tag = randomUUID().slice(0, 8);
 const ORG_A = `org-a-${tag}`;
@@ -129,6 +170,8 @@ describe("brand access and the client role", () => {
 		request.method = "GET";
 		await expect(helpers.requireBrandAccess(CLIENT, A1)).resolves.toBeUndefined();
 		await expect(helpers.requireBrandAccess(CLIENT, A2)).rejects.toThrow(/No access/);
+		await expect(helpers.requireBrandAccess(CLIENT, A1, { write: true })).rejects.toThrow(/read-only/);
+		await expect(helpers.requireBrandAccess(ADMIN, A1, { write: true })).resolves.toBeUndefined();
 		request.method = "POST";
 		await expect(helpers.requireBrandAccess(CLIENT, A1)).rejects.toThrow(/read-only/);
 		await expect(helpers.requireBrandAccess(ADMIN, A1)).resolves.toBeUndefined();
@@ -208,6 +251,64 @@ describe("pitch audits", () => {
 		await expect(prospects.shareProspect(ORG_B, prospectId)).rejects.toMatchObject({ code: "not-found" });
 	});
 
+	it("keeps a deleted audit in the month's count, out of every list and away from the worker", async () => {
+		const before = await prospects.prospectQuota(ORG_A);
+		const victim = (await prospects.listProspects(ORG_A)).find(
+			(row) => row.id !== prospectId && row.status === "pending",
+		);
+		if (!victim) throw new Error("fixture: a second pending audit");
+		await prospects.deleteProspect(ORG_A, victim.id);
+		expect((await prospects.prospectQuota(ORG_A)).used).toBe(before.used);
+		expect((await prospects.listProspects(ORG_A)).map((row) => row.id)).not.toContain(victim.id);
+		await expect(prospects.getProspect(ORG_A, victim.id)).rejects.toMatchObject({ code: "not-found" });
+		await expect(prospects.deleteProspect(ORG_A, victim.id)).rejects.toMatchObject({ code: "not-found" });
+		expect(await prospects.runProspectAudit(victim.id, {} as never)).toBe("skipped");
+	});
+
+	it("gives the slot back when the audit can't be queued, and refuses audits where brands can't be added", async () => {
+		const input = { name: "Queue", website: "https://queue.example" };
+		const before = await prospects.prospectQuota(ORG_B);
+		queue.down = true;
+		await expect(startProspectAudit(ORG_B, input, OUTSIDER)).rejects.toBeInstanceOf(ProspectQueueError);
+		queue.down = false;
+		expect((await prospects.prospectQuota(ORG_B)).used).toBe(before.used);
+		const [failed] = await prospects.listProspects(ORG_B);
+		expect(failed.status).toBe("failed");
+
+		features.canCreateBrands = false;
+		await expect(startProspectAudit(ORG_B, input, OUTSIDER)).rejects.toBeInstanceOf(BrandCreationDisabledError);
+		await expect(convertProspectToBrand(ORG_A, prospectId)).rejects.toBeInstanceOf(BrandCreationDisabledError);
+		features.canCreateBrands = true;
+		expect((await prospects.prospectQuota(ORG_B)).used).toBe(before.used);
+	});
+
+	it("fails audits a lost job or a dead worker left behind, and only those", async () => {
+		const old = new Date(NOW.getTime() - 2 * 3_600_000);
+		const rows = await db
+			.insert(prospectAudits)
+			.values([
+				{ organizationId: ORG_B, name: "Lost", website: "https://lost.example", createdAt: old },
+				{ organizationId: ORG_B, name: "Dead", website: "https://dead.example", status: "running", startedAt: old },
+				{ organizationId: ORG_B, name: "Fresh", website: "https://fresh.example", createdAt: NOW },
+			])
+			.returning({ id: prospectAudits.id, name: prospectAudits.name });
+		await prospects.failStaleProspects(NOW);
+		const after = await db
+			.select({ name: prospectAudits.name, status: prospectAudits.status })
+			.from(prospectAudits)
+			.where(
+				inArray(
+					prospectAudits.id,
+					rows.map((row) => row.id),
+				),
+			);
+		expect(Object.fromEntries(after.map((row) => [row.name, row.status]))).toEqual({
+			Lost: "failed",
+			Dead: "failed",
+			Fresh: "pending",
+		});
+	});
+
 	it("runs once with the given competitors, then shares a link that expires", async () => {
 		const outcome = await prospects.runProspectAudit(prospectId, {
 			analyzer: {
@@ -249,8 +350,39 @@ describe("pitch audits", () => {
 		expect(await prospects.resolveProspectShare(token, NOW)).toBeNull();
 	});
 
-	it("converts into a tracked brand that keeps the audit's answers, once", async () => {
-		const { brandId, copiedRuns } = await convertProspectToBrand(ORG_A, prospectId);
+	it("undoes a conversion that fails half-way: no stray brand, and the audit can be converted again", async () => {
+		gate.breakAfter = true;
+		await expect(convertProspectToBrand(ORG_A, prospectId)).rejects.toThrow(/copy failed/);
+		gate.breakAfter = false;
+		const stray = await db
+			.select({ id: brands.id })
+			.from(brands)
+			.where(and(eq(brands.organizationId, ORG_A), eq(brands.name, "Gamma")));
+		expect(stray).toEqual([]);
+		expect((await prospects.getProspect(ORG_A, prospectId)).status).toBe("completed");
+	});
+
+	it("converts into a tracked brand that keeps the audit's answers, once, even when asked again mid-way", async () => {
+		const gammas = () =>
+			db
+				.select({ id: brands.id })
+				.from(brands)
+				.where(and(eq(brands.organizationId, ORG_A), eq(brands.name, "Gamma")));
+		let open = () => {};
+		gate.hold = new Promise((resolve) => {
+			open = resolve;
+		});
+		const first = convertProspectToBrand(ORG_A, prospectId);
+		await vi.waitFor(async () => expect(await gammas()).toHaveLength(1));
+		const settled = Promise.allSettled([first, convertProspectToBrand(ORG_A, prospectId)]);
+		await new Promise((resolve) => setTimeout(resolve, 200));
+		gate.hold = null;
+		open();
+		const race = await settled;
+		const won = race.flatMap((outcome) => (outcome.status === "fulfilled" ? [outcome.value] : []));
+		expect(won).toHaveLength(1);
+		expect(await gammas()).toHaveLength(1);
+		const { brandId, copiedRuns } = won[0];
 		expect(copiedRuns).toBe(4);
 		const [brand] = await db.select().from(brands).where(eq(brands.id, brandId));
 		expect(brand.organizationId).toBe(ORG_A);
@@ -337,7 +469,10 @@ describe("organization webhooks", () => {
 		};
 		await db
 			.update(webhookEndpoints)
-			.set({ consecutiveFailures: webhooks.DISABLE_AFTER_FAILURES - 2 })
+			.set({
+				consecutiveFailures: webhooks.DISABLE_AFTER_FAILURES - 2,
+				lastSuccessAt: new Date(NOW.getTime() - webhooks.DISABLE_AFTER_SILENCE_MS - 60_000),
+			})
 			.where(eq(webhookEndpoints.id, endpointId));
 		await db.insert(accuracyErrors).values({
 			brandId: A1,
@@ -388,5 +523,120 @@ describe("organization webhooks", () => {
 		const log = await webhooks.listWebhookDeliveries(ORG_A, endpointId);
 		expect(log.some((entry) => entry.eventType === "ping" && entry.status === "test")).toBe(true);
 		expect(await webhooks.listWebhookDeliveries(ORG_B)).toEqual([]);
+	});
+
+	const HOUR_MS = 3_600_000;
+	const accepting = { checkUrl: async () => undefined };
+
+	async function newErrors(prefix: string, count: number, seenAt: Date): Promise<string[]> {
+		const rows = await db
+			.insert(accuracyErrors)
+			.values(
+				Array.from({ length: count }, (_, i) => ({
+					brandId: A1,
+					fingerprint: `${prefix}-${i}-${tag}`,
+					factLabel: `Fact ${i}`,
+					category: "other",
+					expected: "x",
+					stated: "y",
+					firstSeenAt: seenAt,
+					lastSeenAt: seenAt,
+				})),
+			)
+			.returning({ id: accuracyErrors.id });
+		return rows.map((row) => `accuracy:${row.id}`);
+	}
+
+	async function announced(keys: string[]): Promise<string[]> {
+		const rows = await db
+			.select({ key: webhookEvents.dedupeKey })
+			.from(webhookEvents)
+			.where(and(eq(webhookEvents.organizationId, ORG_A), inArray(webhookEvents.dedupeKey, keys)));
+		return rows.map((row) => row.key).sort();
+	}
+
+	it("counts a burst of events failing during a short outage once, and keeps the endpoint on", async () => {
+		const t = new Date(NOW.getTime() + HOUR_MS);
+		const burst = await newErrors("burst", 5, new Date(t.getTime() - 1_000));
+		await webhooks.scanOrganization(ORG_A, t);
+		expect(await announced(burst)).toEqual([...burst].sort());
+		let calls = 0;
+		const down = {
+			...accepting,
+			send: async () => {
+				calls += 1;
+				return { status: 503, headers: new Headers(), body: "busy" };
+			},
+		};
+		await webhooks.deliverDue({ ...down, now: () => t });
+		expect(calls).toBe(1);
+		const pending = await db
+			.select()
+			.from(webhookDeliveries)
+			.where(and(eq(webhookDeliveries.endpointId, endpointId), eq(webhookDeliveries.status, "pending")));
+		expect(pending).toHaveLength(5);
+		expect(pending.reduce((sum, row) => sum + row.attempts, 0)).toBe(1);
+		const [endpoint] = await db.select().from(webhookEndpoints).where(eq(webhookEndpoints.id, endpointId));
+		expect(endpoint.consecutiveFailures).toBe(1);
+
+		await db
+			.update(webhookEndpoints)
+			.set({ consecutiveFailures: webhooks.DISABLE_AFTER_FAILURES + 5, lastSuccessAt: new Date(t.getTime() - HOUR_MS) })
+			.where(eq(webhookEndpoints.id, endpointId));
+		await webhooks.deliverDue({ ...down, now: () => new Date(t.getTime() + 60_000) });
+		const [still] = await db.select().from(webhookEndpoints).where(eq(webhookEndpoints.id, endpointId));
+		expect(still.enabled).toBe(true);
+	});
+
+	it("never sends one delivery twice when two passes run at once", async () => {
+		await db.update(webhookEndpoints).set({ consecutiveFailures: 0 }).where(eq(webhookEndpoints.id, endpointId));
+		const t = new Date(NOW.getTime() + 3 * HOUR_MS);
+		const sent: string[] = [];
+		const slow = {
+			...accepting,
+			send: async (_url: URL, init: { headers?: Record<string, string> }) => {
+				sent.push(init.headers?.["x-mentazia-delivery"] ?? "");
+				await new Promise((resolve) => setTimeout(resolve, 20));
+				return { status: 200, headers: new Headers(), body: "" };
+			},
+			now: () => t,
+		};
+		await Promise.all([webhooks.deliverDue(slow), webhooks.deliverDue(slow), webhooks.deliverDue(slow)]);
+		expect(sent.length).toBeGreaterThanOrEqual(5);
+		expect(new Set(sent).size).toBe(sent.length);
+	});
+
+	it("finds an event stamped just before the last scan but saved after it", async () => {
+		const scanAt = new Date(NOW.getTime() + 4 * HOUR_MS);
+		await webhooks.scanOrganization(ORG_A, scanAt);
+		const late = await newErrors("late", 1, new Date(scanAt.getTime() - 30_000));
+		await webhooks.scanOrganization(ORG_A, new Date(scanAt.getTime() + 60_000));
+		expect(await announced(late)).toEqual(late);
+		expect(await webhooks.scanOrganization(ORG_A, new Date(scanAt.getTime() + 120_000))).toBe(0);
+	});
+
+	it("keeps a prompt's change for the next scan when storing its event fails", async () => {
+		const states = () =>
+			db
+				.select({ mentioned: webhookPromptStates.mentioned })
+				.from(webhookPromptStates)
+				.where(eq(webhookPromptStates.brandId, A1));
+		expect((await states()).map((row) => row.mentioned)).toEqual([true]);
+		await db.update(webhookPromptStates).set({ mentioned: false }).where(eq(webhookPromptStates.brandId, A1));
+		const day = new Date(NOW.getTime() + 2 * 86_400_000);
+		const insert = db.insert.bind(db);
+		const broken = vi.spyOn(db, "insert").mockImplementation(((table: unknown) => {
+			if (table === webhookEvents) throw new Error("database unavailable");
+			return insert(table as never);
+		}) as typeof db.insert);
+		await expect(webhooks.scanOrganization(ORG_A, day)).rejects.toThrow(/unavailable/);
+		broken.mockRestore();
+		expect((await states()).map((row) => row.mentioned)).toEqual([false]);
+		await webhooks.scanOrganization(ORG_A, new Date(day.getTime() + 60_000));
+		const won = await db
+			.select({ type: webhookEvents.type })
+			.from(webhookEvents)
+			.where(and(eq(webhookEvents.organizationId, ORG_A), eq(webhookEvents.type, "prompt.won")));
+		expect(won).toHaveLength(1);
 	});
 });

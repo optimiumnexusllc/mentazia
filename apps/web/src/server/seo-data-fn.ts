@@ -43,7 +43,7 @@ import {
 } from "@workspace/lib/search-engines/sync";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
-import { requireBrandSession } from "@/lib/auth/helpers";
+import { requireBrandSession, requireBrandWrite } from "@/lib/auth/helpers";
 import { takeManualSlot } from "@/lib/manual-slot";
 
 const brandInput = z.object({ brandId: z.string() });
@@ -166,7 +166,7 @@ export const getCoverageFn = createServerFn({ method: "GET" })
 export const syncCoverageFn = createServerFn({ method: "POST" })
 	.validator(brandInput)
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		takeManualSlot(`coverage:${data.brandId}`, 10 * MINUTE);
 		const result = await syncCoverage(data.brandId, { locale: locale(), inspections: 50, bingChecks: 30 });
 		return {
@@ -242,7 +242,7 @@ export const setRankMarketFn = createServerFn({ method: "POST" })
 		}),
 	)
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		const market = marketFor(data.country);
 		if (!market) throw new Error("country");
 		if (!isLanguageFor(market, data.language)) throw new Error("language");
@@ -259,7 +259,7 @@ export const addKeywordsFn = createServerFn({ method: "POST" })
 		}),
 	)
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		const wanted = cleanKeywords(data.text);
 		if (wanted.length === 0) {
 			throw new Error(tl("Saisissez au moins un mot-clé.", "Enter at least one keyword."));
@@ -290,7 +290,7 @@ export const addKeywordsFn = createServerFn({ method: "POST" })
 export const removeKeywordsFn = createServerFn({ method: "POST" })
 	.validator(z.object({ brandId: z.string(), ids: z.array(z.string().uuid()).min(1).max(200) }))
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		await db
 			.delete(brandKeywords)
 			.where(and(eq(brandKeywords.brandId, data.brandId), inArray(brandKeywords.id, data.ids)));
@@ -300,7 +300,7 @@ export const removeKeywordsFn = createServerFn({ method: "POST" })
 export const checkRanksFn = createServerFn({ method: "POST" })
 	.validator(brandInput)
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		takeManualSlot(`ranks:${data.brandId}`, 60 * MINUTE);
 		return checkRanks(data.brandId);
 	});
@@ -341,7 +341,7 @@ export const getLinksFn = createServerFn({ method: "GET" })
 export const syncBacklinksFn = createServerFn({ method: "POST" })
 	.validator(brandInput)
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		takeManualSlot(`backlinks:${data.brandId}`, 60 * MINUTE);
 		return syncBacklinks(data.brandId);
 	});
@@ -349,7 +349,7 @@ export const syncBacklinksFn = createServerFn({ method: "POST" })
 export const syncCitedSourcesFn = createServerFn({ method: "POST" })
 	.validator(brandInput)
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		takeManualSlot(`cited:${data.brandId}`, 10 * MINUTE);
 		const result = await syncCitedSources(data.brandId);
 		return { pages: result.sources.length };

@@ -39,7 +39,7 @@ import {
 import { verifiedDomain } from "@workspace/lib/search-engines/site-ownership";
 import { z } from "zod";
 import { canManageBrand } from "@/lib/auth/brand-admin";
-import { requireBrandAdmin, requireBrandSession } from "@/lib/auth/helpers";
+import { requireBrandAdmin, requireBrandSession, requireBrandWrite } from "@/lib/auth/helpers";
 import { getBoss } from "@/lib/boss-client";
 import { takeManualSlot } from "@/lib/manual-slot";
 
@@ -203,7 +203,7 @@ export const getInterceptorFn = createServerFn({ method: "GET" })
 export const testEdgeInstallationFn = createServerFn({ method: "POST" })
 	.validator(brandInput)
 	.handler(async ({ data }): Promise<EdgeInstallTest> => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		takeManualSlot(`edge-test:${data.brandId}`, TEST_GAP_MS);
 		return friendly(async () => {
 			if (!(await edgeSite(data.brandId))) throw new EdgeError("no-site");

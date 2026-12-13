@@ -7,14 +7,14 @@ import { getRequestHeaders } from "@tanstack/react-start/server";
 import type { AiCheckResult } from "@workspace/lib/ai-check";
 import type { SiteAuditResult } from "@workspace/lib/site-audit";
 import { z } from "zod";
-import { isAdmin, requireAuthSession, requireBrandSession } from "@/lib/auth/helpers";
+import { isAdmin, requireAuthSession, requireBrandWrite } from "@/lib/auth/helpers";
 import { type AuditLeadRow, auditBrandSite, listAuditLeads, runPublicAudit } from "@/server/site-audit";
 import { clientAddress } from "./client-address";
 
 export const runBrandSiteAuditFn = createServerFn({ method: "POST" })
 	.validator(z.object({ brandId: z.string(), force: z.boolean().default(false) }))
 	.handler(async ({ data }): Promise<SiteAuditResult> => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		return await auditBrandSite(data.brandId, data.force);
 	});
 
