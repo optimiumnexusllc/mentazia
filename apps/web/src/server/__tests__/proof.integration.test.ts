@@ -1,4 +1,5 @@
 import { db } from "@workspace/lib/db/db";
+import { applyEvents } from "@workspace/lib/db/schema-apply";
 import { geoKitItems } from "@workspace/lib/db/schema-kit";
 import { caseStudies, caseStudyConsents, integrationCheckRuns } from "@workspace/lib/db/schema-proof";
 import { KIT_CATALOG } from "@workspace/lib/kit";
@@ -27,10 +28,17 @@ const now = new Date();
 const pivot = new Date(now.getTime() - 40 * DAY);
 const admin = { userId: "user-admin", email: "admin@acme.example" };
 
-/** `count` runs spread over a window, `mentioned` of them naming the brand, the rest naming a rival. */
-async function seedRuns(brandId: string, site: string, from: Date, count: number, mentioned: number) {
-	const promptId = await createPrompt(brandId);
+/** `count` runs spread over a window and its questions, `mentioned` of them naming the brand, the rest a rival. */
+async function seedRuns(
+	brandId: string,
+	promptIds: readonly string[],
+	site: string,
+	from: Date,
+	count: number,
+	mentioned: number,
+) {
 	for (let index = 0; index < count; index++) {
+		const promptId = promptIds[index % promptIds.length] as string;
 		const at = new Date(from.getTime() + (index / count) * 26 * DAY + 3_600_000);
 		const named = index < mentioned;
 		const run = await createRun(brandId, promptId, {
@@ -45,14 +53,27 @@ async function seedRuns(brandId: string, site: string, from: Date, count: number
 async function seedBrand(name: string, site: string, before: [number, number], after: [number, number]) {
 	const brandId = await createBrand({ name, website: site });
 	await createCompetitor(brandId, "Rival", ["rival.example"]);
-	await seedRuns(brandId, site, new Date(pivot.getTime() - 28 * DAY), ...before);
-	await seedRuns(brandId, site, new Date(now.getTime() - 28 * DAY), ...after);
+	const promptIds = [];
+	for (let index = 0; index < 5; index++) promptIds.push(await createPrompt(brandId));
+	await seedRuns(brandId, promptIds, site, new Date(pivot.getTime() - 28 * DAY), ...before);
+	await seedRuns(brandId, promptIds, site, new Date(now.getTime() - 28 * DAY), ...after);
+	// Added after the pivot: its answers must not enter the comparison.
+	await seedRuns(brandId, [await createPrompt(brandId)], site, new Date(now.getTime() - 28 * DAY), 40, 40);
 	await rebuildRollups(brandId);
 	await db.insert(geoKitItems).values({
 		brandId,
 		recommendationKey: KIT_CATALOG[0]?.id ?? "x",
 		status: "done",
 		doneAt: pivot,
+	});
+	await db.insert(applyEvents).values({
+		brandId,
+		assetKind: "page",
+		assetTitle: `${name} vs Rival : comparatif ${site}/comparatif`,
+		action: "apply",
+		channel: "wordpress",
+		outcome: "ok",
+		createdAt: new Date(pivot.getTime() + DAY),
 	});
 	return brandId;
 }
@@ -72,6 +93,7 @@ afterAll(async () => {
 	await db.delete(caseStudies).where(inArray(caseStudies.brandId, ids));
 	await db.delete(caseStudyConsents).where(inArray(caseStudyConsents.brandId, ids));
 	await db.delete(geoKitItems).where(inArray(geoKitItems.brandId, ids));
+	await db.delete(applyEvents).where(inArray(applyEvents.brandId, ids));
 	for (const id of ids) await deleteBrand(id);
 });
 
@@ -99,7 +121,11 @@ describe("case studies", () => {
 		});
 		expect(data.metrics.find((m) => m.key === "share-of-voice")).toMatchObject({ before: 0.2, after: 0.5 });
 		expect(data.metrics.find((m) => m.key === "citations")).toMatchObject({ before: 20, after: 50 });
-		expect(data.actions).toHaveLength(1);
+		expect(data.prompts).toBe(5);
+		expect(data.actions.map((action) => [action.title.fr, action.channel])).toEqual([
+			[KIT_CATALOG[0]?.title.fr, "kit"],
+			["Nouvelle page publiée", "WordPress"],
+		]);
 		const text = JSON.stringify(data);
 		expect(text).not.toContain("Acme");
 		expect(text).not.toContain("acme.example");
@@ -122,6 +148,31 @@ describe("case studies", () => {
 		expect(ours.map((entry) => entry.slug)).toEqual([study?.slug]);
 		expect(await publishedCaseStudies(otherStudy.slug)).toEqual([]);
 		expect((await listCaseStudies(acme)).every((entry) => entry.brandId === acme)).toBe(true);
+	});
+
+	it("refuses to publish a study that names the brand or a rival, and takes down one already up", async () => {
+		const [study] = await listCaseStudies(acme);
+		if (!study) throw new Error("no study");
+		const leaky = {
+			...study.data,
+			actions: [
+				{ date: "2026-01-01", title: { fr: "Acme Banque vs Rival", en: "Acme Banque vs Rival" }, channel: "kit" },
+			],
+		};
+		await db.update(caseStudies).set({ data: leaky }).where(eq(caseStudies.id, study.id));
+		const [shown] = await publishedCaseStudies(study.slug);
+		expect(shown?.data.actions[0]?.title.fr).toBe("Changement appliqué sur le site");
+		expect(JSON.stringify(shown)).not.toMatch(/Acme|Rival/);
+
+		const relabelled = { ...study.data, displayName: "Acme, une banque", headline: { fr: "Acme", en: "Acme" } };
+		await db.update(caseStudies).set({ data: relabelled }).where(eq(caseStudies.id, study.id));
+		expect(await publishedCaseStudies(study.slug)).toEqual([]);
+		const [row] = await db.select().from(caseStudies).where(eq(caseStudies.id, study.id));
+		expect(row?.status).toBe("unpublished");
+		expect(await publishCaseStudy(study.id, "ops")).toBe("identifying-text");
+
+		await db.update(caseStudies).set({ data: study.data }).where(eq(caseStudies.id, study.id));
+		expect(await publishCaseStudy(study.id, "ops")).toBeNull();
 	});
 
 	it("refuses to publish a study whose data is too thin", async () => {

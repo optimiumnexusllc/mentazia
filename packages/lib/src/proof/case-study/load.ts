@@ -6,8 +6,7 @@ import { db } from "../../db/db";
 import { brands } from "../../db/schema";
 import { aiConversionDaily, aiGa4Daily, aiReferralDaily } from "../../db/schema-ai-bots";
 import { applyEvents } from "../../db/schema-apply";
-import { geoKitItems } from "../../db/schema-kit";
-import { recommendation } from "../../kit/catalog";
+import { geoKitAssets, geoKitItems } from "../../db/schema-kit";
 import { bareHost } from "../../search-engines/ranks";
 import {
 	type BeforeAfter,
@@ -20,6 +19,7 @@ import {
 	type ModelWindowRow,
 	type Window,
 } from "./build";
+import { actionChannel, appliedActionTitle, kitActionTitle } from "./privacy";
 
 const DAY_MS = 86_400_000;
 
@@ -31,23 +31,23 @@ const isoDay = (date: Date) => date.toISOString().slice(0, 10);
 
 async function modelRows(brandId: string, window: Window): Promise<ModelWindowRow[]> {
 	return rows<ModelWindowRow>(sql`
-		SELECT r.model,
+		SELECT r.prompt_id::text AS "prompt", r.model,
 			sum(r.runs)::int AS "runs",
 			sum(r.brand_mentioned_runs)::int AS "mentioned",
 			sum(r.position_sum)::int AS "positionSum",
 			sum(r.positioned_runs)::int AS "positionedRuns"
 		FROM rollup_prompt_runs r
 		WHERE ${rollupScope("r", brandId, window.from, window.to)}
-		GROUP BY r.model
+		GROUP BY r.prompt_id, r.model
 	`);
 }
 
 async function competitorRows(brandId: string, window: Window): Promise<EngineCount[]> {
 	return rows<EngineCount>(sql`
-		SELECT c.model, sum(c.runs)::int AS "count"
+		SELECT c.prompt_id::text AS "prompt", c.model, sum(c.runs)::int AS "count"
 		FROM rollup_competitor_mentions c
 		WHERE ${rollupScope("c", brandId, window.from, window.to)}
-		GROUP BY c.model
+		GROUP BY c.prompt_id, c.model
 	`);
 }
 
@@ -58,20 +58,21 @@ function domainMatch(domains: readonly string[]) {
 
 async function ownCitationRows(brandId: string, domains: readonly string[], window: Window): Promise<EngineCount[]> {
 	return rows<EngineCount>(sql`
-		SELECT u.model, sum(u.citations)::int AS "count"
+		SELECT u.prompt_id::text AS "prompt", u.model, sum(u.citations)::int AS "count"
 		FROM rollup_citation_urls u
 		WHERE ${rollupScope("u", brandId, window.from, window.to)} AND (${domainMatch(domains)})
-		GROUP BY u.model
+		GROUP BY u.prompt_id, u.model
 	`);
 }
 
 async function weeklyRows(brandId: string, from: Date, to: Date): Promise<CaseStudyInput["weekly"]> {
 	return rows(sql`
-		SELECT to_char(date_trunc('week', r.bucket AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS "week", r.model,
+		SELECT to_char(date_trunc('week', r.bucket AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS "week",
+			r.prompt_id::text AS "prompt", r.model,
 			sum(r.runs)::int AS "runs", sum(r.brand_mentioned_runs)::int AS "mentioned"
 		FROM rollup_prompt_runs r
 		WHERE ${rollupScope("r", brandId, from, to)}
-		GROUP BY 1, 2
+		GROUP BY 1, 2, 3
 	`);
 }
 
@@ -112,8 +113,6 @@ async function traffic(
 	return { visits, conversions, ga4Sessions, ga4KeyEvents };
 }
 
-const CHANNELS: Record<string, string> = { wordpress: "WordPress", hosted: "Mentazia", manual: "manuel" };
-
 async function brandActions(brandId: string): Promise<CaseStudyInput["actions"]> {
 	const [kit, applied] = await Promise.all([
 		db
@@ -121,20 +120,22 @@ async function brandActions(brandId: string): Promise<CaseStudyInput["actions"]>
 			.from(geoKitItems)
 			.where(and(eq(geoKitItems.brandId, brandId), eq(geoKitItems.status, "done"), isNotNull(geoKitItems.doneAt))),
 		db
-			.select({ title: applyEvents.assetTitle, channel: applyEvents.channel, at: applyEvents.createdAt })
+			.select({
+				kind: applyEvents.assetKind,
+				recommendationKey: geoKitAssets.recommendationKey,
+				channel: applyEvents.channel,
+				at: applyEvents.createdAt,
+			})
 			.from(applyEvents)
+			.leftJoin(geoKitAssets, eq(geoKitAssets.id, applyEvents.assetId))
 			.where(and(eq(applyEvents.brandId, brandId), eq(applyEvents.action, "apply"), eq(applyEvents.outcome, "ok"))),
 	]);
 	return [
-		...kit.map((item) => ({
-			date: item.doneAt as Date,
-			title: recommendation(item.key)?.title ?? { fr: item.key, en: item.key },
-			channel: "kit",
-		})),
+		...kit.map((item) => ({ date: item.doneAt as Date, title: kitActionTitle(item.key), channel: "kit" })),
 		...applied.map((event) => ({
 			date: event.at,
-			title: { fr: event.title, en: event.title },
-			channel: CHANNELS[event.channel] ?? event.channel,
+			title: appliedActionTitle(event.kind, event.recommendationKey),
+			channel: actionChannel(event.channel),
 		})),
 	];
 }

@@ -1,11 +1,11 @@
 /**
  * A before/after case study from a brand's own measurements. Pure: the loader supplies the numbers, this decides
  * what can honestly be said about them. A figure that was not measured over both periods is left out rather than
- * shown as zero, the engines compared are the ones tracked in both periods, and a study whose data is too thin
- * says so and cannot be published.
+ * shown as zero, the engines and questions compared are the ones measured in both periods, and a study whose data
+ * is too thin says so and cannot be published.
  */
 
-import { type Interval, twoProportionPValue, wilsonInterval } from "./stats";
+import { type Cluster, clusteredInterval, type Interval, pairedClusterPValue } from "./stats";
 
 export type Localized = { fr: string; en: string };
 export type CaseStudyNamingInput = { naming: "named" | "anonymized"; anonymizedLabel: string | null };
@@ -16,6 +16,8 @@ export interface Window {
 }
 
 export interface ModelWindowRow {
+	/** The tracked question the answers are to. */
+	prompt: string;
 	model: string;
 	runs: number;
 	mentioned: number;
@@ -24,6 +26,7 @@ export interface ModelWindowRow {
 }
 
 export interface EngineCount {
+	prompt: string;
 	model: string;
 	count: number;
 }
@@ -43,7 +46,7 @@ export interface CaseStudyInput {
 	competitorMentions: BeforeAfter<EngineCount[]>;
 	/** Citations of the brand's own site, per engine. */
 	ownCitations: BeforeAfter<EngineCount[]>;
-	weekly: Array<{ week: string; model: string; runs: number; mentioned: number }>;
+	weekly: Array<{ week: string; prompt: string; model: string; runs: number; mentioned: number }>;
 	/** Null when the measure did not cover both periods. */
 	traffic: {
 		visits: BeforeAfter | null;
@@ -85,6 +88,8 @@ export interface CaseStudyData {
 	};
 	engines: string[];
 	excludedEngines: string[];
+	/** Questions measured in both periods; the only ones compared. Absent on studies built before it was kept. */
+	prompts?: number;
 	metrics: CaseStudyMetric[];
 	weekly: Array<{ week: string; runs: number; visibility: number; low: number; high: number }>;
 	actions: Array<{ date: string; title: Localized; channel: string }>;
@@ -101,16 +106,26 @@ export const MAX_WINDOW_DAYS = 90;
 
 /** Answers per period below which a rate is too noisy to report. */
 export const MIN_RUNS_PER_PERIOD = 60;
+/** Questions measured in both periods below which a change cannot be told from one question's luck. */
+export const MIN_PROMPTS = 5;
 /** Weekly points below this many answers are left off the chart. */
 const MIN_WEEKLY_RUNS = 10;
 const SIGNIFICANCE = 0.05;
 const PERCENT = 100;
 
 const day = (date: Date) => date.toISOString().slice(0, 10);
-const countOn = (rows: readonly EngineCount[], engines: ReadonlySet<string>) =>
-	rows.reduce((total, row) => total + (engines.has(row.model) ? row.count : 0), 0);
+const countOn = (rows: readonly EngineCount[], scope: Scope) =>
+	rows.reduce((total, row) => total + (inScope(row, scope) ? row.count : 0), 0);
 const sum = (rows: readonly ModelWindowRow[], key: keyof Omit<ModelWindowRow, "model">) =>
 	rows.reduce((total, row) => total + row[key], 0);
+
+interface Scope {
+	engines: ReadonlySet<string>;
+	prompts: ReadonlySet<string>;
+}
+
+const inScope = (row: { prompt: string; model: string }, scope: Scope) =>
+	scope.engines.has(row.model) && scope.prompts.has(row.prompt);
 
 function commonEngines(models: BeforeAfter<ModelWindowRow[]>): { common: string[]; excluded: string[] } {
 	const before = new Set(models.before.filter((row) => row.runs > 0).map((row) => row.model));
@@ -118,6 +133,26 @@ function commonEngines(models: BeforeAfter<ModelWindowRow[]>): { common: string[
 	const common = [...before].filter((model) => after.has(model)).sort();
 	const excluded = [...new Set([...before, ...after])].filter((model) => !common.includes(model)).sort();
 	return { common, excluded };
+}
+
+/** Questions answered on the compared engines in both periods: a question added or dropped in between would change the mix. */
+function commonPrompts(models: BeforeAfter<ModelWindowRow[]>, engines: ReadonlySet<string>): Set<string> {
+	const asked = (rows: ModelWindowRow[]) =>
+		new Set(rows.filter((row) => row.runs > 0 && engines.has(row.model)).map((row) => row.prompt));
+	const before = asked(models.before);
+	return new Set([...asked(models.after)].filter((prompt) => before.has(prompt)));
+}
+
+/** One cluster per question, in the same order for both periods. */
+function clustersByPrompt(rows: readonly ModelWindowRow[], prompts: readonly string[]): Cluster[] {
+	const byPrompt = new Map<string, Cluster>(prompts.map((prompt) => [prompt, { successes: 0, trials: 0 }]));
+	for (const row of rows) {
+		const cluster = byPrompt.get(row.prompt);
+		if (!cluster) continue;
+		cluster.successes += row.mentioned;
+		cluster.trials += row.runs;
+	}
+	return prompts.map((prompt) => byPrompt.get(prompt) as Cluster);
 }
 
 function points(value: number): string {
@@ -133,9 +168,15 @@ function pctEn(value: number): string {
 	return `${Math.round(value * 1000) / 10}%`;
 }
 
-function visibilityMetric(before: ModelWindowRow[], after: ModelWindowRow[], engines: number): CaseStudyMetric {
+function visibilityMetric(
+	before: ModelWindowRow[],
+	after: ModelWindowRow[],
+	engines: number,
+	prompts: readonly string[],
+): CaseStudyMetric {
 	const b = { successes: sum(before, "mentioned"), trials: sum(before, "runs") };
 	const a = { successes: sum(after, "mentioned"), trials: sum(after, "runs") };
+	const clusters = { before: clustersByPrompt(before, prompts), after: clustersByPrompt(after, prompts) };
 	return {
 		key: "visibility",
 		label: { fr: "Visibilité dans les réponses IA", en: "Visibility in AI Answers" },
@@ -143,28 +184,28 @@ function visibilityMetric(before: ModelWindowRow[], after: ModelWindowRow[], eng
 		before: b.trials > 0 ? b.successes / b.trials : 0,
 		after: a.trials > 0 ? a.successes / a.trials : 0,
 		interval: {
-			before: wilsonInterval(b.successes, b.trials) ?? { low: 0, high: 0 },
-			after: wilsonInterval(a.successes, a.trials) ?? { low: 0, high: 0 },
+			before: clusteredInterval(clusters.before) ?? { low: 0, high: 0 },
+			after: clusteredInterval(clusters.after) ?? { low: 0, high: 0 },
 		},
-		pValue: twoProportionPValue(b, a),
+		pValue: pairedClusterPValue(clusters.before, clusters.after),
 		sample: { before: b.trials, after: a.trials },
 		source: {
-			fr: `Relevés Mentazia : part des réponses de ${engines} moteur(s) IA qui citent la marque, sur les questions suivies qui ne la nomment pas.`,
-			en: `Mentazia readings: share of answers from ${engines} AI engine(s) that mention the brand, on tracked questions that do not name it.`,
+			fr: `Relevés Mentazia : part des réponses de ${engines} moteur(s) IA qui citent la marque, sur les ${prompts.length} questions suivies sur les deux périodes qui ne la nomment pas.`,
+			en: `Mentazia readings: share of answers from ${engines} AI engine(s) that mention the brand, on the ${prompts.length} tracked questions read in both periods that do not name it.`,
 		},
 	};
 }
 
 function shareOfVoiceMetric(
 	input: CaseStudyInput,
-	engines: ReadonlySet<string>,
+	scope: Scope,
 	before: ModelWindowRow[],
 	after: ModelWindowRow[],
 ): CaseStudyMetric | null {
 	const brand = { before: sum(before, "mentioned"), after: sum(after, "mentioned") };
 	const competitors = {
-		before: countOn(input.competitorMentions.before, engines),
-		after: countOn(input.competitorMentions.after, engines),
+		before: countOn(input.competitorMentions.before, scope),
+		after: countOn(input.competitorMentions.after, scope),
 	};
 	const total = { before: brand.before + competitors.before, after: brand.after + competitors.after };
 	if (total.before === 0 || total.after === 0 || competitors.before + competitors.after === 0) return null;
@@ -202,14 +243,14 @@ function positionMetric(before: ModelWindowRow[], after: ModelWindowRow[]): Case
 
 function citationsMetric(
 	input: CaseStudyInput,
-	engines: ReadonlySet<string>,
+	scope: Scope,
 	before: ModelWindowRow[],
 	after: ModelWindowRow[],
 ): CaseStudyMetric | null {
 	const runs = { before: sum(before, "runs"), after: sum(after, "runs") };
 	const cited = {
-		before: countOn(input.ownCitations.before, engines),
-		after: countOn(input.ownCitations.after, engines),
+		before: countOn(input.ownCitations.before, scope),
+		after: countOn(input.ownCitations.after, scope),
 	};
 	if (runs.before === 0 || runs.after === 0 || cited.before + cited.after === 0) return null;
 	return {
@@ -272,30 +313,48 @@ function trafficMetrics(input: CaseStudyInput): CaseStudyMetric[] {
 	});
 }
 
-function weeklySeries(input: CaseStudyInput, engines: Set<string>): CaseStudyData["weekly"] {
-	const byWeek = new Map<string, { runs: number; mentioned: number }>();
+function weeklySeries(input: CaseStudyInput, scope: Scope): CaseStudyData["weekly"] {
+	const byWeek = new Map<string, Map<string, Cluster>>();
 	for (const row of input.weekly) {
-		if (!engines.has(row.model)) continue;
-		const entry = byWeek.get(row.week) ?? { runs: 0, mentioned: 0 };
-		entry.runs += row.runs;
-		entry.mentioned += row.mentioned;
-		byWeek.set(row.week, entry);
+		if (!inScope(row, scope)) continue;
+		const week = byWeek.get(row.week) ?? new Map<string, Cluster>();
+		const cluster = week.get(row.prompt) ?? { successes: 0, trials: 0 };
+		cluster.successes += row.mentioned;
+		cluster.trials += row.runs;
+		week.set(row.prompt, cluster);
+		byWeek.set(row.week, week);
 	}
 	return [...byWeek.entries()]
-		.filter(([, entry]) => entry.runs >= MIN_WEEKLY_RUNS)
-		.sort(([a], [b]) => a.localeCompare(b))
-		.map(([week, entry]) => {
-			const interval = wilsonInterval(entry.mentioned, entry.runs) ?? { low: 0, high: 0 };
-			return { week, runs: entry.runs, visibility: entry.mentioned / entry.runs, ...interval };
+		.map(([week, clusters]) => {
+			const list = [...clusters.values()];
+			const runs = list.reduce((total, cluster) => total + cluster.trials, 0);
+			const mentioned = list.reduce((total, cluster) => total + cluster.successes, 0);
+			return { week, runs, mentioned, list };
+		})
+		.filter((entry) => entry.runs >= MIN_WEEKLY_RUNS)
+		.sort((a, b) => a.week.localeCompare(b.week))
+		.map(({ week, runs, mentioned, list }) => {
+			const interval = clusteredInterval(list) ?? { low: 0, high: 0 };
+			return { week, runs, visibility: mentioned / runs, ...interval };
 		});
 }
 
-function insufficiency(input: CaseStudyInput, visibility: CaseStudyMetric, engines: string[]): Localized[] {
+function insufficiency(
+	input: CaseStudyInput,
+	visibility: CaseStudyMetric,
+	engines: string[],
+	prompts: number,
+): Localized[] {
 	const reasons: Localized[] = [];
 	if (engines.length === 0) {
 		reasons.push({
 			fr: "Aucun moteur IA n’a été suivi sur les deux périodes : rien n’est comparable.",
 			en: "No AI engine was tracked over both periods: nothing is comparable.",
+		});
+	} else if (prompts < MIN_PROMPTS) {
+		reasons.push({
+			fr: `Seulement ${prompts} question(s) suivie(s) sur les deux périodes (minimum ${MIN_PROMPTS}).`,
+			en: `Only ${prompts} question(s) tracked over both periods (minimum ${MIN_PROMPTS}).`,
 		});
 	}
 	for (const period of ["before", "after"] as const) {
@@ -358,12 +417,12 @@ function summary(name: string | null, visibility: CaseStudyMetric, actions: numb
 		0,
 		significant
 			? {
-					fr: "L’écart dépasse la variation naturelle des réponses IA (test à 95 %).",
-					en: "The change exceeds the natural variation of AI answers (95% test).",
+					fr: "L’écart dépasse la variation naturelle des réponses IA (test à 95 %, question par question).",
+					en: "The change exceeds the natural variation of AI answers (95% test, question by question).",
 				}
 			: {
-					fr: "L’écart reste dans la variation naturelle des réponses IA (test à 95 %) : il ne peut pas être attribué avec certitude aux actions.",
-					en: "The change stays within the natural variation of AI answers (95% test): it cannot be attributed to the actions with confidence.",
+					fr: "L’écart reste dans la variation naturelle des réponses IA (test à 95 %, question par question) : il ne peut pas être attribué avec certitude aux actions.",
+					en: "The change stays within the natural variation of AI answers (95% test, question by question): it cannot be attributed to the actions with confidence.",
 				},
 	);
 	return lines;
@@ -377,19 +436,21 @@ export function displayNameFor(brandName: string, consent: CaseStudyNamingInput)
 export function buildCaseStudy(input: CaseStudyInput): CaseStudyData {
 	const { common, excluded } = commonEngines(input.models);
 	const engines = new Set(common);
-	const before = input.models.before.filter((row) => engines.has(row.model));
-	const after = input.models.after.filter((row) => engines.has(row.model));
+	const prompts = commonPrompts(input.models, engines);
+	const scope: Scope = { engines, prompts };
+	const before = input.models.before.filter((row) => inScope(row, scope));
+	const after = input.models.after.filter((row) => inScope(row, scope));
 	const name = displayNameFor(input.brand.name, input.consent);
-	const visibility = visibilityMetric(before, after, common.length);
-	const reasons = insufficiency(input, visibility, common);
+	const visibility = visibilityMetric(before, after, common.length, [...prompts].sort());
+	const reasons = insufficiency(input, visibility, common, prompts.size);
 	const sufficient = reasons.length === 0;
 	const metrics = sufficient
 		? [
 				visibility,
 				...[
-					shareOfVoiceMetric(input, engines, before, after),
+					shareOfVoiceMetric(input, scope, before, after),
 					positionMetric(before, after),
-					citationsMetric(input, engines, before, after),
+					citationsMetric(input, scope, before, after),
 				].filter((metric): metric is CaseStudyMetric => metric !== null),
 				...trafficMetrics(input),
 			]
@@ -411,8 +472,9 @@ export function buildCaseStudy(input: CaseStudyInput): CaseStudyData {
 		},
 		engines: common,
 		excludedEngines: excluded,
+		prompts: prompts.size,
 		metrics,
-		weekly: sufficient ? weeklySeries(input, engines) : [],
+		weekly: sufficient ? weeklySeries(input, scope) : [],
 		actions,
 		headline: headline(name, visibility, sufficient),
 		summary: summary(input.consent.naming === "named" ? name : null, visibility, actions.length, sufficient),
