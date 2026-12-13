@@ -122,7 +122,15 @@ function ShoppingPage() {
 			)}
 		>
 			<div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-				<Select value={days} onValueChange={(value) => navigate({ search: { days: value as Window }, replace: true })}>
+				<Select
+					items={{
+						"7": tl("7 derniers jours", "Last 7 Days"),
+						"30": tl("30 derniers jours", "Last 30 Days"),
+						"90": tl("90 derniers jours", "Last 90 Days"),
+					}}
+					value={days}
+					onValueChange={(value) => navigate({ search: { days: value as Window }, replace: true })}
+				>
 					<SelectTrigger className="w-44" aria-label={tl("Période", "Period")}>
 						<SelectValue />
 					</SelectTrigger>
