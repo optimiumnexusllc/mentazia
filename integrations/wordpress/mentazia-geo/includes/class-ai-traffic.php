@@ -7,6 +7,9 @@
  * default; needs the brand's collection key. No cookie is set, no visitor
  * identifier is kept, and nothing is recorded for ordinary visitors.
  *
+ * The queue is a small table with one row per event: concurrent requests each
+ * add their own row, and a send removes only the rows it sent.
+ *
  * @package Mentazia_GEO
  */
 
@@ -16,13 +19,48 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class Mentazia_GEO_AI_Traffic {
 
-	const QUEUE     = 'mentazia_geo_ai_queue';
-	const LAST      = 'mentazia_geo_ai_last';
-	const CRON      = 'mentazia_geo_ai_send';
-	const SCHEDULE  = 'mentazia_geo_five_minutes';
-	const MAX_QUEUE = 2000;
-	const BATCH     = 500;
-	const PATH      = '/api/collect/v1/events';
+	/** The option that held the queue before 1.2.0; moved into the table on install. */
+	const QUEUE      = 'mentazia_geo_ai_queue';
+	const TABLE      = 'mentazia_geo_ai_events';
+	const DB_OPTION  = 'mentazia_geo_ai_db';
+	const DB_VERSION = '1';
+	const LAST       = 'mentazia_geo_ai_last';
+	const CRON       = 'mentazia_geo_ai_send';
+	const SCHEDULE   = 'mentazia_geo_five_minutes';
+	const MAX_QUEUE  = 2000;
+	const BATCH      = 500;
+	/** Events kept per client address and minute: a real crawler stays well under it, a flood does not evict the rest. */
+	const PER_CLIENT_PER_MINUTE = 60;
+	const PATH                  = '/api/collect/v1/events';
+
+	/**
+	 * Cloudflare's published ranges (cloudflare.com/ips). CF-Connecting-IP is believed only from them; the
+	 * `mentazia_geo_cloudflare_ranges` filter updates the list.
+	 */
+	const CLOUDFLARE = array(
+		'173.245.48.0/20',
+		'103.21.244.0/22',
+		'103.22.200.0/22',
+		'103.31.4.0/22',
+		'141.101.64.0/18',
+		'108.162.192.0/18',
+		'190.93.240.0/20',
+		'188.114.96.0/20',
+		'197.234.240.0/22',
+		'198.41.128.0/17',
+		'162.158.0.0/15',
+		'104.16.0.0/13',
+		'104.24.0.0/14',
+		'172.64.0.0/13',
+		'131.0.72.0/22',
+		'2400:cb00::/32',
+		'2606:4700::/32',
+		'2803:f800::/32',
+		'2405:b500::/32',
+		'2405:8100::/32',
+		'2a06:98c0::/29',
+		'2c0f:f248::/32',
+	);
 
 	/** User-agent tokens of the AI crawlers, as the Mentazia server recognizes them. */
 	const CRAWLERS = array(
@@ -87,6 +125,8 @@ class Mentazia_GEO_AI_Traffic {
 		if ( ! self::enabled() ) {
 			return;
 		}
+		// Updates don't run the activation hook, so the table is checked here too (one autoloaded option).
+		self::maybe_install();
 		add_action( 'init', array( __CLASS__, 'schedule' ) );
 		add_action( 'shutdown', array( $this, 'record' ), 0 );
 	}
@@ -120,24 +160,82 @@ class Mentazia_GEO_AI_Traffic {
 
 	/**
 	 * The visitor's address, used only by Mentazia to check that a crawler comes
-	 * from its owner's network, then dropped. Cloudflare's header first, then the
-	 * address the nearest proxy added, then the connection's. Sites behind
-	 * another setup can override it with the `mentazia_geo_client_ip` filter.
+	 * from its owner's network, then dropped. A forwarding header is believed
+	 * only from whoever may set it: X-Forwarded-For (its last entry) when the
+	 * connection comes from a proxy on a private network, CF-Connecting-IP when
+	 * it comes from Cloudflare. Otherwise the connection's own address. Sites
+	 * behind another setup can override it with the `mentazia_geo_client_ip` filter.
 	 *
 	 * @param array $server $_SERVER.
 	 */
 	public static function client_ip( array $server ) {
-		$ip = '';
-		if ( ! empty( $server['HTTP_CF_CONNECTING_IP'] ) ) {
-			$ip = (string) $server['HTTP_CF_CONNECTING_IP'];
-		} elseif ( ! empty( $server['HTTP_X_FORWARDED_FOR'] ) ) {
+		$peer = self::normalize_ip( isset( $server['REMOTE_ADDR'] ) ? $server['REMOTE_ADDR'] : '' );
+		if ( ! empty( $server['HTTP_X_FORWARDED_FOR'] ) && self::is_private( $peer ) ) {
 			$parts = explode( ',', (string) $server['HTTP_X_FORWARDED_FOR'] );
-			$ip    = trim( (string) end( $parts ) );
-		} elseif ( ! empty( $server['REMOTE_ADDR'] ) ) {
-			$ip = (string) $server['REMOTE_ADDR'];
+			$peer  = self::normalize_ip( end( $parts ) );
+		}
+		$ip = $peer;
+		if ( ! empty( $server['HTTP_CF_CONNECTING_IP'] ) && self::from_cloudflare( $peer ) ) {
+			$ip = self::normalize_ip( $server['HTTP_CF_CONNECTING_IP'] );
 		}
 		$ip = function_exists( 'apply_filters' ) ? apply_filters( 'mentazia_geo_client_ip', $ip, $server ) : $ip;
 		return false !== filter_var( $ip, FILTER_VALIDATE_IP ) ? $ip : '';
+	}
+
+	/** A valid address, with an IPv4-mapped IPv6 address written as IPv4; '' otherwise. */
+	private static function normalize_ip( $ip ) {
+		$ip = trim( (string) $ip );
+		if ( 0 === stripos( $ip, '::ffff:' ) && false !== filter_var( substr( $ip, 7 ), FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 ) ) {
+			$ip = substr( $ip, 7 );
+		}
+		return false !== filter_var( $ip, FILTER_VALIDATE_IP ) ? $ip : '';
+	}
+
+	/** Loopback or private: a proxy on the same machine or network, which the public can't connect from. */
+	private static function is_private( $ip ) {
+		return '' !== $ip && false === filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE );
+	}
+
+	public static function from_cloudflare( $ip ) {
+		if ( '' === $ip ) {
+			return false;
+		}
+		$ranges = function_exists( 'apply_filters' ) ? apply_filters( 'mentazia_geo_cloudflare_ranges', self::CLOUDFLARE ) : self::CLOUDFLARE;
+		foreach ( (array) $ranges as $range ) {
+			if ( self::in_range( $ip, (string) $range ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Whether an address lies in a CIDR range, IPv4 or IPv6.
+	 *
+	 * @param string $ip    A valid address.
+	 * @param string $range "network/bits".
+	 */
+	public static function in_range( $ip, $range ) {
+		$parts = explode( '/', $range, 2 );
+		if ( false === filter_var( $ip, FILTER_VALIDATE_IP ) || false === filter_var( $parts[0], FILTER_VALIDATE_IP ) ) {
+			return false;
+		}
+		$address = inet_pton( $ip );
+		$network = inet_pton( $parts[0] );
+		if ( strlen( $address ) !== strlen( $network ) ) {
+			return false;
+		}
+		$bits  = isset( $parts[1] ) ? max( 0, min( 8 * strlen( $address ), (int) $parts[1] ) ) : 8 * strlen( $address );
+		$whole = intdiv( $bits, 8 );
+		if ( substr( $address, 0, $whole ) !== substr( $network, 0, $whole ) ) {
+			return false;
+		}
+		$rest = $bits % 8;
+		if ( 0 === $rest ) {
+			return true;
+		}
+		$mask = ( 0xff << ( 8 - $rest ) ) & 0xff;
+		return ( ord( $address[ $whole ] ) & $mask ) === ( ord( $network[ $whole ] ) & $mask );
 	}
 
 	public static function is_crawler( $user_agent ) {
@@ -253,40 +351,140 @@ class Mentazia_GEO_AI_Traffic {
 			)
 		);
 		if ( null !== $event ) {
-			self::enqueue( $event );
+			self::enqueue( $event, self::client_ip( $server ) );
 		}
 	}
 
-	/** Adds an event; past the cap, the oldest are dropped rather than the site's database growing. */
-	public static function enqueue( array $event ) {
-		$queue   = get_option( self::QUEUE, array() );
-		$queue   = is_array( $queue ) ? $queue : array();
-		$queue[] = $event;
-		if ( count( $queue ) > self::MAX_QUEUE ) {
-			$queue = array_slice( $queue, -self::MAX_QUEUE );
+	public static function table() {
+		global $wpdb;
+		return $wpdb->prefix . self::TABLE;
+	}
+
+	/** Creates (or updates) the queue table, then moves in any queue left in the old option. */
+	public static function install() {
+		global $wpdb;
+		if ( ! function_exists( 'dbDelta' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 		}
-		update_option( self::QUEUE, $queue, false );
-		if ( count( $queue ) >= self::BATCH ) {
+		$table = self::table();
+		dbDelta(
+			"CREATE TABLE {$table} (
+				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				created_at int(10) unsigned NOT NULL,
+				client char(32) NOT NULL DEFAULT '',
+				payload text NOT NULL,
+				PRIMARY KEY  (id),
+				KEY client_time (client,created_at)
+			) {$wpdb->get_charset_collate()};"
+		);
+		update_option( self::DB_OPTION, self::DB_VERSION );
+		$old = get_option( self::QUEUE );
+		if ( is_array( $old ) ) {
+			foreach ( array_slice( $old, -self::MAX_QUEUE ) as $event ) {
+				if ( is_array( $event ) ) {
+					self::insert( $event, '', time() );
+				}
+			}
+		}
+		delete_option( self::QUEUE );
+	}
+
+	public static function maybe_install() {
+		if ( self::DB_VERSION !== get_option( self::DB_OPTION ) ) {
+			self::install();
+		}
+	}
+
+	private static function insert( array $event, $client, $now ) {
+		global $wpdb;
+		return (bool) $wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- the plugin's own queue table.
+			self::table(),
+			array(
+				'created_at' => (int) $now,
+				'client'     => (string) $client,
+				'payload'    => wp_json_encode( $event ),
+			),
+			array( '%d', '%s', '%s' )
+		);
+	}
+
+	/** Events waiting to be sent. */
+	public static function pending() {
+		global $wpdb;
+		$table = self::table();
+		return (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table}" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table, no input.
+	}
+
+	/**
+	 * Adds an event, unless its client already sent its share this minute. Past
+	 * the cap, the oldest are dropped rather than the site's database growing.
+	 *
+	 * @param array  $event  The event.
+	 * @param string $client The client's address, used only to limit its share, and stored hashed.
+	 * @param int    $now    Unix time.
+	 * @return bool Whether it was queued.
+	 */
+	public static function enqueue( array $event, $client = '', $now = null ) {
+		global $wpdb;
+		$now   = null === $now ? time() : (int) $now;
+		$table = self::table();
+		$key   = '' === (string) $client ? '' : substr( hash( 'sha256', (string) $client ), 0, 32 );
+		if ( '' !== $key ) {
+			$recent = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE client = %s AND created_at > %d", $key, $now - MINUTE_IN_SECONDS ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+			if ( $recent >= self::PER_CLIENT_PER_MINUTE ) {
+				return false;
+			}
+		}
+		if ( ! self::insert( $event, $key, $now ) ) {
+			return false;
+		}
+		$size = self::pending();
+		if ( $size > self::MAX_QUEUE ) {
+			$cut = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$table} ORDER BY id DESC LIMIT 1 OFFSET %d", self::MAX_QUEUE ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+			$wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE id <= %d", $cut ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+		}
+		if ( $size >= self::BATCH ) {
 			// WordPress ignores a duplicate within ten minutes, so a busy site asks only once.
 			wp_schedule_single_event( time(), self::CRON );
 		}
+		return true;
+	}
+
+	/** Empties the queue. */
+	public static function clear() {
+		global $wpdb;
+		$table = self::table();
+		$wpdb->query( "DELETE FROM {$table}" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table, no input.
 	}
 
 	/**
 	 * Sends up to one batch. Sent events leave the queue on success; on failure
 	 * they stay for the next run, and the Mentazia server ignores any it has
-	 * already received.
+	 * already received. Events queued meanwhile are never touched.
 	 *
 	 * @return int|null HTTP status, or null when there was nothing to send.
 	 */
 	public static function send_queue() {
+		global $wpdb;
 		$settings = Mentazia_GEO_Plugin::settings();
-		$queue    = get_option( self::QUEUE, array() );
-		if ( ! is_array( $queue ) || ! $queue || ! self::valid_key( isset( $settings['collect_key'] ) ? $settings['collect_key'] : '' ) ) {
+		if ( self::DB_VERSION !== get_option( self::DB_OPTION ) || ! self::valid_key( isset( $settings['collect_key'] ) ? $settings['collect_key'] : '' ) ) {
 			return null;
 		}
+		$table = self::table();
+		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT id, payload FROM {$table} ORDER BY id ASC LIMIT %d", self::BATCH ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+		if ( ! $rows ) {
+			return null;
+		}
+		$ids    = array();
+		$events = array();
+		foreach ( $rows as $row ) {
+			$ids[] = (int) $row['id'];
+			$event = json_decode( (string) $row['payload'], true );
+			if ( is_array( $event ) ) {
+				$events[] = $event;
+			}
+		}
 		$base     = Mentazia_GEO_Remote::api_base( $settings['api_base'] );
-		$batch    = array_slice( $queue, 0, self::BATCH );
 		$response = wp_remote_post(
 			( $base ? $base : Mentazia_GEO_Remote::DEFAULT_API ) . self::PATH,
 			array(
@@ -296,18 +494,18 @@ class Mentazia_GEO_AI_Traffic {
 					'Content-Type'  => 'application/json; charset=utf-8',
 					'User-Agent'    => 'MentaziaGEO-WordPress/' . MENTAZIA_GEO_VERSION,
 				),
-				'body'    => wp_json_encode( array( 'events' => array_values( $batch ) ) ),
+				'body'    => wp_json_encode( array( 'events' => $events ) ),
 			)
 		);
 		$status = is_wp_error( $response ) ? 0 : (int) wp_remote_retrieve_response_code( $response );
 		if ( $status >= 200 && $status < 300 ) {
-			update_option( self::QUEUE, array_slice( get_option( self::QUEUE, array() ), count( $batch ) ), false );
+			$wpdb->query( "DELETE FROM {$table} WHERE id IN (" . implode( ',', $ids ) . ')' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- own table, integer ids.
 		}
 		update_option(
 			self::LAST,
 			array(
 				'at'     => time(),
-				'count'  => count( $batch ),
+				'count'  => count( $events ),
 				'status' => $status,
 			),
 			false
@@ -330,7 +528,9 @@ class Mentazia_GEO_AI_Traffic {
 		$clean['collect_key'] = ! empty( $input['forget_collect_key'] ) ? '' : ( '' !== $key ? $key : $saved );
 		if ( ! $clean['ai_traffic'] || '' === $clean['collect_key'] ) {
 			self::unschedule();
-			delete_option( self::QUEUE );
+			if ( self::DB_VERSION === get_option( self::DB_OPTION ) ) {
+				self::clear();
+			}
 		}
 		return $clean;
 	}
@@ -338,8 +538,8 @@ class Mentazia_GEO_AI_Traffic {
 	/** The "AI traffic" section of the settings form. */
 	public static function render_settings( array $settings, $name ) {
 		$saved = ! empty( $settings['collect_key'] );
-		$last  = get_option( self::LAST );
-		$queue = get_option( self::QUEUE, array() );
+		$last    = get_option( self::LAST );
+		$pending = self::DB_VERSION === get_option( self::DB_OPTION ) ? self::pending() : 0;
 		?>
 		<h2><?php esc_html_e( 'AI traffic (optional)', 'mentazia-geo' ); ?></h2>
 		<p><?php esc_html_e( 'Sends Mentazia the visits of AI crawlers and of visitors coming from an AI assistant, so you can follow them day by day. No cookie, nothing about other visitors.', 'mentazia-geo' ); ?></p>
@@ -352,11 +552,11 @@ class Mentazia_GEO_AI_Traffic {
 						/* translators: 1: number of events, 2: date, 3: HTTP status. */
 						printf( esc_html__( 'Last send: %1$s event(s), %2$s (status %3$s)', 'mentazia-geo' ), esc_html( (string) $last['count'] ), esc_html( wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), (int) $last['at'] ) ), esc_html( (string) $last['status'] ) );
 						?>
-						<?php if ( is_array( $queue ) && $queue ) : ?>
+						<?php if ( $pending > 0 ) : ?>
 							<br>
 							<?php
 							/* translators: %s: number of events waiting. */
-							printf( esc_html__( '%s event(s) waiting to be sent.', 'mentazia-geo' ), esc_html( (string) count( $queue ) ) );
+							printf( esc_html__( '%s event(s) waiting to be sent.', 'mentazia-geo' ), esc_html( (string) $pending ) );
 							?>
 						<?php endif; ?>
 					</p>

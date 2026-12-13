@@ -20,11 +20,17 @@ delete_option( 'mentazia_geo_ai_queue' );
 delete_option( 'mentazia_geo_ai_last' );
 wp_clear_scheduled_hook( 'mentazia_geo_ai_send' );
 
-// Markdown for AI (1.2.0), on every site of a network.
+// Markdown for AI and the AI traffic queue table (1.2.0), on every site of a network.
 $mentazia_geo_markdown_cleanup = function () {
+	global $wpdb;
 	delete_option( 'mentazia_geo_markdown' );
 	delete_option( 'mentazia_geo_markdown_measure' );
 	delete_transient( 'mentazia_geo_llms_full' );
+	delete_option( 'mentazia_geo_ai_queue' );
+	delete_option( 'mentazia_geo_ai_last' );
+	delete_option( 'mentazia_geo_ai_db' );
+	wp_clear_scheduled_hook( 'mentazia_geo_ai_send' );
+	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}mentazia_geo_ai_events" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- the plugin's own table.
 };
 if ( is_multisite() ) {
 	foreach ( get_sites( array( 'fields' => 'ids' ) ) as $mentazia_geo_site ) {

@@ -58,6 +58,9 @@ The Markdown version is the same page in a lighter format: same text, same facts
 * Optional: serve the Markdown version to AI answer crawlers (off by default; never to search engines).
 * Measurement of the weight saved (HTML against Markdown) in the settings.
 * AI traffic: server-side tracking of AI crawlers and of visits from AI assistants, sent to Mentazia in batches.
+* AI traffic: events wait in a small table of their own (created on activation, removed on uninstall), so concurrent requests never lose one, with a cap per visitor address and minute.
+* AI traffic: Cloudflare's CF-Connecting-IP is believed only from Cloudflare's own addresses (filter `mentazia_geo_cloudflare_ranges`), and X-Forwarded-For only from a proxy on a private network; otherwise the connection's address is used.
+* Markdown and llms-full.txt are always built as an anonymous visitor sees the page, and are never cached for a signed-in user.
 
 
 = 1.1.0 =

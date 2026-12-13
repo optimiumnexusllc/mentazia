@@ -195,19 +195,46 @@ class Mentazia_GEO_Markdown {
 	 * @param string $modified  Last modification, as a Unix timestamp.
 	 * @param bool   $same_url  Served at the page's own address (negotiated), not at .md.
 	 * @param bool   $bots      Whether the option for AI crawlers is on.
+	 * @param bool   $logged_in Whether the request comes from a signed-in user, whose answer no cache may keep.
 	 */
-	public static function headers( $canonical, $modified, $same_url, $bots ) {
+	public static function headers( $canonical, $modified, $same_url, $bots, $logged_in = false ) {
 		$headers = array(
 			'Content-Type'           => 'text/markdown; charset=utf-8',
 			'X-Content-Type-Options' => 'nosniff',
 			'Link'                   => '<' . esc_url_raw( $canonical ) . '>; rel="canonical"',
 			'Vary'                   => $bots ? 'Accept, User-Agent' : 'Accept',
-			'Cache-Control'          => $same_url ? 'private, max-age=300' : 'public, max-age=300',
+			'Cache-Control'          => self::cache_control( $same_url ? 'private, max-age=300' : 'public, max-age=300', $logged_in ),
 		);
 		if ( $modified > 0 ) {
 			$headers['Last-Modified'] = gmdate( 'D, d M Y H:i:s', (int) $modified ) . ' GMT';
 		}
 		return $headers;
+	}
+
+	/**
+	 * Cache-Control for a Markdown answer: nothing a signed-in user receives may be stored by a shared cache.
+	 *
+	 * @param string $otherwise The value for anonymous visitors.
+	 * @param bool   $logged_in Whether the request comes from a signed-in user.
+	 */
+	public static function cache_control( $otherwise, $logged_in ) {
+		return $logged_in ? 'private, no-store' : $otherwise;
+	}
+
+	/**
+	 * Runs $render as an anonymous visitor, then restores the current user: content filters (membership plugins,
+	 * shortcodes) then show only what anyone may read, whoever made the request that builds a cached copy.
+	 *
+	 * @param callable $render Builds the output.
+	 */
+	public static function as_visitor( $render ) {
+		$user = get_current_user_id();
+		wp_set_current_user( 0 );
+		try {
+			return call_user_func( $render );
+		} finally {
+			wp_set_current_user( $user );
+		}
 	}
 
 	/** One line of plain text from HTML. */
@@ -605,8 +632,16 @@ class Mentazia_GEO_Markdown {
 		return '';
 	}
 
-	/** What document() needs, read from WordPress. */
+	/** What document() needs, read from WordPress as an anonymous visitor would see it. */
 	public static function page( $post ) {
+		return self::as_visitor(
+			function () use ( $post ) {
+				return self::read_page( $post );
+			}
+		);
+	}
+
+	private static function read_page( $post ) {
 		$previous        = isset( $GLOBALS['post'] ) ? $GLOBALS['post'] : null;
 		$GLOBALS['post'] = $post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- the_content filters read the current post.
 		setup_postdata( $post );
@@ -693,7 +728,8 @@ class Mentazia_GEO_Markdown {
 			define( 'DONOTCACHEPAGE', true );
 		}
 		status_header( 200 );
-		foreach ( self::headers( self::canonical( $post ), (int) get_post_modified_time( 'U', true, $post ), $same_url, ! empty( $settings['bots'] ) ) as $name => $value ) {
+		$headers = self::headers( self::canonical( $post ), (int) get_post_modified_time( 'U', true, $post ), $same_url, ! empty( $settings['bots'] ), is_user_logged_in() );
+		foreach ( $headers as $name => $value ) {
 			header( $name . ': ' . $value );
 		}
 		echo $markdown; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- text/markdown with nosniff, never HTML.
@@ -763,7 +799,7 @@ class Mentazia_GEO_Markdown {
 		status_header( 200 );
 		header( 'Content-Type: text/plain; charset=utf-8' );
 		header( 'X-Content-Type-Options: nosniff' );
-		header( 'Cache-Control: public, max-age=3600' );
+		header( 'Cache-Control: ' . self::cache_control( 'public, max-age=3600', is_user_logged_in() ) );
 		echo $body; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- plain text.
 		exit;
 	}
