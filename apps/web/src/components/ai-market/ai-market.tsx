@@ -8,14 +8,15 @@ import { IconAlertTriangle, IconMapPin } from "@tabler/icons-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { getLocale, tl } from "@workspace/i18n";
-import { MARKETS, type MarketLanguage, marketFor } from "@workspace/lib/markets";
+import { languageLabel, type MarketLanguage, marketFor } from "@workspace/lib/markets";
+import type { MarketCoverage } from "@workspace/lib/providers/market-coverage";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@workspace/ui/components/card";
 import { Label } from "@workspace/ui/components/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@workspace/ui/components/select";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@workspace/ui/components/table";
 import { useState } from "react";
+import { CountryPicker, CoverageNote, LanguagePicker, marketLabel } from "@/components/markets/market-pickers";
 import { WriteErrorMessage } from "@/components/write-error-message";
 import { useWriteErrorMessage } from "@/lib/write-errors";
 import { type AiMarketView, getAiMarketFn, setAiMarketFn } from "@/server/ai-market-fn";
@@ -25,71 +26,52 @@ export interface AiMarket {
 	language: MarketLanguage;
 }
 
-const LANGUAGES: Record<MarketLanguage, string> = { fr: "Français", en: "English" };
-
-export function marketName(code: string): string {
-	const market = marketFor(code);
-	if (!market) return code;
-	return getLocale() === "en" ? market.en : market.fr;
-}
+export const marketName = marketLabel;
 
 export const aiMarketKeys = { brand: (brandId: string) => ["ai-market", brandId] as const };
 
-/** Country and language pickers, controlled. */
+/** Country and language pickers, controlled. Choosing a country switches to its own language. */
 export function AiMarketFields({
 	value,
 	onChange,
 	disabled,
+	coverage,
 	idPrefix = "ai-market",
 }: {
 	value: AiMarket;
 	onChange: (next: AiMarket) => void;
 	disabled?: boolean;
+	coverage?: Record<string, MarketCoverage>;
 	idPrefix?: string;
 }) {
-	const countries = Object.fromEntries(MARKETS.map((market) => [market.code, marketName(market.code)]));
 	return (
 		<div className="flex flex-wrap items-end gap-3">
 			<div className="space-y-1.5">
 				<Label htmlFor={`${idPrefix}-country`}>{tl("Pays", "Country")}</Label>
-				<Select
-					items={countries}
+				<CountryPicker
+					id={`${idPrefix}-country`}
 					value={value.country}
 					disabled={disabled}
-					onValueChange={(code) => {
-						const market = marketFor(String(code));
-						if (market) onChange({ country: market.code, language: market.language as MarketLanguage });
+					coverage={coverage}
+					onChange={(code) => {
+						const market = marketFor(code);
+						if (market) onChange({ country: market.code, language: market.language });
 					}}
-				>
-					<SelectTrigger id={`${idPrefix}-country`} className="w-52">
-						<SelectValue />
-					</SelectTrigger>
-					<SelectContent>
-						{MARKETS.map((market) => (
-							<SelectItem key={market.code} value={market.code}>
-								{countries[market.code]}
-							</SelectItem>
-						))}
-					</SelectContent>
-				</Select>
+				/>
 			</div>
 			<div className="space-y-1.5">
 				<Label htmlFor={`${idPrefix}-language`}>{tl("Langue", "Language")}</Label>
-				<Select
-					items={LANGUAGES}
+				<LanguagePicker
+					id={`${idPrefix}-language`}
+					country={value.country}
 					value={value.language}
 					disabled={disabled}
-					onValueChange={(language) => onChange({ ...value, language: language as MarketLanguage })}
-				>
-					<SelectTrigger id={`${idPrefix}-language`} className="w-32">
-						<SelectValue />
-					</SelectTrigger>
-					<SelectContent>
-						<SelectItem value="fr">{LANGUAGES.fr}</SelectItem>
-						<SelectItem value="en">{LANGUAGES.en}</SelectItem>
-					</SelectContent>
-				</Select>
+					onChange={(language) => onChange({ ...value, language })}
+				/>
 			</div>
+			{coverage?.[value.country] && (
+				<CoverageNote coverage={coverage[value.country] as MarketCoverage} className="pb-2" />
+			)}
 		</div>
 	);
 }
@@ -193,7 +175,7 @@ export function AiMarketCard({ brandId }: { brandId: string }) {
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="space-y-4">
-				<AiMarketFields value={value} onChange={setDraft} disabled={saving} />
+				<AiMarketFields value={value} onChange={setDraft} disabled={saving} coverage={view.coverage} />
 				{view.deduced && !changed && (
 					<p className="text-xs text-muted-foreground">
 						{tl(
@@ -258,7 +240,8 @@ export function AiMarketBadge({ brandId, org, brand }: { brandId: string; org: s
 			title={tl("Pays et langue des relevés IA", "Country and language of AI readings")}
 		>
 			<IconMapPin className="h-3.5 w-3.5" aria-hidden="true" />
-			{tl("Relevés IA :", "AI readings:")} {marketName(view.country)} · {LANGUAGES[view.language]}
+			{tl("Relevés IA :", "AI readings:")} {marketName(view.country)} ·{" "}
+			{languageLabel(view.language, getLocale() === "en" ? "en" : "fr")}
 			{unlocalized && (
 				<span className="inline-flex items-center gap-0.5 text-amber-700">
 					<IconAlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />

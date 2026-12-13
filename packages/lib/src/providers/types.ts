@@ -54,6 +54,8 @@ export interface Provider {
 	validateTarget?(config: ModelConfig): string | null;
 	/** Omitted by providers that can't localize at all. */
 	expectedLocalization?(config: ModelConfig, locale: AiLocale): ExpectedLocalization;
+	/** The provider's live list of countries for a target its expectation calls "varies"; null without one. */
+	servedCountries?(config: ModelConfig): Promise<Set<string> | null>;
 
 	/** Direct API providers only; a deployment needs at least one. */
 	runStructuredResearch?<T>(options: StructuredResearchOptions<T>): Promise<StructuredResearchResult<T>>;

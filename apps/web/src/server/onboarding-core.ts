@@ -14,7 +14,13 @@ import {
 	getBrandOrganizationId,
 	withQuotaLock,
 } from "@workspace/lib/entitlements";
-import { MARKET_LANGUAGES, type MarketLanguage, marketFor, resolveAiLocale } from "@workspace/lib/markets";
+import {
+	isLanguageFor,
+	MARKET_LANGUAGES,
+	type MarketLanguage,
+	marketFor,
+	resolveAiLocale,
+} from "@workspace/lib/markets";
 import { computeSystemTags, sanitizeUserTags } from "@workspace/lib/tag-utils";
 import { count, desc, eq, type SQL } from "drizzle-orm";
 import { z } from "zod";
@@ -53,35 +59,47 @@ const aiCountrySchema = z
 	.refine((code) => marketFor(code) !== undefined, { message: "Unsupported country" });
 const aiLanguageSchema = z.enum(MARKET_LANGUAGES);
 
-/** A market the app offers: one of its countries, read in French or English. */
-export const aiMarketSchema = z.object({ country: aiCountrySchema, language: aiLanguageSchema });
+function offeredTogether({ country, language }: { country?: string | null; language?: string | null }): boolean {
+	const market = marketFor(country);
+	return !market || !language || isLanguageFor(market, language);
+}
+const notOffered = { message: "Language not offered for this country", path: ["aiLanguage"] };
+
+/** A market the app offers: one of its countries, read in one of the languages offered there. */
+export const aiMarketSchema = z
+	.object({ country: aiCountrySchema, language: aiLanguageSchema })
+	.refine(offeredTogether, { ...notOffered, path: ["language"] });
 
 type CompetitorInput = z.infer<typeof competitorInputSchema>;
 type PromptInput = z.infer<typeof promptInputSchema>;
 
-export const createBrandInputSchema = z.object({
-	id: z.string().min(1),
-	name: z.string().min(1),
-	domains: z.array(z.string()).min(1),
-	aliases: z.array(z.string()).optional(),
-	competitors: z.array(competitorInputSchema).optional(),
-	prompts: z.array(promptInputSchema).optional(),
-	/** Omitted, an admin key provisions a new organization — the only way to
-	 * create one over the API. */
-	organizationId: z.string().min(1).optional(),
-	aiCountry: aiCountrySchema.optional(),
-	aiLanguage: aiLanguageSchema.optional(),
-});
+export const createBrandInputSchema = z
+	.object({
+		id: z.string().min(1),
+		name: z.string().min(1),
+		domains: z.array(z.string()).min(1),
+		aliases: z.array(z.string()).optional(),
+		competitors: z.array(competitorInputSchema).optional(),
+		prompts: z.array(promptInputSchema).optional(),
+		/** Omitted, an admin key provisions a new organization — the only way to
+		 * create one over the API. */
+		organizationId: z.string().min(1).optional(),
+		aiCountry: aiCountrySchema.optional(),
+		aiLanguage: aiLanguageSchema.optional(),
+	})
+	.refine((body) => offeredTogether({ country: body.aiCountry, language: body.aiLanguage }), notOffered);
 
-export const updateBrandBodySchema = z.object({
-	brandName: z.string().min(1).optional(),
-	domains: z.array(z.string()).min(1).optional(),
-	aliases: z.array(z.string()).optional(),
-	enabled: z.boolean().optional(),
-	/** Null goes back to the market deduced from the website. */
-	aiCountry: aiCountrySchema.nullable().optional(),
-	aiLanguage: aiLanguageSchema.nullable().optional(),
-});
+export const updateBrandBodySchema = z
+	.object({
+		brandName: z.string().min(1).optional(),
+		domains: z.array(z.string()).min(1).optional(),
+		aliases: z.array(z.string()).optional(),
+		enabled: z.boolean().optional(),
+		/** Null goes back to the market deduced from the website. */
+		aiCountry: aiCountrySchema.nullable().optional(),
+		aiLanguage: aiLanguageSchema.nullable().optional(),
+	})
+	.refine((body) => offeredTogether({ country: body.aiCountry, language: body.aiLanguage }), notOffered);
 
 export const wizardOnboardingInputSchema = z.object({
 	brandId: z.string().min(1),

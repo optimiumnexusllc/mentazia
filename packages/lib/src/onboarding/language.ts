@@ -1,5 +1,5 @@
 import { getLocale } from "@workspace/i18n";
-import { type AiLocale, marketFor } from "../markets";
+import { type AiLocale, isMarketLanguage, LANGUAGES, marketFor } from "../markets";
 
 /** The language the person is using the app in, named for an LLM instruction. */
 export function interfaceLanguage(): string {
@@ -9,7 +9,7 @@ export function interfaceLanguage(): string {
 /** The language prompts should be written in: the brand's market's when known. */
 export function promptLanguage(market?: AiLocale): string {
 	if (!market) return interfaceLanguage();
-	return market.language === "en" ? "English" : "French";
+	return isMarketLanguage(market.language) ? LANGUAGES[market.language].en : interfaceLanguage();
 }
 
 /**

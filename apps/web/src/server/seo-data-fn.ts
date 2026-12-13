@@ -7,6 +7,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getLocale, tl } from "@workspace/i18n";
 import { db } from "@workspace/lib/db/db";
 import { brandKeywords, brandSearchSettings, brandSearchSnapshots } from "@workspace/lib/db/schema";
+import { isLanguageFor, MARKET_LANGUAGES, type MarketLanguage, marketFor } from "@workspace/lib/markets";
 import { type CoverageCounts, dataForSeoConfigured, nightsToFullCoverage } from "@workspace/lib/search-engines";
 import type { BacklinksSnapshot } from "@workspace/lib/search-engines/backlinks-sync";
 import { syncBacklinks } from "@workspace/lib/search-engines/backlinks-sync";
@@ -187,7 +188,7 @@ export const coverageCsvFn = createServerFn({ method: "GET" })
 
 export interface RanksView {
 	configured: boolean;
-	market: { code: string; language: string; device: "mobile" | "desktop" };
+	market: { code: string; language: MarketLanguage; device: "mobile" | "desktop" };
 	markets: { code: string; name: string }[];
 	keywords: KeywordRow[];
 	limit: number;
@@ -236,13 +237,15 @@ export const setRankMarketFn = createServerFn({ method: "POST" })
 		z.object({
 			brandId: z.string(),
 			country: z.string().length(2),
-			language: z.enum(["fr", "en"]),
+			language: z.enum(MARKET_LANGUAGES),
 			device: z.enum(["mobile", "desktop"]),
 		}),
 	)
 	.handler(async ({ data }) => {
 		await requireBrandSession(data.brandId);
-		if (!MARKETS.some((market) => market.code === data.country)) throw new Error("country");
+		const market = marketFor(data.country);
+		if (!market) throw new Error("country");
+		if (!isLanguageFor(market, data.language)) throw new Error("language");
 		await save(data.brandId, { rankCountry: data.country, rankLanguage: data.language, rankDevice: data.device });
 		return { ok: true };
 	});

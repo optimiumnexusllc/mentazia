@@ -309,4 +309,46 @@ describe("searchapi localization", () => {
 		expect(requestedUrl(fetchMock).searchParams.get("market_code")).toBe("en-US");
 		expect(result.localization?.method).toBe("none");
 	});
+
+	it.each([
+		[{ country: "US", language: "en" }, "us", "en"],
+		[{ country: "US", language: "es" }, "us", "es"],
+		[{ country: "BR", language: "pt" }, "br", "pt-br"],
+		[{ country: "JP", language: "ja" }, "jp", "ja"],
+		[{ country: "AE", language: "ar" }, "ae", "ar"],
+		[{ country: "CI", language: "fr" }, "ci", "fr"],
+		[{ country: "CA", language: "en" }, "ca", "en"],
+	])("asks Google from %o with gl=%s and hl=%s", async (locale, gl, hl) => {
+		const fetchMock = vi.fn().mockResolvedValue(jsonResponse(CHATGPT_RESPONSE));
+		vi.stubGlobal("fetch", fetchMock);
+
+		await searchapi.run("google-ai-mode", "best bank", { webSearch: true, locale });
+
+		const url = requestedUrl(fetchMock);
+		expect([url.searchParams.get("gl"), url.searchParams.get("hl")]).toEqual([gl, hl]);
+	});
+
+	it.each([
+		[{ country: "US", language: "es" }, "es-US"],
+		[{ country: "BR", language: "pt" }, "pt-BR"],
+		[{ country: "JP", language: "ja" }, "ja-JP"],
+		[{ country: "CA", language: "en" }, "en-CA"],
+	])("reads Copilot from Bing's market for %o", async (locale, market) => {
+		const fetchMock = vi.fn().mockResolvedValue(jsonResponse(CHATGPT_RESPONSE));
+		vi.stubGlobal("fetch", fetchMock);
+
+		const result = await searchapi.run("bing-ai-mode", "best bank", { locale });
+
+		expect(requestedUrl(fetchMock).searchParams.get("market_code")).toBe(market);
+		expect(result.localization?.method).toBe("native");
+	});
+
+	it("reads Copilot unlocalized in the Gulf, where Bing has no market", async () => {
+		const fetchMock = vi.fn().mockResolvedValue(jsonResponse(CHATGPT_RESPONSE));
+		vi.stubGlobal("fetch", fetchMock);
+
+		const result = await searchapi.run("bing-ai-mode", "best bank", { locale: { country: "AE", language: "ar" } });
+
+		expect(result.localization?.method).toBe("none");
+	});
 });

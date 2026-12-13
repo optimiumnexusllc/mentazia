@@ -2,12 +2,12 @@ import Olostep from "olostep";
 import { getCredential } from "../../secrets";
 import { type Citation, normalizeCitationTitle } from "../../text-extraction";
 import { configuredWhen, reportedWebQueries } from "../config";
-import { type AiLocale, NATIVE } from "../localization";
+import { type AiLocale, googleLanguage, NATIVE } from "../localization";
 import type { ModelConfig, Provider, ProviderOptions, ScrapeResult } from "../types";
 import { nonEmptyStrings } from "./scrape-shared";
 
 const googleLocale = (locale?: AiLocale) =>
-	locale ? `&gl=${locale.country.toLowerCase()}&hl=${encodeURIComponent(locale.language)}` : "";
+	locale ? `&gl=${locale.country.toLowerCase()}&hl=${encodeURIComponent(googleLanguage(locale))}` : "";
 
 /** Olostep's batch `country` routes the browser; Google pages also take their own `gl`/`hl`. */
 const OLOSTEP_PARSERS: Record<

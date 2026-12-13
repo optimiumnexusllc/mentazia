@@ -455,4 +455,21 @@ describe("cloro localization", () => {
 		expect(submitted(fetchMock)).not.toHaveProperty("hl");
 		expect(result.localization?.method).toBe("none");
 	});
+
+	it.each([
+		[{ country: "US", language: "es" }, "es"],
+		[{ country: "BR", language: "pt" }, "pt-br"],
+		[{ country: "JP", language: "ja" }, "ja"],
+		[{ country: "AE", language: "ar" }, "ar"],
+	])("asks AI Mode from %o with Google's hl %s", async (locale, hl) => {
+		vi.useFakeTimers();
+		const fetchMock = cloroFetch(["US", "BR", "JP", "AE"], AI_MODE_RESPONSE);
+		vi.stubGlobal("fetch", fetchMock);
+
+		const promise = cloro.run("google-ai-mode", "best bank", { locale });
+		await vi.runAllTimersAsync();
+		await promise;
+
+		expect(submitted(fetchMock)).toMatchObject({ country: locale.country, hl });
+	});
 });

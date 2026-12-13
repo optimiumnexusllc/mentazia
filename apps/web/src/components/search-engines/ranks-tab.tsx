@@ -7,6 +7,7 @@
 import { IconArrowDownRight, IconArrowUpRight, IconRefresh, IconSparkles, IconX } from "@tabler/icons-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { tl } from "@workspace/i18n";
+import { marketFor } from "@workspace/lib/markets";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@workspace/ui/components/card";
 import { Label } from "@workspace/ui/components/label";
@@ -16,6 +17,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@workspace/ui/components/textarea";
 import { cn } from "@workspace/ui/lib/utils";
 import { useState } from "react";
+import { CountryPicker, LanguagePicker } from "@/components/markets/market-pickers";
 import {
 	addKeywordsFn,
 	checkRanksFn,
@@ -99,43 +101,28 @@ function MarketPicker({
 	const save = async (next: Partial<RanksView["market"]>) => {
 		const market = { ...view.market, ...next };
 		await setRankMarketFn({
-			data: { brandId, country: market.code, language: market.language as "fr" | "en", device: market.device },
+			data: { brandId, country: market.code, language: market.language, device: market.device },
 		});
 		await onChanged();
 	};
-	const countries = Object.fromEntries(view.markets.map((market) => [market.code, market.name]));
 	return (
 		<div className="flex flex-wrap items-end gap-3">
 			<div className="space-y-1.5">
 				<Label htmlFor="rank-country">{tl("Pays", "Country")}</Label>
-				<Select items={countries} value={view.market.code} onValueChange={(code) => save({ code: String(code) })}>
-					<SelectTrigger id="rank-country" className="w-48">
-						<SelectValue />
-					</SelectTrigger>
-					<SelectContent>
-						{view.markets.map((market) => (
-							<SelectItem key={market.code} value={market.code}>
-								{market.name}
-							</SelectItem>
-						))}
-					</SelectContent>
-				</Select>
+				<CountryPicker
+					id="rank-country"
+					value={view.market.code}
+					onChange={(code) => save({ code, language: marketFor(code)?.language ?? view.market.language })}
+				/>
 			</div>
 			<div className="space-y-1.5">
 				<Label htmlFor="rank-language">{tl("Langue", "Language")}</Label>
-				<Select
-					items={{ fr: "Français", en: "English" }}
+				<LanguagePicker
+					id="rank-language"
+					country={view.market.code}
 					value={view.market.language}
-					onValueChange={(language) => save({ language: String(language) })}
-				>
-					<SelectTrigger id="rank-language" className="w-32">
-						<SelectValue />
-					</SelectTrigger>
-					<SelectContent>
-						<SelectItem value="fr">Français</SelectItem>
-						<SelectItem value="en">English</SelectItem>
-					</SelectContent>
-				</Select>
+					onChange={(language) => save({ language })}
+				/>
 			</div>
 			<div className="space-y-1.5">
 				<Label htmlFor="rank-device">{tl("Appareil", "Device")}</Label>

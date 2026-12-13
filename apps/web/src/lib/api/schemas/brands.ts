@@ -1,3 +1,4 @@
+import { MARKET_CODES, MARKET_LANGUAGES } from "@workspace/lib/markets";
 import * as z from "zod";
 import { paginationSchema } from "./pagination";
 
@@ -13,8 +14,8 @@ export const brandSchema = z.object({
 	organizationId: z.string(),
 	enabledModels: z.array(z.string()).nullable(),
 	delayOverrideHours: z.int().nullable(),
-	aiCountry: z.string().length(2),
-	aiLanguage: z.enum(["fr", "en"]),
+	aiCountry: z.enum(MARKET_CODES),
+	aiLanguage: z.enum(MARKET_LANGUAGES),
 });
 
 export const brandsListSchema = z.object({

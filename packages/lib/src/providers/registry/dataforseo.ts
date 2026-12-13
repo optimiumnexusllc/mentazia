@@ -8,6 +8,7 @@ import {
 import { reportedWebQueries } from "../config";
 import {
 	type AiLocale,
+	dataForSeoLanguage,
 	INSTRUCTED,
 	type Localization,
 	localeInstruction,
@@ -58,7 +59,7 @@ function placeFor(locale: AiLocale | undefined): { place: DfsPlace; localization
 	if (!locale) return { place: US_PLACE };
 	const market = marketFor(locale.country);
 	if (!market) return { place: US_PLACE, localization: unlocalized(`No DataForSEO location for ${locale.country}`) };
-	return { place: { location_code: market.location, language_code: locale.language }, localization: NATIVE };
+	return { place: { location_code: market.location, language_code: dataForSeoLanguage(locale) }, localization: NATIVE };
 }
 
 /** LLM Scraper API: the default route, since it drives the real consumer products. */
@@ -265,15 +266,17 @@ async function runLlmResponse(model: string, prompt: string, options?: ProviderO
 	};
 }
 
+function scraperCountries(model: keyof typeof SCRAPER_CALLS): Promise<Set<string> | null> {
+	return supportedCountries(`dataforseo:${model}-scraper`, () => dfsLocationCountries(SCRAPER_LOCATIONS[model]));
+}
+
 async function scraperPlace(
 	model: keyof typeof SCRAPER_CALLS,
 	locale: AiLocale | undefined,
 ): Promise<{ place: DfsPlace; localization?: Localization }> {
 	const placed = placeFor(locale);
 	if (!locale || placed.localization?.method !== "native") return placed;
-	const served = await supportedCountries(`dataforseo:${model}-scraper`, () =>
-		dfsLocationCountries(SCRAPER_LOCATIONS[model]),
-	);
+	const served = await scraperCountries(model);
 	if (served && !served.has(locale.country)) {
 		return {
 			place: US_PLACE,
@@ -333,6 +336,11 @@ export const dataforseo: Provider = {
 		if (!spec) return "none";
 		const modelName = config.version ?? spec.defaultModelName;
 		return llmCountrySupported(spec.call, modelName, config.webSearch) ? "native" : "instruction";
+	},
+
+	async servedCountries(config) {
+		if (config.version || !(config.model in SCRAPER_CALLS)) return null;
+		return scraperCountries(config.model as keyof typeof SCRAPER_CALLS);
 	},
 
 	async run(model: string, prompt: string, options?: ProviderOptions): Promise<ScrapeResult> {

@@ -6,6 +6,7 @@ import { db } from "@workspace/lib/db/db";
 import { brands, promptRuns } from "@workspace/lib/db/schema";
 import { MARKETS, type MarketLanguage, resolveAiLocale } from "@workspace/lib/markets";
 import { type ExpectedLocalization, expectedLocalization } from "@workspace/lib/providers";
+import { type MarketCoverage, marketCoverage } from "@workspace/lib/providers/market-coverage";
 import { and, eq, gt, sql } from "drizzle-orm";
 
 /** Long enough to cover a weekly cadence twice. */
@@ -24,6 +25,8 @@ export interface AiMarketView {
 	deduced: boolean;
 	markets: { code: string; name: string }[];
 	targets: AiMarketTarget[];
+	/** For every country, which of the brand's platforms would read it without localization. */
+	coverage: Record<string, MarketCoverage>;
 	/** Runs of the last two weeks read for the current market, and those a provider couldn't localize. */
 	recent: { runs: number; unlocalized: { label: string; runs: number }[] };
 }
@@ -68,16 +71,19 @@ export async function aiMarketView(brandId: string, locale: "fr" | "en"): Promis
 			return byLabel.set(label, (byLabel.get(label) ?? 0) + row.runs);
 		}, new Map<string, number>());
 
+	const configs = brandTargets(brand.enabledModels);
+	const labelled = configs.map((config) => ({ config, label: getModelMeta(config.model).label }));
 	return {
 		...market,
 		deduced: resolved.deduced,
 		markets: MARKETS.map((entry) => ({ code: entry.code, name: locale === "fr" ? entry.fr : entry.en })),
-		targets: brandTargets(brand.enabledModels).map((config) => ({
+		targets: labelled.map(({ config, label }) => ({
 			model: config.model,
-			label: getModelMeta(config.model).label,
+			label,
 			provider: config.provider,
 			expected: expectedLocalization(config, market),
 		})),
+		coverage: await marketCoverage(labelled),
 		recent: {
 			runs: rows.reduce((sum, row) => sum + row.runs, 0),
 			unlocalized: [...unlocalized].map(([label, runs]) => ({ label, runs })),

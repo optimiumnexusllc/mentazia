@@ -413,6 +413,27 @@ describe("dataforseo localization", () => {
 		expect(result.localization).toEqual({ method: "native" });
 	});
 
+	it.each([
+		[{ country: "US", language: "en" }, 2840, "en"],
+		[{ country: "US", language: "es" }, 2840, "es"],
+		[{ country: "BR", language: "pt" }, 2076, "pt-BR"],
+		[{ country: "JP", language: "ja" }, 2392, "ja"],
+		[{ country: "AE", language: "ar" }, 2784, "ar"],
+		[{ country: "CI", language: "fr" }, 2384, "fr"],
+		[{ country: "CA", language: "en" }, 2124, "en"],
+		[{ country: "TW", language: "zh" }, 2158, "zh-TW"],
+		[{ country: "EE", language: "et" }, 2233, "en"],
+	])("reads AI Mode for %o from location %i in %s", async (locale, location, language) => {
+		dataforseoClient.googleAiModeLiveAdvanced.mockResolvedValueOnce(AI_OVERVIEW_OK);
+
+		await dataforseo.run("google-ai-mode", "best bank", { webSearch: true, locale });
+
+		expect(dataforseoClient.googleAiModeLiveAdvanced.mock.calls[0][0][0]).toMatchObject({
+			location_code: location,
+			language_code: language,
+		});
+	});
+
 	it("reads the ChatGPT scraper from the market when DataForSEO lists it", async () => {
 		const fetchMock = locationsFetch(["CI", "US"]);
 		vi.stubGlobal("fetch", fetchMock);

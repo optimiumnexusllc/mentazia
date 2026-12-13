@@ -6,6 +6,8 @@
 import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { db } from "../db/db";
 import { brandKeywordRanks, brandKeywords } from "../db/schema";
+import { isLanguageFor, type MarketLanguage } from "../markets";
+import { dataForSeoLanguage } from "../providers/localization";
 import { brandContext } from "./brand-context";
 import { dataForSeoConfigured, dataForSeoErrorCode, dfsPost } from "./dataforseo";
 import {
@@ -28,7 +30,7 @@ const KEPT_DAYS = 400;
 
 export interface RankMarket {
 	market: Market;
-	language: string;
+	language: MarketLanguage;
 	device: RankDevice;
 }
 
@@ -37,7 +39,7 @@ export async function rankMarket(brandId: string, website: string): Promise<Rank
 	const market = marketFor(settings?.rankCountry) ?? defaultMarket(website);
 	return {
 		market,
-		language: settings?.rankLanguage ?? market.language,
+		language: isLanguageFor(market, settings?.rankLanguage) ? settings.rankLanguage : market.language,
 		device: settings?.rankDevice === "desktop" ? "desktop" : "mobile",
 	};
 }
@@ -46,7 +48,7 @@ function serpTask(keyword: string, place: RankMarket, engine: Engine): { path: s
 	const task = {
 		keyword,
 		location_code: place.market.location,
-		language_code: place.language,
+		language_code: dataForSeoLanguage({ country: place.market.code, language: place.language }),
 		device: place.device,
 		depth: RANK_DEPTH,
 	};

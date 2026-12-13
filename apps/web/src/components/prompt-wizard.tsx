@@ -5,7 +5,7 @@
  * saving.
  */
 
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { tl } from "@workspace/i18n";
 import { cleanAndValidateDomain, validateAdditionalDomain } from "@workspace/lib/citations/domain-categories";
@@ -17,7 +17,7 @@ import { Spinner } from "@workspace/ui/components/spinner";
 import { TagsInput } from "@workspace/ui/components/tags-input";
 import { AlertCircle, Play, Rocket } from "lucide-react";
 import { memo, useCallback, useMemo, useState } from "react";
-import { type AiMarket, AiMarketFields } from "@/components/ai-market/ai-market";
+import { type AiMarket, AiMarketFields, aiMarketKeys } from "@/components/ai-market/ai-market";
 import { type CompetitorEntry, CompetitorsEditor, newCompetitorEntry } from "@/components/competitors-editor";
 import { type EditablePrompt, newPromptEntry, PromptsListEditor } from "@/components/prompts-list-editor";
 import { WriteErrorMessage } from "@/components/write-error-message";
@@ -28,6 +28,7 @@ import { usePolledBrandJob } from "@/hooks/use-polled-brand-job";
 import { promptsSummaryKeys } from "@/hooks/use-prompts-summary";
 import { trackEvent } from "@/lib/posthog";
 import { useWriteErrorMessage } from "@/lib/write-errors";
+import { getAiMarketFn } from "@/server/ai-market-fn";
 import {
 	cancelAnalyzeBrandFn,
 	getAnalyzeBrandStatusFn,
@@ -49,14 +50,21 @@ interface WizardData {
 }
 
 function MarketPicker({
+	brandId,
 	value,
 	onChange,
 	disabled,
 }: {
+	brandId?: string;
 	value: AiMarket;
 	onChange: (next: AiMarket) => void;
 	disabled?: boolean;
 }) {
+	const { data: view } = useQuery({
+		queryKey: aiMarketKeys.brand(brandId ?? ""),
+		queryFn: () => getAiMarketFn({ data: { brandId: brandId ?? "" } }),
+		enabled: Boolean(brandId),
+	});
 	return (
 		<div className="space-y-2">
 			<h3 className="text-sm font-semibold">
@@ -68,7 +76,13 @@ function MarketPicker({
 					"AI answers differ by country. We’ll ask them as a user in this country, and suggested prompts will reflect it (city, currency). You can change it in the brand settings.",
 				)}
 			</p>
-			<AiMarketFields value={value} onChange={onChange} disabled={disabled} idPrefix="wizard-market" />
+			<AiMarketFields
+				value={value}
+				onChange={onChange}
+				disabled={disabled}
+				coverage={view?.coverage}
+				idPrefix="wizard-market"
+			/>
 		</div>
 	);
 }
@@ -272,7 +286,7 @@ export default function PromptWizard({ onComplete }: PromptWizardProps) {
 					Nous allons analyser <strong>{brand?.website}</strong> grâce à la recherche web pour vous suggérer des
 					concurrents, des domaines et alias supplémentaires, et une première série de prompts IA à suivre.
 				</p>
-				{market && <MarketPicker value={market} onChange={setMarket} disabled={analysis.running} />}
+				{market && <MarketPicker brandId={brandId} value={market} onChange={setMarket} disabled={analysis.running} />}
 				{error && (
 					<div className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 p-2 text-sm text-red-800">
 						<AlertCircle className="h-4 w-4 flex-shrink-0 mt-0.5" />
@@ -356,7 +370,7 @@ export default function PromptWizard({ onComplete }: PromptWizardProps) {
 				</div>
 			</div>
 
-			{market && <MarketPicker value={market} onChange={setMarket} disabled={isSaving} />}
+			{market && <MarketPicker brandId={brandId} value={market} onChange={setMarket} disabled={isSaving} />}
 
 			<Separator />
 
