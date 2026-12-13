@@ -8,7 +8,6 @@ import { tl } from "@workspace/i18n";
 import {
 	type AiTrafficLive,
 	collectSettings,
-	DEFAULT_DAYS,
 	liveView,
 	normalizeGa4Property,
 	revokeCollectKey,
@@ -18,12 +17,12 @@ import {
 } from "@workspace/lib/ai-bots";
 import { googleServiceAccount } from "@workspace/lib/search-engines/sync";
 import { z } from "zod";
+import { AI_TRAFFIC_WINDOWS, DEFAULT_AI_TRAFFIC_DAYS } from "@/lib/ai-traffic-windows";
 import { requireBrandSession } from "@/lib/auth/helpers";
 import { takeManualSlot } from "@/lib/manual-slot";
 
 const brandInput = z.object({ brandId: z.string() });
 const iso = (date: Date | null | undefined) => date?.toISOString() ?? null;
-export const AI_TRAFFIC_WINDOWS = [7, 28, 90] as const;
 const KEY_ROTATION_GAP_MS = 10_000;
 const MAX_PROPERTY_INPUT = 100;
 
@@ -53,7 +52,7 @@ export const getAiTrafficFn = createServerFn({ method: "GET" })
 			days: z
 				.number()
 				.refine((n) => (AI_TRAFFIC_WINDOWS as readonly number[]).includes(n))
-				.default(DEFAULT_DAYS),
+				.default(DEFAULT_AI_TRAFFIC_DAYS),
 		}),
 	)
 	.handler(async ({ data }): Promise<AiTrafficView> => {
