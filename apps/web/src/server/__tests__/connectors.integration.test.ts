@@ -183,15 +183,13 @@ beforeAll(async () => {
 	unverifiedBrand = await createBrand({ name: "Other", website: "https://other.example" });
 	admin = await addMember(brandId, "admin");
 	viewer = await addMember(brandId, "member");
-	await db
-		.insert(member)
-		.values({
-			id: `m2-${admin}`,
-			organizationId: unverifiedBrand,
-			userId: admin,
-			role: "admin",
-			createdAt: new Date(),
-		});
+	await db.insert(member).values({
+		id: `m2-${admin}`,
+		organizationId: unverifiedBrand,
+		userId: admin,
+		role: "admin",
+		createdAt: new Date(),
+	});
 	const { token } = await ownership.siteVerification(brandId);
 	await ownership.verifySite(brandId, {
 		resolveTxt: async () => [[`mentazia-site-verification=${token}`]],
