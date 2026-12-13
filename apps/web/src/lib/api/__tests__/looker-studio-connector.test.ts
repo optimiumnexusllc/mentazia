@@ -21,7 +21,9 @@ function fieldsBuilder(list: Field[] = []) {
 		newMetric: () => chain(list, { concept: "METRIC" }),
 		setDefaultDimension: () => builder,
 		setDefaultMetric: () => builder,
-		forIds: (ids: string[]) => fieldsBuilder(ids.map((id) => list.find((field) => field.id === id) as Field)),
+		// Like Apps Script's Fields.forIds: a filter, so the declared order wins over the order asked for.
+		forIds: (ids: string[]) => fieldsBuilder(list.filter((field) => ids.includes(field.id as string))),
+		asArray: () => list.map((field) => ({ getId: () => field.id })),
 		build: () => list,
 	};
 	return builder;
@@ -196,19 +198,21 @@ describe("Looker Studio connector", () => {
 		expect(schema.map((field) => field.id)).toEqual(fields.map((field) => field.id));
 	});
 
-	it("reads each page of each brand with the key and returns the requested fields in order", () => {
+	it("reads each page of each brand with the key and lines each row's values up with the schema", () => {
 		const { context, calls } = sandbox(api);
 		const result = (context.getData as (r: unknown) => { schema: Field[]; rows: { values: unknown[] }[] })({
 			configParams: { brandId: "__all__", split: "model" },
 			dateRange: { startDate: "2026-12-01", endDate: "2026-12-02" },
 			fields: [{ name: "date" }, { name: "brand_name" }, { name: "visibility" }, { name: "sentiment" }],
 		});
-		expect(result.schema.map((field) => field.id)).toEqual(["date", "brand_name", "visibility", "sentiment"]);
-		expect(result.rows.map((row) => row.values)).toEqual([
-			["20261201", "Acme", 0.25, null],
-			["20261202", "Acme", 0.25, null],
-			["20261201", "Beta", 0.25, null],
-			["20261202", "Beta", 0.25, null],
+		const ids = result.schema.map((field) => field.id as string);
+		expect([...ids].sort()).toEqual(["brand_name", "date", "sentiment", "visibility"]);
+		const named = result.rows.map((row) => Object.fromEntries(ids.map((id, i) => [id, row.values[i]])));
+		expect(named).toEqual([
+			{ date: "20261201", brand_name: "Acme", visibility: 0.25, sentiment: null },
+			{ date: "20261202", brand_name: "Acme", visibility: 0.25, sentiment: null },
+			{ date: "20261201", brand_name: "Beta", visibility: 0.25, sentiment: null },
+			{ date: "20261202", brand_name: "Beta", visibility: 0.25, sentiment: null },
 		]);
 		const series = calls.filter((call) => call.url.includes("/timeseries"));
 		expect(series).toHaveLength(4);

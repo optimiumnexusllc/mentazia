@@ -250,12 +250,20 @@ function selectedBrands(request, key) {
 	return match;
 }
 
+/**
+ * Looker Studio reads each row's values in the order of the returned schema,
+ * and forIds keeps the fields' declared order, not the request's: the rows are
+ * built from the schema's own order.
+ */
 function getData(request) {
 	var key = storedKey();
-	var requested = request.fields.map(function (field) {
-		var known = fieldById(field.name);
-		if (!known) userError("Unknown field: " + field.name);
-		return known;
+	var ids = request.fields.map(function (field) {
+		if (!fieldById(field.name)) userError("Unknown field: " + field.name);
+		return field.name;
+	});
+	var requestedFields = buildFields(request).forIds(ids);
+	var requested = requestedFields.asArray().map(function (field) {
+		return fieldById(field.getId());
 	});
 	var rows = [];
 	try {
@@ -271,12 +279,5 @@ function getData(request) {
 	} catch (e) {
 		userError(text(request, "Lecture des données Mentazia impossible : ", "Could not read Mentazia data: ") + e.message);
 	}
-	var schema = buildFields(request)
-		.forIds(
-			requested.map(function (field) {
-				return field.id;
-			}),
-		)
-		.build();
-	return { schema: schema, rows: rows };
+	return { schema: requestedFields.build(), rows: rows };
 }
