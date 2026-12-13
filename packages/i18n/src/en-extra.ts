@@ -69,6 +69,13 @@ export const EN_EXTRA: Record<string, string> = {
 		"👋 You’re in the Mentazia demo: it’s read-only sample data, so click around freely. Ask me anything as you go.",
 	"Quand vous êtes prêt :": "Whenever you’re ready:",
 
+	// Applied on your site
+	"Appliqué sur votre site": "Applied on Your Site",
+	"Ce que Mentazia a mis en place sur votre site, comment le vérifier et l’annuler.":
+		"What Mentazia put in place on your site, how to check it and how to undo it.",
+	"Les modifications appliquées sur votre site, leur vérification et leur annulation.":
+		"The changes applied on your site, their checks and how to undo them.",
+
 	// Site audit
 	"Audit technique": "Site audit",
 	"Vérifiez que les IA peuvent lire et citer votre site.": "Check that AI assistants can read and cite your site.",

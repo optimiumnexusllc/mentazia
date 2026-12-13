@@ -1,3 +1,4 @@
+export type { HopRequest, HopResponse } from "../site-audit/safe-fetch";
 export * from "./errors";
 export * from "./hosted";
 export * from "./manual";

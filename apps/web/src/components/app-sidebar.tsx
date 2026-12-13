@@ -29,6 +29,7 @@ import {
 	IconStethoscope,
 	IconTarget,
 	IconUsers,
+	IconWand,
 	IconWorldSearch,
 } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
@@ -130,6 +131,11 @@ function brandGroups(organization: OrganizationSummary, brand: Brand): NavGroup[
 				title: "Audit technique",
 				link: { to: "/app/org/$org/brand/$brand/site-audit", params },
 				icon: IconStethoscope,
+			},
+			{
+				title: "Appliqué sur votre site",
+				link: { to: "/app/org/$org/brand/$brand/applied", params },
+				icon: IconWand,
 			},
 			{
 				title: "Référencement",

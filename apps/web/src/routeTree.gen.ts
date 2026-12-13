@@ -97,6 +97,7 @@ import { Route as AuthedAppOrgOrgRouteImport } from './routes/_authed/app/org/$o
 import { Route as AuthedReportsRenderReportIdRouteImport } from './routes/_authed/reports/render/$reportId'
 import { Route as ApiCollectV1EventsRouteImport } from './routes/api/collect/v1/events'
 import { Route as ApiCollectV1LogsRouteImport } from './routes/api/collect/v1/logs'
+import { Route as ApiHostedTokenSplatRouteImport } from './routes/api/hosted/$token/$'
 import { Route as ApiPlausibleEventIndexRouteImport } from './routes/api/plausible/event/index'
 import { Route as ApiV1BrandsIndexRouteImport } from './routes/api/v1/brands/index'
 import { Route as ApiV1BrandsBrandIdRouteImport } from './routes/api/v1/brands/$brandId'
@@ -142,6 +143,7 @@ import { Route as AuthedAppOrgOrgBrandBrandIndexRouteImport } from './routes/_au
 import { Route as AuthedAppOrgOrgBrandBrandSplatRouteImport } from './routes/_authed/app/org/$org/brand/$brand/$'
 import { Route as AuthedAppOrgOrgBrandBrandAccuracyRouteImport } from './routes/_authed/app/org/$org/brand/$brand/accuracy'
 import { Route as AuthedAppOrgOrgBrandBrandAiTrafficRouteImport } from './routes/_authed/app/org/$org/brand/$brand/ai-traffic'
+import { Route as AuthedAppOrgOrgBrandBrandAppliedRouteImport } from './routes/_authed/app/org/$org/brand/$brand/applied'
 import { Route as AuthedAppOrgOrgBrandBrandCitationsRouteImport } from './routes/_authed/app/org/$org/brand/$brand/citations'
 import { Route as AuthedAppOrgOrgBrandBrandClientReportRouteImport } from './routes/_authed/app/org/$org/brand/$brand/client-report'
 import { Route as AuthedAppOrgOrgBrandBrandContentRouteImport } from './routes/_authed/app/org/$org/brand/$brand/content'
@@ -613,6 +615,11 @@ const ApiCollectV1LogsRoute = ApiCollectV1LogsRouteImport.update({
   path: '/api/collect/v1/logs',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiHostedTokenSplatRoute = ApiHostedTokenSplatRouteImport.update({
+  id: '/api/hosted/$token/$',
+  path: '/api/hosted/$token/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPlausibleEventIndexRoute = ApiPlausibleEventIndexRouteImport.update({
   id: '/api/plausible/event/',
   path: '/api/plausible/event/',
@@ -869,6 +876,12 @@ const AuthedAppOrgOrgBrandBrandAiTrafficRoute =
     path: '/ai-traffic',
     getParentRoute: () => AuthedAppOrgOrgBrandBrandRoute,
   } as any)
+const AuthedAppOrgOrgBrandBrandAppliedRoute =
+  AuthedAppOrgOrgBrandBrandAppliedRouteImport.update({
+    id: '/applied',
+    path: '/applied',
+    getParentRoute: () => AuthedAppOrgOrgBrandBrandRoute,
+  } as any)
 const AuthedAppOrgOrgBrandBrandCitationsRoute =
   AuthedAppOrgOrgBrandBrandCitationsRouteImport.update({
     id: '/citations',
@@ -1095,6 +1108,7 @@ export interface FileRoutesByFullPath {
   '/reports/render/$reportId': typeof AuthedReportsRenderReportIdRoute
   '/api/collect/v1/events': typeof ApiCollectV1EventsRoute
   '/api/collect/v1/logs': typeof ApiCollectV1LogsRoute
+  '/api/hosted/$token/$': typeof ApiHostedTokenSplatRoute
   '/api/v1/brands/$brandId': typeof ApiV1BrandsBrandIdRouteWithChildren
   '/api/v1/competitors/$competitorId': typeof ApiV1CompetitorsCompetitorIdRoute
   '/api/v1/organizations/$organizationId': typeof ApiV1OrganizationsOrganizationIdRouteWithChildren
@@ -1140,6 +1154,7 @@ export interface FileRoutesByFullPath {
   '/app/org/$org/brand/$brand/$': typeof AuthedAppOrgOrgBrandBrandSplatRoute
   '/app/org/$org/brand/$brand/accuracy': typeof AuthedAppOrgOrgBrandBrandAccuracyRoute
   '/app/org/$org/brand/$brand/ai-traffic': typeof AuthedAppOrgOrgBrandBrandAiTrafficRoute
+  '/app/org/$org/brand/$brand/applied': typeof AuthedAppOrgOrgBrandBrandAppliedRoute
   '/app/org/$org/brand/$brand/citations': typeof AuthedAppOrgOrgBrandBrandCitationsRoute
   '/app/org/$org/brand/$brand/client-report': typeof AuthedAppOrgOrgBrandBrandClientReportRoute
   '/app/org/$org/brand/$brand/content': typeof AuthedAppOrgOrgBrandBrandContentRoute
@@ -1248,6 +1263,7 @@ export interface FileRoutesByTo {
   '/reports/render/$reportId': typeof AuthedReportsRenderReportIdRoute
   '/api/collect/v1/events': typeof ApiCollectV1EventsRoute
   '/api/collect/v1/logs': typeof ApiCollectV1LogsRoute
+  '/api/hosted/$token/$': typeof ApiHostedTokenSplatRoute
   '/api/v1/brands/$brandId': typeof ApiV1BrandsBrandIdRouteWithChildren
   '/api/v1/competitors/$competitorId': typeof ApiV1CompetitorsCompetitorIdRoute
   '/api/v1/organizations/$organizationId': typeof ApiV1OrganizationsOrganizationIdRouteWithChildren
@@ -1291,6 +1307,7 @@ export interface FileRoutesByTo {
   '/app/org/$org/brand/$brand/$': typeof AuthedAppOrgOrgBrandBrandSplatRoute
   '/app/org/$org/brand/$brand/accuracy': typeof AuthedAppOrgOrgBrandBrandAccuracyRoute
   '/app/org/$org/brand/$brand/ai-traffic': typeof AuthedAppOrgOrgBrandBrandAiTrafficRoute
+  '/app/org/$org/brand/$brand/applied': typeof AuthedAppOrgOrgBrandBrandAppliedRoute
   '/app/org/$org/brand/$brand/citations': typeof AuthedAppOrgOrgBrandBrandCitationsRoute
   '/app/org/$org/brand/$brand/client-report': typeof AuthedAppOrgOrgBrandBrandClientReportRoute
   '/app/org/$org/brand/$brand/content': typeof AuthedAppOrgOrgBrandBrandContentRoute
@@ -1405,6 +1422,7 @@ export interface FileRoutesById {
   '/_authed/reports/render/$reportId': typeof AuthedReportsRenderReportIdRoute
   '/api/collect/v1/events': typeof ApiCollectV1EventsRoute
   '/api/collect/v1/logs': typeof ApiCollectV1LogsRoute
+  '/api/hosted/$token/$': typeof ApiHostedTokenSplatRoute
   '/api/v1/brands/$brandId': typeof ApiV1BrandsBrandIdRouteWithChildren
   '/api/v1/competitors/$competitorId': typeof ApiV1CompetitorsCompetitorIdRoute
   '/api/v1/organizations/$organizationId': typeof ApiV1OrganizationsOrganizationIdRouteWithChildren
@@ -1450,6 +1468,7 @@ export interface FileRoutesById {
   '/_authed/app/org/$org/brand/$brand/$': typeof AuthedAppOrgOrgBrandBrandSplatRoute
   '/_authed/app/org/$org/brand/$brand/accuracy': typeof AuthedAppOrgOrgBrandBrandAccuracyRoute
   '/_authed/app/org/$org/brand/$brand/ai-traffic': typeof AuthedAppOrgOrgBrandBrandAiTrafficRoute
+  '/_authed/app/org/$org/brand/$brand/applied': typeof AuthedAppOrgOrgBrandBrandAppliedRoute
   '/_authed/app/org/$org/brand/$brand/citations': typeof AuthedAppOrgOrgBrandBrandCitationsRoute
   '/_authed/app/org/$org/brand/$brand/client-report': typeof AuthedAppOrgOrgBrandBrandClientReportRoute
   '/_authed/app/org/$org/brand/$brand/content': typeof AuthedAppOrgOrgBrandBrandContentRoute
@@ -1564,6 +1583,7 @@ export interface FileRouteTypes {
     | '/reports/render/$reportId'
     | '/api/collect/v1/events'
     | '/api/collect/v1/logs'
+    | '/api/hosted/$token/$'
     | '/api/v1/brands/$brandId'
     | '/api/v1/competitors/$competitorId'
     | '/api/v1/organizations/$organizationId'
@@ -1609,6 +1629,7 @@ export interface FileRouteTypes {
     | '/app/org/$org/brand/$brand/$'
     | '/app/org/$org/brand/$brand/accuracy'
     | '/app/org/$org/brand/$brand/ai-traffic'
+    | '/app/org/$org/brand/$brand/applied'
     | '/app/org/$org/brand/$brand/citations'
     | '/app/org/$org/brand/$brand/client-report'
     | '/app/org/$org/brand/$brand/content'
@@ -1717,6 +1738,7 @@ export interface FileRouteTypes {
     | '/reports/render/$reportId'
     | '/api/collect/v1/events'
     | '/api/collect/v1/logs'
+    | '/api/hosted/$token/$'
     | '/api/v1/brands/$brandId'
     | '/api/v1/competitors/$competitorId'
     | '/api/v1/organizations/$organizationId'
@@ -1760,6 +1782,7 @@ export interface FileRouteTypes {
     | '/app/org/$org/brand/$brand/$'
     | '/app/org/$org/brand/$brand/accuracy'
     | '/app/org/$org/brand/$brand/ai-traffic'
+    | '/app/org/$org/brand/$brand/applied'
     | '/app/org/$org/brand/$brand/citations'
     | '/app/org/$org/brand/$brand/client-report'
     | '/app/org/$org/brand/$brand/content'
@@ -1873,6 +1896,7 @@ export interface FileRouteTypes {
     | '/_authed/reports/render/$reportId'
     | '/api/collect/v1/events'
     | '/api/collect/v1/logs'
+    | '/api/hosted/$token/$'
     | '/api/v1/brands/$brandId'
     | '/api/v1/competitors/$competitorId'
     | '/api/v1/organizations/$organizationId'
@@ -1918,6 +1942,7 @@ export interface FileRouteTypes {
     | '/_authed/app/org/$org/brand/$brand/$'
     | '/_authed/app/org/$org/brand/$brand/accuracy'
     | '/_authed/app/org/$org/brand/$brand/ai-traffic'
+    | '/_authed/app/org/$org/brand/$brand/applied'
     | '/_authed/app/org/$org/brand/$brand/citations'
     | '/_authed/app/org/$org/brand/$brand/client-report'
     | '/_authed/app/org/$org/brand/$brand/content'
@@ -2014,6 +2039,7 @@ export interface RootRouteChildren {
   EnLocationsIndexRoute: typeof EnLocationsIndexRoute
   ApiCollectV1EventsRoute: typeof ApiCollectV1EventsRoute
   ApiCollectV1LogsRoute: typeof ApiCollectV1LogsRoute
+  ApiHostedTokenSplatRoute: typeof ApiHostedTokenSplatRoute
   ApiV1BrandsBrandIdRoute: typeof ApiV1BrandsBrandIdRouteWithChildren
   ApiV1CompetitorsCompetitorIdRoute: typeof ApiV1CompetitorsCompetitorIdRoute
   ApiV1OrganizationsOrganizationIdRoute: typeof ApiV1OrganizationsOrganizationIdRouteWithChildren
@@ -2648,6 +2674,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCollectV1LogsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/hosted/$token/$': {
+      id: '/api/hosted/$token/$'
+      path: '/api/hosted/$token/$'
+      fullPath: '/api/hosted/$token/$'
+      preLoaderRoute: typeof ApiHostedTokenSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/plausible/event/': {
       id: '/api/plausible/event/'
       path: '/api/plausible/event'
@@ -2963,6 +2996,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedAppOrgOrgBrandBrandAiTrafficRouteImport
       parentRoute: typeof AuthedAppOrgOrgBrandBrandRoute
     }
+    '/_authed/app/org/$org/brand/$brand/applied': {
+      id: '/_authed/app/org/$org/brand/$brand/applied'
+      path: '/applied'
+      fullPath: '/app/org/$org/brand/$brand/applied'
+      preLoaderRoute: typeof AuthedAppOrgOrgBrandBrandAppliedRouteImport
+      parentRoute: typeof AuthedAppOrgOrgBrandBrandRoute
+    }
     '/_authed/app/org/$org/brand/$brand/citations': {
       id: '/_authed/app/org/$org/brand/$brand/citations'
       path: '/citations'
@@ -3191,6 +3231,7 @@ interface AuthedAppOrgOrgBrandBrandRouteChildren {
   AuthedAppOrgOrgBrandBrandSplatRoute: typeof AuthedAppOrgOrgBrandBrandSplatRoute
   AuthedAppOrgOrgBrandBrandAccuracyRoute: typeof AuthedAppOrgOrgBrandBrandAccuracyRoute
   AuthedAppOrgOrgBrandBrandAiTrafficRoute: typeof AuthedAppOrgOrgBrandBrandAiTrafficRoute
+  AuthedAppOrgOrgBrandBrandAppliedRoute: typeof AuthedAppOrgOrgBrandBrandAppliedRoute
   AuthedAppOrgOrgBrandBrandCitationsRoute: typeof AuthedAppOrgOrgBrandBrandCitationsRoute
   AuthedAppOrgOrgBrandBrandClientReportRoute: typeof AuthedAppOrgOrgBrandBrandClientReportRoute
   AuthedAppOrgOrgBrandBrandContentRoute: typeof AuthedAppOrgOrgBrandBrandContentRoute
@@ -3224,6 +3265,8 @@ const AuthedAppOrgOrgBrandBrandRouteChildren: AuthedAppOrgOrgBrandBrandRouteChil
       AuthedAppOrgOrgBrandBrandAccuracyRoute,
     AuthedAppOrgOrgBrandBrandAiTrafficRoute:
       AuthedAppOrgOrgBrandBrandAiTrafficRoute,
+    AuthedAppOrgOrgBrandBrandAppliedRoute:
+      AuthedAppOrgOrgBrandBrandAppliedRoute,
     AuthedAppOrgOrgBrandBrandCitationsRoute:
       AuthedAppOrgOrgBrandBrandCitationsRoute,
     AuthedAppOrgOrgBrandBrandClientReportRoute:
@@ -3481,6 +3524,7 @@ const rootRouteChildren: RootRouteChildren = {
   EnLocationsIndexRoute: EnLocationsIndexRoute,
   ApiCollectV1EventsRoute: ApiCollectV1EventsRoute,
   ApiCollectV1LogsRoute: ApiCollectV1LogsRoute,
+  ApiHostedTokenSplatRoute: ApiHostedTokenSplatRoute,
   ApiV1BrandsBrandIdRoute: ApiV1BrandsBrandIdRouteWithChildren,
   ApiV1CompetitorsCompetitorIdRoute: ApiV1CompetitorsCompetitorIdRoute,
   ApiV1OrganizationsOrganizationIdRoute:

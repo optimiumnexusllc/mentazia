@@ -1,9 +1,9 @@
 import { createHash, createHmac, randomUUID } from "node:crypto";
+import type { HopRequest, HopResponse } from "@workspace/lib/apply";
 import { db } from "@workspace/lib/db/db";
 import { member, user } from "@workspace/lib/db/schema";
 import { applyEvents, brandHostedFiles } from "@workspace/lib/db/schema-apply";
 import { geoKitAssets } from "@workspace/lib/db/schema-kit";
-import type { HopRequest, HopResponse } from "@workspace/lib/site-audit/safe-fetch";
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -277,9 +277,14 @@ describe("hosted channel", () => {
 		const channels = await apply.channelFor(brandId);
 		const token = new URL(channels.hosted.llmsUrl).pathname.split("/")[3] ?? "";
 		expect((await apply.serveHosted(token, "schema.js"))?.body).toContain('"name":"Acme"');
-		const verification = await apply.verifyApplied(brandId, id, { actorUserId: admin }, {
-			verify: { fetchPage: async (url) => ({ url: url.toString(), status: HTTP_OK, body: channels.hosted.snippet }) },
-		});
+		const verification = await apply.verifyApplied(
+			brandId,
+			id,
+			{ actorUserId: admin },
+			{
+				verify: { fetchPage: async (url) => ({ url: url.toString(), status: HTTP_OK, body: channels.hosted.snippet }) },
+			},
+		);
 		expect(verification.status).toBe("ok");
 		const [event] = await apply.applyHistory(brandId, { assetId: id, limit: 1 });
 		expect(event?.action).toBe("verify");
