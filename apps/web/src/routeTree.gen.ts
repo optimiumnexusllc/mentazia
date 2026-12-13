@@ -73,6 +73,7 @@ import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiBadgeQrTokenRouteImport } from './routes/api/badge-qr/$token'
 import { Route as ApiBadgeStickerTokenRouteImport } from './routes/api/badge-sticker/$token'
 import { Route as ApiBadgeTokenRouteImport } from './routes/api/badge/$token'
+import { Route as ApiBrandMcpSplatRouteImport } from './routes/api/brand-mcp/$'
 import { Route as ApiClientReportBrandIdRouteImport } from './routes/api/client-report/$brandId'
 import { Route as ApiFeedTokenRouteImport } from './routes/api/feed/$token'
 import { Route as ApiHealthIndexRouteImport } from './routes/api/health/index'
@@ -97,6 +98,7 @@ import { Route as AuthedAppOrgOrgRouteImport } from './routes/_authed/app/org/$o
 import { Route as AuthedReportsRenderReportIdRouteImport } from './routes/_authed/reports/render/$reportId'
 import { Route as ApiCollectV1EventsRouteImport } from './routes/api/collect/v1/events'
 import { Route as ApiCollectV1LogsRouteImport } from './routes/api/collect/v1/logs'
+import { Route as ApiFeedsTokenFileRouteImport } from './routes/api/feeds/$token/$file'
 import { Route as ApiPlausibleEventIndexRouteImport } from './routes/api/plausible/event/index'
 import { Route as ApiV1BrandsIndexRouteImport } from './routes/api/v1/brands/index'
 import { Route as ApiV1BrandsBrandIdRouteImport } from './routes/api/v1/brands/$brandId'
@@ -491,6 +493,11 @@ const ApiBadgeTokenRoute = ApiBadgeTokenRouteImport.update({
   path: '/api/badge/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiBrandMcpSplatRoute = ApiBrandMcpSplatRouteImport.update({
+  id: '/api/brand-mcp/$',
+  path: '/api/brand-mcp/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiClientReportBrandIdRoute = ApiClientReportBrandIdRouteImport.update({
   id: '/api/client-report/$brandId',
   path: '/api/client-report/$brandId',
@@ -611,6 +618,11 @@ const ApiCollectV1EventsRoute = ApiCollectV1EventsRouteImport.update({
 const ApiCollectV1LogsRoute = ApiCollectV1LogsRouteImport.update({
   id: '/api/collect/v1/logs',
   path: '/api/collect/v1/logs',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiFeedsTokenFileRoute = ApiFeedsTokenFileRouteImport.update({
+  id: '/api/feeds/$token/$file',
+  path: '/api/feeds/$token/$file',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPlausibleEventIndexRoute = ApiPlausibleEventIndexRouteImport.update({
@@ -1067,6 +1079,7 @@ export interface FileRoutesByFullPath {
   '/api/badge-qr/$token': typeof ApiBadgeQrTokenRoute
   '/api/badge-sticker/$token': typeof ApiBadgeStickerTokenRoute
   '/api/badge/$token': typeof ApiBadgeTokenRoute
+  '/api/brand-mcp/$': typeof ApiBrandMcpSplatRoute
   '/api/client-report/$brandId': typeof ApiClientReportBrandIdRoute
   '/api/feed/$token': typeof ApiFeedTokenRoute
   '/api/mcp/$': typeof ApiMcpSplatRoute
@@ -1095,6 +1108,7 @@ export interface FileRoutesByFullPath {
   '/reports/render/$reportId': typeof AuthedReportsRenderReportIdRoute
   '/api/collect/v1/events': typeof ApiCollectV1EventsRoute
   '/api/collect/v1/logs': typeof ApiCollectV1LogsRoute
+  '/api/feeds/$token/$file': typeof ApiFeedsTokenFileRoute
   '/api/v1/brands/$brandId': typeof ApiV1BrandsBrandIdRouteWithChildren
   '/api/v1/competitors/$competitorId': typeof ApiV1CompetitorsCompetitorIdRoute
   '/api/v1/organizations/$organizationId': typeof ApiV1OrganizationsOrganizationIdRouteWithChildren
@@ -1221,6 +1235,7 @@ export interface FileRoutesByTo {
   '/api/badge-qr/$token': typeof ApiBadgeQrTokenRoute
   '/api/badge-sticker/$token': typeof ApiBadgeStickerTokenRoute
   '/api/badge/$token': typeof ApiBadgeTokenRoute
+  '/api/brand-mcp/$': typeof ApiBrandMcpSplatRoute
   '/api/client-report/$brandId': typeof ApiClientReportBrandIdRoute
   '/api/feed/$token': typeof ApiFeedTokenRoute
   '/api/mcp/$': typeof ApiMcpSplatRoute
@@ -1248,6 +1263,7 @@ export interface FileRoutesByTo {
   '/reports/render/$reportId': typeof AuthedReportsRenderReportIdRoute
   '/api/collect/v1/events': typeof ApiCollectV1EventsRoute
   '/api/collect/v1/logs': typeof ApiCollectV1LogsRoute
+  '/api/feeds/$token/$file': typeof ApiFeedsTokenFileRoute
   '/api/v1/brands/$brandId': typeof ApiV1BrandsBrandIdRouteWithChildren
   '/api/v1/competitors/$competitorId': typeof ApiV1CompetitorsCompetitorIdRoute
   '/api/v1/organizations/$organizationId': typeof ApiV1OrganizationsOrganizationIdRouteWithChildren
@@ -1377,6 +1393,7 @@ export interface FileRoutesById {
   '/api/badge-qr/$token': typeof ApiBadgeQrTokenRoute
   '/api/badge-sticker/$token': typeof ApiBadgeStickerTokenRoute
   '/api/badge/$token': typeof ApiBadgeTokenRoute
+  '/api/brand-mcp/$': typeof ApiBrandMcpSplatRoute
   '/api/client-report/$brandId': typeof ApiClientReportBrandIdRoute
   '/api/feed/$token': typeof ApiFeedTokenRoute
   '/api/mcp/$': typeof ApiMcpSplatRoute
@@ -1405,6 +1422,7 @@ export interface FileRoutesById {
   '/_authed/reports/render/$reportId': typeof AuthedReportsRenderReportIdRoute
   '/api/collect/v1/events': typeof ApiCollectV1EventsRoute
   '/api/collect/v1/logs': typeof ApiCollectV1LogsRoute
+  '/api/feeds/$token/$file': typeof ApiFeedsTokenFileRoute
   '/api/v1/brands/$brandId': typeof ApiV1BrandsBrandIdRouteWithChildren
   '/api/v1/competitors/$competitorId': typeof ApiV1CompetitorsCompetitorIdRoute
   '/api/v1/organizations/$organizationId': typeof ApiV1OrganizationsOrganizationIdRouteWithChildren
@@ -1536,6 +1554,7 @@ export interface FileRouteTypes {
     | '/api/badge-qr/$token'
     | '/api/badge-sticker/$token'
     | '/api/badge/$token'
+    | '/api/brand-mcp/$'
     | '/api/client-report/$brandId'
     | '/api/feed/$token'
     | '/api/mcp/$'
@@ -1564,6 +1583,7 @@ export interface FileRouteTypes {
     | '/reports/render/$reportId'
     | '/api/collect/v1/events'
     | '/api/collect/v1/logs'
+    | '/api/feeds/$token/$file'
     | '/api/v1/brands/$brandId'
     | '/api/v1/competitors/$competitorId'
     | '/api/v1/organizations/$organizationId'
@@ -1690,6 +1710,7 @@ export interface FileRouteTypes {
     | '/api/badge-qr/$token'
     | '/api/badge-sticker/$token'
     | '/api/badge/$token'
+    | '/api/brand-mcp/$'
     | '/api/client-report/$brandId'
     | '/api/feed/$token'
     | '/api/mcp/$'
@@ -1717,6 +1738,7 @@ export interface FileRouteTypes {
     | '/reports/render/$reportId'
     | '/api/collect/v1/events'
     | '/api/collect/v1/logs'
+    | '/api/feeds/$token/$file'
     | '/api/v1/brands/$brandId'
     | '/api/v1/competitors/$competitorId'
     | '/api/v1/organizations/$organizationId'
@@ -1845,6 +1867,7 @@ export interface FileRouteTypes {
     | '/api/badge-qr/$token'
     | '/api/badge-sticker/$token'
     | '/api/badge/$token'
+    | '/api/brand-mcp/$'
     | '/api/client-report/$brandId'
     | '/api/feed/$token'
     | '/api/mcp/$'
@@ -1873,6 +1896,7 @@ export interface FileRouteTypes {
     | '/_authed/reports/render/$reportId'
     | '/api/collect/v1/events'
     | '/api/collect/v1/logs'
+    | '/api/feeds/$token/$file'
     | '/api/v1/brands/$brandId'
     | '/api/v1/competitors/$competitorId'
     | '/api/v1/organizations/$organizationId'
@@ -1992,6 +2016,7 @@ export interface RootRouteChildren {
   ApiBadgeQrTokenRoute: typeof ApiBadgeQrTokenRoute
   ApiBadgeStickerTokenRoute: typeof ApiBadgeStickerTokenRoute
   ApiBadgeTokenRoute: typeof ApiBadgeTokenRoute
+  ApiBrandMcpSplatRoute: typeof ApiBrandMcpSplatRoute
   ApiClientReportBrandIdRoute: typeof ApiClientReportBrandIdRoute
   ApiFeedTokenRoute: typeof ApiFeedTokenRoute
   ApiMcpSplatRoute: typeof ApiMcpSplatRoute
@@ -2014,6 +2039,7 @@ export interface RootRouteChildren {
   EnLocationsIndexRoute: typeof EnLocationsIndexRoute
   ApiCollectV1EventsRoute: typeof ApiCollectV1EventsRoute
   ApiCollectV1LogsRoute: typeof ApiCollectV1LogsRoute
+  ApiFeedsTokenFileRoute: typeof ApiFeedsTokenFileRoute
   ApiV1BrandsBrandIdRoute: typeof ApiV1BrandsBrandIdRouteWithChildren
   ApiV1CompetitorsCompetitorIdRoute: typeof ApiV1CompetitorsCompetitorIdRoute
   ApiV1OrganizationsOrganizationIdRoute: typeof ApiV1OrganizationsOrganizationIdRouteWithChildren
@@ -2480,6 +2506,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiBadgeTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/brand-mcp/$': {
+      id: '/api/brand-mcp/$'
+      path: '/api/brand-mcp/$'
+      fullPath: '/api/brand-mcp/$'
+      preLoaderRoute: typeof ApiBrandMcpSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/client-report/$brandId': {
       id: '/api/client-report/$brandId'
       path: '/api/client-report/$brandId'
@@ -2646,6 +2679,13 @@ declare module '@tanstack/react-router' {
       path: '/api/collect/v1/logs'
       fullPath: '/api/collect/v1/logs'
       preLoaderRoute: typeof ApiCollectV1LogsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/feeds/$token/$file': {
+      id: '/api/feeds/$token/$file'
+      path: '/api/feeds/$token/$file'
+      fullPath: '/api/feeds/$token/$file'
+      preLoaderRoute: typeof ApiFeedsTokenFileRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/plausible/event/': {
@@ -3457,6 +3497,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiBadgeQrTokenRoute: ApiBadgeQrTokenRoute,
   ApiBadgeStickerTokenRoute: ApiBadgeStickerTokenRoute,
   ApiBadgeTokenRoute: ApiBadgeTokenRoute,
+  ApiBrandMcpSplatRoute: ApiBrandMcpSplatRoute,
   ApiClientReportBrandIdRoute: ApiClientReportBrandIdRoute,
   ApiFeedTokenRoute: ApiFeedTokenRoute,
   ApiMcpSplatRoute: ApiMcpSplatRoute,
@@ -3481,6 +3522,7 @@ const rootRouteChildren: RootRouteChildren = {
   EnLocationsIndexRoute: EnLocationsIndexRoute,
   ApiCollectV1EventsRoute: ApiCollectV1EventsRoute,
   ApiCollectV1LogsRoute: ApiCollectV1LogsRoute,
+  ApiFeedsTokenFileRoute: ApiFeedsTokenFileRoute,
   ApiV1BrandsBrandIdRoute: ApiV1BrandsBrandIdRouteWithChildren,
   ApiV1CompetitorsCompetitorIdRoute: ApiV1CompetitorsCompetitorIdRoute,
   ApiV1OrganizationsOrganizationIdRoute:
