@@ -199,8 +199,8 @@ const METHOD: MethodSection[] = [
 				en: "Ask an AI the same question twice: the answer changes. A 30% visibility measured on 20 answers is therefore not worth the same as on 400. We compute a 95% confidence interval (Wilson method): the range the true visibility most likely sits in. Try it below.",
 			},
 			{
-				fr: "Pour dire qu’une visibilité a vraiment changé entre deux périodes, nous utilisons un test de comparaison de deux proportions au seuil de 95 %. Les études de cas l’affichent pour chaque taux, et ne parlent de progrès que si l’écart dépasse cette marge. Une étude n’est publiable qu’avec au moins 60 réponses par période, sur les mêmes moteurs avant et après.",
-				en: "To say a visibility really changed between two periods, we use a two-proportion test at the 95% level. Case studies show it for each rate, and speak of progress only when the change exceeds that margin. A study can only be published with at least 60 answers per period, on the same engines before and after.",
+				fr: "Pour dire qu’une visibilité a vraiment changé entre deux périodes, nous utilisons un test de comparaison de deux proportions au seuil de 95 %. Les études de cas et le baromètre l’affichent pour chaque taux, et nous ne parlons de progrès que si l’écart dépasse cette marge. Une étude n’est publiable qu’avec au moins 60 réponses par période, sur les mêmes moteurs avant et après.",
+				en: "To say a visibility really changed between two periods, we use a two-proportion test at the 95% level. Case studies and the barometer show it for each rate, and we speak of progress only when the change exceeds that margin. A study can only be published with at least 60 answers per period, on the same engines before and after.",
 			},
 		],
 	},
