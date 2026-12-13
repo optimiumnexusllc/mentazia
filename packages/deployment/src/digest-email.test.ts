@@ -1,7 +1,7 @@
 import { runWithLocale } from "@workspace/i18n/server";
 import { comparePeriods, type ModelStatRow, summarizePeriod } from "@workspace/lib/brand-summary/summary";
 import { describe, expect, it } from "vitest";
-import { describeAlert, formatPoints, weeklyDigestEmail } from "./digest-email";
+import { type DigestBotAlert, describeAlert, formatPoints, weeklyDigestEmail } from "./digest-email";
 
 const from = new Date("2026-11-16T00:00:00Z");
 const to = new Date("2026-11-23T00:00:00Z");
@@ -100,6 +100,24 @@ describe("weeklyDigestEmail", () => {
 		expect(email.html).not.toContain("<b>02</b>");
 		expect(email.html).toContain(accuracy.url);
 		expect(email.text).toContain("• Téléphone : les IA disent");
+	});
+
+	it("lists the AI crawler alerts of the week in both languages, with a link to the AI traffic page", () => {
+		const base = input("Acme", 40, 40);
+		const aiBots = {
+			url: "https://app.mentazia.com/app/org/acme/brand/acme/ai-traffic",
+			alerts: <DigestBotAlert[]>[
+				{ kind: "answer-blocked", subject: "oai-searchbot", details: { source: "firewall", blocked: 8, hits: 10 } },
+				{ kind: "new-source", subject: "claude", details: { visits: 3 } },
+			],
+		};
+		const brands = [{ ...base.brands[0], aiBots }];
+		const fr = runWithLocale("fr", () => weeklyDigestEmail({ ...base, brands }));
+		expect(fr.html).toContain("Votre pare-feu refoule OAI-SearchBot (8 refus sur 10 demandes).");
+		expect(fr.text).toContain("• Nouvelle source de visites : Claude (3 visite(s)).");
+		expect(fr.html).toContain(aiBots.url);
+		const en = runWithLocale("en", () => weeklyDigestEmail({ ...base, brands }));
+		expect(en.html).toContain("Your firewall turns OAI-SearchBot away (8 refusals out of 10 requests).");
 	});
 
 	it("says nothing about accuracy when no new error was found", () => {
