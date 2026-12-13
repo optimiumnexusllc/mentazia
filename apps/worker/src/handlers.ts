@@ -7,6 +7,7 @@ import { PROCESS_PROMPT_QUEUE } from "@workspace/lib/queues/prompt-jobs";
 import { GENERATE_REPORT_QUEUE } from "@workspace/lib/queues/report-jobs";
 import { REFRESH_ROLLUPS_QUEUE, ROLLUP_CATCH_UP_QUEUE } from "@workspace/lib/rollups/constants";
 import type { Job, PgBoss } from "pg-boss";
+import { AGENT_FEEDS_QUEUE, type AgentFeedsData, agentFeedsJob } from "./jobs/agent-feeds";
 import { AI_BOTS_QUEUE, type AiBotsData, aiBotsJob } from "./jobs/ai-bots";
 import { type AnalyzeBrandData, analyzeBrandJob } from "./jobs/analyze-brand";
 import { type ClientReportsData, clientReportsEnabled, clientReportsJob } from "./jobs/client-reports";
@@ -203,6 +204,12 @@ export async function registerHandlers(boss: PgBoss): Promise<void> {
 		withSentry(DERIVE_SHOPPING_QUEUE, deriveShoppingJob, { sampleRate: JOB_TRACE_RATE.rare }),
 	);
 	console.log(`Registered handler: ${DERIVE_SHOPPING_QUEUE}`);
+	await boss.work<AgentFeedsData>(
+		AGENT_FEEDS_QUEUE,
+		{ localConcurrency: 1 },
+		withSentry(AGENT_FEEDS_QUEUE, agentFeedsJob, { sampleRate: JOB_TRACE_RATE.rare }),
+	);
+	console.log(`Registered handler: ${AGENT_FEEDS_QUEUE}`);
 	if (clientReportsEnabled()) {
 		await boss.work<ClientReportsData>(
 			CLIENT_REPORTS_QUEUE,
