@@ -12,11 +12,13 @@ import {
 	ingestEvents,
 	logToEvents,
 	MAX_BATCH_BYTES,
+	MAX_EVENTS_PER_BATCH,
 	MAX_LOG_BYTES,
 	type ParsedBatch,
 	parseBatch,
 	RateLimiter,
 } from "@workspace/lib/ai-bots";
+import { clientAddress as addressOf } from "./client-address";
 
 export const CORS_HEADERS: Record<string, string> = {
 	"Access-Control-Allow-Origin": "*",
@@ -30,12 +32,19 @@ const LIMITS = {
 	address: { capacity: 120, perSecond: 2 },
 	/** Wrong keys per address: tight, for someone guessing. */
 	failedKeys: { capacity: 20, perSecond: 0.1 },
-	/** Per brand, in events: a busy day, with room for a log catch-up. */
+	/** Per brand, in events, for sources holding the secret key: a busy day, with room for a log catch-up. */
 	brand: { capacity: 50_000, perSecond: 5 },
+	/**
+	 * Per brand, in events, for the browser script, whose site id is public: about 20,000 visits from an AI a day,
+	 * and a flood sent in its name can't use up the budget of the server sources.
+	 */
+	browser: { capacity: 2_000, perSecond: 0.25 },
 };
+/** The script sends one event per request. */
+const MAX_BROWSER_EVENTS = 10;
 const byAddress = new RateLimiter(LIMITS.address);
 const failedKeys = new RateLimiter(LIMITS.failedKeys);
-const byBrand = new RateLimiter(LIMITS.brand);
+const byBrand = { server: new RateLimiter(LIMITS.brand), browser: new RateLimiter(LIMITS.browser) };
 
 const LOG_CHUNK = 2_000;
 const HTTP = {
@@ -65,13 +74,7 @@ export function preflight(): Response {
 }
 
 function clientAddress(request: Request): string {
-	const headers = request.headers;
-	return (
-		headers.get("cf-connecting-ip") ??
-		headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-		headers.get("x-real-ip") ??
-		"local"
-	);
+	return addressOf(request.headers);
 }
 
 function bearerKey(request: Request): string | null {
@@ -111,9 +114,12 @@ function bareHost(host: string): string {
 	return lower.startsWith("www.") ? lower.slice("www.".length) : lower;
 }
 
-/** The browser script may only report for the brand's own site (or its subdomains). */
+/**
+ * The browser script may only report for the brand's own site (or its subdomains). Browsers always send Origin on a
+ * POST, so a request without one comes from elsewhere.
+ */
 export function originAllowed(origin: string | null, website: string): boolean {
-	if (!origin) return true;
+	if (!origin) return false;
 	try {
 		const from = bareHost(new URL(origin).hostname);
 		const site = bareHost(new URL(website).hostname);
@@ -124,15 +130,19 @@ export function originAllowed(origin: string | null, website: string): boolean {
 }
 
 function summary(batch: ParsedBatch, stored: { accepted: number; duplicates: number }) {
-	return { accepted: stored.accepted, duplicates: stored.duplicates, rejected: batch.rejected };
+	const base = { accepted: stored.accepted, duplicates: stored.duplicates, rejected: batch.rejected };
+	if (!batch.rejected.unkeyed) return base;
+	return { ...base, message: "Events without an id or a ts were refused: send one of them with every event" };
 }
 
-async function store(brandId: string, events: CollectEvent[]) {
-	if (!byBrand.take(brandId, Math.max(1, events.length))) return null;
+type Origin = "server" | "browser";
+
+async function store(brandId: string, origin: Origin, events: CollectEvent[]) {
+	if (!byBrand[origin].take(brandId, Math.max(1, events.length))) return null;
 	return ingestEvents(brandId, events);
 }
 
-type Auth = { brandId: string; origin: "server" | "browser" } | Response;
+type Auth = { brandId: string; origin: Origin } | Response;
 
 async function authenticate(request: Request, body: unknown): Promise<Auth> {
 	const address = clientAddress(request);
@@ -166,9 +176,11 @@ export async function handleEvents(request: Request): Promise<Response> {
 	}
 	const auth = await authenticate(request, body);
 	if (auth instanceof Response) return auth;
-	const batch = parseBatch(body, { origin: auth.origin });
-	if (!batch) return json({ error: "invalid_batch", message: "Expected { events: [...] }, 500 at most" }, HTTP.bad);
-	const stored = await store(auth.brandId, batch.events);
+	const max = auth.origin === "browser" ? MAX_BROWSER_EVENTS : MAX_EVENTS_PER_BATCH;
+	const sent = (body as { events?: unknown })?.events;
+	const batch = Array.isArray(sent) && sent.length <= max ? parseBatch(body, { origin: auth.origin }) : null;
+	if (!batch) return json({ error: "invalid_batch", message: `Expected { events: [...] }, ${max} at most` }, HTTP.bad);
+	const stored = await store(auth.brandId, auth.origin, batch.events);
 	if (!stored) return json({ error: "rate_limited" }, HTTP.tooMany, { "Retry-After": "60" });
 	return json(summary(batch, stored), HTTP.accepted);
 }
@@ -192,7 +204,7 @@ export async function handleLogs(request: Request): Promise<Response> {
 	);
 	const totals = { accepted: 0, duplicates: 0 };
 	for (const chunk of chunks) {
-		const stored = await store(auth.brandId, chunk);
+		const stored = await store(auth.brandId, auth.origin, chunk);
 		if (!stored) return json({ error: "rate_limited", ...totals }, HTTP.tooMany, { "Retry-After": "60" });
 		totals.accepted += stored.accepted;
 		totals.duplicates += stored.duplicates;

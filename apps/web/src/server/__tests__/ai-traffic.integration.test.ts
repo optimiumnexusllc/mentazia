@@ -183,3 +183,100 @@ describe("AI traffic collection", () => {
 		expect(view.ga4).toEqual([{ id: "chatgpt", label: "ChatGPT", sessions: 7, keyEvents: 1, revenue: 20 }]);
 	});
 });
+
+describe("AI traffic collection abuse", () => {
+	let otherBrand: string;
+	let otherKey: string;
+	let otherSite: string;
+	const fromBrowser = (events: unknown[], headers: Record<string, string> = {}) =>
+		post("/api/collect/v1/events", JSON.stringify({ site: otherSite, events }), {
+			"content-type": "text/plain",
+			origin: "https://www.shop.example",
+			...headers,
+		});
+
+	beforeAll(async () => {
+		otherBrand = await createBrand({ name: "Shop", website: "https://shop.example" });
+		otherKey = (await bots.rotateCollectKey(otherBrand)).key;
+		otherSite = (await bots.collectSettings(otherBrand)).siteId;
+	});
+
+	afterAll(async () => {
+		await deleteBrand(otherBrand);
+	});
+
+	it("limits a guesser by the address our proxy saw, whatever forwarding headers it forges", async () => {
+		const statuses: number[] = [];
+		for (let i = 0; i < 25; i++) {
+			const response = await handleEvents(
+				post("/api/collect/v1/events", batch(), {
+					"x-forwarded-for": `10.0.${i}.1, 198.51.100.66`,
+					"cf-connecting-ip": `10.1.${i}.1`,
+				}),
+			);
+			statuses.push(response.status);
+		}
+		expect(statuses.slice(0, 20).every((status) => status === 401)).toBe(true);
+		expect(statuses.at(-1)).toBe(429);
+	});
+
+	it("refuses the public site id without an Origin", async () => {
+		const visit = { type: "visit", referrer: "https://chatgpt.com/", url: "/", visitId: "no-origin" };
+		const request = post("/api/collect/v1/events", JSON.stringify({ site: otherSite, events: [visit] }));
+		expect((await handleEvents(request)).status).toBe(403);
+	});
+
+	it("counts a browser conversion once per visit and refuses an inflated value", async () => {
+		const visit = { type: "visit", referrer: "https://chatgpt.com/", url: "/offre", visitId: "buyer-1" };
+		const sale = { type: "conversion", visitId: "buyer-1", name: "purchase", value: 30, currency: "EUR" };
+		await handleEvents(fromBrowser([visit]));
+		const first = await handleEvents(
+			fromBrowser([
+				{ ...sale, id: "c:1" },
+				{ ...sale, id: "c:2" },
+			]),
+		);
+		expect(await first.json()).toMatchObject({ accepted: 1, duplicates: 1 });
+		const forged = await handleEvents(fromBrowser([{ ...sale, name: "upsell", value: 1e9 }]));
+		expect(await forged.json()).toMatchObject({ accepted: 0, rejected: { invalid: 1 } });
+		const view = await bots.liveView(otherBrand, { days: 7 });
+		expect(view.assistants.find((a) => a.id === "chatgpt")).toMatchObject({
+			conversions: 1,
+			values: [{ currency: "EUR", amount: 30 }],
+		});
+	});
+
+	it("refuses a server event that has neither id nor ts, with a clear message", async () => {
+		const { ts: _ts, ...unkeyed } = JSON.parse(batch()).events[0];
+		const response = await handleEvents(
+			post("/api/collect/v1/events", JSON.stringify({ events: [unkeyed] }), { authorization: `Bearer ${otherKey}` }),
+		);
+		expect(await response.json()).toMatchObject({ accepted: 0, rejected: { unkeyed: 1 }, message: expect.any(String) });
+	});
+
+	it("keeps the server budget when the browser budget is used up", async () => {
+		const visits = Array.from({ length: 10 }, (_, i) => ({
+			type: "visit",
+			referrer: "https://chatgpt.com/",
+			url: "/",
+			visitId: `flood-${i}`,
+		}));
+		let status = 202;
+		for (let i = 0; i < 250 && status !== 429; i++) {
+			status = (await handleEvents(fromBrowser(visits, { "x-forwarded-for": `198.51.${i % 250}.20` }))).status;
+		}
+		expect(status).toBe(429);
+		const server = await handleEvents(
+			post("/api/collect/v1/events", batch(), {
+				authorization: `Bearer ${otherKey}`,
+				"x-forwarded-for": "198.51.100.99",
+			}),
+		);
+		expect(server.status).toBe(202);
+	});
+
+	it("refuses a browser batch larger than the script ever sends", async () => {
+		const visits = Array.from({ length: 11 }, (_, i) => ({ type: "visit", url: "/", visitId: `big-${i}` }));
+		expect((await handleEvents(fromBrowser(visits, { "x-forwarded-for": "198.51.100.98" }))).status).toBe(400);
+	});
+});

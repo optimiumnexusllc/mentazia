@@ -128,6 +128,8 @@ check( 'negotiated answers stay out of shared caches', 0 === strpos( $headers['C
 check( 'markdown content type with nosniff', 0 === strpos( $headers['Content-Type'], 'text/markdown' ) && 'nosniff' === $headers['X-Content-Type-Options'] );
 check( 'last-modified in http date format', 'Mon, 01 Dec 2025 08:00:00 GMT' === $headers['Last-Modified'] );
 check( '.md address may be cached publicly', 0 === strpos( Mentazia_GEO_Markdown::headers( 'https://example.com/', 0, false, false )['Cache-Control'], 'public' ) );
+check( 'nothing a signed-in user gets is cached', 'private, no-store' === Mentazia_GEO_Markdown::headers( 'https://example.com/', 0, false, false, true )['Cache-Control'] );
+check( 'llms-full not cached for a signed-in user', 'private, no-store' === Mentazia_GEO_Markdown::cache_control( 'public, max-age=3600', true ) );
 
 // --- What may be served -------------------------------------------------------------
 $public    = md_post( 1, 'guide' );
@@ -166,6 +168,50 @@ delete_option( 'mentazia_geo_markdown' );
 update_option( 'blog_public', '0' );
 check( 'private site: llms links untouched', 'https://example.com/guide/' === Mentazia_GEO_Markdown::llms_links( array( 'posts' => array( array( 'url' => 'https://example.com/guide/' ) ) ) )['posts'][0]['url'] );
 update_option( 'blog_public', '1' );
+
+// --- Built as an anonymous visitor -------------------------------------------------
+$GLOBALS['current_user'] = 7;
+function get_current_user_id() {
+	return $GLOBALS['current_user'];
+}
+function wp_set_current_user( $id ) {
+	$GLOBALS['current_user'] = (int) $id;
+}
+function setup_postdata( $post ) {}
+function get_the_title( $post ) {
+	return 'Réservé';
+}
+function has_excerpt( $post ) {
+	return false;
+}
+function get_the_author_meta( $field, $author ) {
+	return 'Awa';
+}
+function get_post_time( $format, $gmt, $post ) {
+	return '2026-12-01T08:00:00+00:00';
+}
+function get_post_modified_time( $format, $gmt, $post ) {
+	return '2026-12-01T08:00:00+00:00';
+}
+add_filter(
+	'the_content',
+	function ( $content ) {
+		return $content . ( get_current_user_id() ? '<p>Réservé aux membres.</p>' : '' );
+	}
+);
+$members = Mentazia_GEO_Markdown::page( md_post( 20, 'club', array( 'post_content' => '<p>Bienvenue.</p>', 'post_author' => 1 ) ) );
+check( 'page content rendered as an anonymous visitor', false !== strpos( $members['content'], 'Bienvenue.' ) && false === strpos( $members['content'], 'membres' ) );
+check( 'signed-in user restored after rendering', 7 === get_current_user_id() );
+try {
+	Mentazia_GEO_Markdown::as_visitor(
+		function () {
+			throw new RuntimeException( 'boom' );
+		}
+	);
+} catch ( RuntimeException $e ) {
+	unset( $e );
+}
+check( 'signed-in user restored even when rendering fails', 7 === get_current_user_id() );
 
 // --- llms-full.txt and measurement ----------------------------------------------------
 $page  = array(

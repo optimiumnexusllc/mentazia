@@ -229,6 +229,20 @@ export const ENV_REGISTRY: EnvVarSpec[] = [
 			"How far back the worker reprocesses history (re-extracting and re-judging answers) after the extractor, the judge, or a brand's names or competitors change, in days (default 90), or 'all'. Only enabled prompts of enabled brands are reprocessed.",
 	},
 	{
+		name: "TRUSTED_PROXY_HOPS",
+		scope: "server",
+		requiredBy: "optional",
+		description:
+			"How many reverse proxies we run in front of the app (default 1, the bundled Caddy). The visitor's address used for rate limits is read that many entries from the right of X-Forwarded-For; entries further left are written by the client and ignored. 0 trusts no forwarding header.",
+	},
+	{
+		name: "TRUST_CLOUDFLARE",
+		scope: "server",
+		requiredBy: "optional",
+		description:
+			"Set to 1 only when the app is reachable solely through Cloudflare: the visitor's address is then read from CF-Connecting-IP. Otherwise anyone can set that header.",
+	},
+	{
 		name: "JINA_API_KEY",
 		scope: "server",
 		requiredBy: "optional",

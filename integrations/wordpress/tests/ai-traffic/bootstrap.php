@@ -11,6 +11,56 @@ define( 'HOUR_IN_SECONDS', 3600 );
 define( 'MENTAZIA_GEO_VERSION', 'test' );
 define( 'MENTAZIA_GEO_FILE', dirname( __DIR__, 2 ) . '/mentazia-geo/mentazia-geo.php' );
 define( 'MENTAZIA_GEO_DIR', dirname( __DIR__, 2 ) . '/mentazia-geo/' );
+define( 'ARRAY_A', 'ARRAY_A' );
+
+/** The few wpdb methods the queue uses, on an in-memory SQLite database, so its SQL really runs. */
+class Mentazia_Test_Wpdb {
+	public $prefix    = 'wp_';
+	public $insert_id = 0;
+	public $pdo;
+
+	public function __construct() {
+		$this->pdo = new PDO( 'sqlite::memory:' );
+		$this->pdo->setAttribute( PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION );
+	}
+	public function get_charset_collate() {
+		return '';
+	}
+	public function prepare( $sql, ...$args ) {
+		return preg_replace_callback(
+			'/%[ds]/',
+			function ( $match ) use ( &$args ) {
+				$value = array_shift( $args );
+				return '%d' === $match[0] ? (string) (int) $value : $this->pdo->quote( (string) $value );
+			},
+			$sql
+		);
+	}
+	public function query( $sql ) {
+		return $this->pdo->exec( $sql );
+	}
+	public function get_var( $sql ) {
+		$value = $this->pdo->query( $sql )->fetchColumn();
+		return false === $value ? null : $value;
+	}
+	public function get_results( $sql, $output ) {
+		return $this->pdo->query( $sql )->fetchAll( PDO::FETCH_ASSOC );
+	}
+	public function insert( $table, $data, $formats ) {
+		$columns   = implode( ',', array_keys( $data ) );
+		$marks     = implode( ',', array_fill( 0, count( $data ), '?' ) );
+		$statement = $this->pdo->prepare( "INSERT INTO {$table} ({$columns}) VALUES ({$marks})" );
+		$statement->execute( array_values( $data ) );
+		$this->insert_id = (int) $this->pdo->lastInsertId();
+		return 1;
+	}
+}
+
+/** What dbDelta would make of the plugin's CREATE TABLE, in SQLite. */
+function dbDelta( $sql ) {
+	$GLOBALS['wp_dbdelta'][] = $sql;
+	$GLOBALS['wpdb']->query( 'CREATE TABLE IF NOT EXISTS wp_mentazia_geo_ai_events (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at INTEGER NOT NULL, client TEXT NOT NULL DEFAULT \'\', payload TEXT NOT NULL)' );
+}
 
 $GLOBALS['mentazia_tests'] = array();
 
@@ -19,9 +69,12 @@ function mentazia_test( $name, callable $case ) {
 }
 
 function mentazia_reset() {
+	$GLOBALS['wpdb']          = new Mentazia_Test_Wpdb();
+	$GLOBALS['wp_dbdelta']    = array();
 	$GLOBALS['wp_options']    = array();
 	$GLOBALS['wp_posts_sent'] = array();
 	$GLOBALS['wp_scheduled']  = array();
+	$GLOBALS['wp_filters']    = array();
 	$GLOBALS['wp_http']       = function () {
 		return array( 'response' => array( 'code' => 202 ) );
 	};
@@ -34,8 +87,13 @@ function assert_same( $expected, $actual, $message = '' ) {
 }
 
 function add_action() {}
-function add_filter() {}
-function apply_filters( $hook, $value ) {
+function add_filter( $hook, $callback ) {
+	$GLOBALS['wp_filters'][ $hook ][] = $callback;
+}
+function apply_filters( $hook, $value, ...$args ) {
+	foreach ( isset( $GLOBALS['wp_filters'][ $hook ] ) ? $GLOBALS['wp_filters'][ $hook ] : array() as $callback ) {
+		$value = call_user_func( $callback, $value, ...$args );
+	}
 	return $value;
 }
 function __( $text ) {

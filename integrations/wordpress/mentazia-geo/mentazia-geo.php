@@ -40,5 +40,6 @@ if ( is_admin() ) {
 }
 
 register_activation_hook( __FILE__, array( 'Mentazia_GEO_Plugin', 'activate' ) );
+register_activation_hook( __FILE__, array( 'Mentazia_GEO_AI_Traffic', 'install' ) );
 register_deactivation_hook( __FILE__, array( 'Mentazia_GEO_Plugin', 'deactivate' ) );
 register_deactivation_hook( __FILE__, array( 'Mentazia_GEO_AI_Traffic', 'unschedule' ) );

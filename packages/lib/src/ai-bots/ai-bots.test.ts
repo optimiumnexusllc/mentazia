@@ -1,7 +1,7 @@
 import { generateKeyPairSync } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import { clearGoogleTokenCache } from "../search-engines/google";
-import { logToEvents, parseBatch } from "./batch";
+import { logToEvents, MAX_BROWSER_CONVERSION_VALUE, parseBatch } from "./batch";
 import { assistantFor, classifyCrawler } from "./classify";
 import { ga4ErrorCode, normalizeGa4Property, runGa4Report } from "./ga4";
 import { collectKeyHint, generateCollectKey, generateSiteId, looksLikeCollectKey, looksLikeSiteId } from "./keys";
@@ -82,9 +82,15 @@ describe("batch validation", () => {
 					{ ...crawl, ua: UA.chrome },
 					{ ...crawl, status: 42 },
 					{ ...crawl, ts: "2026-09-01T00:00:00Z" },
-					{ type: "visit", referrer: "https://chatgpt.com/", url: "https://acme.example/offre", visitId: "v1" },
-					{ type: "visit", referrer: "https://www.google.com/", url: "/" },
-					{ type: "conversion", visitId: "v1", name: "purchase", value: 49.9, currency: "eur" },
+					{
+						type: "visit",
+						id: "v1",
+						referrer: "https://chatgpt.com/",
+						url: "https://acme.example/offre",
+						visitId: "v1",
+					},
+					{ type: "visit", id: "v2", referrer: "https://www.google.com/", url: "/" },
+					{ type: "conversion", id: "c1", visitId: "v1", name: "purchase", value: 49.9, currency: "eur" },
 					{ type: "unknown" },
 				],
 			},
@@ -103,6 +109,52 @@ describe("batch validation", () => {
 		expect(a?.dedupeKey).toBe(b?.dedupeKey);
 		expect(a?.dedupeKey).not.toBe(c?.dedupeKey);
 		expect(parseBatch({ events: [{ ...crawl, id: "evt-1" }] }, { now: NOW })?.events[0]?.dedupeKey).toBe("id:evt-1");
+	});
+
+	it("refuses a server event with neither id nor ts, which would hide the next identical one", () => {
+		const { ts: _ts, ...unkeyed } = crawl;
+		expect(parseBatch({ events: [unkeyed, unkeyed] }, { now: NOW })?.rejected).toEqual({ unkeyed: 2 });
+		expect(parseBatch({ events: [{ ...unkeyed, id: "evt-2" }] }, { now: NOW })?.events).toHaveLength(1);
+		const [first, second] =
+			parseBatch({ events: [crawl, { ...crawl, ts: "2026-12-09T08:00:01Z" }] }, { now: NOW })?.events ?? [];
+		expect(first?.dedupeKey).not.toBe(second?.dedupeKey);
+	});
+
+	it("counts a browser conversion once per visit and name, whatever id the page sends", () => {
+		const conversion = { type: "conversion", visitId: "v9", name: "purchase", value: 20, currency: "EUR" };
+		const parsed = parseBatch(
+			{
+				events: [
+					{ ...conversion, id: "c:v9:1" },
+					{ ...conversion, id: "c:v9:2" },
+					{ ...conversion, name: "signup" },
+				],
+			},
+			{ now: NOW, origin: "browser" },
+		);
+		const keys = parsed?.events.map((e) => e.dedupeKey) ?? [];
+		expect(keys).toHaveLength(3);
+		expect(keys[0]).toBe(keys[1]);
+		expect(keys[2]).not.toBe(keys[0]);
+	});
+
+	it("caps what a browser conversion may be worth and ties it to a visit", () => {
+		const conversion = { type: "conversion", visitId: "v9", name: "purchase", currency: "XOF" };
+		const parsed = parseBatch(
+			{
+				events: [
+					{ ...conversion, value: MAX_BROWSER_CONVERSION_VALUE },
+					{ ...conversion, name: "big", value: 1e9 },
+					{ type: "conversion", name: "orphan", value: 10 },
+				],
+			},
+			{ now: NOW, origin: "browser" },
+		);
+		expect(parsed?.events).toHaveLength(1);
+		expect(parsed?.rejected).toEqual({ invalid: 2 });
+		expect(
+			parseBatch({ events: [{ ...conversion, id: "c", value: 1e9 }] }, { now: NOW, origin: "server" })?.events,
+		).toHaveLength(1);
 	});
 
 	it("refuses crawler events from the browser script and oversized batches", () => {

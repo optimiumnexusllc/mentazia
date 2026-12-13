@@ -9,6 +9,7 @@ import type { SiteAuditResult } from "@workspace/lib/site-audit";
 import { z } from "zod";
 import { isAdmin, requireAuthSession, requireBrandSession } from "@/lib/auth/helpers";
 import { type AuditLeadRow, auditBrandSite, listAuditLeads, runPublicAudit } from "@/server/site-audit";
+import { clientAddress } from "./client-address";
 
 export const runBrandSiteAuditFn = createServerFn({ method: "POST" })
 	.validator(z.object({ brandId: z.string(), force: z.boolean().default(false) }))
@@ -18,9 +19,7 @@ export const runBrandSiteAuditFn = createServerFn({ method: "POST" })
 	});
 
 function clientKey(): string {
-	const headers = getRequestHeaders();
-	const forwarded = headers.get("cf-connecting-ip") ?? headers.get("x-forwarded-for")?.split(",")[0];
-	return forwarded?.trim() || headers.get("x-real-ip") || "unknown";
+	return clientAddress(getRequestHeaders());
 }
 
 export const runPublicSiteAuditFn = createServerFn({ method: "POST" })

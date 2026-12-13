@@ -22,6 +22,12 @@ const MAX_URL = 2_048;
 const MAX_UA = 512;
 const MAX_NAME = 64;
 const MAX_VALUE = 1e9;
+/**
+ * The most one conversion reported by the browser script may be worth. Its site id is public, so anyone can post
+ * conversions in its name; the cap (high enough for a real order in francs CFA) keeps a forged one from swamping the
+ * totals. Server sources, which hold the secret key, keep MAX_VALUE.
+ */
+export const MAX_BROWSER_CONVERSION_VALUE = 1_000_000;
 const MIN_STATUS = 100;
 const MAX_STATUS = 599;
 const SECONDS_THRESHOLD = 1e11;
@@ -101,7 +107,8 @@ export type ConversionEvent = Base & {
 
 export type CollectEvent = CrawlEvent | VisitEvent | ConversionEvent;
 
-export type RejectReason = "invalid" | "too-old" | "not-ai";
+/** "unkeyed": a server event with neither `id` nor `ts`, which could not be told apart from the next identical one. */
+export type RejectReason = "invalid" | "too-old" | "not-ai" | "unkeyed";
 
 export interface ParsedBatch {
 	events: CollectEvent[];
@@ -137,10 +144,26 @@ export function pathOf(url: string): string {
 	}
 }
 
-function dedupeKey(event: RawEvent): string {
+function hashed(prefix: string, value: unknown): string {
+	return `${prefix}:${createHash("sha256").update(JSON.stringify(value)).digest("base64url")}`;
+}
+
+/**
+ * A browser visit counts once per visit id, and a conversion once per visit id and conversion name, whatever `id`
+ * the page sends: the site id is public, so the key must not be the sender's to choose.
+ */
+function dedupeKey(event: RawEvent, origin: BatchOrigin): string {
+	if (origin === "browser" && event.type === "visit") return hashed("bv", [event.visitId]);
+	if (origin === "browser" && event.type === "conversion") return hashed("bc", [event.visitId, event.name]);
 	if (event.id) return `id:${event.id}`;
 	const { ip: _ip, ...rest } = event as RawEvent & { ip?: string };
-	return `h:${createHash("sha256").update(JSON.stringify(rest)).digest("base64url")}`;
+	return hashed("h", rest);
+}
+
+function browserReject(event: RawEvent): RejectReason | null {
+	if (event.type === "crawl" || !event.visitId) return "invalid";
+	if (event.type === "conversion" && (event.value ?? 0) > MAX_BROWSER_CONVERSION_VALUE) return "invalid";
+	return null;
 }
 
 type Normalized = CollectEvent | RejectReason;
@@ -166,11 +189,11 @@ function normalizeVisit(event: z.infer<typeof visitSchema>, base: Base): Normali
 	return { ...base, type: "visit", assistant, path: pathOf(event.url), visitId: event.visitId ?? null };
 }
 
-function normalize(event: RawEvent, now: Date): Normalized {
+function normalize(event: RawEvent, now: Date, origin: BatchOrigin): Normalized {
 	const occurredAt = parseTime(event.ts, now);
 	if (!occurredAt) return "invalid";
 	if (!inWindow(occurredAt, now)) return "too-old";
-	const base = { dedupeKey: dedupeKey(event), occurredAt };
+	const base = { dedupeKey: dedupeKey(event, origin), occurredAt };
 	if (event.type === "crawl") return normalizeCrawl(event, base);
 	if (event.type === "visit") return normalizeVisit(event, base);
 	return {
@@ -197,8 +220,9 @@ function collect(results: Normalized[]): ParsedBatch {
 }
 
 /**
- * Reads `{ events: [...] }`. A browser may only report visits and conversions:
- * its id is public, so it must not be able to forge crawler traffic.
+ * Reads `{ events: [...] }`. A browser may only report visits and conversions, each tied to a visit id and with a
+ * capped value: its id is public, so it must not be able to forge crawler traffic or inflate revenue. A server event
+ * needs an `id` or a `ts`, or two identical events in a row would be taken for one.
  */
 export function parseBatch(body: unknown, options: { now?: Date; origin?: BatchOrigin } = {}): ParsedBatch | null {
 	const now = options.now ?? new Date();
@@ -208,8 +232,14 @@ export function parseBatch(body: unknown, options: { now?: Date; origin?: BatchO
 		list.map((item) => {
 			const parsed = eventSchema.safeParse(item);
 			if (!parsed.success) return "invalid";
-			if (options.origin === "browser" && parsed.data.type === "crawl") return "invalid";
-			return normalize(parsed.data, now);
+			const origin = options.origin ?? "server";
+			if (origin === "browser") {
+				const reason = browserReject(parsed.data);
+				if (reason) return reason;
+			} else if (!parsed.data.id && (parsed.data.ts === undefined || parsed.data.ts === "")) {
+				return "unkeyed";
+			}
+			return normalize(parsed.data, now, origin);
 		}),
 	);
 }

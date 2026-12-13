@@ -72,12 +72,34 @@ mentazia_test(
 );
 
 mentazia_test(
-	'takes the client address from Cloudflare, then the nearest proxy, then the connection',
+	'believes Cloudflare\'s header only from Cloudflare, and a forwarded address only from a private proxy',
 	function () {
-		assert_same( '198.51.100.1', Mentazia_GEO_AI_Traffic::client_ip( array( 'HTTP_CF_CONNECTING_IP' => '198.51.100.1', 'REMOTE_ADDR' => '10.0.0.1' ) ) );
+		assert_same( '198.51.100.1', Mentazia_GEO_AI_Traffic::client_ip( array( 'HTTP_CF_CONNECTING_IP' => '198.51.100.1', 'REMOTE_ADDR' => '172.70.1.2' ) ) );
+		assert_same( '198.51.100.1', Mentazia_GEO_AI_Traffic::client_ip( array( 'HTTP_CF_CONNECTING_IP' => '198.51.100.1', 'REMOTE_ADDR' => '2606:4700:10::1' ) ) );
+		assert_same( '203.0.113.50', Mentazia_GEO_AI_Traffic::client_ip( array( 'HTTP_CF_CONNECTING_IP' => '20.171.206.12', 'REMOTE_ADDR' => '203.0.113.50' ) ), 'a forged header from anywhere else is ignored' );
+		assert_same( '198.51.100.1', Mentazia_GEO_AI_Traffic::client_ip( array( 'HTTP_CF_CONNECTING_IP' => '198.51.100.1', 'HTTP_X_FORWARDED_FOR' => '198.51.100.1, 172.70.1.2', 'REMOTE_ADDR' => '127.0.0.1' ) ), 'Cloudflare behind a local proxy' );
 		assert_same( '198.51.100.2', Mentazia_GEO_AI_Traffic::client_ip( array( 'HTTP_X_FORWARDED_FOR' => '1.2.3.4, 198.51.100.2', 'REMOTE_ADDR' => '10.0.0.1' ) ) );
+		assert_same( '203.0.113.50', Mentazia_GEO_AI_Traffic::client_ip( array( 'HTTP_X_FORWARDED_FOR' => '20.171.206.12', 'REMOTE_ADDR' => '203.0.113.50' ) ), 'no proxy: forwarded address ignored' );
+		assert_same( '203.0.113.50', Mentazia_GEO_AI_Traffic::client_ip( array( 'REMOTE_ADDR' => '::ffff:203.0.113.50' ) ) );
 		assert_same( '2001:db8::1', Mentazia_GEO_AI_Traffic::client_ip( array( 'REMOTE_ADDR' => '2001:db8::1' ) ) );
 		assert_same( '', Mentazia_GEO_AI_Traffic::client_ip( array( 'REMOTE_ADDR' => 'nope' ) ) );
+	}
+);
+
+mentazia_test(
+	'lets a site update the Cloudflare ranges or its address',
+	function () {
+		add_filter(
+			'mentazia_geo_cloudflare_ranges',
+			function ( $ranges ) {
+				return array_merge( $ranges, array( '203.0.113.0/24' ) );
+			}
+		);
+		assert_same( '198.51.100.1', Mentazia_GEO_AI_Traffic::client_ip( array( 'HTTP_CF_CONNECTING_IP' => '198.51.100.1', 'REMOTE_ADDR' => '203.0.113.50' ) ) );
+		assert_same( false, Mentazia_GEO_AI_Traffic::in_range( '172.63.255.255', '172.64.0.0/13' ) );
+		assert_same( true, Mentazia_GEO_AI_Traffic::in_range( '172.71.255.255', '172.64.0.0/13' ) );
+		assert_same( false, Mentazia_GEO_AI_Traffic::in_range( '2a06:98c8::1', '2a06:98c0::/29' ) );
+		assert_same( false, Mentazia_GEO_AI_Traffic::in_range( '104.16.0.1', '2606:4700::/32' ) );
 	}
 );
 
@@ -92,32 +114,75 @@ mentazia_test(
 	}
 );
 
+function mz_pending() {
+	return Mentazia_GEO_AI_Traffic::pending();
+}
+
+mentazia_test(
+	'creates its queue table and moves in the queue an earlier version kept in an option',
+	function () {
+		update_option( Mentazia_GEO_AI_Traffic::QUEUE, array( array( 'n' => 1 ), array( 'n' => 2 ) ) );
+		Mentazia_GEO_AI_Traffic::maybe_install();
+		assert_same( 1, count( $GLOBALS['wp_dbdelta'] ) );
+		assert_same( true, false !== strpos( $GLOBALS['wp_dbdelta'][0], 'CREATE TABLE wp_mentazia_geo_ai_events' ) );
+		assert_same( 2, mz_pending() );
+		assert_same( false, get_option( Mentazia_GEO_AI_Traffic::QUEUE ) );
+		Mentazia_GEO_AI_Traffic::maybe_install();
+		assert_same( 1, count( $GLOBALS['wp_dbdelta'] ), 'installed once' );
+	}
+);
+
 mentazia_test(
 	'caps the queue and asks for an early send once a batch is ready',
 	function () {
+		Mentazia_GEO_AI_Traffic::install();
 		for ( $i = 0; $i < Mentazia_GEO_AI_Traffic::MAX_QUEUE + 5; $i++ ) {
 			Mentazia_GEO_AI_Traffic::enqueue( array( 'n' => $i ) );
 		}
-		$queue = get_option( Mentazia_GEO_AI_Traffic::QUEUE );
-		assert_same( Mentazia_GEO_AI_Traffic::MAX_QUEUE, count( $queue ) );
-		assert_same( 5, $queue[0]['n'], 'oldest dropped first' );
+		assert_same( Mentazia_GEO_AI_Traffic::MAX_QUEUE, mz_pending() );
+		$oldest = $GLOBALS['wpdb']->get_var( 'SELECT payload FROM wp_mentazia_geo_ai_events ORDER BY id ASC LIMIT 1' );
+		assert_same( 5, json_decode( $oldest, true )['n'], 'oldest dropped first' );
 		assert_same( true, false !== wp_next_scheduled( Mentazia_GEO_AI_Traffic::CRON ) );
 	}
 );
 
 mentazia_test(
-	'sends a batch with the key and removes it from the queue on success',
+	'keeps a share per client address and minute, and stores the address only hashed',
+	function () {
+		Mentazia_GEO_AI_Traffic::install();
+		$kept = 0;
+		for ( $i = 0; $i < Mentazia_GEO_AI_Traffic::PER_CLIENT_PER_MINUTE + 10; $i++ ) {
+			$kept += Mentazia_GEO_AI_Traffic::enqueue( array( 'n' => $i ), '203.0.113.7', 1765000000 ) ? 1 : 0;
+		}
+		assert_same( Mentazia_GEO_AI_Traffic::PER_CLIENT_PER_MINUTE, $kept );
+		assert_same( true, Mentazia_GEO_AI_Traffic::enqueue( array( 'n' => 'other' ), '198.51.100.1', 1765000000 ), 'other clients unaffected' );
+		assert_same( true, Mentazia_GEO_AI_Traffic::enqueue( array( 'n' => 'later' ), '203.0.113.7', 1765000061 ), 'a minute later' );
+		$stored = $GLOBALS['wpdb']->get_var( "SELECT group_concat(client) FROM wp_mentazia_geo_ai_events" );
+		assert_same( false, strpos( $stored, '203.0.113.7' ) );
+	}
+);
+
+mentazia_test(
+	'sends a batch with the key and removes only what it sent',
 	function () {
 		mz_enable();
+		Mentazia_GEO_AI_Traffic::install();
 		for ( $i = 0; $i < Mentazia_GEO_AI_Traffic::BATCH + 10; $i++ ) {
 			Mentazia_GEO_AI_Traffic::enqueue( array( 'n' => $i ) );
 		}
+		$GLOBALS['wp_http'] = function () {
+			// A visitor's request lands while the batch is on its way.
+			Mentazia_GEO_AI_Traffic::enqueue( array( 'n' => 'meanwhile' ) );
+			return array( 'response' => array( 'code' => 202 ) );
+		};
 		assert_same( 202, Mentazia_GEO_AI_Traffic::send_queue() );
 		$sent = $GLOBALS['wp_posts_sent'][0];
 		assert_same( 'https://app.mentazia.com/api/collect/v1/events', $sent['url'] );
 		assert_same( 'Bearer ' . MZ_KEY, $sent['args']['headers']['Authorization'] );
-		assert_same( Mentazia_GEO_AI_Traffic::BATCH, count( json_decode( $sent['args']['body'], true )['events'] ) );
-		assert_same( 10, count( get_option( Mentazia_GEO_AI_Traffic::QUEUE ) ) );
+		$events = json_decode( $sent['args']['body'], true )['events'];
+		assert_same( Mentazia_GEO_AI_Traffic::BATCH, count( $events ) );
+		assert_same( 0, $events[0]['n'] );
+		assert_same( 11, mz_pending(), 'the rest and the event queued meanwhile are kept' );
 	}
 );
 
@@ -125,6 +190,7 @@ mentazia_test(
 	'keeps the queue when Mentazia refuses or cannot be reached',
 	function () {
 		mz_enable();
+		Mentazia_GEO_AI_Traffic::install();
 		Mentazia_GEO_AI_Traffic::enqueue( array( 'n' => 1 ) );
 		$GLOBALS['wp_http'] = function () {
 			return array( 'response' => array( 'code' => 401 ) );
@@ -134,8 +200,17 @@ mentazia_test(
 			return new WP_Error( 'http_request_failed' );
 		};
 		assert_same( 0, Mentazia_GEO_AI_Traffic::send_queue() );
-		assert_same( 1, count( get_option( Mentazia_GEO_AI_Traffic::QUEUE ) ) );
+		assert_same( 1, mz_pending() );
 		assert_same( 0, get_option( Mentazia_GEO_AI_Traffic::LAST )['status'] );
+	}
+);
+
+mentazia_test(
+	'sends nothing before its table exists',
+	function () {
+		mz_enable();
+		assert_same( null, Mentazia_GEO_AI_Traffic::send_queue() );
+		assert_same( 0, count( $GLOBALS['wp_posts_sent'] ) );
 	}
 );
 
@@ -151,5 +226,15 @@ mentazia_test(
 		$forgotten = Mentazia_GEO_AI_Traffic::sanitize( array( 'forget_collect_key' => '1' ), $current, array( 'llms' => true ) );
 		assert_same( '', $forgotten['collect_key'] );
 		assert_same( true, $forgotten['llms'], 'other settings untouched' );
+	}
+);
+
+mentazia_test(
+	'empties the queue when tracking is turned off',
+	function () {
+		Mentazia_GEO_AI_Traffic::install();
+		Mentazia_GEO_AI_Traffic::enqueue( array( 'n' => 1 ) );
+		Mentazia_GEO_AI_Traffic::sanitize( array(), array( 'collect_key' => MZ_KEY ), array() );
+		assert_same( 0, mz_pending() );
 	}
 );
