@@ -126,3 +126,15 @@ describe("case study", () => {
 		expect(JSON.stringify(study)).not.toContain("banque-exemple.sn");
 	});
 });
+
+describe("case study PDF", () => {
+	it("renders a sufficient and an insufficient study in both languages", async () => {
+		const { renderCaseStudyPdf } = await import("../../client-report/case-study");
+		for (const study of [buildCaseStudy(input()), buildCaseStudy(input({ models: { before: [], after: [] } }))]) {
+			for (const locale of ["fr", "en"] as const) {
+				const bytes = await renderCaseStudyPdf(study, locale);
+				expect(Buffer.from(bytes.slice(0, 5)).toString()).toBe("%PDF-");
+			}
+		}
+	});
+});

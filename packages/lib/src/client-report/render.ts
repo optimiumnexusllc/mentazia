@@ -117,7 +117,7 @@ const FALLBACKS: Record<string, string> = {
 };
 
 /** Drops what the embedded font can't draw, rather than failing the whole report on one emoji. */
-function makeSanitizer(font: PDFFont) {
+export function makeSanitizer(font: PDFFont) {
 	const supported = new Set(font.getCharacterSet());
 	const keep = (ch: string) => supported.has(ch.codePointAt(0) ?? 0);
 	return (text: string) =>
