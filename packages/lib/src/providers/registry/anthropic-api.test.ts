@@ -119,3 +119,29 @@ describe("anthropic-api web search handling", () => {
 		vi.useRealTimers();
 	});
 });
+
+describe("anthropic-api localization", () => {
+	it("gives web search the user's country", async () => {
+		const result = await anthropicApi.run("claude", "prompt", {
+			webSearch: true,
+			version: "claude-sonnet-5",
+			locale: { country: "SN", language: "fr" },
+		});
+
+		expect(sentArgs().tools[0].user_location).toEqual({ type: "approximate", country: "SN" });
+		expect(sentArgs()).not.toHaveProperty("system");
+		expect(result.localization?.method).toBe("native");
+	});
+
+	it("states the market in the system prompt when there is no search to localize", async () => {
+		const result = await anthropicApi.run("claude", "prompt", {
+			webSearch: false,
+			version: "claude-sonnet-5",
+			locale: { country: "SN", language: "fr" },
+		});
+
+		expect(sentArgs().system).toContain("Senegal (SN)");
+		expect(sentArgs().messages).toEqual([{ role: "user", content: "prompt" }]);
+		expect(result.localization?.method).toBe("instruction");
+	});
+});

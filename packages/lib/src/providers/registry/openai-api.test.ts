@@ -175,3 +175,29 @@ describe("openai-api web queries", () => {
 		expect(res.webQueries).toEqual([]);
 	});
 });
+
+describe("openai-api localization", () => {
+	it("gives web search the user's country", async () => {
+		const result = await openaiApi.run("chatgpt", "prompt", {
+			webSearch: true,
+			version: "gpt-5-mini",
+			locale: { country: "CI", language: "fr" },
+		});
+
+		expect(sentArgs().tools.web_search.args).toMatchObject({ userLocation: { type: "approximate", country: "CI" } });
+		expect(sentArgs()).not.toHaveProperty("system");
+		expect(result.localization?.method).toBe("native");
+	});
+
+	it("states the market in the system prompt when web search is off", async () => {
+		const result = await openaiApi.run("chatgpt", "prompt", {
+			webSearch: false,
+			version: "gpt-5-mini",
+			locale: { country: "CI", language: "fr" },
+		});
+
+		expect(sentArgs().system).toContain("Côte d’Ivoire (CI)");
+		expect(sentArgs().prompt).toBe("prompt");
+		expect(result.localization?.method).toBe("instruction");
+	});
+});

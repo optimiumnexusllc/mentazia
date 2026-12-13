@@ -152,3 +152,41 @@ describe("openrouter structured research", () => {
 		expect(body.provider).toBeUndefined();
 	});
 });
+
+describe("openrouter localization", () => {
+	const ABIDJAN = { country: "CI", language: "fr" } as const;
+
+	it("gives the country to a model's own web search", async () => {
+		const fetchMock = stubFetch();
+
+		const result = await openrouter.run("chatgpt", "prompt", {
+			webSearch: true,
+			version: "openai/gpt-5-mini",
+			locale: ABIDJAN,
+		});
+
+		const body = sentBody(fetchMock);
+		expect(body.tools).toEqual([
+			{ type: "openrouter:web_search", parameters: { user_location: { type: "approximate", country: "CI" } } },
+		]);
+		expect(body.messages).toEqual([{ role: "user", content: "prompt" }]);
+		expect(result.localization?.method).toBe("native");
+	});
+
+	it("tells models without a native search the user's market instead", async () => {
+		const fetchMock = stubFetch();
+
+		const result = await openrouter.run("deepseek", "prompt", {
+			webSearch: true,
+			version: "deepseek/deepseek-chat",
+			locale: ABIDJAN,
+		});
+
+		const [system, user] = sentBody(fetchMock).messages as { role: string; content: string }[];
+		expect(system.role).toBe("system");
+		expect(system.content).toContain("Côte d’Ivoire (CI)");
+		expect(system.content).not.toMatch(/brand|recommend/i);
+		expect(user).toEqual({ role: "user", content: "prompt" });
+		expect(result.localization?.method).toBe("instruction");
+	});
+});

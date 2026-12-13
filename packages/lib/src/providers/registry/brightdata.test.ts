@@ -133,3 +133,41 @@ describe("brightdata polling", () => {
 		expect(cancelSnapshot).toHaveBeenCalledWith("sd_stuck");
 	});
 });
+
+describe("brightdata localization", () => {
+	it("reads AI Overview from the market's Google country and language", async () => {
+		vi.stubEnv("BRIGHTDATA_API_TOKEN", "test-token");
+		const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ ai_overview: { texts: [] } }));
+		vi.stubGlobal("fetch", fetchMock);
+
+		const result = await brightdata.run("google-ai-overview", "meilleure banque", {
+			webSearch: true,
+			locale: { country: "CI", language: "fr" },
+		});
+
+		const { url } = JSON.parse(fetchMock.mock.calls[0][1].body);
+		expect(new URL(url).searchParams.get("gl")).toBe("ci");
+		expect(new URL(url).searchParams.get("hl")).toBe("fr");
+		expect(result.localization).toEqual({ method: "native" });
+	});
+
+	it("asks the AI Mode scraper from the market's country, in its language", async () => {
+		vi.useFakeTimers();
+		vi.stubEnv("BRIGHTDATA_API_TOKEN", "test-token");
+		const fetchMock = vi.fn((url: string) =>
+			Promise.resolve(url.includes("/trigger") ? jsonResponse({ snapshot_id: "sd_1" }) : jsonResponse({ status: "failed" })),
+		);
+		vi.stubGlobal("fetch", fetchMock);
+
+		const run = brightdata.run("google-ai-mode", "meilleure banque", {
+			webSearch: true,
+			locale: { country: "SN", language: "fr" },
+		});
+		const settled = run.catch(() => undefined);
+		await vi.runAllTimersAsync();
+		await settled;
+
+		const [input] = JSON.parse((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body as string);
+		expect(input).toMatchObject({ prompt: "meilleure banque", country: "SN", hl: "fr" });
+	});
+});
