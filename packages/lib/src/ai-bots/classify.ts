@@ -5,7 +5,13 @@
 
 import { detectAiAssistant } from "@workspace/config/ai-referral";
 import { aiSourceFor } from "../ai-traffic/analyze";
-import { type CatalogEntry, type CrawlerKind, catalogEntry, entryForSignatureAgent, entryForUserAgent } from "./catalog";
+import {
+	type CatalogEntry,
+	type CrawlerKind,
+	catalogEntry,
+	entryForSignatureAgent,
+	entryForUserAgent,
+} from "./catalog";
 
 export type { CrawlerKind } from "./catalog";
 

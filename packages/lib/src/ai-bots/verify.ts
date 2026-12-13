@@ -209,6 +209,24 @@ async function verifyByRanges(entry: CatalogEntry, ip: string, fetcher: typeof f
 
 const UNVERIFIED: VerifyResult = { verification: "unverified", by: null };
 
+async function bySignature(entry: CatalogEntry, options: VerifyOptions, now: number): Promise<VerifyResult | null> {
+	if (!options.signature || !entry.signatureAgent) return null;
+	const check = await checkSignature(options.signature, { at: options.at, fetcher: options.fetcher, now });
+	if (check === "valid") return { verification: "verified", by: "signature" };
+	if (check === "invalid") return { verification: "spoofed", by: "signature" };
+	return null;
+}
+
+async function byAddress(entry: CatalogEntry, ip: string, options: VerifyOptions, now: number): Promise<VerifyResult> {
+	const byRanges = entry.ipRanges ? await verifyByRanges(entry, ip, options.fetcher ?? fetch, now) : "unverified";
+	if (byRanges === "verified") return { verification: "verified", by: "ip" };
+	if (entry.reverseDns) {
+		const byDns = await cachedDns(ip, entry, options.resolver ?? systemResolver, now);
+		if (byDns !== "unverified") return { verification: byDns, by: "dns" };
+	}
+	return byRanges === "spoofed" ? { verification: "spoofed", by: "ip" } : UNVERIFIED;
+}
+
 export async function verifyRequest(
 	crawlerId: string,
 	rawIp: string | undefined | null,
@@ -217,20 +235,10 @@ export async function verifyRequest(
 	const entry = catalogEntry(crawlerId);
 	if (!entry?.documented) return UNVERIFIED;
 	const now = options.now ?? Date.now();
-	if (options.signature && entry.signatureAgent) {
-		const check = await checkSignature(options.signature, { at: options.at, fetcher: options.fetcher, now });
-		if (check === "valid") return { verification: "verified", by: "signature" };
-		if (check === "invalid") return { verification: "spoofed", by: "signature" };
-	}
+	const signed = await bySignature(entry, options, now);
+	if (signed) return signed;
 	const ip = cleanIp(rawIp);
-	if (!ip) return UNVERIFIED;
-	const byRanges = entry.ipRanges ? await verifyByRanges(entry, ip, options.fetcher ?? fetch, now) : "unverified";
-	if (byRanges === "verified") return { verification: "verified", by: "ip" };
-	if (entry.reverseDns) {
-		const byDns = await cachedDns(ip, entry, options.resolver ?? systemResolver, now);
-		if (byDns !== "unverified") return { verification: byDns, by: "dns" };
-	}
-	return byRanges === "spoofed" ? { verification: "spoofed", by: "ip" } : UNVERIFIED;
+	return ip ? byAddress(entry, ip, options, now) : UNVERIFIED;
 }
 
 /** The verdict alone, for callers that don't care how it was reached. */

@@ -72,8 +72,8 @@ function AiTrafficPage() {
 			title="Trafic IA"
 			subtitle="Les robots IA qui lisent votre site et les visiteurs envoyés par les assistants IA."
 			infoContent={tl(
-				"Suivi continu des passages de GPTBot, ChatGPT-User, ClaudeBot, PerplexityBot, Googlebot ou Bingbot (vérifiés par leur adresse IP quand l’éditeur publie ses plages), des pages en erreur pour eux, et des visites et conversions venues de ChatGPT, Perplexity, Gemini, Copilot ou Claude.",
-				"Continuous tracking of visits from GPTBot, ChatGPT-User, ClaudeBot, PerplexityBot, Googlebot or Bingbot (verified by IP address when the owner publishes its ranges), pages failing for them, and visits and conversions coming from ChatGPT, Perplexity, Gemini, Copilot or Claude.",
+				"Suivi continu de plus de 40 robots et agents IA (ChatGPT, Claude, Perplexity, Gemini, Copilot, Meta AI, Mistral…), vérifiés par leur signature, leurs adresses IP publiées ou leur DNS, des pages en erreur ou bloquées pour eux, et des visites et conversions venues des assistants IA.",
+				"Continuous tracking of more than 40 AI crawlers and agents (ChatGPT, Claude, Perplexity, Gemini, Copilot, Meta AI, Mistral…), verified by their signature, published IP addresses or DNS, of pages failing or blocked for them, and of visits and conversions coming from AI assistants.",
 			)}
 		>
 			<Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="gap-4">
@@ -87,6 +87,9 @@ function AiTrafficPage() {
 						{(view) => (
 							<LiveTab
 								live={view.live}
+								alerts={view.alerts}
+								robots={view.robots}
+								recommendations={view.recommendations}
 								days={days}
 								onDaysChange={setDays}
 								hasData={hasData}

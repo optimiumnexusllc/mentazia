@@ -572,7 +572,11 @@ export const ROBOTS_ONLY_TOKENS: ReadonlyArray<{ token: string; owner: string; c
  */
 export const UNIDENTIFIABLE_AGENTS: ReadonlyArray<{ owner: string; product: string; source: string }> = [
 	{ owner: "Perplexity", product: "Comet", source: PERPLEXITY_BOTS },
-	{ owner: "Microsoft", product: "Copilot Actions", source: "https://support.microsoft.com/en-gb/topic/5ed5e17e-42df-40a3-984a-20420eba86e2" },
+	{
+		owner: "Microsoft",
+		product: "Copilot Actions",
+		source: "https://support.microsoft.com/en-gb/topic/5ed5e17e-42df-40a3-984a-20420eba86e2",
+	},
 	{ owner: "Brave", product: "Brave Search", source: "https://search.brave.com/help/brave-search-crawler" },
 	{ owner: "DeepSeek", product: "DeepSeek", source: "https://chat.deepseek.com" },
 	{ owner: "xAI", product: "Grok", source: "https://x.ai/legal" },
@@ -621,11 +625,13 @@ export function userAgentTokens(): string[] {
 
 /** A case-insensitive regular expression source matching any known user-agent token. */
 export function userAgentPattern(): string {
-	return userAgentTokens()
-		// Escapes regex syntax and slashes: "omgili/" → "omgili\\/"; "gptbot" is unchanged.
-		// https://regex101.com/?flavor=javascript&regex=%5B.*%2B%3F%5E%24%7B%7D()%7C%5B%5C%5D%5C%5C%2F-%5D&flags=g&testString=omgili%2F%0Agptbot
-		.map((token) => token.replace(/[.*+?^${}()|[\]\\/-]/g, "\\$&"))
-		.join("|");
+	return (
+		userAgentTokens()
+			// Escapes regex syntax and slashes: "omgili/" → "omgili\\/"; "gptbot" is unchanged.
+			// https://regex101.com/?flavor=javascript&regex=%5B.*%2B%3F%5E%24%7B%7D()%7C%5B%5C%5D%5C%5C%2F-%5D&flags=g&testString=omgili%2F%0Agptbot
+			.map((token) => token.replace(/[.*+?^${}()|[\]\\/-]/g, "\\$&"))
+			.join("|")
+	);
 }
 
 /** The `Signature-Agent` values of the agents that sign their requests. */

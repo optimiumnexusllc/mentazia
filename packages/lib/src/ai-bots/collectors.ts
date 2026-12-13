@@ -71,6 +71,16 @@ function signedHeaders(input: string, headers: Record<string, string | undefined
 	return names.length ? Object.fromEntries(names.map((name) => [name, headers[name] as string])) : undefined;
 }
 
+function measures(request: CollectedRequest): Partial<CrawlPayload> {
+	const out: Partial<CrawlPayload> = {};
+	if (request.status !== undefined) out.status = request.status;
+	if (request.ip) out.ip = request.ip;
+	if (request.bytes !== undefined && request.bytes >= 0) out.bytes = request.bytes;
+	if (request.ms !== undefined && request.ms >= 0) out.ms = Math.round(request.ms);
+	if (request.challenge) out.challenge = true;
+	return out;
+}
+
 /**
  * The crawl event for a request from a known AI crawler, or from an agent that signs with a known Signature-Agent;
  * null for everyone else. Only the path is kept; the query is forwarded only inside `sig`, for the signature check.
@@ -91,11 +101,7 @@ export function buildCrawlEvent(request: CollectedRequest): CrawlPayload | null 
 		ua: request.userAgent.slice(0, MAX_UA),
 		url: url.pathname,
 	};
-	if (request.status !== undefined) event.status = request.status;
-	if (request.ip) event.ip = request.ip;
-	if (request.bytes !== undefined && request.bytes >= 0) event.bytes = request.bytes;
-	if (request.ms !== undefined && request.ms >= 0) event.ms = Math.round(request.ms);
-	if (request.challenge) event.challenge = true;
+	Object.assign(event, measures(request));
 	const signature = headers.signature;
 	const input = headers["signature-input"];
 	if (signed && agent && signature && input) {
@@ -404,7 +410,9 @@ def init_flask(app):
 /** The Logpush `filter`: only lines from AI crawlers or with an AI assistant as referrer. */
 export function logpushFilter(): string {
 	// Logpush's "contains" is case-sensitive: both the lower-case token and the name as owners write it.
-	const values = [...new Set([...userAgentTokens(), ...AI_CATALOG.filter((entry) => entry.tokens.length).map((entry) => entry.name)])];
+	const values = [
+		...new Set([...userAgentTokens(), ...AI_CATALOG.filter((entry) => entry.tokens.length).map((entry) => entry.name)]),
+	];
 	const crawlers = values.map((value) => ({ key: "ClientRequestUserAgent", operator: "contains", value }));
 	const referrers = Object.keys(REFERRER_HOSTS).map((host) => ({
 		key: "ClientRequestReferer",

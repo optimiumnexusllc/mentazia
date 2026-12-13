@@ -52,12 +52,20 @@ describe("AI catalog", () => {
 		["Mozilla/5.0 (compatible; Claude-SearchBot/1.0; +claude.ai)", "claude-searchbot", "index"],
 		["Mozilla/5.0 (compatible; ClaudeBot/1.0; +claudebot@anthropic.com)", "claudebot", "training"],
 		["Mozilla/5.0 AppleWebKit/537.36 Chrome/141 Safari/537.36 Claude-Agent/1.0", "claude-agent", "agent"],
-		["Mozilla/5.0 (compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)", "perplexity-user", "live"],
+		[
+			"Mozilla/5.0 (compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)",
+			"perplexity-user",
+			"live",
+		],
 		["Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)", "googlebot", "index"],
 		["Mozilla/5.0 (compatible; Google-CloudVertexBot/1.0)", "google-cloudvertexbot", "index"],
 		["Mozilla/5.0 Chrome/141 Safari/537.36 (compatible; Google-Agent)", "google-agent", "agent"],
 		["Mozilla/5.0 (compatible; Applebot/0.1; +http://www.apple.com/go/applebot)", "applebot", "index"],
-		["meta-webindexer/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)", "meta-webindexer", "index"],
+		[
+			"meta-webindexer/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)",
+			"meta-webindexer",
+			"index",
+		],
 		["Mozilla/5.0 (compatible; Amzn-User/0.1)", "amzn-user", "live"],
 		["Mozilla/5.0 (compatible; MistralAI-Index/1.0; +https://docs.mistral.ai/robots)", "mistralai-index", "index"],
 		["DuckAssistBot/1.2; (+http://duckduckgo.com/duckassistbot.html)", "duckassistbot", "live"],
@@ -165,9 +173,9 @@ describe("Web Bot Auth signatures", () => {
 		const other = signer();
 		const { fetcher } = directoryFetch([key.jwk]);
 		const agent = '"https://chatgpt.com"';
-		expect(await checkSignature(signedRequest(key, agent, "sig1", { authority: "other.example" }), { at: AT, fetcher })).toBe(
-			"invalid",
-		);
+		expect(
+			await checkSignature(signedRequest(key, agent, "sig1", { authority: "other.example" }), { at: AT, fetcher }),
+		).toBe("invalid");
 		expect(await checkSignature(signedRequest(other, agent), { at: AT, fetcher })).toBe("invalid");
 		const later = new Date(AT.getTime() + AN_HOUR_MS);
 		expect(await checkSignature(signedRequest(key, agent), { at: later, fetcher })).toBe("invalid");

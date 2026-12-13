@@ -1,45 +1,40 @@
 /** "Live": what the continuous collection gathered, day by day. */
 
 import { IconAlertTriangle, IconShieldCheck } from "@tabler/icons-react";
-import { getLocale, tl } from "@workspace/i18n";
-import type { AiTrafficLive, CrawlerKind, ValueRow } from "@workspace/lib/ai-bots";
+import { tl } from "@workspace/i18n";
+import type { AiTrafficLive, Recommendation, RobotsReport } from "@workspace/lib/ai-bots";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@workspace/ui/components/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@workspace/ui/components/table";
 import type { ReactNode } from "react";
 import { AI_TRAFFIC_WINDOWS } from "@/lib/ai-traffic-windows";
+import type { AiTrafficAlert } from "@/server/ai-traffic-fn";
 import { DailyStackChart, type Series, shortDay } from "./daily-stack-chart";
+import { changeLabel, formatBytes, formatNumber, formatValues, kindLabel } from "./format";
+import { AlertsCard, FreshnessCard, RecommendationsCard, RobotsCard, StatusCard } from "./insights-cards";
 
-const lang = () => (getLocale() === "en" ? "en-GB" : "fr-FR");
 const PERCENT = 100;
 
-export function formatNumber(value: number): string {
-	return value.toLocaleString(lang(), { maximumFractionDigits: 1 });
+function Change({ current, previous }: { current: number; previous: number }) {
+	if (!previous) return null;
+	return (
+		<span className="text-sm font-medium text-muted-foreground">
+			<span className="sr-only">{tl("Par rapport à la période précédente : ", "Against the previous period: ")}</span>
+			{changeLabel(current, previous)}
+		</span>
+	);
 }
 
-export function formatValues(values: ValueRow[]): string {
-	if (values.length === 0) return "—";
-	return values
-		.map((v) => v.amount.toLocaleString(lang(), { style: "currency", currency: v.currency, maximumFractionDigits: 0 }))
-		.join(" + ");
-}
-
-export function kindLabel(kind: CrawlerKind): string {
-	const labels: Record<CrawlerKind, () => string> = {
-		live: () => tl("Réponse en direct", "Live Answers"),
-		index: () => tl("Indexation recherche IA", "AI Search Indexing"),
-		training: () => tl("Entraînement", "Training"),
-	};
-	return labels[kind]();
-}
-
-function Tile({ label, value, hint }: { label: string; value: string; hint?: ReactNode }) {
+function Tile({ label, value, hint, change }: { label: string; value: string; hint?: ReactNode; change?: ReactNode }) {
 	return (
 		<Card>
 			<CardContent className="space-y-1 pt-5">
 				<p className="text-xs font-medium text-muted-foreground uppercase">{label}</p>
-				<p className="text-3xl font-bold tabular-nums">{value}</p>
+				<p className="flex items-baseline gap-2 text-3xl font-bold tabular-nums">
+					{value}
+					{change}
+				</p>
 				{hint && <div className="text-xs text-muted-foreground">{hint}</div>}
 			</CardContent>
 		</Card>
@@ -82,7 +77,12 @@ function CrawlerTable({ live }: { live: AiTrafficLive }) {
 						<TableHead>{tl("Rôle", "Role")}</TableHead>
 						<TableHead className="text-right">{tl("Passages", "Visits")}</TableHead>
 						<TableHead className="text-right">{tl("Vérifiés", "Verified")}</TableHead>
+						<TableHead className="text-right">{tl("Période préc.", "Previous")}</TableHead>
+						<TableHead className="text-right">{tl("Redirections", "Redirects")}</TableHead>
 						<TableHead className="text-right">{tl("Erreurs", "Errors")}</TableHead>
+						<TableHead className="text-right">{tl("Bloqués", "Blocked")}</TableHead>
+						<TableHead className="text-right">{tl("Poids moyen", "Avg. Size")}</TableHead>
+						<TableHead className="text-right">{tl("Temps moyen", "Avg. Time")}</TableHead>
 						<TableHead className="text-right">{tl("Imitations", "Impostors")}</TableHead>
 						<TableHead>{tl("Dernier passage", "Last Visit")}</TableHead>
 					</TableRow>
@@ -98,11 +98,29 @@ function CrawlerTable({ live }: { live: AiTrafficLive }) {
 								<Badge variant={c.kind === "training" ? "secondary" : "default"}>{kindLabel(c.kind)}</Badge>
 							</TableCell>
 							<TableCell className="text-right tabular-nums">{formatNumber(c.hits)}</TableCell>
-							<TableCell className="text-right tabular-nums">{formatNumber(c.verified)}</TableCell>
+							<TableCell className="text-right tabular-nums">
+								{formatNumber(c.verified)}
+								{c.signed > 0 && (
+									<span className="block text-xs text-muted-foreground">
+										{tl(`${formatNumber(c.signed)} signés`, `${formatNumber(c.signed)} signed`)}
+									</span>
+								)}
+							</TableCell>
+							<TableCell className="text-right tabular-nums">{formatNumber(c.previousHits)}</TableCell>
+							<TableCell className="text-right tabular-nums">{formatNumber(c.redirects)}</TableCell>
 							<TableCell
 								className={c.errors > 0 ? "text-right text-destructive tabular-nums" : "text-right tabular-nums"}
 							>
 								{formatNumber(c.errors)}
+							</TableCell>
+							<TableCell
+								className={c.blocked > 0 ? "text-right text-destructive tabular-nums" : "text-right tabular-nums"}
+							>
+								{formatNumber(c.blocked)}
+							</TableCell>
+							<TableCell className="text-right tabular-nums">{formatBytes(c.avgBytes)}</TableCell>
+							<TableCell className="text-right tabular-nums">
+								{c.avgMs === null ? "—" : `${formatNumber(c.avgMs)} ms`}
 							</TableCell>
 							<TableCell className="text-right tabular-nums">{formatNumber(c.spoofed)}</TableCell>
 							<TableCell className="text-sm">{c.lastDay ? shortDay(c.lastDay) : "—"}</TableCell>
@@ -128,6 +146,45 @@ function PathList({ rows, empty }: { rows: Array<{ label: string; count: number 
 	);
 }
 
+function LandingTable({ live }: { live: AiTrafficLive }) {
+	if (live.landingPages.length === 0) {
+		return (
+			<p className="text-sm text-muted-foreground">{tl("Aucune visite venue d’une IA.", "No visit from an AI.")}</p>
+		);
+	}
+	const withGoogle = live.landingPages.some((page) => page.googleClicks !== null);
+	return (
+		<Table>
+			<TableHeader>
+				<TableRow>
+					<TableHead>Page</TableHead>
+					<TableHead className="text-right">{tl("Visites IA", "AI Visits")}</TableHead>
+					{withGoogle && <TableHead className="text-right">{tl("Clics Google", "Google Clicks")}</TableHead>}
+					{withGoogle && <TableHead className="text-right">{tl("Part IA", "AI Share")}</TableHead>}
+				</TableRow>
+			</TableHeader>
+			<TableBody>
+				{live.landingPages.map((page) => (
+					<TableRow key={page.path}>
+						<TableCell className="max-w-56 truncate font-mono text-xs">{page.path}</TableCell>
+						<TableCell className="text-right tabular-nums">{formatNumber(page.visits)}</TableCell>
+						{withGoogle && (
+							<TableCell className="text-right tabular-nums">
+								{page.googleClicks === null ? "—" : formatNumber(page.googleClicks)}
+							</TableCell>
+						)}
+						{withGoogle && (
+							<TableCell className="text-right tabular-nums">
+								{page.share === null ? "—" : `${formatNumber(page.share * PERCENT)} %`}
+							</TableCell>
+						)}
+					</TableRow>
+				))}
+			</TableBody>
+		</Table>
+	);
+}
+
 function AssistantTable({ live }: { live: AiTrafficLive }) {
 	if (live.assistants.length === 0) {
 		return (
@@ -142,6 +199,7 @@ function AssistantTable({ live }: { live: AiTrafficLive }) {
 				<TableRow>
 					<TableHead>{tl("Assistant", "Assistant")}</TableHead>
 					<TableHead className="text-right">{tl("Visites", "Visits")}</TableHead>
+					<TableHead className="text-right">{tl("Évolution", "Change")}</TableHead>
 					<TableHead className="text-right">{tl("Conversions", "Conversions")}</TableHead>
 					<TableHead className="text-right">{tl("Taux", "Rate")}</TableHead>
 					<TableHead className="text-right">{tl("Valeur", "Value")}</TableHead>
@@ -152,6 +210,7 @@ function AssistantTable({ live }: { live: AiTrafficLive }) {
 					<TableRow key={a.id}>
 						<TableCell className="font-medium">{a.label}</TableCell>
 						<TableCell className="text-right tabular-nums">{formatNumber(a.visits)}</TableCell>
+						<TableCell className="text-right tabular-nums">{changeLabel(a.visits, a.previousVisits)}</TableCell>
 						<TableCell className="text-right tabular-nums">{formatNumber(a.conversions)}</TableCell>
 						<TableCell className="text-right tabular-nums">
 							{a.visits > 0 ? `${formatNumber((a.conversions / a.visits) * PERCENT)} %` : "—"}
@@ -211,6 +270,7 @@ function crawlerSeries(): Series[] {
 		{ key: "live", label: kindLabel("live") },
 		{ key: "index", label: kindLabel("index") },
 		{ key: "training", label: kindLabel("training") },
+		{ key: "agent", label: kindLabel("agent") },
 	];
 }
 
@@ -234,6 +294,7 @@ function Summary({ live }: { live: AiTrafficLive }) {
 			<Tile
 				label={tl("Passages de robots IA", "AI Crawler Visits")}
 				value={formatNumber(t.crawlerHits)}
+				change={<Change current={t.crawlerHits} previous={live.previous.crawlerHits} />}
 				hint={
 					<span className="inline-flex items-center gap-1">
 						<IconShieldCheck className="size-3.5" aria-hidden />
@@ -247,11 +308,13 @@ function Summary({ live }: { live: AiTrafficLive }) {
 			<Tile
 				label={tl("Visites venues des IA", "Visits From AI")}
 				value={formatNumber(t.visits)}
+				change={<Change current={t.visits} previous={live.previous.visits} />}
 				hint={tl("ChatGPT, Perplexity, Gemini, Copilot…", "ChatGPT, Perplexity, Gemini, Copilot…")}
 			/>
 			<Tile
 				label={tl("Conversions attribuées", "Attributed Conversions")}
 				value={formatNumber(t.conversions)}
+				change={<Change current={t.conversions} previous={live.previous.conversions} />}
 				hint={merged.length > 0 ? formatValues(merged) : tl("Aucune valeur déclarée", "No value reported")}
 			/>
 			<Tile
@@ -277,12 +340,18 @@ function Summary({ live }: { live: AiTrafficLive }) {
 
 export function LiveTab({
 	live,
+	alerts,
+	robots,
+	recommendations,
 	days,
 	onDaysChange,
 	hasData,
 	onSetup,
 }: {
 	live: AiTrafficLive;
+	alerts: AiTrafficAlert[];
+	robots: RobotsReport;
+	recommendations: Recommendation[];
 	days: number;
 	onDaysChange: (days: number) => void;
 	hasData: boolean;
@@ -316,6 +385,11 @@ export function LiveTab({
 				<WindowPicker days={days} onChange={onDaysChange} />
 			</div>
 			<Summary live={live} />
+			<div className="grid gap-6 xl:grid-cols-2">
+				<AlertsCard alerts={alerts} live={live} />
+				<RobotsCard robots={robots} live={live} />
+			</div>
+			<RecommendationsCard items={recommendations} />
 			<div className="grid gap-6 xl:grid-cols-2">
 				<Card>
 					<CardHeader>
@@ -424,10 +498,7 @@ export function LiveTab({
 						<CardTitle>{tl("Pages d’arrivée depuis les IA", "Landing Pages From AI")}</CardTitle>
 					</CardHeader>
 					<CardContent className="space-y-4">
-						<PathList
-							rows={live.landingPages.map((p) => ({ label: p.path, count: p.visits }))}
-							empty={tl("Aucune visite venue d’une IA.", "No visit from an AI.")}
-						/>
+						<LandingTable live={live} />
 						{live.conversions.length > 0 && (
 							<div className="space-y-2 border-t pt-3">
 								<p className="text-xs font-medium text-muted-foreground uppercase">
@@ -449,6 +520,10 @@ export function LiveTab({
 						)}
 					</CardContent>
 				</Card>
+			</div>
+			<div className="grid gap-6 xl:grid-cols-2">
+				<FreshnessCard live={live} />
+				<StatusCard live={live} />
 			</div>
 			<Ga4Card live={live} />
 		</div>

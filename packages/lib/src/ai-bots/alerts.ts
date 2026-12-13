@@ -145,7 +145,12 @@ function errorSpike(current: Map<string, CrawlerWeek>, previous: Map<string, Cra
 function newSources(visits: Map<string, number>, earlier: Map<string, number>): DetectedAlert[] {
 	return [...visits.entries()]
 		.filter(([id, count]) => count >= ALERT_THRESHOLDS.newSourceMinVisits && !earlier.get(id))
-		.map(([id, count]) => ({ kind: AlertKind.newSource, subject: id, severity: "info" as const, details: { visits: count } }));
+		.map(([id, count]) => ({
+			kind: AlertKind.newSource,
+			subject: id,
+			severity: "info" as const,
+			details: { visits: count },
+		}));
 }
 
 export interface AlertInput {

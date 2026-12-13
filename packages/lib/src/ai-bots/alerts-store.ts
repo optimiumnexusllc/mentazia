@@ -74,7 +74,12 @@ export async function listAlerts(brandId: string, days = EARLIER_DAYS, now = new
 	return db
 		.select()
 		.from(aiBotAlerts)
-		.where(and(eq(aiBotAlerts.brandId, brandId), sql`(${aiBotAlerts.resolvedAt} is null or ${aiBotAlerts.resolvedAt} >= ${since})`))
+		.where(
+			and(
+				eq(aiBotAlerts.brandId, brandId),
+				sql`(${aiBotAlerts.resolvedAt} is null or ${aiBotAlerts.resolvedAt} >= ${since})`,
+			),
+		)
 		.orderBy(sql`${aiBotAlerts.resolvedAt} is not null`, desc(aiBotAlerts.lastSeenAt))
 		.limit(MAX_LISTED);
 }
@@ -188,7 +193,11 @@ async function visitsByAssistant(brandId: string, from: string, before: string):
 		.select({ assistant: aiReferralDaily.assistant, visits: sql<number>`sum(${aiReferralDaily.visits})::int` })
 		.from(aiReferralDaily)
 		.where(
-			and(eq(aiReferralDaily.brandId, brandId), gte(aiReferralDaily.day, from), sql`${aiReferralDaily.day} < ${before}`),
+			and(
+				eq(aiReferralDaily.brandId, brandId),
+				gte(aiReferralDaily.day, from),
+				sql`${aiReferralDaily.day} < ${before}`,
+			),
 		)
 		.groupBy(aiReferralDaily.assistant);
 	return new Map(rows.map((row) => [row.assistant, row.visits]));
@@ -256,14 +265,17 @@ export async function runAlertChecks(now = new Date()): Promise<{ brands: number
 		.from(aiCollectSettings)
 		.innerJoin(brands, eq(brands.id, aiCollectSettings.brandId))
 		.where(and(eq(brands.enabled, true), gte(aiCollectSettings.lastEventAt, since)));
-	return active.reduce<Promise<{ brands: number; alerts: number; failed: number }>>(async (done, brand) => {
-		const total = await done;
-		try {
-			const result = await checkBrandAlerts(brand, now);
-			return { ...total, brands: total.brands + 1, alerts: total.alerts + result.open };
-		} catch (error) {
-			console.error(`[ai-bots] alert check failed for brand ${brand.id}:`, error);
-			return { ...total, failed: total.failed + 1 };
-		}
-	}, Promise.resolve({ brands: 0, alerts: 0, failed: 0 }));
+	return active.reduce<Promise<{ brands: number; alerts: number; failed: number }>>(
+		async (done, brand) => {
+			const total = await done;
+			try {
+				const result = await checkBrandAlerts(brand, now);
+				return { ...total, brands: total.brands + 1, alerts: total.alerts + result.open };
+			} catch (error) {
+				console.error(`[ai-bots] alert check failed for brand ${brand.id}:`, error);
+				return { ...total, failed: total.failed + 1 };
+			}
+		},
+		Promise.resolve({ brands: 0, alerts: 0, failed: 0 }),
+	);
 }

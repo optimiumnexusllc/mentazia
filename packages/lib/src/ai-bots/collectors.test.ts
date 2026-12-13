@@ -60,7 +60,11 @@ const REQUESTS: Array<{ name: string; request: CollectedRequest; crawler: boolea
 		},
 		crawler: true,
 	},
-	{ name: "nothing for a person", request: { userAgent: "Mozilla/5.0 Chrome/141", url: "/", status: OK }, crawler: false },
+	{
+		name: "nothing for a person",
+		request: { userAgent: "Mozilla/5.0 Chrome/141", url: "/", status: OK },
+		crawler: false,
+	},
 	{
 		name: "nothing for an unknown signing agent",
 		request: {
@@ -91,7 +95,11 @@ describe("collector events", () => {
 
 	it("forwards the signed request's target and covered headers, never the others", () => {
 		const event = buildCrawlEvent({ ...(REQUESTS[1]?.request as CollectedRequest), ts: TS });
-		expect(event?.sig).toMatchObject({ target: "/panier?step=2", authority: "shop.example", agent: '"https://chatgpt.com"' });
+		expect(event?.sig).toMatchObject({
+			target: "/panier?step=2",
+			authority: "shop.example",
+			agent: '"https://chatgpt.com"',
+		});
 		expect(event?.sig?.headers).toEqual({ "content-digest": "sha-256=:x:" });
 		const stored = parseBatch({ events: [event] }, { now: NOW })?.events[0];
 		expect(stored).toMatchObject({ type: "crawl", crawlerId: "chatgpt-agent", durationMs: null });
@@ -122,9 +130,11 @@ describe("snippets", () => {
 
 	it.each(["php", "python"] as const)("%s sends the fields the endpoint expects", (name) => {
 		const code = snippets[name];
-		expect(["'type'", "'crawl'", "'ua'", "'url'", "'status'", "'sig'", "'signature'", "'input'", "'agent'"].every(
-			(field) => code.replaceAll('"', "'").includes(field),
-		)).toBe(true);
+		expect(
+			["'type'", "'crawl'", "'ua'", "'url'", "'status'", "'sig'", "'signature'", "'input'", "'agent'"].every((field) =>
+				code.replaceAll('"', "'").includes(field),
+			),
+		).toBe(true);
 	});
 
 	it("JavaScript snippets are valid modules", () => {

@@ -2,14 +2,47 @@
 	"days": ["2026-12-08", "2026-12-09", "2026-12-10"],
 	"health": {
 		"rows": [
-			{ "day": "2026-12-09", "crawlerId": "oai-searchbot", "verification": "verified", "status": 200, "hits": 10, "bytes": 50000, "durationMs": 3000, "timedHits": 10 },
+			{
+				"day": "2026-12-09",
+				"crawlerId": "oai-searchbot",
+				"verification": "verified",
+				"status": 200,
+				"hits": 10,
+				"bytes": 50000,
+				"durationMs": 3000,
+				"timedHits": 10
+			},
 			{ "day": "2026-12-09", "crawlerId": "oai-searchbot", "verification": "verified", "status": 403, "hits": 4 },
-			{ "day": "2026-12-09", "crawlerId": "oai-searchbot", "verification": "verified", "status": 503, "hits": 2, "challengedHits": 2 },
+			{
+				"day": "2026-12-09",
+				"crawlerId": "oai-searchbot",
+				"verification": "verified",
+				"status": 503,
+				"hits": 2,
+				"challengedHits": 2
+			},
 			{ "day": "2026-12-09", "crawlerId": "oai-searchbot", "verification": "verified", "status": 301, "hits": 3 },
-			{ "day": "2026-12-09", "crawlerId": "chatgpt-agent", "verification": "verified", "status": 200, "hits": 1, "signedHits": 1 }
+			{
+				"day": "2026-12-09",
+				"crawlerId": "chatgpt-agent",
+				"verification": "verified",
+				"status": 200,
+				"hits": 1,
+				"signedHits": 1
+			}
 		],
-		"previous": [{ "day": "2026-12-02", "crawlerId": "oai-searchbot", "verification": "verified", "status": 200, "hits": 40 }],
-		"searchbot": { "hits": 19, "redirects": 3, "errors": 6, "blocked": 6, "avgMs": 300, "avgBytes": 2632, "previousHits": 40 },
+		"previous": [
+			{ "day": "2026-12-02", "crawlerId": "oai-searchbot", "verification": "verified", "status": 200, "hits": 40 }
+		],
+		"searchbot": {
+			"hits": 19,
+			"redirects": 3,
+			"errors": 6,
+			"blocked": 6,
+			"avgMs": 300,
+			"avgBytes": 2632,
+			"previousHits": 40
+		},
 		"totals": { "signedHits": 1, "blockedHits": 6, "redirectHits": 3 },
 		"statusClasses": [
 			{ "status": "2xx", "hits": 11 },
@@ -76,6 +109,8 @@
 			"expected": [["error-spike", ""], ["new-source", "claude"]]
 		}
 	],
-	"blockedSearchbot": [{ "day": "2026-12-09", "crawlerId": "oai-searchbot", "verification": "verified", "status": 403, "hits": 5 }],
+	"blockedSearchbot": [
+		{ "day": "2026-12-09", "crawlerId": "oai-searchbot", "verification": "verified", "status": 403, "hits": 5 }
+	],
 	"blockedPages": [{ "path": "/produits", "status": 403, "hits": 5 }]
 }
