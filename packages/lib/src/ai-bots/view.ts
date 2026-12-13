@@ -164,12 +164,18 @@ function valuesOf(rows: Array<{ currency: string; value: number }>): ValueRow[] 
 type VisitRow = { day: string; assistant: string; visits: number };
 
 export function visitSeriesOf(rows: VisitRow[], days: string[]) {
-	const totals = rows.reduce((map, row) => map.set(row.assistant, (map.get(row.assistant) ?? 0) + row.visits), new Map<string, number>());
+	const totals = rows.reduce(
+		(map, row) => map.set(row.assistant, (map.get(row.assistant) ?? 0) + row.visits),
+		new Map<string, number>(),
+	);
 	const ranked = [...totals.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id);
 	const series = ranked.length > TOP_ASSISTANTS + 1 ? [...ranked.slice(0, TOP_ASSISTANTS), "other"] : ranked;
 	const kept = new Set(series);
 	const byDay = new Map(
-		days.map((day) => [day, { day, ...Object.fromEntries(series.map((id) => [id, 0])) } as { day: string } & Record<string, number | string>]),
+		days.map((day) => [
+			day,
+			{ day, ...Object.fromEntries(series.map((id) => [id, 0])) } as { day: string } & Record<string, number | string>,
+		]),
 	);
 	rows.forEach((row) => {
 		const bucket = byDay.get(row.day);

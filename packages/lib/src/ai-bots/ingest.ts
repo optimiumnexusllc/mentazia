@@ -271,10 +271,7 @@ export async function ingestEvents(
 		await addVisitTotals(tx, brandId, inserted);
 		await addConversionTotals(tx, brandId, inserted);
 		if (inserted.length > 0) {
-			await tx
-				.update(aiCollectSettings)
-				.set({ lastEventAt: new Date() })
-				.where(eq(aiCollectSettings.brandId, brandId));
+			await tx.update(aiCollectSettings).set({ lastEventAt: new Date() }).where(eq(aiCollectSettings.brandId, brandId));
 		}
 		return inserted;
 	});

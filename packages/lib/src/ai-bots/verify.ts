@@ -76,7 +76,10 @@ function addPrefix(list: BlockList, entry: unknown): boolean {
 
 async function download(url: string, fetcher: typeof fetch): Promise<BlockList | null> {
 	try {
-		const response = await fetcher(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
+		const response = await fetcher(url, {
+			headers: { accept: "application/json" },
+			signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
+		});
 		if (!response.ok) return null;
 		return blockListFrom(await response.json());
 	} catch {

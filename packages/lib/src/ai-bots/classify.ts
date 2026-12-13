@@ -48,7 +48,13 @@ export function classifyCrawler(userAgent: string): AiCrawler | null {
 	if (!userAgent) return null;
 	const known = crawlerFor(userAgent);
 	if (known) {
-		return { id: known.id, userAgent: known.userAgent, owner: known.owner, product: known.product, kind: kindOf(known.id) };
+		return {
+			id: known.id,
+			userAgent: known.userAgent,
+			owner: known.owner,
+			product: known.product,
+			kind: kindOf(known.id),
+		};
 	}
 	const ua = userAgent.toLowerCase();
 	const extra = EXTRA.find((spec) => ua.includes(spec.userAgent.toLowerCase()));
