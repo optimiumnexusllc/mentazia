@@ -90,7 +90,7 @@ export function CaseStudyPage({ study }: { study: PublicStudyView }) {
 					{data.naming === "anonymized"
 						? l({ fr: " (marque anonymisée à sa demande)", en: " (brand anonymized at its request)" })
 						: ""}
-					{data.website ? (
+					{data.website && /^https?:\/\//i.test(data.website) ? (
 						<>
 							{" "}
 							<a href={data.website} rel="nofollow noopener" className="underline">
