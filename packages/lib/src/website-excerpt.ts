@@ -1,5 +1,6 @@
 import { Readability } from "@mozilla/readability";
 import { parseHTML } from "linkedom";
+import { safeFetch } from "./site-audit/safe-fetch";
 
 const MAX_EXCERPT_LINES = 200;
 const JINA_TIMEOUT_MS = 30_000;
@@ -12,8 +13,15 @@ const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 const BROWSER_UA =
 	"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
 
-/** Jina Reader first (it renders JS), then a direct fetch with Readability. "" when both fail. */
-export async function getWebsiteExcerpt(url: string): Promise<string> {
+export interface WebsiteExcerptDeps {
+	fetchPage?: typeof safeFetch;
+}
+
+/**
+ * Jina Reader first (it renders JS), then a direct fetch with Readability. "" when both fail.
+ * The direct fetch goes through safeFetch: the URL comes from users, so no hop may reach an internal address.
+ */
+export async function getWebsiteExcerpt(url: string, deps: WebsiteExcerptDeps = {}): Promise<string> {
 	if (!url) {
 		return "";
 	}
@@ -22,7 +30,7 @@ export async function getWebsiteExcerpt(url: string): Promise<string> {
 
 	const sources = [
 		{ name: "jina", fetch: () => fromJina(cleanUrl) },
-		{ name: "readability", fetch: () => fromReadability(cleanUrl) },
+		{ name: "readability", fetch: () => fromReadability(cleanUrl, deps.fetchPage ?? safeFetch) },
 	];
 
 	for (const source of sources) {
@@ -59,21 +67,20 @@ async function fromJina(url: string): Promise<string | null> {
 	return content || null;
 }
 
-async function fromReadability(url: string): Promise<string | null> {
-	const response = await fetch(url, {
-		headers: {
-			"User-Agent": BROWSER_UA,
-			Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-		},
-		signal: AbortSignal.timeout(DIRECT_TIMEOUT_MS),
+async function fromReadability(url: string, fetchPage: typeof safeFetch): Promise<string | null> {
+	const page = await fetchPage(new URL(url), {
+		userAgent: BROWSER_UA,
+		accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+		timeoutMs: DIRECT_TIMEOUT_MS,
+		maxBytes: MAX_RESPONSE_BYTES,
 	});
-	if (!response.ok) {
+	if (!page || page.status < 200 || page.status >= 300) {
 		return null;
 	}
-	if (!(response.headers.get("content-type") ?? "").includes("html")) {
+	if (!(page.headers.get("content-type") ?? "").includes("html")) {
 		return null;
 	}
-	const html = await readBounded(response);
+	const html = page.body;
 	if (!html.trim()) {
 		return null;
 	}

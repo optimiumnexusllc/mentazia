@@ -1,29 +1,31 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { type FetchedPage, safeFetch as realSafeFetch, type safeFetch, UnsafeUrlError } from "./site-audit/safe-fetch";
 import { getWebsiteExcerpt } from "./website-excerpt";
 
 type FakeResponse = Response;
 
-function response(opts: { status?: number; contentType?: string; body?: string | ReadableStream }): FakeResponse {
+function response(opts: { status?: number; contentType?: string; body?: string }): FakeResponse {
 	const { status = 200, contentType = "text/plain", body = "" } = opts;
 	return new Response(body, { status, headers: { "content-type": contentType } });
 }
 
-/**
- * Route a stubbed fetch to a per-tier response based on the request URL.
- * `direct` covers the tier-2 backend fetch (any non-Jina URL).
- */
-function stubFetch(tiers: { jina?: FakeResponse; direct?: FakeResponse }) {
+function page(opts: { status?: number; contentType?: string; body?: string }): FetchedPage {
+	const { status = 200, contentType = "text/plain", body = "" } = opts;
+	return { url: "", status, headers: new Headers({ "content-type": contentType }), body, elapsedMs: 0 };
+}
+
+/** Jina goes through the global fetch; the direct tier through the injected safeFetch. */
+function stubFetch(tiers: { jina?: FakeResponse | (() => never); direct?: FetchedPage }) {
 	const fetchMock = vi.fn(async (input: unknown) => {
-		const url = String(input);
-		if (url.startsWith("https://r.jina.ai/")) {
-			if (!tiers.jina) throw new Error("unexpected jina call");
-			return tiers.jina;
-		}
+		if (!String(input).startsWith("https://r.jina.ai/") || !tiers.jina) throw new Error("unexpected fetch");
+		return typeof tiers.jina === "function" ? tiers.jina() : tiers.jina;
+	});
+	vi.stubGlobal("fetch", fetchMock);
+	const fetchPage = vi.fn<typeof safeFetch>(async () => {
 		if (!tiers.direct) throw new Error("unexpected direct call");
 		return tiers.direct;
 	});
-	vi.stubGlobal("fetch", fetchMock);
-	return fetchMock;
+	return { fetchMock, fetchPage, deps: { fetchPage } };
 }
 
 function headersOf(call: unknown[]): Record<string, string> {
@@ -56,69 +58,70 @@ afterEach(() => {
 
 describe("getWebsiteExcerpt", () => {
 	it("returns Jina content and skips the fallback when Jina succeeds", async () => {
-		const fetchMock = stubFetch({
+		const { fetchMock, fetchPage, deps } = stubFetch({
 			jina: response({ contentType: "text/plain", body: "# Acme\nFrom Jina reader" }),
 		});
 
-		const excerpt = await getWebsiteExcerpt("acme.com");
+		const excerpt = await getWebsiteExcerpt("acme.com", deps);
 
 		expect(excerpt).toContain("From Jina reader");
 		expect(fetchMock).toHaveBeenCalledTimes(1);
-		expect(String(fetchMock.mock.calls[0][0])).toBe("https://r.jina.ai/https://acme.com");
+		expect(fetchPage).not.toHaveBeenCalled();
+		expect(String(fetchMock.mock.calls[0]?.[0])).toBe("https://r.jina.ai/https://acme.com");
 	});
 
 	it("prepends a scheme to a bare domain that carries a path", async () => {
-		const fetchMock = stubFetch({ jina: response({ body: "content" }) });
+		const { fetchMock, deps } = stubFetch({ jina: response({ body: "content" }) });
 
-		await getWebsiteExcerpt("nike.com/golf");
+		await getWebsiteExcerpt("nike.com/golf", deps);
 
-		expect(String(fetchMock.mock.calls[0][0])).toBe("https://r.jina.ai/https://nike.com/golf");
+		expect(String(fetchMock.mock.calls[0]?.[0])).toBe("https://r.jina.ai/https://nike.com/golf");
 	});
 
 	it("preserves an absolute page URL through both excerpt sources", async () => {
 		const pageUrl = "https://www.nike.com/golf?category=clubs#featured";
-		const fetchMock = stubFetch({
+		const { fetchMock, fetchPage, deps } = stubFetch({
 			jina: response({ status: 401 }),
-			direct: response({ contentType: "text/html; charset=utf-8", body: ARTICLE_HTML }),
+			direct: page({ contentType: "text/html; charset=utf-8", body: ARTICLE_HTML }),
 		});
 
-		await getWebsiteExcerpt(pageUrl);
+		await getWebsiteExcerpt(pageUrl, deps);
 
-		expect(String(fetchMock.mock.calls[0][0])).toBe(`https://r.jina.ai/${pageUrl}`);
-		expect(String(fetchMock.mock.calls[1][0])).toBe(pageUrl);
+		expect(String(fetchMock.mock.calls[0]?.[0])).toBe(`https://r.jina.ai/${pageUrl}`);
+		expect(String(fetchPage.mock.calls[0]?.[0])).toBe(pageUrl);
 	});
 
 	it("sends an Authorization header to Jina when JINA_API_KEY is set", async () => {
 		vi.stubEnv("JINA_API_KEY", "jina_test_key");
-		const fetchMock = stubFetch({ jina: response({ body: "content" }) });
+		const { fetchMock, deps } = stubFetch({ jina: response({ body: "content" }) });
 
-		await getWebsiteExcerpt("acme.com");
+		await getWebsiteExcerpt("acme.com", deps);
 
-		expect(headersOf(fetchMock.mock.calls[0]).Authorization).toBe("Bearer jina_test_key");
+		expect(headersOf(fetchMock.mock.calls[0] ?? []).Authorization).toBe("Bearer jina_test_key");
 	});
 
 	it("sends no Authorization header when JINA_API_KEY is unset", async () => {
 		vi.stubEnv("JINA_API_KEY", "");
-		const fetchMock = stubFetch({ jina: response({ body: "content" }) });
+		const { fetchMock, deps } = stubFetch({ jina: response({ body: "content" }) });
 
-		await getWebsiteExcerpt("acme.com");
+		await getWebsiteExcerpt("acme.com", deps);
 
-		expect(headersOf(fetchMock.mock.calls[0]).Authorization).toBeUndefined();
+		expect(headersOf(fetchMock.mock.calls[0] ?? []).Authorization).toBeUndefined();
 	});
 
-	it("falls back to backend fetch + Readability when Jina is blocked (401)", async () => {
-		const fetchMock = stubFetch({
+	it("falls back to a guarded fetch + Readability when Jina is blocked (401)", async () => {
+		const { fetchPage, deps } = stubFetch({
 			jina: response({ status: 401 }),
-			direct: response({ contentType: "text/html; charset=utf-8", body: ARTICLE_HTML }),
+			direct: page({ contentType: "text/html; charset=utf-8", body: ARTICLE_HTML }),
 		});
 
-		const excerpt = await getWebsiteExcerpt("acme.com");
+		const excerpt = await getWebsiteExcerpt("acme.com", deps);
 
 		expect(excerpt).toContain("autonomous mobile robots");
 		// Readability strips chrome like the nav and returns clean text (no HTML tags).
 		expect(excerpt).not.toContain("Careers");
 		expect(excerpt).not.toContain("<p>");
-		expect(fetchMock).toHaveBeenCalledTimes(2);
+		expect(fetchPage).toHaveBeenCalledTimes(1);
 	});
 
 	it("keeps headings and list items when falling back to Readability", async () => {
@@ -131,12 +134,12 @@ describe("getWebsiteExcerpt", () => {
 		</ul>
 		</article>`,
 		);
-		stubFetch({
+		const { deps } = stubFetch({
 			jina: response({ status: 401 }),
-			direct: response({ contentType: "text/html", body: html }),
+			direct: page({ contentType: "text/html", body: html }),
 		});
 
-		const lines = (await getWebsiteExcerpt("acme.com")).split("\n");
+		const lines = (await getWebsiteExcerpt("acme.com", deps)).split("\n");
 
 		expect(lines).toContain("## Products");
 		expect(lines).toContain("- Picker fleet for small-parts fulfillment");
@@ -144,61 +147,54 @@ describe("getWebsiteExcerpt", () => {
 	});
 
 	it("continues past Jina when it throws (network error)", async () => {
-		const fetchMock = vi.fn(async (input: unknown) => {
-			const url = String(input);
-			if (url.startsWith("https://r.jina.ai/")) throw new Error("network down");
-			return response({ contentType: "text/html", body: ARTICLE_HTML });
+		const { fetchPage, deps } = stubFetch({
+			jina: () => {
+				throw new Error("network down");
+			},
+			direct: page({ contentType: "text/html", body: ARTICLE_HTML }),
 		});
-		vi.stubGlobal("fetch", fetchMock);
 
-		expect(await getWebsiteExcerpt("acme.com")).toContain("autonomous mobile robots");
-		expect(fetchMock).toHaveBeenCalledTimes(2);
+		expect(await getWebsiteExcerpt("acme.com", deps)).toContain("autonomous mobile robots");
+		expect(fetchPage).toHaveBeenCalledTimes(1);
 	});
 
 	it("returns an empty string when both tiers fail", async () => {
-		stubFetch({
-			jina: response({ status: 401 }),
-			direct: response({ status: 500 }),
-		});
+		const { deps } = stubFetch({ jina: response({ status: 401 }), direct: page({ status: 500 }) });
 
-		expect(await getWebsiteExcerpt("acme.com")).toBe("");
+		expect(await getWebsiteExcerpt("acme.com", deps)).toBe("");
+	});
+
+	it("never reads a site that points to an internal address", async () => {
+		const { deps } = stubFetch({ jina: response({ status: 401 }) });
+		deps.fetchPage.mockImplementation((url, options) => realSafeFetch(url, options));
+
+		expect(await getWebsiteExcerpt("http://[::ffff:a9fe:a9fe]/latest/meta-data/", deps)).toBe("");
+		await expect(deps.fetchPage.mock.results[0]?.value).rejects.toThrow(UnsafeUrlError);
+	});
+
+	it("asks the guarded fetch to cap the body", async () => {
+		const { fetchPage, deps } = stubFetch({ jina: response({ status: 401 }), direct: page({ status: 500 }) });
+
+		await getWebsiteExcerpt("acme.com", deps);
+
+		expect(fetchPage.mock.calls[0]?.[1]?.maxBytes).toBeLessThanOrEqual(4 * 1024 * 1024);
 	});
 
 	it("caps the excerpt at 200 lines", async () => {
 		const body = Array.from({ length: 300 }, (_, i) => `line ${i}`).join("\n");
-		stubFetch({ jina: response({ body }) });
+		const { deps } = stubFetch({ jina: response({ body }) });
 
-		const excerpt = await getWebsiteExcerpt("acme.com");
+		const excerpt = await getWebsiteExcerpt("acme.com", deps);
 
 		expect(excerpt.split("\n")).toHaveLength(200);
 		expect(excerpt).toContain("line 199");
 		expect(excerpt).not.toContain("line 200");
 	});
 
-	it("stops reading a site that sends an endless body", async () => {
-		let sent = 0;
-		const chunk = new TextEncoder().encode(`<p>${"Acme builds warehouse robots. ".repeat(2000)}</p>\n`);
-		const endless = new ReadableStream<Uint8Array>({
-			start(controller) {
-				controller.enqueue(new TextEncoder().encode("<!DOCTYPE html><html><body><article>"));
-			},
-			pull(controller) {
-				sent += chunk.byteLength;
-				controller.enqueue(chunk);
-			},
-		});
-		stubFetch({
-			jina: response({ status: 401 }),
-			direct: response({ contentType: "text/html", body: endless }),
-		});
-
-		expect(await getWebsiteExcerpt("acme.com")).toContain("warehouse robots");
-		expect(sent).toBeLessThan(4 * 1024 * 1024);
-	});
-
 	it("returns an empty string for an empty URL without fetching", async () => {
-		const fetchMock = stubFetch({});
-		expect(await getWebsiteExcerpt("")).toBe("");
+		const { fetchMock, fetchPage, deps } = stubFetch({});
+		expect(await getWebsiteExcerpt("", deps)).toBe("");
 		expect(fetchMock).not.toHaveBeenCalled();
+		expect(fetchPage).not.toHaveBeenCalled();
 	});
 });
