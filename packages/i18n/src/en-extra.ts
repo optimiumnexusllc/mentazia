@@ -282,4 +282,8 @@ export const EN_EXTRA: Record<string, string> = {
 	"Partage et rapports": "Sharing and reports",
 	"Tableau de bord partagé, rapport automatique et flux de données pour vos clients.":
 		"Shared dashboard, scheduled report and data feed for your clients.",
+	Mesurer: "Measure",
+	Agir: "Act",
+	"Site et trafic": "Site and Traffic",
+	Rapports: "Reports",
 };

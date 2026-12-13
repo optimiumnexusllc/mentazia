@@ -4,7 +4,7 @@
  */
 
 import { IconDownload, IconRefresh } from "@tabler/icons-react";
-import { tl } from "@workspace/i18n";
+import { getLocale, tl } from "@workspace/i18n";
 import { Button, buttonVariants } from "@workspace/ui/components/button";
 import type { ReadyKit } from "./types";
 import { horizonLabel } from "./types";
@@ -57,7 +57,11 @@ export function KitSummary({
 					"Not enough answers naming your competitors yet to measure the gap.",
 				);
 	const evaluated = kit.evaluatedAt
-		? new Date(kit.evaluatedAt).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })
+		? new Date(kit.evaluatedAt).toLocaleDateString(getLocale() === "en" ? "en-GB" : "fr-FR", {
+				day: "numeric",
+				month: "long",
+				year: "numeric",
+			})
 		: "";
 	return (
 		<section aria-labelledby="kit-summary-title" className="space-y-5 rounded-lg border bg-card p-5">

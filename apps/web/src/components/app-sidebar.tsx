@@ -109,63 +109,84 @@ function brandGroups(organization: OrganizationSummary, brand: Brand): NavGroup[
 		{ title: "Vue d’ensemble", link: { to: "/app/org/$org/brand/$brand", params }, icon: IconDashboard, exact: true },
 	];
 
+	const extra: NavGroup[] = [];
 	if (brand.onboarded) {
 		dashboard.unshift({ title: "Kit GEO", link: { to: "/app/org/$org/brand/$brand/kit", params }, icon: IconRoute });
-		dashboard.push(
-			{ title: "Visibilité", link: { to: "/app/org/$org/brand/$brand/visibility", params }, icon: IconChartBar },
+		extra.push(
 			{
-				title: "Part de voix",
-				link: { to: "/app/org/$org/brand/$brand/share-of-voice", params },
-				icon: IconSpeakerphone,
-			},
-			{ title: "Sentiment", link: { to: "/app/org/$org/brand/$brand/sentiment", params }, icon: IconMoodSmile },
-			{ title: "Exactitude", link: { to: "/app/org/$org/brand/$brand/accuracy", params }, icon: IconChecklist },
-			{ title: "Réponses", link: { to: "/app/org/$org/brand/$brand/responses", params }, icon: IconMessages },
-			{
-				title: "Requêtes générées",
-				link: { to: "/app/org/$org/brand/$brand/query-fan-out", params },
-				icon: IconSitemap,
-			},
-			{ title: "Citations", link: { to: "/app/org/$org/brand/$brand/citations", params }, icon: IconLink },
-			{ title: "Achats IA", link: { to: "/app/org/$org/brand/$brand/shopping", params }, icon: IconShoppingCart },
-			{ title: "Opportunités", link: { to: "/app/org/$org/brand/$brand/opportunities", params }, icon: IconTarget },
-			{ title: "Contenus", link: { to: "/app/org/$org/brand/$brand/content", params }, icon: IconFileText },
-			{ title: "Laboratoire", link: { to: "/app/org/$org/brand/$brand/lab", params }, icon: IconFlask },
-			{
-				title: "Audit technique",
-				link: { to: "/app/org/$org/brand/$brand/site-audit", params },
-				icon: IconStethoscope,
+				label: "Mesurer",
+				items: [
+					{ title: "Visibilité", link: { to: "/app/org/$org/brand/$brand/visibility", params }, icon: IconChartBar },
+					{
+						title: "Part de voix",
+						link: { to: "/app/org/$org/brand/$brand/share-of-voice", params },
+						icon: IconSpeakerphone,
+					},
+					{ title: "Sentiment", link: { to: "/app/org/$org/brand/$brand/sentiment", params }, icon: IconMoodSmile },
+					{ title: "Exactitude", link: { to: "/app/org/$org/brand/$brand/accuracy", params }, icon: IconChecklist },
+					{ title: "Réponses", link: { to: "/app/org/$org/brand/$brand/responses", params }, icon: IconMessages },
+					{
+						title: "Requêtes générées",
+						link: { to: "/app/org/$org/brand/$brand/query-fan-out", params },
+						icon: IconSitemap,
+					},
+					{ title: "Citations", link: { to: "/app/org/$org/brand/$brand/citations", params }, icon: IconLink },
+					{ title: "Achats IA", link: { to: "/app/org/$org/brand/$brand/shopping", params }, icon: IconShoppingCart },
+				],
 			},
 			{
-				title: "Appliqué sur votre site",
-				link: { to: "/app/org/$org/brand/$brand/applied", params },
-				icon: IconWand,
+				label: "Agir",
+				items: [
+					{ title: "Opportunités", link: { to: "/app/org/$org/brand/$brand/opportunities", params }, icon: IconTarget },
+					{ title: "Contenus", link: { to: "/app/org/$org/brand/$brand/content", params }, icon: IconFileText },
+					{ title: "Laboratoire", link: { to: "/app/org/$org/brand/$brand/lab", params }, icon: IconFlask },
+					{
+						title: "Appliqué sur votre site",
+						link: { to: "/app/org/$org/brand/$brand/applied", params },
+						icon: IconWand,
+					},
+					{
+						title: "Accompagnement GEO",
+						link: { to: "/app/org/$org/brand/$brand/geo-services", params },
+						icon: IconLifebuoy,
+					},
+				],
 			},
 			{
-				title: "Référencement",
-				link: { to: "/app/org/$org/brand/$brand/search-engines", params },
-				icon: IconWorldSearch,
+				label: "Site et trafic",
+				items: [
+					{
+						title: "Audit technique",
+						link: { to: "/app/org/$org/brand/$brand/site-audit", params },
+						icon: IconStethoscope,
+					},
+					{
+						title: "Référencement",
+						link: { to: "/app/org/$org/brand/$brand/search-engines", params },
+						icon: IconWorldSearch,
+					},
+					{ title: "Trafic IA", link: { to: "/app/org/$org/brand/$brand/ai-traffic", params }, icon: IconRobot },
+				],
 			},
-			{ title: "Trafic IA", link: { to: "/app/org/$org/brand/$brand/ai-traffic", params }, icon: IconRobot },
 			{
-				title: "Rapport client",
-				link: { to: "/app/org/$org/brand/$brand/client-report", params },
-				icon: IconFileTypePdf,
-			},
-			{
-				title: "Partage et rapports",
-				link: { to: "/app/org/$org/brand/$brand/sharing", params },
-				icon: IconShare,
-			},
-			{
-				title: "Accompagnement GEO",
-				link: { to: "/app/org/$org/brand/$brand/geo-services", params },
-				icon: IconLifebuoy,
+				label: "Rapports",
+				items: [
+					{
+						title: "Rapport client",
+						link: { to: "/app/org/$org/brand/$brand/client-report", params },
+						icon: IconFileTypePdf,
+					},
+					{
+						title: "Partage et rapports",
+						link: { to: "/app/org/$org/brand/$brand/sharing", params },
+						icon: IconShare,
+					},
+				],
 			},
 		);
 	}
 
-	const groups: NavGroup[] = [{ label: "Tableau de bord", items: dashboard }];
+	const groups: NavGroup[] = [{ label: "Tableau de bord", items: dashboard }, ...extra];
 
 	if (brand.onboarded) {
 		groups.push({
