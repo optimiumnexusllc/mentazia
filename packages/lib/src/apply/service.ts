@@ -110,6 +110,8 @@ interface RevertData {
 	readonly hostedPath: string | null;
 	readonly previousBody: string | null;
 	readonly previousType: string | null;
+	/** The asset whose version was there before, so it owns the file again once this one is undone. */
+	readonly previousAssetId?: string | null;
 	readonly [key: string]: unknown;
 }
 
@@ -177,6 +179,7 @@ async function brandSite(brandId: string): Promise<{ origin: string; domain: str
 const VALIDATION_TO_APPLY: Partial<Record<AssetValidationError["code"], ApplyError["code"]>> = {
 	"off-domain": "domain-mismatch",
 	"too-large": "too-large",
+	"unsafe-text": "unsafe-text",
 };
 
 function validated(row: AssetRow, domain: string | null): ValidAsset {
@@ -221,13 +224,14 @@ function wooReady(kind: ValidAsset["kind"], capabilities: WordPressCapabilities 
 	return kind !== "product-feed" || Boolean(capabilities?.woocommerce);
 }
 
-/** The channels that can apply this kind, best first. */
-export function channelsForKind(kind: ValidAsset["kind"], info: ChannelInfo): ApplyChannel[] {
+/** The channels that can apply this asset, best first. */
+export function channelsFor(asset: ValidAsset, info: ChannelInfo): ApplyChannel[] {
+	const kind = asset.kind;
 	const wordpress =
 		info.wordpress.state === "connected" && wordPressSupports(kind) && wooReady(kind, info.wordpress.capabilities);
 	return [
 		...(wordpress ? (["wordpress"] as const) : []),
-		...(hostedSupports(kind) ? (["hosted"] as const) : []),
+		...(hostedSupports(asset) ? (["hosted"] as const) : []),
 		"manual" as const,
 	];
 }
@@ -237,8 +241,8 @@ const WORDPRESS_REFUSAL: Partial<Record<WordPressState, ApplyError["code"]>> = {
 	disabled: "wp-disabled",
 };
 
-function pickChannel(kind: ValidAsset["kind"], info: ChannelInfo, requested?: ApplyChannel): ApplyChannel {
-	const available = channelsForKind(kind, info);
+function pickChannel(asset: ValidAsset, info: ChannelInfo, requested?: ApplyChannel): ApplyChannel {
+	const available = channelsFor(asset, info);
 	if (requested && !available.includes(requested)) {
 		const wordpress = WORDPRESS_REFUSAL[info.wordpress.state] ?? "not-paired";
 		throw new ApplyError(requested === "wordpress" ? wordpress : "unsupported");
@@ -303,13 +307,13 @@ export async function previewAsset(
 	const site = await brandSite(brandId);
 	const asset = validated(row, site.domain);
 	const info = await channelFor(brandId);
-	const channel = pickChannel(asset.kind, info, options.channel);
+	const channel = pickChannel(asset, info, options.channel);
 	const guide = manualGuide(asset, await hostedToken(brandId));
 	const previous = revertDataOf(row);
 	const alreadyApplied = row.status === "applied" && previous?.payloadHash === payloadHash(row.kind, row.payload);
 	const base = {
 		channel,
-		channels: channelsForKind(asset.kind, info),
+		channels: channelsFor(asset, info),
 		contentChange: isContentChange(asset),
 		guide,
 		alreadyApplied,
@@ -345,6 +349,7 @@ interface Executed {
 	readonly hostedPath: string | null;
 	readonly previousBody: string | null;
 	readonly previousType: string | null;
+	readonly previousAssetId: string | null;
 }
 
 async function executeHosted(brandId: string, asset: ValidAsset, assetId: string): Promise<Executed> {
@@ -358,6 +363,7 @@ async function executeHosted(brandId: string, asset: ValidAsset, assetId: string
 		hostedPath: write.path,
 		previousBody: current?.body ?? null,
 		previousType: current?.contentType ?? null,
+		previousAssetId: current?.assetId ?? null,
 	};
 }
 
@@ -378,6 +384,7 @@ async function execute(
 			hostedPath: null,
 			previousBody: null,
 			previousType: null,
+			previousAssetId: null,
 		};
 	}
 	const answer = await callWordPress(
@@ -393,6 +400,7 @@ async function execute(
 		hostedPath: null,
 		previousBody: null,
 		previousType: null,
+		previousAssetId: null,
 	};
 }
 
@@ -434,7 +442,7 @@ export async function applyAsset(
 		const site = await brandSite(brandId);
 		const asset = validated(row, site.domain);
 		const info = await channelFor(brandId);
-		const channel = pickChannel(asset.kind, info, options.channel);
+		const channel = pickChannel(asset, info, options.channel);
 		const mode = requireConsent(asset, options, info, channel);
 		const hash = payloadHash(row.kind, row.payload);
 		const previous = revertDataOf(row);
@@ -469,21 +477,24 @@ export async function applyAsset(
 		takeApplySlot(brandId);
 		let done: Executed;
 		try {
+			if (channel === "hosted" && row.status === "applied" && previous?.channel === "hosted") {
+				await undoHosted(brandId, assetId, previous);
+			}
 			done = await execute(brandId, asset, assetId, channel, mode, deps);
 		} catch (error) {
 			await recordFailure(row, base, error);
 			throw error;
 		}
 		const eventId = await logEvent({ ...base, outcome: "ok", before: done.before, after: done.after });
-		const keptHosted = previous?.channel === "hosted" && previous.hostedPath === done.hostedPath ? previous : null;
 		const revertData: RevertData = {
 			channel,
 			mode,
 			payloadHash: hash,
 			answer: done.answer,
 			hostedPath: done.hostedPath,
-			previousBody: keptHosted ? keptHosted.previousBody : done.previousBody,
-			previousType: keptHosted ? keptHosted.previousType : done.previousType,
+			previousBody: done.previousBody,
+			previousType: done.previousType,
+			previousAssetId: done.previousAssetId,
 		};
 		const now = new Date();
 		await db
@@ -501,23 +512,53 @@ export async function applyAsset(
 	});
 }
 
+/**
+ * A later asset wrote over the same hosted file: it stays as that asset made it,
+ * and that asset inherits what was there before this one, to put it back on undo.
+ */
+async function handDownHosted(brandId: string, heirId: string, data: RevertData): Promise<void> {
+	const [heir] = await db
+		.select()
+		.from(geoKitAssets)
+		.where(and(eq(geoKitAssets.id, heirId), eq(geoKitAssets.brandId, brandId)))
+		.limit(1);
+	const heirData = heir ? revertDataOf(heir) : null;
+	if (heir?.status !== "applied" || heirData?.channel !== "hosted" || heirData.hostedPath !== data.hostedPath) return;
+	const inherited: RevertData = {
+		...heirData,
+		previousBody: data.previousBody,
+		previousType: data.previousType,
+		previousAssetId: data.previousAssetId ?? null,
+	};
+	await db.update(geoKitAssets).set({ revertData: inherited }).where(eq(geoKitAssets.id, heirId));
+}
+
+/** Puts back the file this asset replaced, only while the file is still this asset's version. */
+async function undoHosted(brandId: string, assetId: string, data: RevertData): Promise<string | null> {
+	if (!data.hostedPath) return null;
+	const current = await hostedFile(brandId, data.hostedPath);
+	if (current?.assetId !== assetId) {
+		if (current?.assetId) await handDownHosted(brandId, current.assetId, data);
+		return current?.body ?? null;
+	}
+	if (data.previousBody !== null && data.previousType) {
+		await putHostedFile(brandId, data.previousAssetId ?? null, {
+			path: data.hostedPath,
+			contentType: data.previousType,
+			body: data.previousBody,
+		});
+	} else {
+		await removeHostedFile(brandId, data.hostedPath);
+	}
+	return data.previousBody;
+}
+
 async function undo(brandId: string, assetId: string, data: RevertData, deps: ServiceDeps): Promise<unknown> {
 	if (data.channel === "wordpress") {
 		const answer = await callWordPress(brandId, "revert", { change_id: assetId }, deps.wordpress);
 		return answer.changes ?? null;
 	}
-	if (data.channel === "hosted" && data.hostedPath) {
-		if (data.previousBody !== null && data.previousType) {
-			await putHostedFile(brandId, null, {
-				path: data.hostedPath,
-				contentType: data.previousType,
-				body: data.previousBody,
-			});
-		} else {
-			await removeHostedFile(brandId, data.hostedPath);
-		}
-		return data.previousBody;
-	}
+	if (data.channel === "hosted") return undoHosted(brandId, assetId, data);
 	return null;
 }
 

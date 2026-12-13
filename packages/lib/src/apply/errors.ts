@@ -14,6 +14,7 @@ export const APPLY_ERROR_CODES = [
 	"rate-limited",
 	"busy",
 	"too-large",
+	"unsafe-text",
 	"network",
 	"not-applied",
 	"wp-disabled",
@@ -78,6 +79,11 @@ const MESSAGES: { readonly [K in ApplyErrorCode]: () => string } = {
 		),
 	busy: () => tl("Une modification de cet élément est déjà en cours.", "A change to this item is already in progress."),
 	"too-large": () => tl("Cet élément est trop volumineux.", "This item is too large."),
+	"unsafe-text": () =>
+		tl(
+			"Les données structurées contiennent « < », « > » ou un séparateur de ligne Unicode, refusés pour protéger le site : retirez-les, puis réessayez.",
+			"The structured data contains “<”, “>” or a Unicode line separator, refused to protect the site: remove them, then try again.",
+		),
 	network: () =>
 		tl("Le site n’a pas pu être joint. Réessayez plus tard.", "The site could not be reached. Try again later."),
 	"not-applied": () => tl("Cet élément n’est pas appliqué.", "This item is not applied."),
