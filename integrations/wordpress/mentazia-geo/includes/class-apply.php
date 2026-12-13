@@ -389,6 +389,7 @@ class Mentazia_GEO_Apply {
 		}
 		$entry = $changes[ $id ];
 		Mentazia_GEO_Apply_Undo::undo( $id, $entry['kind'], (array) $entry['undo'] );
+		$changes = self::changes();
 		unset( $changes[ $id ] );
 		update_option( self::CHANGES, $changes, false );
 		$lines = isset( $entry['result']['changes'] ) ? self::reversed( $entry['result']['changes'] ) : array();
@@ -398,10 +399,38 @@ class Mentazia_GEO_Apply {
 		return $lines;
 	}
 
+	/** Newest first, so each change finds what it wrote and puts back what was there before it. */
 	public static function undo_all() {
-		foreach ( array_keys( self::changes() ) as $id ) {
+		foreach ( array_reverse( array_keys( self::changes() ) ) as $id ) {
 			self::undo_change( (string) $id );
 		}
+	}
+
+	/**
+	 * When a change is undone after a newer one wrote over the same place, the
+	 * place is left as the newer change made it, and the newer change inherits
+	 * what was there before the older one, to put it back when it is undone.
+	 *
+	 * @param string   $id   The change being undone.
+	 * @param callable $edit Given a later change's undo data and kind: its new undo data, or null when it wrote elsewhere.
+	 * @return bool Whether a later change took over the backup.
+	 */
+	public static function hand_down( $id, $edit ) {
+		$changes = self::changes();
+		$later   = false;
+		foreach ( $changes as $other => $entry ) {
+			if ( (string) $other === (string) $id ) {
+				$later = true;
+				continue;
+			}
+			$undo = $later ? call_user_func( $edit, (array) $entry['undo'], (string) $entry['kind'] ) : null;
+			if ( null !== $undo ) {
+				$changes[ $other ]['undo'] = $undo;
+				update_option( self::CHANGES, $changes, false );
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private static function reversed( $lines ) {
@@ -464,6 +493,36 @@ class Mentazia_GEO_Apply {
 	}
 
 	/**
+	 * Text that cannot end a <script> block or a JS string, however an SEO plugin
+	 * encodes its graph: "<" and ">" become their full-width forms, line and
+	 * paragraph separators become spaces.
+	 *
+	 * @param string $text Any text.
+	 */
+	public static function inert_text( $text ) {
+		return str_replace( array( '<', '>', "\u{2028}", "\u{2029}" ), array( "\u{FF1C}", "\u{FF1E}", ' ', ' ' ), (string) $text );
+	}
+
+	/**
+	 * The same JSON value with every key and every text made inert.
+	 *
+	 * @param mixed $value Decoded JSON.
+	 */
+	public static function inert( $value ) {
+		if ( is_string( $value ) ) {
+			return self::inert_text( $value );
+		}
+		if ( ! is_array( $value ) ) {
+			return $value;
+		}
+		$clean = array();
+		foreach ( $value as $key => $item ) {
+			$clean[ is_string( $key ) ? self::inert_text( $key ) : $key ] = self::inert( $item );
+		}
+		return $clean;
+	}
+
+	/**
 	 * A JSON-LD object worth printing, or null: it has a type and stays small.
 	 *
 	 * @param mixed $json Decoded JSON.
@@ -479,7 +538,7 @@ class Mentazia_GEO_Apply {
 			}
 		}
 		$encoded = wp_json_encode( $json );
-		return false !== $encoded && strlen( $encoded ) <= self::MAX_JSONLD ? $json : null;
+		return false !== $encoded && strlen( $encoded ) <= self::MAX_JSONLD ? self::inert( $json ) : null;
 	}
 
 	public static function types_of( array $json ) {
@@ -743,7 +802,10 @@ class Mentazia_GEO_Apply {
 			'status'  => 'live',
 			'target'  => home_url( '/llms.txt' ),
 			'changes' => array( self::line( 'llms.txt', $before, $content ) ),
-			'undo'    => array( 'previous' => is_string( $previous ) ? $previous : null ),
+			'undo'    => array(
+				'previous' => is_string( $previous ) ? $previous : null,
+				'wrote'    => $content,
+			),
 		);
 	}
 
@@ -833,7 +895,10 @@ class Mentazia_GEO_Apply {
 			'status'  => 'live',
 			'target'  => $url,
 			'changes' => array( self::line( __( 'Product feed', 'mentazia-geo' ), is_array( $previous ) ? (string) $previous['format'] : null, $format . ' — ' . $url ) ),
-			'undo'    => array( 'previous' => is_array( $previous ) ? $previous : null ),
+			'undo'    => array(
+				'previous' => is_array( $previous ) ? $previous : null,
+				'wrote'    => array( 'format' => $format ),
+			),
 			'extra'   => array( 'feed_url' => $url ),
 		);
 	}
