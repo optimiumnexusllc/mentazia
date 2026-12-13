@@ -175,6 +175,52 @@ describe("DataForSEO volumes", () => {
 		expect(result.volumes.get("assurance auto")).toMatchObject({ aiVolume: null, googleVolume: 70 });
 	});
 
+	it("asks for every keyword beyond a thousand, in batches, and adds up their cost", async () => {
+		process.env.DATAFORSEO_LOGIN = "me@x.com";
+		process.env.DATAFORSEO_PASSWORD = "pw";
+		const batches: Record<string, number[]> = { ai: [], google: [] };
+		const fetcher = (async (url: string, init: RequestInit) => {
+			const [task] = JSON.parse(String(init.body)) as [{ keywords: string[] }];
+			if (new URL(url).pathname.includes("ai_optimization")) {
+				batches.ai.push(task.keywords.length);
+				return Response.json(envelope([{ items: task.keywords.map((keyword) => ({ keyword, ai_search_volume: 5 })) }]));
+			}
+			batches.google.push(task.keywords.length);
+			return Response.json(envelope(task.keywords.map((keyword) => ({ keyword, search_volume: 7 }))));
+		}) as unknown as typeof fetch;
+		const keywords = Array.from({ length: 2500 }, (_, index) => `mot ${index}`);
+
+		const result = await fetchVolumes(keywords, senegal, fetcher);
+
+		expect(batches).toEqual({ ai: [1000, 1000, 500], google: [1000, 1000, 500] });
+		expect(result.volumes.size).toBe(2500);
+		expect(result.volumes.get("mot 2499")).toMatchObject({ aiVolume: 5, googleVolume: 7 });
+		expect(result.costUsd).toBeCloseTo(3 * 0.01 + 2500 * 0.0001 + 3 * 0.09);
+	});
+
+	it("keeps the batches that succeeded when a later one fails", async () => {
+		process.env.DATAFORSEO_LOGIN = "me@x.com";
+		process.env.DATAFORSEO_PASSWORD = "pw";
+		let googleCalls = 0;
+		const fetcher = (async (url: string, init: RequestInit) => {
+			const [task] = JSON.parse(String(init.body)) as [{ keywords: string[] }];
+			if (new URL(url).pathname.includes("ai_optimization")) {
+				return Response.json(envelope([{ items: task.keywords.map((keyword) => ({ keyword, ai_search_volume: 5 })) }]));
+			}
+			googleCalls += 1;
+			if (googleCalls === 2) return Response.json({ status_code: 40210, status_message: "Insufficient balance" });
+			return Response.json(envelope(task.keywords.map((keyword) => ({ keyword, search_volume: 7 }))));
+		}) as unknown as typeof fetch;
+		const keywords = Array.from({ length: 1500 }, (_, index) => `mot ${index}`);
+
+		const result = await fetchVolumes(keywords, senegal, fetcher);
+
+		expect(result.errors).toEqual({ google: "balance" });
+		expect(result.volumes.get("mot 0")).toMatchObject({ googleVolume: 7 });
+		expect(result.volumes.get("mot 1499")).toMatchObject({ aiVolume: 5, googleVolume: null });
+		expect(result.costUsd).toBeCloseTo(2 * 0.01 + 1500 * 0.0001 + 0.09);
+	});
+
 	it("fails with the account's error when both sources fail", async () => {
 		process.env.DATAFORSEO_LOGIN = "me@x.com";
 		process.env.DATAFORSEO_PASSWORD = "pw";

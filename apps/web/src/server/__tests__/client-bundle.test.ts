@@ -90,11 +90,7 @@ function unwrap(statement: Node): Node {
 function declaredNames(statement: Node): string[] {
 	const inner = unwrap(statement);
 	if (inner.type === "VariableDeclaration") {
-		return (inner.declarations as Node[]).flatMap((d) =>
-			identifiersIn(d.id as Node, new Set())
-				.values()
-				.toArray(),
-		);
+		return (inner.declarations as Node[]).flatMap((d) => [...identifiersIn(d.id as Node, new Set())]);
 	}
 	const id = inner.id as Node | undefined;
 	return (inner.type === "FunctionDeclaration" || inner.type === "ClassDeclaration") && id ? [id.name as string] : [];
