@@ -319,17 +319,13 @@ function wrongFact(error: AccuracyError, fr: boolean): string {
 }
 
 function correctionTitle(errors: AccuracyError[], target: string, own: boolean, fr: boolean): string {
-	const what = errors.length === 1 ? (fr ? `« ${errors[0].factLabel} »` : `“${errors[0].factLabel}”`) : null;
-	if (!target) {
-		return fr
-			? `Rétablir ${what ?? `${errors.length} informations`} auprès des IA`
-			: `Set ${what ?? `${errors.length} facts`} straight with AI`;
-	}
-	if (own)
-		return fr ? `Corriger ${what ?? "vos informations"} sur votre site` : `Fix ${what ?? "your facts"} on your site`;
-	return fr
-		? `Faire corriger ${what ?? `${errors.length} informations`} sur ${target}`
-		: `Get ${what ?? `${errors.length} facts`} corrected on ${target}`;
+	const label = errors[0]?.factLabel ?? "";
+	const many = fr ? `${errors.length} informations` : `${errors.length} facts`;
+	const quoted = fr ? `« ${label} »` : `“${label}”`;
+	const what = errors.length === 1 ? quoted : many;
+	if (!target) return fr ? `Rétablir ${what} auprès des IA` : `Set ${what} straight with AI`;
+	if (own) return fr ? `Corriger ${what} sur votre site` : `Fix ${what} on your site`;
+	return fr ? `Faire corriger ${what} sur ${target}` : `Get ${what} corrected on ${target}`;
 }
 
 function correctionBrief(errors: AccuracyError[], target: string, own: boolean, fr: boolean): string {
