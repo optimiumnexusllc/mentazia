@@ -44,6 +44,7 @@ const PRIVATE_PATHS = [
 	"/reports/",
 	"/_serverFn/",
 	"/unsubscribe",
+	"/partage/",
 	"/choose-plan",
 	"/change-password",
 ];
