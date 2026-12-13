@@ -1,5 +1,6 @@
 /** An OAuth token or an API key, resolved to one principal so a tool never
  * learns which arrived. */
+import { isClientRole } from "@workspace/config/roles";
 import { verifyMcpAccessToken } from "@workspace/lib/auth/server";
 import { db } from "@workspace/lib/db/db";
 import { oauthClient, user } from "@workspace/lib/db/schema";
@@ -59,7 +60,8 @@ async function resolveOAuthPrincipal(request: Request): Promise<UserAuth | null>
 		userId: account.id,
 		email: account.email ?? null,
 		name: account.name ?? null,
-		organizationIds: organizations.map((org) => org.id),
+		// A client role's reach is a few brands, which this principal cannot express: MCP stays the agency's.
+		organizationIds: organizations.filter((org) => !isClientRole(org.role)).map((org) => org.id),
 		clientId,
 		expiresAt: typeof claims.exp === "number" ? new Date(claims.exp * 1000) : null,
 	};

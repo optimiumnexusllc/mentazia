@@ -5,6 +5,7 @@ import { mcp } from "@better-auth/mcp";
 import { oauthProviderAuthServerMetadata } from "@better-auth/oauth-provider";
 import { type SSOOptions, sso } from "@better-auth/sso";
 import { API_KEY_PREFIX, API_KEY_RATE_LIMIT_PER_MINUTE, MCP_PATH } from "@workspace/config/constants";
+import { MAX_ORG_MEMBERS, MAX_PENDING_INVITATIONS } from "@workspace/config/roles";
 import { type BetterAuthOptions, type BetterAuthPlugin, betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { createAuthMiddleware } from "better-auth/api";
@@ -20,7 +21,7 @@ import type { JWTPayload } from "jose";
 import { db } from "../db/db";
 import * as schema from "../db/schema";
 import { nativeClientRegistrationDefault } from "./native-client-registration";
-import { ac, adminRole, memberRole, ownerRole, userRole } from "./permissions";
+import { ac, adminRole, clientRole, memberRole, ownerRole, userRole } from "./permissions";
 
 export interface CreateAuthOptions {
 	databaseHooks?: BetterAuthOptions["databaseHooks"];
@@ -156,7 +157,9 @@ export function createAuth(options?: CreateAuthOptions) {
 		plugins: [
 			organization({
 				ac,
-				roles: { owner: ownerRole, admin: ownerRole, member: memberRole },
+				roles: { owner: ownerRole, admin: ownerRole, member: memberRole, client: clientRole },
+				membershipLimit: MAX_ORG_MEMBERS,
+				invitationLimit: MAX_PENDING_INVITATIONS,
 				...options?.organizationOptions,
 			}),
 			// `permissions` is server-only to the plugin, so scopes cannot be set

@@ -46,3 +46,8 @@ export const memberRole = ac.newRole({
 	report: ["generate"],
 	apiKey: ["read"],
 });
+
+/** An agency's customer: reads only, and only the brands its membership lists (enforced in the app). */
+export const clientRole = ac.newRole({
+	brand: ["read"],
+});

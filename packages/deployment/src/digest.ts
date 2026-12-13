@@ -6,6 +6,7 @@
 
 import { DEFAULT_APP_URL } from "@workspace/config/constants";
 import { getEnv } from "@workspace/config/env";
+import { CLIENT_ROLE } from "@workspace/config/roles";
 import { isLocale, type Locale } from "@workspace/i18n";
 import { runWithLocale } from "@workspace/i18n/server";
 import { alertsSince } from "@workspace/lib/ai-bots";
@@ -21,7 +22,7 @@ import { db } from "@workspace/lib/db/db";
 import { brands, member, notificationPreferences, organization, user } from "@workspace/lib/db/schema";
 import { signEmailToken } from "@workspace/lib/digest/token";
 import { newErrorsSince } from "@workspace/lib/facts";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { type DigestBrandSection, weeklyDigestEmail } from "./digest-email";
 import { sendEmail } from "./email";
 import type { EmailContent } from "./email-templates";
@@ -87,7 +88,8 @@ async function loadBrands(organizationIds?: string[]): Promise<BrandRow[]> {
 
 async function loadRecipients(organizationIds: string[], onlyUserId?: string): Promise<RecipientRow[]> {
 	if (organizationIds.length === 0) return [];
-	const filters = [inArray(member.organizationId, organizationIds)];
+	// A client role would see every brand of the organization in the digest; its access is narrower.
+	const filters = [inArray(member.organizationId, organizationIds), ne(member.role, CLIENT_ROLE)];
 	if (onlyUserId) filters.push(eq(member.userId, onlyUserId));
 	return db
 		.select({

@@ -2,7 +2,14 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import { getDeployment } from "@workspace/deployment";
 import { db } from "@workspace/lib/db/db";
-import { invitation, member, organization, user } from "@workspace/lib/db/schema";
+import { isClientRole, isOrgAdminRole } from "@workspace/config/roles";
+import { brands, invitation, member, organization, user } from "@workspace/lib/db/schema";
+import {
+	applyInvitationBrandScopes,
+	listBrandScopes,
+	setInvitationBrandScopes,
+	setMemberBrandScopes,
+} from "@workspace/lib/portfolio/access";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { requireAuthSession, requireOrganization } from "@/lib/auth/helpers";
@@ -15,10 +22,21 @@ function requireTeamInvites(): void {
 }
 
 export type TeamData = {
-	members: { id: string; role: string; userId: string; name: string; email: string; createdAt: Date }[];
-	invitations: { id: string; email: string; role: string | null; expiresAt: Date }[];
+	members: {
+		id: string;
+		role: string;
+		userId: string;
+		name: string;
+		email: string;
+		createdAt: Date;
+		/** For the client role: the brands it may open. */
+		brandIds?: string[];
+	}[];
+	invitations: { id: string; email: string; role: string | null; expiresAt: Date; brandIds?: string[] }[];
 	currentUserId: string;
 	organization: { id: string; name: string };
+	brands?: { id: string; name: string }[];
+	canManage?: boolean;
 };
 
 export const listTeamFn = createServerFn({ method: "GET" })
@@ -28,7 +46,7 @@ export const listTeamFn = createServerFn({ method: "GET" })
 		const session = await requireAuthSession();
 		const org = await requireOrganization(session.user.id, data.organizationId);
 
-		const [members, invitations] = await Promise.all([
+		const [members, invitations, scopes, orgBrands] = await Promise.all([
 			db
 				.select({
 					id: member.id,
@@ -51,13 +69,21 @@ export const listTeamFn = createServerFn({ method: "GET" })
 				})
 				.from(invitation)
 				.where(and(eq(invitation.organizationId, org.id), eq(invitation.status, "pending"))),
+			listBrandScopes(org.id),
+			db.select({ id: brands.id, name: brands.name }).from(brands).where(eq(brands.organizationId, org.id)),
 		]);
 
 		return {
-			members,
-			invitations,
+			members: members.map((row) =>
+				isClientRole(row.role) ? { ...row, brandIds: scopes.members.get(row.id) ?? [] } : row,
+			),
+			invitations: invitations.map((row) =>
+				isClientRole(row.role) ? { ...row, brandIds: scopes.invitations.get(row.id) ?? [] } : row,
+			),
 			currentUserId: session.user.id,
 			organization: { id: org.id, name: org.name },
+			brands: orgBrands.sort((a, b) => a.name.localeCompare(b.name)),
+			canManage: isOrgAdminRole(org.role),
 		};
 	});
 
@@ -66,18 +92,33 @@ export const inviteTeamMemberFn = createServerFn({ method: "POST" })
 		z.object({
 			organizationId: z.string(),
 			email: z.string().email(),
-			role: z.enum(["member", "admin"]),
+			role: z.enum(["member", "admin", "client"]),
+			/** Required for the client role: the brands it will open. */
+			brandIds: z.array(z.string().min(1)).max(100).optional(),
 		}),
 	)
 	.handler(async ({ data }) => {
 		requireTeamInvites();
 		const session = await requireAuthSession();
 		const org = await requireOrganization(session.user.id, data.organizationId);
+		const client = isClientRole(data.role);
+		if (client && (!data.brandIds || data.brandIds.length === 0)) {
+			throw new Error("Choose at least one brand for a client");
+		}
+		if (!isOrgAdminRole(org.role)) throw new Error("Only organization admins can invite");
 
-		await auth.api.createInvitation({
+		const created = await auth.api.createInvitation({
 			body: { email: data.email, role: data.role, organizationId: org.id },
 			headers: getRequestHeaders(),
 		});
+		if (client && data.brandIds) {
+			try {
+				await setInvitationBrandScopes(org.id, created.id, data.brandIds);
+			} catch (error) {
+				await auth.api.cancelInvitation({ body: { invitationId: created.id }, headers: getRequestHeaders() });
+				throw error;
+			}
+		}
 
 		return { success: true };
 	});
@@ -144,12 +185,13 @@ export const acceptInvitationFn = createServerFn({ method: "POST" })
 	.validator(z.object({ invitationId: z.string() }))
 	.handler(async ({ data }): Promise<{ orgSlug: string }> => {
 		requireTeamInvites();
-		await requireAuthSession();
 
+		const session = await requireAuthSession();
 		const result = await auth.api.acceptInvitation({
 			body: { invitationId: data.invitationId },
 			headers: getRequestHeaders(),
 		});
+		await applyInvitationBrandScopes(data.invitationId, result.invitation.organizationId, session.user.id);
 
 		const [org] = await db
 			.select({ slug: organization.slug })
@@ -158,4 +200,27 @@ export const acceptInvitationFn = createServerFn({ method: "POST" })
 			.limit(1);
 		if (!org) throw new Error("The organization for this invitation no longer exists");
 		return { orgSlug: org.slug };
+	});
+
+/** Changes which brands a client member opens; admins only. */
+export const updateClientBrandsFn = createServerFn({ method: "POST" })
+	.validator(
+		z.object({
+			organizationId: z.string(),
+			memberId: z.string(),
+			brandIds: z.array(z.string().min(1)).min(1).max(100),
+		}),
+	)
+	.handler(async ({ data }): Promise<{ brandIds: string[] }> => {
+		requireTeamInvites();
+		const session = await requireAuthSession();
+		const org = await requireOrganization(session.user.id, data.organizationId);
+		if (!isOrgAdminRole(org.role)) throw new Error("Only organization admins can change a client's brands");
+		const [row] = await db
+			.select({ id: member.id, role: member.role })
+			.from(member)
+			.where(and(eq(member.id, data.memberId), eq(member.organizationId, org.id)))
+			.limit(1);
+		if (!row || !isClientRole(row.role)) throw new Error("Not found: no such client in this organization");
+		return { brandIds: await setMemberBrandScopes(org.id, row.id, data.brandIds) };
 	});
