@@ -70,11 +70,12 @@ describe("decideBrandCreate", () => {
 	});
 
 	it("points at an upgrade only while one sells more brands", () => {
-		// Pro has Business above it; Business is the top of the ladder, so there
+		// Business has Agency above it; Agency is the top of the ladder, so there
 		// is nothing to upgrade to and the answer is a custom agreement.
 		expect(denialMessage(decideBrandCreate(PRO, 2))).toMatch(/upgrade/i);
-		expect(denialMessage(decideBrandCreate(planEntitlements("business"), 5))).toMatch(/custom plan/i);
-		expect(denialMessage(decideBrandCreate(planEntitlements("business"), 5))).not.toMatch(/upgrade/i);
+		expect(denialMessage(decideBrandCreate(planEntitlements("business"), 5))).toMatch(/upgrade/i);
+		expect(denialMessage(decideBrandCreate(planEntitlements("agency"), 25))).toMatch(/custom plan/i);
+		expect(denialMessage(decideBrandCreate(planEntitlements("agency"), 25))).not.toMatch(/upgrade/i);
 	});
 
 	it("lets a custom plan raise the limit", () => {

@@ -19,6 +19,7 @@
 		"./auth-hooks/whitelabel": "./src/auth-hooks/whitelabel.ts",
 		"./digest": "./src/digest.ts",
 		"./digest-email": "./src/digest-email.ts",
+		"./client-reports": "./src/client-reports.ts",
 		"./email": "./src/email.ts",
 		"./service-email": "./src/service-email.ts"
 	},

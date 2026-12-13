@@ -40,10 +40,12 @@ export interface PricePoint {
 
 /** CFA franc monthly prices; annual is ten months, as in every currency. */
 const CFA_MONTHLY: Record<PlanKey, number> = {
+	free: 0,
 	starter: 15_000,
 	basic: 49_000,
 	pro: 149_000,
 	business: 325_000,
+	agency: 499_000,
 };
 
 export function planPrice(plan: PlanKey, currency: Currency): PricePoint {

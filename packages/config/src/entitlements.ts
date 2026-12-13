@@ -136,20 +136,26 @@ export interface ResolveEntitlementsInput {
 	premiumAddonQuantity: number;
 	overrides: EntitlementOverrides | null;
 	now: Date;
+	/** The org took the free plan; a live subscription or a custom plan still wins. */
+	freePlan?: boolean;
 }
 
 /**
  * Fully-custom orgs start from Business; custom on top of a purchased plan keeps
- * that plan. Null when nothing is owed to the org.
+ * that plan. An org on the free plan with no live subscription gets Free. Null
+ * when nothing is owed to the org.
  */
 function resolveBasePlan(
 	subscription: SubscriptionSnapshot | null,
 	isCustom: boolean,
+	freePlan: boolean,
 	now: Date,
 ): { basePlan: (typeof PLANS)[PlanKey]; standing: SubscriptionStanding } | null {
 	const subscriptionStanding = deriveSubscriptionStanding(subscription, now);
 	const subscribedPlan =
 		subscription && subscriptionStanding !== "none" && isPlanKey(subscription.plan) ? PLANS[subscription.plan] : null;
+
+	if (!subscribedPlan && !isCustom && freePlan) return { basePlan: PLANS.free, standing: "active" };
 
 	const basePlan = subscribedPlan ?? (isCustom ? PLANS.business : null);
 	if (!basePlan) return null;
@@ -163,7 +169,7 @@ export function resolveEntitlements(input: ResolveEntitlementsInput): Entitlemen
 
 	const overrides = input.overrides ?? {};
 	const isCustom = overrides.planOverride === "custom";
-	const base = resolveBasePlan(input.subscription, isCustom, input.now);
+	const base = resolveBasePlan(input.subscription, isCustom, input.freePlan === true, input.now);
 	if (!base) return NO_PLAN_ENTITLEMENTS;
 	const { basePlan, standing } = base;
 

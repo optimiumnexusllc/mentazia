@@ -6,6 +6,7 @@
 import { IconCheck, IconMinus } from "@tabler/icons-react";
 import { planPrice, premiumAddonPrice, priceFor } from "@workspace/config/currency";
 import {
+	AGENCY_TOOLS_PLANS,
 	PLAN_KEYS,
 	PLANS,
 	PLATFORM_TIER_LABELS,
@@ -25,7 +26,7 @@ import type { ReactNode } from "react";
 import { money, usePreferredCurrency } from "@/components/currency";
 
 /** Label column plus one column per plan, shared by the cards and every row. */
-const GRID = "grid min-w-[52rem] grid-cols-[minmax(11rem,1.1fr)_repeat(4,minmax(0,1fr))]";
+const GRID = "grid min-w-[60rem] grid-cols-[minmax(11rem,1.1fr)_repeat(5,minmax(0,1fr))]";
 
 interface PlanComparisonProps {
 	/** Prices follow the interval the caller is showing. */
@@ -51,8 +52,8 @@ export function PlanComparison({
 		<div className="space-y-8">
 			<div
 				className={cn(
-					"grid gap-3 sm:grid-cols-2 lg:grid-cols-4",
-					align === "center" ? "mx-auto max-w-3xl" : "max-w-4xl",
+					"grid gap-3 sm:grid-cols-2 lg:grid-cols-5",
+					align === "center" ? "mx-auto max-w-5xl" : "max-w-5xl",
 				)}
 			>
 				{PLAN_KEYS.map((key) => (
@@ -85,6 +86,13 @@ export function PlanFeatureTable() {
 				<Row label="Échantillonnage" cell={(plan) => `${plan.standardRunsPerDay}×/day`} />
 				<Row label="Utilisateurs" cell={() => "Unlimited"} />
 				<Row label="Accès API" cell={() => true} />
+				<Row
+					label={tl(
+						"Marque blanche, partage client et rapports automatiques",
+						"White-Label, Client Sharing and Scheduled Reports",
+					)}
+					cell={(plan) => AGENCY_TOOLS_PLANS.has(plan.key)}
+				/>
 
 				<PlatformSection tier="scraped" />
 				<PlatformSection tier="api" />

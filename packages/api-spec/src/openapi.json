@@ -991,7 +991,8 @@
 						}
 					},
 					"standardRunsPerDay": {
-						"type": ["integer", "null"]
+						"type": ["number", "null"],
+						"description": "Runs per prompt per day on each picked model. Below 1 on weekly plans (1/7 is once a week)."
 					},
 					"premiumPool": {
 						"type": "integer",

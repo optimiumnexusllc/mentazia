@@ -8,6 +8,10 @@ export interface EmailContent {
 	text: string;
 	/** Extra headers, e.g. List-Unsubscribe on recurring e-mail. */
 	headers?: Record<string, string>;
+	attachments?: { filename: string; content: Buffer; contentType?: string }[];
+	replyTo?: string;
+	/** Shown as the sender's name, in front of RESEND_FROM_EMAIL's address. */
+	fromName?: string;
 }
 
 export function escapeHtml(value: string): string {

@@ -6,7 +6,7 @@
 
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-export type EmailTokenPurpose = "unsubscribe-digest";
+export type EmailTokenPurpose = "unsubscribe-digest" | "unsubscribe-client-report";
 
 function secret(): string {
 	const value = process.env.BETTER_AUTH_SECRET;

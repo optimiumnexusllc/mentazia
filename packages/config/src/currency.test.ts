@@ -9,14 +9,14 @@ import {
 	resolveCurrency,
 	stripeUnitAmount,
 } from "./currency";
-import { PLANS } from "./plans";
+import { PLAN_KEYS, PLANS } from "./plans";
 
 describe("prices", () => {
 	it("keeps dollars from the plan catalog and gives every currency an annual of ten months", () => {
 		expect(planPrice("pro", "usd")).toEqual({ monthly: PLANS.pro.monthlyPriceUsd, annual: PLANS.pro.annualPriceUsd });
 		expect(planPrice("pro", "eur")).toEqual({ monthly: 299, annual: 2990 });
 		for (const currency of ["usd", "eur", "xof", "xaf"] as const) {
-			for (const plan of ["starter", "basic", "pro", "business"] as const) {
+			for (const plan of PLAN_KEYS) {
 				const point = planPrice(plan, currency);
 				expect(point.annual).toBe(point.monthly * 10);
 			}
@@ -24,6 +24,7 @@ describe("prices", () => {
 		expect(planPrice("starter", "xof").monthly).toBe(15_000);
 		expect(planPrice("starter", "xaf")).toEqual(planPrice("starter", "xof"));
 		expect(premiumAddonPrice("xof").monthly).toBe(3_000);
+		expect(planPrice("free", "xof")).toEqual({ monthly: 0, annual: 0 });
 	});
 
 	it("sends Stripe cents, or whole francs for zero-decimal currencies", () => {

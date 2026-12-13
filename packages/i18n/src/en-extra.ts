@@ -264,4 +264,7 @@ export const EN_EXTRA: Record<string, string> = {
 		"Content to create to get cited by AI, drafts, and the real demand behind your prompts.",
 	"Demande estimée ↓": "Estimated Demand ↓",
 	"Demande estimée ↑": "Estimated Demand ↑",
+	"Partage et rapports": "Sharing and reports",
+	"Tableau de bord partagé, rapport automatique et flux de données pour vos clients.":
+		"Shared dashboard, scheduled report and data feed for your clients.",
 };

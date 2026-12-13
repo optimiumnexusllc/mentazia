@@ -29,7 +29,8 @@ const planLimitsSchema = z.object({
 	maxPrompts: z.int().nullable(),
 	modelPicks: z.int().nullable(),
 	modelMenu: z.array(z.string()).nullable(),
-	standardRunsPerDay: z.int().nullable(),
+	/** Below 1 on weekly plans: 1/7 is once a week. */
+	standardRunsPerDay: z.number().nullable(),
 	premiumPool: z.int(),
 	premiumRunsPerDay: z.int(),
 });

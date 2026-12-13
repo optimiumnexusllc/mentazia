@@ -1,4 +1,4 @@
-import { PLAN_KEYS, type PLANS, PREMIUM_ADDON_LOOKUP_KEYS, stripePlanLookupKey } from "@workspace/config/plans";
+import { type PaidPlanKey, PLAN_KEYS, PREMIUM_ADDON_LOOKUP_KEYS, stripePlanLookupKey } from "@workspace/config/plans";
 import { describe, expect, it } from "vitest";
 import { baseItemInterval, extractPremiumAddonQuantity, isPremiumAddonItem, type SubscriptionItemLike } from "./addon";
 import { buildStripePlans } from "./plugin";
@@ -54,8 +54,8 @@ describe("buildStripePlans", () => {
 		const plans = buildStripePlans();
 		expect(plans.map((p) => p.name)).toEqual(PLAN_KEYS);
 		for (const plan of plans) {
-			expect(plan.lookupKey).toBe(stripePlanLookupKey(plan.name as keyof typeof PLANS, "monthly"));
-			expect(plan.annualDiscountLookupKey).toBe(stripePlanLookupKey(plan.name as keyof typeof PLANS, "annual"));
+			expect(plan.lookupKey).toBe(stripePlanLookupKey(plan.name as PaidPlanKey, "monthly"));
+			expect(plan.annualDiscountLookupKey).toBe(stripePlanLookupKey(plan.name as PaidPlanKey, "annual"));
 		}
 	});
 });

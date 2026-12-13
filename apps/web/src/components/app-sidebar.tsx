@@ -23,6 +23,7 @@ import {
 	IconRobot,
 	IconSchool,
 	IconShoppingCart,
+	IconShare,
 	IconSitemap,
 	IconSpeakerphone,
 	IconStethoscope,
@@ -140,6 +141,11 @@ function brandGroups(organization: OrganizationSummary, brand: Brand): NavGroup[
 				title: "Rapport client",
 				link: { to: "/app/org/$org/brand/$brand/client-report", params },
 				icon: IconFileTypePdf,
+			},
+			{
+				title: "Partage et rapports",
+				link: { to: "/app/org/$org/brand/$brand/sharing", params },
+				icon: IconShare,
 			},
 			{
 				title: "Accompagnement GEO",

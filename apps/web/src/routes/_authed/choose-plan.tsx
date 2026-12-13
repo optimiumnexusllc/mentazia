@@ -27,6 +27,7 @@ import { PlanComparison } from "@/components/plan-comparison";
 import { forgetPaywall } from "@/lib/billing/queries";
 import { pageHead } from "@/lib/route-head";
 import { getBillingStateFn, getPaywallStateFn, type PaywallRequired, type PaywallState } from "@/server/billing";
+import { activateFreePlanFn } from "@/server/free-plan-fn";
 
 const searchSchema = z.object({
 	status: z.enum(["success"]).optional(),
@@ -195,6 +196,8 @@ function PlanPicker({ paywall }: { paywall: PaywallRequired }) {
 				)}
 			/>
 
+			<FreePlanCard organizationId={paywall.organizationId} disabled={!isAdmin || subscribing !== null} />
+
 			<LegalConsentNotice action="vous abonnant," />
 
 			<p className="text-center text-sm text-muted-foreground">
@@ -205,6 +208,55 @@ function PlanPicker({ paywall }: { paywall: PaywallRequired }) {
 				</a>
 				.
 			</p>
+		</div>
+	);
+}
+
+function FreePlanCard({ organizationId, disabled }: { organizationId: string; disabled: boolean }) {
+	const navigate = useNavigate();
+	const queryClient = useQueryClient();
+	const [working, setWorking] = useState(false);
+	const [error, setError] = useState<string | null>(null);
+	const free = PLANS.free;
+
+	const start = async () => {
+		setWorking(true);
+		setError(null);
+		try {
+			await activateFreePlanFn({ data: { organizationId } });
+			forgetPaywall(queryClient);
+			navigate({ to: "/app" });
+		} catch (cause) {
+			setError(
+				cause instanceof Error
+					? cause.message
+					: tl("Impossible d’activer l’offre gratuite", "Couldn’t start the free plan"),
+			);
+			setWorking(false);
+		}
+	};
+
+	return (
+		<div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border bg-muted/40 p-5">
+			<div className="space-y-1">
+				<p className="font-semibold">
+					{tl("Commencer gratuitement, sans carte bancaire", "Start Free, No Card Needed")}
+				</p>
+				<p className="text-sm text-muted-foreground">
+					{tl(
+						`${free.maxBrands} marque, ${free.maxPrompts} questions suivies sur ChatGPT, relevé une fois par semaine. Passez à une offre payante quand vous voulez.`,
+						`${free.maxBrands} brand, ${free.maxPrompts} tracked questions on ChatGPT, checked once a week. Upgrade whenever you like.`,
+					)}
+				</p>
+				{error && (
+					<p role="alert" className="text-sm text-destructive">
+						{error}
+					</p>
+				)}
+			</div>
+			<Button variant="outline" disabled={disabled || working} onClick={start}>
+				{working ? <Spinner /> : tl("Choisir l’offre gratuite", "Choose the Free Plan")}
+			</Button>
 		</div>
 	);
 }

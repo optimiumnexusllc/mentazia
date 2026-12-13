@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { unsubscribeFromDigest } from "@workspace/deployment/digest";
+import { unsubscribeRecipient, verifyReportUnsubscribe } from "@workspace/lib/agency";
 import { verifyEmailToken } from "@workspace/lib/digest/token";
 
 /**
@@ -21,8 +22,10 @@ export const Route = createFileRoute("/api/unsubscribe/")({
 			POST: async ({ request }) => {
 				const token = new URL(request.url).searchParams.get("token") ?? "";
 				const userId = verifyEmailToken("unsubscribe-digest", token);
-				if (!userId) return new Response("Invalid link", { status: 400 });
-				await unsubscribeFromDigest(userId);
+				const report = userId ? null : verifyReportUnsubscribe(token);
+				if (userId) await unsubscribeFromDigest(userId);
+				else if (report) await unsubscribeRecipient(report.brandId, report.email);
+				else return new Response("Invalid link", { status: 400 });
 				return new Response("Unsubscribed", { status: 200, headers: { "Content-Type": "text/plain; charset=utf-8" } });
 			},
 		},

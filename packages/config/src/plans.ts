@@ -7,7 +7,11 @@
 import { getModelMeta } from "./models";
 import { CLOUD_APP_URL } from "./referrals";
 
-export type PlanKey = "starter" | "basic" | "pro" | "business";
+/** Sold through Stripe. */
+export type PaidPlanKey = "starter" | "basic" | "pro" | "business" | "agency";
+
+/** Free is granted in the app, without a card, so it has no Stripe price. */
+export type PlanKey = PaidPlanKey | "free";
 
 export type BillingInterval = "monthly" | "annual";
 
@@ -108,13 +112,30 @@ export interface PlanDefinition {
 	platformMenu: readonly string[];
 	/** Per brand. */
 	platformPicks: number;
+	/** Below 1 for slower cadences: 1/7 samples each prompt once a week. */
 	standardRunsPerDay: number;
 	/** Org-wide; one slot tracks one prompt on one premium model, grounded. */
 	premiumIncluded: number;
 	premiumAddonAvailable: boolean;
 }
 
+/** One run a week, on the free plan. */
+export const WEEKLY_RUNS_PER_DAY = 1 / 7;
+
 export const PLANS: Record<PlanKey, PlanDefinition> = {
+	free: {
+		key: "free",
+		name: "Free",
+		monthlyPriceUsd: 0,
+		annualPriceUsd: 0,
+		maxBrands: 1,
+		maxPrompts: 10,
+		platformMenu: ["chatgpt"],
+		platformPicks: 1,
+		standardRunsPerDay: WEEKLY_RUNS_PER_DAY,
+		premiumIncluded: 0,
+		premiumAddonAvailable: false,
+	},
 	starter: {
 		key: "starter",
 		name: "Starter",
@@ -167,16 +188,37 @@ export const PLANS: Record<PlanKey, PlanDefinition> = {
 		premiumIncluded: 30,
 		premiumAddonAvailable: true,
 	},
+	agency: {
+		key: "agency",
+		name: "Agency",
+		monthlyPriceUsd: 999,
+		annualPriceUsd: 9990,
+		maxBrands: 25,
+		maxPrompts: 750,
+		platformMenu: STANDARD_PLATFORM_MENU,
+		platformPicks: 4,
+		standardRunsPerDay: 4,
+		premiumIncluded: 50,
+		premiumAddonAvailable: true,
+	},
 };
 
 /** Lets a guard tell a customer whether upgrading helps or they need a custom agreement. */
 export const MAX_SELF_SERVE_BRANDS = Math.max(...Object.values(PLANS).map((plan) => plan.maxBrands));
 
-export const PLAN_KEYS = Object.keys(PLANS) as PlanKey[];
+/** The plans sold through Stripe, cheapest first: checkout, the pricing grid and the Stripe bootstrap read this. */
+export const PLAN_KEYS: PaidPlanKey[] = ["starter", "basic", "pro", "business", "agency"];
 
 export function isPlanKey(value: string): value is PlanKey {
-	return value in PLANS;
+	return Object.hasOwn(PLANS, value);
 }
+
+export function isPaidPlanKey(value: string): value is PaidPlanKey {
+	return (PLAN_KEYS as string[]).includes(value);
+}
+
+/** Plans that include white-label reports, shared dashboards, scheduled client reports and data feeds. */
+export const AGENCY_TOOLS_PLANS: ReadonlySet<string> = new Set(["pro", "business", "agency", "custom"]);
 
 export function sellsPremium(plan: PlanDefinition): boolean {
 	return plan.premiumIncluded > 0 || plan.premiumAddonAvailable;
@@ -200,7 +242,7 @@ export function planDisplayName(planKey: PlanKey | "custom" | null): string {
 }
 
 /** Resolved to a price ID at checkout, so one key works in any bootstrapped Stripe account. */
-export function stripePlanLookupKey(plan: PlanKey, interval: BillingInterval): string {
+export function stripePlanLookupKey(plan: PaidPlanKey, interval: BillingInterval): string {
 	return `elmo_cloud_${plan}_${interval}`;
 }
 
