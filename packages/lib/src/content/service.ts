@@ -22,6 +22,7 @@ import {
 } from "../db/schema-content";
 import { withQuotaLock } from "../entitlements";
 import { getOrgEntitlements } from "../entitlements/service";
+import { bareHost, onDomain } from "../search-engines/ranks";
 import { openSecret, sealSecret } from "../secret-box";
 import { getWebsiteExcerpt } from "../website-excerpt";
 import { type Completer, ContentError, type DraftContext, generateDraft } from "./draft";
@@ -74,6 +75,13 @@ async function aiExcerpts(brandId: string, promptIds: readonly string[]): Promis
 	return rows.map((row) => (row.text ?? "").slice(0, AI_EXCERPT_CHARS));
 }
 
+/** Only the brand's own pages are read: a typed URL elsewhere could point the server at an internal address. */
+function excerptUrl(brand: { website: string; additionalDomains: string[] }, targetUrl: string | null): string {
+	if (!targetUrl) return brand.website;
+	const own = [brand.website, ...brand.additionalDomains].map(bareHost).filter(Boolean);
+	return onDomain(bareHost(targetUrl), own) ? targetUrl : brand.website;
+}
+
 export async function draftContext(
 	brandId: string,
 	suggestion: SuggestionInput,
@@ -85,7 +93,7 @@ export async function draftContext(
 		contentSettings(brandId),
 		brandMarket(brandId),
 		aiExcerpts(brandId, suggestion.promptIds),
-		excerpt(suggestion.targetUrl ?? brand.website).catch(() => ""),
+		excerpt(excerptUrl(brand, suggestion.targetUrl)).catch(() => ""),
 	]);
 	return {
 		kind: suggestion.kind,
