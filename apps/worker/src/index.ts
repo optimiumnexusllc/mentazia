@@ -2,6 +2,7 @@ import * as Sentry from "@sentry/node";
 import { assertRequiredEnv } from "@workspace/config/env";
 import { parseScrapeTargets } from "@workspace/config/scrape-targets";
 import { getDeploymentFeatures } from "@workspace/deployment";
+import { CLIENT_REPORTS_CRON, CLIENT_REPORTS_QUEUE } from "@workspace/deployment/client-reports";
 import { WEEKLY_DIGEST_CRON, WEEKLY_DIGEST_QUEUE } from "@workspace/deployment/digest";
 import { db } from "@workspace/lib/db/db";
 import { getProvider, validateScrapeTargets } from "@workspace/lib/providers";
@@ -13,6 +14,7 @@ import type { PgBoss } from "pg-boss";
 import { startBackfills } from "./backfills";
 import { getBoss } from "./boss";
 import { registerHandlers } from "./handlers";
+import { clientReportsEnabled } from "./jobs/client-reports";
 import { DERIVE_RUNS_QUEUE, DERIVE_RUNS_QUEUE_OPTIONS, reprocessDays, requestUnjudgedRuns } from "./jobs/derive-runs";
 import {
 	adoptCurrentStamps,
@@ -126,6 +128,10 @@ async function main() {
 		// No retries: a partial run already marked who got theirs, and a retry an hour later is no longer "Monday morning".
 		await createOrUpdateQueue(boss, WEEKLY_DIGEST_QUEUE, { retryLimit: 0, expireInSeconds: 60 * 60 });
 	}
+	if (clientReportsEnabled()) {
+		// No retries: claimed schedules already moved to their next date, and the history shows any failure.
+		await createOrUpdateQueue(boss, CLIENT_REPORTS_QUEUE, { retryLimit: 0, expireInSeconds: 60 * 30 });
+	}
 	if (searchEnginesEnabled()) {
 		// One run a night; a retry an hour later is fine, the sync skips brands already done.
 		await createOrUpdateQueue(boss, SEARCH_ENGINES_QUEUE, {
@@ -146,6 +152,13 @@ async function main() {
 	} else {
 		await boss.unschedule(WEEKLY_DIGEST_QUEUE).catch(() => undefined);
 		console.log("Weekly digest off (needs RESEND_API_KEY and RESEND_FROM_EMAIL)");
+	}
+
+	if (clientReportsEnabled()) {
+		await boss.schedule(CLIENT_REPORTS_QUEUE, CLIENT_REPORTS_CRON, { source: "scheduled" }, { tz: "UTC" });
+		console.log("Scheduled client reports (hourly)");
+	} else {
+		await boss.unschedule(CLIENT_REPORTS_QUEUE).catch(() => undefined);
 	}
 
 	if (searchEnginesEnabled()) {

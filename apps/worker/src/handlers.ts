@@ -1,5 +1,6 @@
 import * as Sentry from "@sentry/node";
 import { getDeploymentFeatures } from "@workspace/deployment";
+import { CLIENT_REPORTS_QUEUE } from "@workspace/deployment/client-reports";
 import { WEEKLY_DIGEST_QUEUE } from "@workspace/deployment/digest";
 import type { OnboardingSuggestion } from "@workspace/lib/onboarding";
 import { PROCESS_PROMPT_QUEUE } from "@workspace/lib/queues/prompt-jobs";
@@ -7,6 +8,7 @@ import { GENERATE_REPORT_QUEUE } from "@workspace/lib/queues/report-jobs";
 import { REFRESH_ROLLUPS_QUEUE, ROLLUP_CATCH_UP_QUEUE } from "@workspace/lib/rollups/constants";
 import type { Job, PgBoss } from "pg-boss";
 import { type AnalyzeBrandData, analyzeBrandJob } from "./jobs/analyze-brand";
+import { type ClientReportsData, clientReportsEnabled, clientReportsJob } from "./jobs/client-reports";
 import { DERIVE_RUNS_QUEUE, type DeriveRunsData, deriveRunsJob } from "./jobs/derive-runs";
 import { type GenerateReportData, generateReportJob } from "./jobs/generate-report";
 import { type ProcessPromptData, processPromptJob } from "./jobs/process-prompt";
@@ -182,6 +184,15 @@ export async function registerHandlers(boss: PgBoss): Promise<void> {
 			withSentry(WEEKLY_DIGEST_QUEUE, weeklyDigestJob, { sampleRate: JOB_TRACE_RATE.rare }),
 		);
 		console.log(`Registered handler: ${WEEKLY_DIGEST_QUEUE}`);
+	}
+
+	if (clientReportsEnabled()) {
+		await boss.work<ClientReportsData>(
+			CLIENT_REPORTS_QUEUE,
+			{ localConcurrency: 1 },
+			withSentry(CLIENT_REPORTS_QUEUE, clientReportsJob, { sampleRate: JOB_TRACE_RATE.rare }),
+		);
+		console.log(`Registered handler: ${CLIENT_REPORTS_QUEUE}`);
 	}
 
 	if (searchEnginesEnabled()) {
