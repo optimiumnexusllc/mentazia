@@ -65,7 +65,8 @@ const MAX_LABEL = 20;
 /** An honest name: the interceptor sees no AI agent here and serves the page as people get it. */
 export const EDGE_FETCH_USER_AGENT = "Mozilla/5.0 (compatible; MentaziaEdge/1.0; +https://www.mentazia.com)";
 
-type Fetcher = (url: URL) => Promise<Pick<FetchedPage, "status" | "headers" | "body"> | null>;
+/** `url` is where the redirects ended, when the fetcher follows them. */
+type Fetcher = (url: URL) => Promise<(Pick<FetchedPage, "status" | "headers" | "body"> & { url?: string }) | null>;
 
 export interface EdgeDeps {
 	readonly fetchPage?: Fetcher;
@@ -313,6 +314,7 @@ export async function refreshEdgePage(brandId: string, pageId: string, deps: Edg
 	if (!onDomain(page.url, brand.domain)) return failRefresh(page, "off-domain", now);
 	const fetched = await (deps.fetchPage ?? defaultFetch)(new URL(page.url)).catch(() => null);
 	if (!fetched || fetched.status !== HTTP_OK) return failRefresh(page, "unreachable", now);
+	if (fetched.url && !onDomain(fetched.url, brand.domain)) return failRefresh(page, "off-domain", now);
 	if (!(fetched.headers.get("content-type") ?? "").includes("html")) return failRefresh(page, "not-html", now);
 	const extracted = extractPage(fetched.body, page.url);
 	if (extracted.words < MIN_WORDS) return failRefresh(page, "too-little-text", now);
@@ -688,7 +690,7 @@ export interface ServeStats {
 }
 
 export async function edgeStats(brandId: string, now = new Date(), days = STATS_DAYS): Promise<ServeStats> {
-	const since = new Date(now.getTime() - days * DAY_MS).toISOString().slice(0, ISO_DAY);
+	const since = new Date(now.getTime() - (days - 1) * DAY_MS).toISOString().slice(0, ISO_DAY);
 	const rows = await db
 		.select({
 			botId: edgeServeDaily.botId,
