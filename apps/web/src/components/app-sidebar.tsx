@@ -5,6 +5,7 @@ import {
 	IconBuildings,
 	IconCertificate,
 	IconChartBar,
+	IconChartDots,
 	IconChecklist,
 	IconCode,
 	IconCpu,
@@ -14,6 +15,7 @@ import {
 	IconFileTypePdf,
 	IconFlask,
 	IconKey,
+	IconLayoutGrid,
 	IconLifebuoy,
 	IconLink,
 	IconListDetails,
@@ -30,8 +32,10 @@ import {
 	IconSpeakerphone,
 	IconStethoscope,
 	IconTarget,
+	IconUserSearch,
 	IconUsers,
 	IconWand,
+	IconWebhook,
 	IconWorldSearch,
 } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
@@ -68,6 +72,15 @@ function organizationGroups(
 	mode?: DeploymentMode,
 ): NavGroup[] {
 	const params = orgLinkParams(organization);
+	// First, so an agency lands on all its clients at once; a client role sees only its own brands there.
+	const agencyItems: NavItem[] = [
+		{ title: "Portefeuille", link: { to: "/app/org/$org/portfolio", params }, icon: IconLayoutGrid },
+	];
+	if (organization.role !== "client") {
+		agencyItems.push({ title: "Prospects", link: { to: "/app/org/$org/prospects", params }, icon: IconUserSearch });
+	}
+	const agency: NavGroup = { label: "Agence", items: agencyItems };
+	if (organization.role === "client") return [agency];
 	const items: NavItem[] = [
 		{ title: "Organisation", link: { to: "/app/org/$org/settings", params }, icon: IconBriefcase, exact: true },
 		{ title: "Marques", link: { to: "/app/org/$org/settings/brands", params }, icon: IconBuildings },
@@ -85,6 +98,8 @@ function organizationGroups(
 		{ title: "Marque blanche", link: { to: "/app/org/$org/settings/white-label", params }, icon: IconPalette },
 		{ title: "Notifications", link: { to: "/app/org/$org/settings/notifications", params }, icon: IconBell },
 		{ title: "Clés API", link: { to: "/app/org/$org/settings/api-keys", params }, icon: IconKey },
+		{ title: "Webhooks", link: { to: "/app/org/$org/settings/webhooks", params }, icon: IconWebhook },
+		{ title: "Looker Studio", link: { to: "/app/org/$org/settings/looker-studio", params }, icon: IconChartDots },
 	);
 
 	const docs: NavItem[] = [
@@ -97,10 +112,7 @@ function organizationGroups(
 		docs.push({ title: "Skill", link: { to: "/app/org/$org/settings/skill", params }, icon: IconSchool });
 	}
 
-	return [
-		{ label: "Paramètres de l’organisation", items },
-		{ label: "Docs", items: docs },
-	];
+	return [agency, { label: "Paramètres de l’organisation", items }, { label: "Docs", items: docs }];
 }
 
 function brandGroups(organization: OrganizationSummary, brand: Brand): NavGroup[] {

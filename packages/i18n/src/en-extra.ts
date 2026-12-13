@@ -286,4 +286,14 @@ export const EN_EXTRA: Record<string, string> = {
 	Agir: "Act",
 	"Site et trafic": "Site and Traffic",
 	Rapports: "Reports",
+	Agence: "Agency",
+	Portefeuille: "Portfolio",
+	"Toutes les marques clientes d’un coup : visibilité, alertes, Kit GEO et connexions.":
+		"Every client brand at once: visibility, alerts, GEO Kit and connections.",
+	"Audits de prospection : la visibilité IA d’un futur client, en rapport partageable à vos couleurs.":
+		"Pitch audits: a future client's AI visibility, as a shareable report in your colors.",
+	"Recevez les alertes, rapports et changements de visibilité dans Zapier, Make ou vos outils.":
+		"Get alerts, reports and visibility changes in Zapier, Make or your own tools.",
+	"Vos chiffres de visibilité IA dans Looker Studio, marque par marque et jour par jour.":
+		"Your AI visibility figures in Looker Studio, brand by brand and day by day.",
 };
