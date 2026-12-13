@@ -210,8 +210,7 @@ describe("daily integration check", () => {
 		vi.unstubAllEnvs();
 	});
 
-	it("e-mails the operator once when a free probe breaks, not while it stays broken", async () => {
-		const { dailyIntegrationCheck } = await import("@workspace/deployment/integration-bench");
+	beforeAll(() => {
 		for (const name of [
 			"CLORO_API_KEY",
 			"STRIPE_SECRET_KEY",
@@ -224,6 +223,10 @@ describe("daily integration check", () => {
 		vi.stubEnv("DATAFORSEO_LOGIN", "ops");
 		vi.stubEnv("DATAFORSEO_PASSWORD", "secret-password-123");
 		vi.stubEnv("OPERATOR_ALERT_EMAIL", "ops@example.com");
+	});
+
+	it("e-mails the operator once when a free probe breaks, not while it stays broken", async () => {
+		const { dailyIntegrationCheck } = await import("@workspace/deployment/integration-bench");
 		let healthy = true;
 		const fetcher = (async (input: RequestInfo | URL) => {
 			const url = String(input instanceof Request ? input.url : input);
@@ -266,6 +269,52 @@ describe("daily integration check", () => {
 		expect(third.broken).toEqual([]);
 		expect(sendEmail.mock.calls.length).toBe(calls);
 		expect(bothRuns).not.toContain("dataforseo");
+	});
+
+	it("reports a failure again the next day when its alert could not be sent", async () => {
+		const { dailyIntegrationCheck } = await import("@workspace/deployment/integration-bench");
+		let healthy = true;
+		const fetcher = (async (input: RequestInfo | URL) => {
+			const url = String(input instanceof Request ? input.url : input);
+			if (!url.includes("dataforseo")) return new Response("nope", { status: 404 });
+			return healthy
+				? Response.json({
+						status_code: 20000,
+						status_message: "Ok.",
+						tasks: [
+							{
+								status_code: 20000,
+								status_message: "Ok.",
+								result: [{ login: "ops", money: { total: 9, balance: 50 } }],
+							},
+						],
+					})
+				: Response.json({ status_code: 40100, status_message: "You are not authorized" });
+		}) as typeof fetch;
+		const failing = vi.fn(async () => {
+			throw new Error("mail provider down");
+		});
+		const working = vi.fn(async () => undefined);
+
+		const up = await dailyIntegrationCheck({ sendEmail: working, fetch: fetcher });
+		expect(up.run.results.find((r) => r.id === "dataforseo")?.status).toBe("ok");
+		healthy = false;
+		const down = await dailyIntegrationCheck({ sendEmail: failing, fetch: fetcher });
+		expect(down).toMatchObject({ alerted: 0 });
+		expect(down.broken.map((r) => r.id)).toEqual(["dataforseo"]);
+		const silent = await dailyIntegrationCheck({ fetch: fetcher });
+		expect(silent.broken.map((r) => r.id)).toEqual(["dataforseo"]);
+
+		const retried = await dailyIntegrationCheck({ sendEmail: working, fetch: fetcher });
+		expect(retried.broken.map((r) => r.id)).toEqual(["dataforseo"]);
+		expect(retried.alerted).toBe(1);
+		expect((await dailyIntegrationCheck({ sendEmail: working, fetch: fetcher })).broken).toEqual([]);
+
+		healthy = true;
+		await dailyIntegrationCheck({ sendEmail: working, fetch: fetcher });
+		healthy = false;
+		const again = await dailyIntegrationCheck({ sendEmail: working, fetch: fetcher });
+		expect(again.broken.map((r) => r.id)).toEqual(["dataforseo"]);
 	});
 });
 

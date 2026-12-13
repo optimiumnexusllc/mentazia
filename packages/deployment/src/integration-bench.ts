@@ -4,7 +4,7 @@ import { BRAND } from "@workspace/config/brand";
 import { tl } from "@workspace/i18n";
 import { buildReport, type CheckResult, type RunOptions, runChecks, type SmokeReport } from "@workspace/lib/proof";
 import {
-	latestRun,
+	latestRuns,
 	markAlerted,
 	operatorRecipients,
 	type RunSource,
@@ -68,13 +68,13 @@ export interface DailyCheckResult {
 	alerted: number;
 }
 
-/** The daily task: free probes only, compared with the previous daily run; e-mails the operator on a regression. */
+/** The daily task: free probes only; e-mails the operator about each failure not yet reported to them. */
 export async function dailyIntegrationCheck(
 	deps: { sendEmail?: (to: string, content: EmailContent) => Promise<void>; fetch?: typeof fetch } = {},
 ): Promise<DailyCheckResult> {
-	const previous = await latestRun("worker");
+	const history = await latestRuns("worker");
 	const run = await runAndRecord("worker", { freeOnly: true, fetch: deps.fetch });
-	const broken = regressions(run.results, previous?.results ?? null);
+	const broken = regressions(run.results, history);
 	if (broken.length === 0 || !deps.sendEmail) return { run, broken, alerted: 0 };
 	const recipients = await operatorRecipients();
 	const content = integrationAlertEmail({
