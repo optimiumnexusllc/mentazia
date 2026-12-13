@@ -87,7 +87,10 @@ export function PlanFeatureTable() {
 				<Row label="Utilisateurs" cell={() => "Unlimited"} />
 				<Row label="Accès API" cell={() => true} />
 				<Row
-					label={tl("Marque blanche, partage client et rapports automatiques", "White-Label, Client Sharing and Scheduled Reports")}
+					label={tl(
+						"Marque blanche, partage client et rapports automatiques",
+						"White-Label, Client Sharing and Scheduled Reports",
+					)}
 					cell={(plan) => AGENCY_TOOLS_PLANS.has(plan.key)}
 				/>
 

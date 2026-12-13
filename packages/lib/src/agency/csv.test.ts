@@ -3,9 +3,16 @@ import { csvCell, toCsv } from "./csv";
 
 describe("CSV", () => {
 	it("quotes what needs quoting and leaves numbers as numbers", () => {
-		expect(toCsv(["a", "b"], [["x, y", 0.25], ['say "hi"', null], ["line\nbreak", -0.5]])).toBe(
-			'a,b\r\n"x, y",0.25\r\n"say ""hi""",\r\n"line\nbreak",-0.5\r\n',
-		);
+		expect(
+			toCsv(
+				["a", "b"],
+				[
+					["x, y", 0.25],
+					['say "hi"', null],
+					["line\nbreak", -0.5],
+				],
+			),
+		).toBe('a,b\r\n"x, y",0.25\r\n"say ""hi""",\r\n"line\nbreak",-0.5\r\n');
 	});
 
 	it("keeps a spreadsheet from running text as a formula", () => {

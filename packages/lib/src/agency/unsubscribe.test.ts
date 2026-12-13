@@ -14,6 +14,8 @@ describe("report unsubscribe links", () => {
 		const token = signReportUnsubscribe("brand-1", "client@example.com", KEY);
 		expect(verifyReportUnsubscribe(token, "another-secret-of-length")).toBeNull();
 		expect(verifyReportUnsubscribe(`${token}x`, KEY)).toBeNull();
-		expect(verifyReportUnsubscribe(signEmailToken("unsubscribe-digest", "brand-1|client@example.com", KEY), KEY)).toBeNull();
+		expect(
+			verifyReportUnsubscribe(signEmailToken("unsubscribe-digest", "brand-1|client@example.com", KEY), KEY),
+		).toBeNull();
 	});
 });

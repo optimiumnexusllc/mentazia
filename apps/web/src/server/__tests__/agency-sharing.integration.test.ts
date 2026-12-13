@@ -1,5 +1,5 @@
-import { brandAccessLinks, clientReportDeliveries, clientReportSchedules } from "@workspace/lib/db/schema-agency";
 import { db } from "@workspace/lib/db/db";
+import { brandAccessLinks, clientReportDeliveries, clientReportSchedules } from "@workspace/lib/db/schema-agency";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -35,7 +35,11 @@ beforeAll(async () => {
 	] as const) {
 		await createRun(acme, prompt, { at: `${day}T10:00:00Z`, brandMentioned: mentioned, competitors: ["Rival"] });
 	}
-	await createRun(other, otherPrompt, { at: "2026-12-06T10:00:00Z", brandMentioned: true, competitors: ["SecretCorp"] });
+	await createRun(other, otherPrompt, {
+		at: "2026-12-06T10:00:00Z",
+		brandMentioned: true,
+		competitors: ["SecretCorp"],
+	});
 	await rebuildRollups(acme);
 	await rebuildRollups(other);
 });
@@ -139,7 +143,11 @@ describe("data feed", () => {
 	});
 
 	it("stops answering once revoked, even from its cache", async () => {
-		const { url, link } = await sharing.createShareLink(acme, "user-1", { kind: "feed", label: "Gone", expiresInDays: null });
+		const { url, link } = await sharing.createShareLink(acme, "user-1", {
+			kind: "feed",
+			label: "Gone",
+			expiresInDays: null,
+		});
 		expect((await sharing.readFeed(tokenOf(url), "csv", 30, NOW)).status).toBe("ok");
 		await sharing.revokeShareLink(acme, link.id);
 		expect((await sharing.readFeed(tokenOf(url), "csv", 30, NOW)).status).toBe("not-found");

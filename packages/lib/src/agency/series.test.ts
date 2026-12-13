@@ -14,7 +14,11 @@ const run = (day: string, model: string, runs: number, mentioned: number, sentim
 
 describe("daily series", () => {
 	const points = buildDailySeries(
-		[run("2026-12-02", "gemini", 4, 1), run("2026-12-01", "chatgpt", 4, 2, [1, 0, 1, 0]), run("2026-12-01", "claude", 0, 0)],
+		[
+			run("2026-12-02", "gemini", 4, 1),
+			run("2026-12-01", "chatgpt", 4, 2, [1, 0, 1, 0]),
+			run("2026-12-01", "claude", 0, 0),
+		],
 		[{ day: "2026-12-01", model: "chatgpt", value: 6 }],
 		[{ day: "2026-12-01", model: "chatgpt", value: 9 }],
 	);

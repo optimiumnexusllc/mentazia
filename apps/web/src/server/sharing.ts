@@ -34,6 +34,7 @@ import {
 import { decodeLogo, readBrandingRow, whiteLabelAllowed } from "@workspace/lib/client-report/branding";
 import { brandComparison, loadReportBrand, type ReportPeriod } from "@workspace/lib/client-report/build";
 import { getBrandSentiment } from "@/server/analytics-core";
+import { buildClientReport } from "@/server/client-report";
 import { emailConfigured } from "@/server/notifications";
 
 export type SharePeriod = ReportPeriod;
@@ -48,6 +49,8 @@ const FEED_FETCHES_PER_WINDOW = 30;
 const FEED_WINDOW_MS = 10 * MINUTE_MS;
 const PUBLIC_CACHE_MS = 5 * MINUTE_MS;
 const MAX_QUOTES = 6;
+const TESTS_PER_WINDOW = 5;
+const TEST_WINDOW_MS = 10 * MINUTE_MS;
 const MAX_VOICES = 8;
 const QUOTE_LENGTH = 320;
 const DEFAULT_COLOR = "#4338ca";
@@ -142,6 +145,9 @@ export async function saveSchedule(brandId: string, input: ReportScheduleInput):
 	return await saveReportSchedule(brandId, input);
 }
 
+// Each test builds a PDF and may audit the site, so a burst of clicks is turned away.
+const testLimiter = new FixedWindowLimiter(TESTS_PER_WINDOW, TEST_WINDOW_MS);
+
 export async function sendTestReport(
 	brandId: string,
 	email: string,
@@ -155,8 +161,21 @@ export async function sendTestReport(
 			),
 		);
 	}
+	if (!testLimiter.take(brandId)) {
+		throw new Error(
+			tl(
+				"Plusieurs tests viennent d’être envoyés pour cette marque. Réessayez dans quelques minutes.",
+				"Several tests were just sent for this brand. Try again in a few minutes.",
+			),
+		);
+	}
 	try {
-		const result = await sendClientReport(brandId, { kind: "test", recipients: [email], ...input });
+		const result = await sendClientReport(brandId, {
+			kind: "test",
+			recipients: [email],
+			...input,
+			build: (id, options) => buildClientReport(id, options),
+		});
 		if (result.sent === 0) {
 			throw new Error(
 				tl("L’e-mail de test n’a pas pu être envoyé. Réessayez.", "The test e-mail couldn’t be sent. Try again."),
@@ -353,5 +372,5 @@ export async function readFeed(token: string, format: FeedFormat, days: number, 
 					});
 		feedCache.set(key, body, now.getTime());
 	}
-	return { status: "ok", body, format, filename: `mentazia-${link.brandId}.${format}` };
+	return { status: "ok", body, format, filename: `mentazia-ai-visibility.${format}` };
 }

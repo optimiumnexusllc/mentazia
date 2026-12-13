@@ -248,4 +248,7 @@ export const EN_EXTRA: Record<string, string> = {
 		"The SEO foundation of GEO: are your pages indexed, at what position, and who links to you?",
 	"Indexation de tout le site, positions sur vos mots-clés, liens entrants, IndexNow, Search Console et Bing.":
 		"Indexing of the whole site, positions on your keywords, inbound links, IndexNow, Search Console and Bing.",
+	"Partage et rapports": "Sharing and reports",
+	"Tableau de bord partagé, rapport automatique et flux de données pour vos clients.":
+		"Shared dashboard, scheduled report and data feed for your clients.",
 };

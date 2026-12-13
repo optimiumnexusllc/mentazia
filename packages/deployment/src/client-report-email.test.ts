@@ -54,7 +54,11 @@ describe("clientReportEmail", () => {
 	it("attaches the PDF, links the dashboard and lets the recipient leave", () => {
 		const email = runWithLocale("fr", () => clientReportEmail(base));
 		expect(email.attachments).toEqual([
-			{ filename: "acme-rapport-ia-2026-12-01.pdf", content: Buffer.from([37, 80, 68, 70]), contentType: "application/pdf" },
+			{
+				filename: "acme-rapport-ia-2026-12-01.pdf",
+				content: Buffer.from([37, 80, 68, 70]),
+				contentType: "application/pdf",
+			},
 		]);
 		expect(email.html).toContain("https://app.example/partage/mzd_x");
 		expect(email.text).toContain("https://app.example/unsubscribe?token=t");
