@@ -19,6 +19,7 @@ import {
 	requestReprocessesJob,
 } from "./jobs/reprocess";
 import { type RollupCatchUpData, rollupCatchUpJob } from "./jobs/rollup-catch-up";
+import { DERIVE_SHOPPING_QUEUE, type DeriveShoppingData, deriveShoppingJob } from "./jobs/derive-shopping";
 import { MAINTENANCE_CRON, type ScheduleMaintenanceData, scheduleMaintenanceJob } from "./jobs/schedule-maintenance";
 import {
 	SEARCH_ENGINES_QUEUE,
@@ -183,6 +184,13 @@ export async function registerHandlers(boss: PgBoss): Promise<void> {
 		);
 		console.log(`Registered handler: ${WEEKLY_DIGEST_QUEUE}`);
 	}
+
+	await boss.work<DeriveShoppingData>(
+		DERIVE_SHOPPING_QUEUE,
+		{ localConcurrency: 1 },
+		withSentry(DERIVE_SHOPPING_QUEUE, deriveShoppingJob, { sampleRate: JOB_TRACE_RATE.rare }),
+	);
+	console.log(`Registered handler: ${DERIVE_SHOPPING_QUEUE}`);
 
 	if (searchEnginesEnabled()) {
 		await boss.work<SearchEnginesData>(
