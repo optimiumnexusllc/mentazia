@@ -234,7 +234,7 @@ export type SharedDashboardResult =
 	| { status: "not-found" }
 	| { status: "rate-limited" };
 
-async function sharedBranding(organizationId: string): Promise<SharedBranding> {
+export async function sharedBranding(organizationId: string): Promise<SharedBranding> {
 	const [row, allowed] = await Promise.all([readBrandingRow(organizationId), whiteLabelAllowed(organizationId)]);
 	if (!row || !allowed || !row.agencyName) {
 		return { agencyName: "", logoDataUrl: null, color: DEFAULT_COLOR, website: "", contactEmail: "", poweredBy: true };

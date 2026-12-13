@@ -162,7 +162,11 @@ async function main() {
 	// A failed audit gives its slot back and says so; the agency starts a new one.
 	await createOrUpdateQueue(boss, PROSPECT_AUDIT_QUEUE, { retryLimit: 0, expireInSeconds: 60 * 60 });
 	// Dedupe keys and delivery leases make a rerun harmless; the next pass picks up the rest.
-	await createOrUpdateQueue(boss, PORTFOLIO_WEBHOOKS_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 10 });
+	await createOrUpdateQueue(boss, PORTFOLIO_WEBHOOKS_QUEUE, {
+		policy: "stately",
+		retryLimit: 0,
+		expireInSeconds: 60 * 10,
+	});
 	// A pass that dies is redone by the next one: rows are written only for answers read.
 	await boss.createQueue(DERIVE_SHOPPING_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 30 });
 	// A failed brand keeps yesterday's feed and is retried the next night.
