@@ -618,16 +618,16 @@ export const FEATURES: Feature[] = [
 		id: "traffic",
 		title: { fr: "Trafic IA et ventes attribuées", en: "AI traffic and attributed sales" },
 		text: {
-			fr: "En continu : les robots IA qui lisent votre site (vrais ou imitateurs), les pages en erreur pour eux, et les visiteurs envoyés par les assistants IA reliés à vos ventes. Extension WordPress, script sans cookie ou GA4.",
-			en: "Continuously: the AI crawlers reading your site (real or impostors), the pages that fail for them, and visitors sent by AI assistants tied to your sales. WordPress plugin, cookie-free script or GA4.",
+			fr: "En continu : les robots IA qui lisent votre site (vrais ou imitateurs), les pages en erreur pour eux, et les visiteurs envoyés par les assistants IA reliés à vos commandes Shopify, WooCommerce ou GA4, jusqu’au chiffre d’affaires et au ROI. Extension WordPress, script sans cookie ou GA4.",
+			en: "Continuously: the AI crawlers reading your site (real or impostors), the pages that fail for them, and visitors sent by AI assistants tied to your Shopify, WooCommerce or GA4 orders, down to revenue and ROI. WordPress plugin, cookie-free script or GA4.",
 		},
 	},
 	{
 		id: "kit",
 		title: { fr: "Kit GEO prêt à appliquer", en: "Ready-to-apply GEO kit" },
 		text: {
-			fr: "Plus de 70 recommandations déclenchées par vos données, chacune avec ses fichiers prêts (données structurées, FAQ, pages, llms.txt, Wikidata, annuaires), un plan 30/60/90 jours, et l’application en un clic sur WordPress, avec aperçu et annulation.",
-			en: "Over 70 recommendations triggered by your data, each with its files ready (structured data, FAQs, pages, llms.txt, Wikidata, directories), a 30/60/90-day plan, and one-click apply on WordPress, with preview and undo.",
+			fr: "Plus de 70 recommandations déclenchées par vos données, chacune avec ses fichiers prêts (données structurées, FAQ, pages, llms.txt, Wikidata, annuaires), un plan 30/60/90 jours, et l’application en un clic sur WordPress, Shopify, Webflow, Ghost, GitHub ou tout site via votre CDN, avec aperçu et annulation.",
+			en: "Over 70 recommendations triggered by your data, each with its files ready (structured data, FAQs, pages, llms.txt, Wikidata, directories), a 30/60/90-day plan, and one-click apply on WordPress, Shopify, Webflow, Ghost, GitHub or any site through your CDN, with preview and undo.",
 		},
 	},
 	{
@@ -655,6 +655,22 @@ export const FEATURES: Feature[] = [
 		},
 	},
 	{
+		id: "edge",
+		title: { fr: "Version IA de votre site, sur tout site", en: "AI version of your site, on any site" },
+		text: {
+			fr: "Depuis votre CDN ou votre serveur (Cloudflare, Vercel, Netlify, Fastly, nginx…), les agents IA reçoivent une version claire de chaque page, validée par vous, sans rien changer pour vos visiteurs.",
+			en: "From your CDN or server (Cloudflare, Vercel, Netlify, Fastly, nginx…), AI agents get a clean version of each page, approved by you, with nothing changed for your visitors.",
+		},
+	},
+	{
+		id: "demand",
+		title: { fr: "Demande IA", en: "AI demand" },
+		text: {
+			fr: "Ce que votre marché demande aux IA, sujet par sujet, avec un volume estimé et sa marge d’erreur, les questions à suivre en priorité et les sources des AI Overviews.",
+			en: "What your market asks AI, topic by topic, with an estimated volume and its margin of error, the questions to track first and the sources of AI Overviews.",
+		},
+	},
+	{
 		id: "shopping",
 		title: { fr: "Achats IA", en: "AI shopping" },
 		text: {
@@ -674,8 +690,8 @@ export const FEATURES: Feature[] = [
 		id: "reports",
 		title: { fr: "Outils pour les agences", en: "Agency tools" },
 		text: {
-			fr: "Rapport PDF à votre nom envoyé chaque mois automatiquement, tableau de bord partagé avec vos clients sans compte à créer, et vos chiffres dans Google Sheets ou Looker Studio.",
-			en: "A PDF report under your name sent automatically every month, a dashboard shared with your clients without an account, and your figures in Google Sheets or Looker Studio.",
+			fr: "Toutes vos marques clientes sur un portefeuille, audits de prospection à vos couleurs, rapport PDF à votre nom chaque mois, accès client limité à sa marque, vos chiffres dans Google Sheets ou Looker Studio et vos alertes dans Zapier ou Make.",
+			en: "All your client brands in one portfolio, pitch audits in your colors, a monthly PDF report under your name, client access limited to their brand, your figures in Google Sheets or Looker Studio and your alerts in Zapier or Make.",
 		},
 	},
 	{

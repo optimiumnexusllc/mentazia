@@ -440,4 +440,4 @@ Détails techniques dans `docs/features/` (edge-ia, connecteurs-cms, demande-ia,
 
 **Preuve** — études de cas générées depuis les vraies données d’une marque, publiées seulement avec son accord (nommées ou anonymisées ; tout nom de marque ou de concurrent est refusé dans une étude anonyme) ; page `/methodologie` ; baromètre public par secteur (`BAROMETER_ENABLED=1`, panels dans `/admin/barometer`, désactivé par défaut).
 
-**Revues** — deux revues indépendantes (sécurité, exactitude) ont relu chaque fonctionnalité ; leurs 70 constats environ sont corrigés, chacun avec un test.
+**Revues** — deux revues indépendantes (sécurité, exactitude) ont relu chaque fonctionnalité ; leur soixantaine de constats est corrigée, chacun avec un test.
