@@ -20,7 +20,7 @@ export interface SmokeArgs {
 	help: boolean;
 }
 
-export const SMOKE_USAGE = `Banc d’essai des intégrations Mentazia (lecture seule, coût minimal).
+const SMOKE_USAGE = `Banc d’essai des intégrations Mentazia (lecture seule, coût minimal).
 
   smoke                      Teste toutes les intégrations configurées
   smoke --provider <nom>     Seulement celle-ci (répétable, ou noms séparés par des virgules) :

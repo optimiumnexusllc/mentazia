@@ -114,7 +114,7 @@ async function traffic(
 
 const CHANNELS: Record<string, string> = { wordpress: "WordPress", hosted: "Mentazia", manual: "manuel" };
 
-export async function brandActions(brandId: string): Promise<CaseStudyInput["actions"]> {
+async function brandActions(brandId: string): Promise<CaseStudyInput["actions"]> {
 	const [kit, applied] = await Promise.all([
 		db
 			.select({ key: geoKitItems.recommendationKey, doneAt: geoKitItems.doneAt })

@@ -7,7 +7,7 @@ import {
 import type Stripe from "stripe";
 
 // https://docs.stripe.com/api/prices/list: "You can specify up to 10 lookup_keys."
-export const STRIPE_LOOKUP_KEYS_PER_LIST = 10;
+const STRIPE_LOOKUP_KEYS_PER_LIST = 10;
 
 const INTERVALS: BillingInterval[] = ["monthly", "annual"];
 
@@ -19,7 +19,7 @@ export function catalogLookupKeys(): string[] {
 	];
 }
 
-export function chunk<T>(items: readonly T[], size: number): T[][] {
+function chunk<T>(items: readonly T[], size: number): T[][] {
 	const out: T[][] = [];
 	for (let start = 0; start < items.length; start += size) out.push(items.slice(start, start + size));
 	return out;

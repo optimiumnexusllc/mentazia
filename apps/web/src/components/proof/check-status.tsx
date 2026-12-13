@@ -10,7 +10,7 @@ const STYLE: Record<CheckStatus, { icon: typeof IconCircleCheck; tone: string }>
 	"not-configured": { icon: IconCircleDashed, tone: "bg-slate-50 text-slate-600 ring-slate-200" },
 };
 
-export function statusLabel(status: CheckStatus): string {
+function statusLabel(status: CheckStatus): string {
 	switch (status) {
 		case "ok":
 			return tl("OK", "OK");
