@@ -428,3 +428,31 @@ export const CONTENT_GENERATIONS_PER_MONTH: Record<PlanKey, number> = {
 	agency: 300,
 	free: 2,
 };
+
+/**
+ * Pitch audits a month: a few questions asked once about a company the agency
+ * doesn't track yet. They use no brand slot and no prompt quota.
+ */
+export const PROSPECT_AUDITS_PER_MONTH: Record<PlanKey | "custom", number> = {
+	free: 0,
+	starter: 0,
+	basic: 0,
+	pro: 3,
+	business: 10,
+	agency: 30,
+	custom: 30,
+};
+
+/** Outside cloud nothing is metered; this only stops a runaway script. */
+export const SELF_HOSTED_PROSPECT_AUDITS = 100;
+export const PROSPECT_PROMPTS = 10;
+export const PROSPECT_MAX_MODELS = 4;
+export const PROSPECT_MAX_COMPETITORS = 5;
+
+export function prospectAuditsPerMonth(entitlements: {
+	unlimited: boolean;
+	planKey: PlanKey | "custom" | null;
+}): number {
+	if (entitlements.unlimited) return SELF_HOSTED_PROSPECT_AUDITS;
+	return entitlements.planKey ? PROSPECT_AUDITS_PER_MONTH[entitlements.planKey] : 0;
+}
