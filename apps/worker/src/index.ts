@@ -90,9 +90,6 @@ async function main() {
 		retryBackoff: true,
 		expireInSeconds: 60 * 30, // 30 minute timeout
 	});
-	await boss.schedule(DERIVE_SHOPPING_QUEUE, DERIVE_SHOPPING_CRON, { source: "scheduled" }, { tz: "UTC" });
-	console.log("Scheduled AI shopping extraction (every 15 minutes)");
-
 	if (process.env.DEPLOYMENT_MODE === "whitelabel") {
 		await boss.createQueue("sync-auth0-memberships", {
 			retryLimit: 3,
@@ -158,6 +155,9 @@ async function main() {
 		await boss.schedule(SEARCH_ENGINES_QUEUE, SEARCH_ENGINES_CRON, { source: "scheduled" }, { tz: "UTC" });
 		console.log("Scheduled search-engines sync (nightly 02:23 UTC)");
 	}
+
+	await boss.schedule(DERIVE_SHOPPING_QUEUE, DERIVE_SHOPPING_CRON, { source: "scheduled" }, { tz: "UTC" });
+	console.log("Scheduled AI shopping extraction (every 15 minutes)");
 
 	if (process.env.DEPLOYMENT_MODE === "whitelabel") {
 		await boss.schedule("sync-auth0-memberships", "*/15 * * * *", { source: "scheduled" }, { tz: "UTC" });
