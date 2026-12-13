@@ -22,6 +22,7 @@ import {
 } from "./jobs/reprocess";
 import { MAINTENANCE_CRON } from "./jobs/schedule-maintenance";
 import { SEARCH_ENGINES_CRON, SEARCH_ENGINES_QUEUE, searchEnginesEnabled } from "./jobs/search-engines";
+import { VERIFY_FACTS_QUEUE, VERIFY_FACTS_QUEUE_OPTIONS } from "./jobs/verify-facts";
 import { weeklyDigestEnabled } from "./jobs/weekly-digest";
 import { configureMentionAnalyzer, mentionAnalyzer } from "./mention-judge";
 import { initializePipeline } from "./rollups-startup";
@@ -111,6 +112,7 @@ async function main() {
 		expireInSeconds: 60 * 60,
 	});
 	await boss.createQueue(DERIVE_RUNS_QUEUE, DERIVE_RUNS_QUEUE_OPTIONS);
+	await boss.createQueue(VERIFY_FACTS_QUEUE, VERIFY_FACTS_QUEUE_OPTIONS);
 	await boss.createQueue(REPROCESS_QUEUE, {
 		policy: "stately",
 		retryLimit: 2,
