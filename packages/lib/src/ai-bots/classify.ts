@@ -4,10 +4,10 @@
  */
 
 import { detectAiAssistant } from "@workspace/config/ai-referral";
-import { aiSourceFor, crawlerFor } from "../ai-traffic/analyze";
-import { AI_CRAWLERS } from "../site-audit/crawlers";
+import { aiSourceFor } from "../ai-traffic/analyze";
+import { type CatalogEntry, type CrawlerKind, catalogEntry, entryForSignatureAgent, entryForUserAgent } from "./catalog";
 
-export type CrawlerKind = "live" | "index" | "training";
+export type { CrawlerKind } from "./catalog";
 
 export interface AiCrawler {
 	id: string;
@@ -17,60 +17,20 @@ export interface AiCrawler {
 	kind: CrawlerKind;
 }
 
-/** Fetchers a person triggers from a chat, on top of the crawlers the site audit knows. */
-const LIVE = new Set(["chatgpt-user", "claude-user", "perplexity-user", "mistralai-user", "meta-externalfetcher"]);
-const TRAINING = new Set([
-	"gptbot",
-	"claudebot",
-	"google-extended",
-	"applebot-extended",
-	"meta-externalagent",
-	"ccbot",
-	"bytespider",
-	"amazonbot",
-]);
-
-const EXTRA: Array<Omit<AiCrawler, "kind">> = [
-	{ id: "mistralai-user", userAgent: "MistralAI-User", owner: "Mistral AI", product: "Le Chat" },
-	{ id: "meta-externalfetcher", userAgent: "Meta-ExternalFetcher", owner: "Meta", product: "Meta AI" },
-	{ id: "duckassistbot", userAgent: "DuckAssistBot", owner: "DuckDuckGo", product: "DuckAssist" },
-	{ id: "bytespider", userAgent: "Bytespider", owner: "ByteDance", product: "Doubao" },
-	{ id: "amazonbot", userAgent: "Amazonbot", owner: "Amazon", product: "Alexa & Rufus" },
-];
-
-function kindOf(id: string): CrawlerKind {
-	if (LIVE.has(id)) return "live";
-	if (TRAINING.has(id)) return "training";
-	return "index";
+function toCrawler(entry: CatalogEntry): AiCrawler {
+	return { id: entry.id, userAgent: entry.name, owner: entry.owner, product: entry.product, kind: entry.kind };
 }
 
-export function classifyCrawler(userAgent: string): AiCrawler | null {
-	if (!userAgent) return null;
-	const known = crawlerFor(userAgent);
-	if (known) {
-		return {
-			id: known.id,
-			userAgent: known.userAgent,
-			owner: known.owner,
-			product: known.product,
-			kind: kindOf(known.id),
-		};
-	}
-	const ua = userAgent.toLowerCase();
-	const extra = EXTRA.find((spec) => ua.includes(spec.userAgent.toLowerCase()));
-	return extra ? { ...extra, kind: kindOf(extra.id) } : null;
+/** By user agent first; an agent with an ordinary browser user agent is known by its `Signature-Agent`. */
+export function classifyCrawler(userAgent: string, signatureAgent?: string | null): AiCrawler | null {
+	const entry = entryForUserAgent(userAgent) ?? entryForSignatureAgent(signatureAgent);
+	return entry ? toCrawler(entry) : null;
 }
-
-const ALL_CRAWLERS = new Map(
-	[...AI_CRAWLERS, ...EXTRA].map((spec) => [
-		spec.id,
-		{ id: spec.id, userAgent: spec.userAgent, owner: spec.owner, product: spec.product, kind: kindOf(spec.id) },
-	]),
-);
 
 /** What to show for a stored crawler id. */
 export function crawlerInfo(id: string): AiCrawler {
-	return ALL_CRAWLERS.get(id) ?? { id, userAgent: id, owner: "", product: "", kind: kindOf(id) };
+	const entry = catalogEntry(id);
+	return entry ? toCrawler(entry) : { id, userAgent: id, owner: "", product: "", kind: "index" };
 }
 
 // Files that say nothing about which content AI reads: "/app.css", "/logo.PNG"; not "/blog/css-tips".

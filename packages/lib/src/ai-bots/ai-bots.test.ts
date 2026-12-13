@@ -220,7 +220,8 @@ describe("crawler verification", () => {
 		const { fetcher } = fakeFetch(() => ({ status: 500, body: {} }));
 		expect(await verifyCrawler("meta-externalagent", "203.0.113.9", { fetcher })).toBe("unverified");
 		expect(await verifyCrawler("gptbot", undefined, { fetcher })).toBe("unverified");
-		expect(await verifyCrawler("bingbot", "203.0.113.9", { fetcher })).toBe("unverified");
+		const resolver = { reverse: () => Promise.reject(new Error("timeout")), lookup: () => Promise.resolve([]) };
+		expect(await verifyCrawler("bingbot", "203.0.113.9", { fetcher, resolver })).toBe("unverified");
 		expect(cleanIp("[2001:db8::1]:443")).toBe("2001:db8::1");
 		expect(cleanIp("203.0.113.9:8080")).toBe("203.0.113.9");
 		expect(cleanIp("not-an-ip")).toBeNull();
