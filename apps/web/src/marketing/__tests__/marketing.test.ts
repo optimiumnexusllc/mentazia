@@ -133,6 +133,16 @@ describe("feeds", () => {
 		expect(full).toContain("## Français");
 		expect(full).toContain("$29/month");
 	});
+
+	it("lists white-label reports on every plan that has the agency tools", () => {
+		const lines = llmsFullTxt()
+			.split("\n")
+			.filter((line) => /^- (Starter|Basic|Pro|Business|Agency):/.test(line));
+		const withWhiteLabel = lines
+			.filter((line) => line.includes("white-label reports"))
+			.map((line) => line.slice(2, line.indexOf(":")));
+		expect([...new Set(withWhiteLabel)]).toEqual(["Pro", "Business", "Agency"]);
+	});
 });
 
 describe("seo", () => {
