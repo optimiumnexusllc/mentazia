@@ -16,6 +16,7 @@ import {
 	brandPromptsForLab,
 	buildWatchReport,
 	CONVERSATION_INTERVAL_HOURS,
+	cancelLabTest,
 	conversationResults,
 	conversationSupport,
 	createLabTest,
@@ -182,8 +183,13 @@ export const createLabTestFn = createServerFn({ method: "POST" })
 		takeManualSlot(`lab-test:${data.brandId}`, GAPS.test);
 		const page = data.draftId ? ((await draftAsPage(data.brandId, data.draftId)) ?? data.page) : data.page;
 		const id = await createLabTest(data.brandId, session.user.id, { ...data, page }).catch(labError);
-		const boss = await getBoss();
-		await boss.send(LAB_SIMULATION_QUEUE, { testId: id });
+		try {
+			const boss = await getBoss();
+			await boss.send(LAB_SIMULATION_QUEUE, { testId: id });
+		} catch (error) {
+			await cancelLabTest(data.brandId, id);
+			throw error;
+		}
 		return { id };
 	});
 

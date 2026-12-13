@@ -274,6 +274,14 @@ export async function getLabTest(brandId: string, id: string) {
 	return row ?? null;
 }
 
+/** A test that never reached the worker: removed, and its calls given back. */
+export async function cancelLabTest(brandId: string, id: string): Promise<void> {
+	const test = await getLabTest(brandId, id);
+	if (!test) return;
+	await giveBack(id);
+	await db.delete(labTests).where(eq(labTests.id, id));
+}
+
 export async function deleteLabTest(brandId: string, id: string): Promise<void> {
 	await db.delete(labTests).where(and(eq(labTests.brandId, brandId), eq(labTests.id, id)));
 }
