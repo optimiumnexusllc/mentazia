@@ -1,0 +1,407 @@
+/** The proof pages of the public site: published case studies and how Mentazia measures. */
+
+import { getLocale } from "@workspace/i18n";
+import { formatDay, wilsonInterval } from "@workspace/lib/proof/case-study";
+import { buttonVariants } from "@workspace/ui/components/button";
+import { useId, useState } from "react";
+import { CaseStudyPeriods, CaseStudyView } from "@/components/proof/case-study-view";
+import type { PublicStudyView } from "@/server/case-studies-public-fn";
+import { Breadcrumbs, CtaBand, l, MarketingShell } from "./layout";
+import { caseStudyPath, PAGES } from "./paths";
+
+const home = () => ({ name: l({ fr: "Accueil", en: "Home" }), href: l(PAGES.home) });
+const locale = () => (getLocale() === "en" ? "en" : "fr");
+
+export function CaseStudiesPage({ studies }: { studies: PublicStudyView[] }) {
+	const current = locale();
+	return (
+		<MarketingShell alternate={PAGES.caseStudies}>
+			<section className="mx-auto max-w-4xl px-6 pt-10 pb-8">
+				<Breadcrumbs items={[home(), { name: l({ fr: "Études de cas", en: "Case studies" }) }]} />
+				<h1 className="mt-6 text-balance text-4xl font-extrabold tracking-tight sm:text-5xl">
+					{l({ fr: "Études de cas, chiffres à l’appui", en: "Case studies, with the figures" })}
+				</h1>
+				<p className="mt-5 max-w-3xl text-pretty text-lg text-muted-foreground">
+					{l({
+						fr: "Chaque étude compare la visibilité d’une marque dans les réponses des IA avant et après son plan d’action, avec les vrais relevés, leur marge d’incertitude et les dates. Elle n’est publiée qu’avec l’accord écrit de la marque, sous son nom ou de façon anonyme.",
+						en: "Each study compares a brand’s visibility in AI answers before and after its action plan, with the real readings, their margin of uncertainty and the dates. It is published only with the brand’s written consent, under its name or anonymously.",
+					})}
+				</p>
+			</section>
+			<section className="mx-auto max-w-4xl px-6 pb-12">
+				{studies.length === 0 ? (
+					<div className="rounded-2xl border border-dashed p-8">
+						<p className="text-lg font-semibold">
+							{l({ fr: "Pas encore d’étude publiée.", en: "No study published yet." })}
+						</p>
+						<p className="mt-2 text-muted-foreground">
+							{l({
+								fr: "Mentazia est jeune : nous publierons les premiers résultats dès que des clients auront assez de recul et nous auront donné leur accord. En attendant, notre méthode de mesure est publique, et vous pouvez tester votre marque gratuitement.",
+								en: "Mentazia is young: we will publish the first results as soon as customers have enough hindsight and have given their consent. Meanwhile our measurement method is public, and you can test your brand for free.",
+							})}
+						</p>
+						<div className="mt-5 flex flex-wrap gap-3">
+							<a href={l(PAGES.methodology)} className={buttonVariants({ variant: "outline" })}>
+								{l({ fr: "Lire la méthodologie", en: "Read the methodology" })}
+							</a>
+							<a href={l(PAGES.aiCheck)} className={buttonVariants()}>
+								{l({ fr: "Tester ma marque", en: "Test my brand" })}
+							</a>
+						</div>
+					</div>
+				) : (
+					<ul className="divide-y border-y">
+						{studies.map((study) => (
+							<li key={study.slug} className="py-6">
+								<a href={l(caseStudyPath(study.slug))} className="group block">
+									<p className="text-sm text-muted-foreground">{study.displayName}</p>
+									<p className="mt-1 text-xl font-semibold group-hover:underline">{study.data.headline[current]}</p>
+									<p className="mt-2 text-sm text-muted-foreground">
+										{l({ fr: "Après : ", en: "After: " })}
+										{formatDay(study.data.periods.after.from, current)} –{" "}
+										{formatDay(study.data.periods.after.to, current)}
+									</p>
+								</a>
+							</li>
+						))}
+					</ul>
+				)}
+			</section>
+		</MarketingShell>
+	);
+}
+
+export function CaseStudyPage({ study }: { study: PublicStudyView }) {
+	const current = locale();
+	const data = study.data;
+	return (
+		<MarketingShell alternate={caseStudyPath(study.slug)}>
+			<article className="mx-auto max-w-4xl px-6 pt-10 pb-12">
+				<Breadcrumbs
+					items={[
+						home(),
+						{ name: l({ fr: "Études de cas", en: "Case studies" }), href: l(PAGES.caseStudies) },
+						{ name: study.displayName },
+					]}
+				/>
+				<p className="mt-8 text-sm text-muted-foreground">
+					{study.displayName}
+					{data.naming === "anonymized"
+						? l({ fr: " (marque anonymisée à sa demande)", en: " (brand anonymized at its request)" })
+						: ""}
+					{data.website ? (
+						<>
+							{" "}
+							<a href={data.website} rel="nofollow noopener" className="underline">
+								{data.website.replace(/^https?:\/\//, "")}
+							</a>
+						</>
+					) : null}
+				</p>
+				<h1 className="mt-2 text-balance text-4xl font-extrabold tracking-tight sm:text-5xl">
+					{data.headline[current]}
+				</h1>
+				<div className="mt-8 border-y py-5">
+					<CaseStudyPeriods data={data} locale={current} />
+				</div>
+				<div className="mt-10">
+					<CaseStudyView data={data} locale={current} />
+				</div>
+				<div className="mt-10 flex flex-wrap gap-3">
+					<a
+						className={buttonVariants({ variant: "outline" })}
+						href={`/api/case-studies/public/${study.slug}?lang=${current}`}
+					>
+						{l({ fr: "Télécharger en PDF", en: "Download as PDF" })}
+					</a>
+					<a className={buttonVariants({ variant: "outline" })} href={l(PAGES.methodology)}>
+						{l({ fr: "Comment ces chiffres sont mesurés", en: "How these figures are measured" })}
+					</a>
+				</div>
+			</article>
+			<CtaBand
+				title={l({ fr: "Et votre marque, que disent les IA ?", en: "And your brand, what do AI say?" })}
+				text={l({
+					fr: "Mesurez votre visibilité dans ChatGPT, Gemini, Google et les autres en quelques minutes.",
+					en: "Measure your visibility in ChatGPT, Gemini, Google and the others in minutes.",
+				})}
+			/>
+		</MarketingShell>
+	);
+}
+
+type Text = { fr: string; en: string };
+
+interface MethodSection {
+	id: string;
+	title: Text;
+	paragraphs: Text[];
+}
+
+const METHOD_UPDATED = "2026-12-13";
+
+const METHOD: MethodSection[] = [
+	{
+		id: "mesures",
+		title: { fr: "Ce que nous mesurons", en: "What we measure" },
+		paragraphs: [
+			{
+				fr: "Chaque marque suit une liste de questions que ses clients posent aux IA (« quelle banque en ligne choisir à Dakar ? »). Pour chacune, Mentazia relève la réponse complète de chaque moteur suivi et y repère la marque, ses concurrents, l’ordre dans lequel ils sont cités, le ton employé et les sources mises en lien.",
+				en: "Each brand tracks a list of questions its customers ask AI (“which online bank should I pick in Dakar?”). For each, Mentazia reads every tracked engine’s full answer and finds in it the brand, its competitors, the order they are named in, the tone used and the linked sources.",
+			},
+			{
+				fr: "La visibilité est la part des réponses qui citent la marque. La part de voix compare ses mentions à celles des concurrents suivis. Les questions qui nomment déjà la marque sont exclues des indicateurs : l’IA la citerait forcément, ce qui gonflerait les chiffres.",
+				en: "Visibility is the share of answers that mention the brand. Share of voice compares its mentions with those of the tracked competitors. Questions that already name the brand are left out of the indicators: the AI would mention it anyway, which would inflate the figures.",
+			},
+		],
+	},
+	{
+		id: "moteurs",
+		title: { fr: "Moteurs et façon de les lire", en: "Engines and how they are read" },
+		paragraphs: [
+			{
+				fr: "ChatGPT, Gemini, Google AI Overviews, AI Mode et Copilot sont lus sur leur interface publique, comme un internaute les voit, sources et cartes produits comprises, par des fournisseurs spécialisés (Cloro, DataForSEO et d’autres selon l’instance). Les modèles appelés par API (OpenAI, Anthropic, Mistral, OpenRouter) sont indiqués comme tels : leur réponse peut différer de celle de l’application grand public.",
+				en: "ChatGPT, Gemini, Google AI Overviews, AI Mode and Copilot are read on their public interface, as a user sees them, sources and product cards included, through specialist providers (Cloro, DataForSEO and others depending on the instance). Models called through an API (OpenAI, Anthropic, Mistral, OpenRouter) are labelled as such: their answer may differ from the consumer app’s.",
+			},
+			{
+				fr: "Chaque réponse enregistrée garde le moteur, le fournisseur, la version du modèle quand elle est connue, la date, le pays et la langue du relevé. Chaque question est posée dans une conversation neuve, sans compte ni historique, pour éviter toute personnalisation.",
+				en: "Each stored answer keeps the engine, the provider, the model version when known, the date, and the country and language it was read in. Each question is asked in a fresh conversation, with no account or history, to avoid any personalization.",
+			},
+		],
+	},
+	{
+		id: "frequence",
+		title: { fr: "Fréquence et échantillon", en: "Frequency and sample" },
+		paragraphs: [
+			{
+				fr: "Selon l’offre, chaque question est relevée une fois par semaine (offre gratuite), une fois par jour ou quatre fois par jour, sur chaque moteur choisi. Plus il y a de relevés, plus l’incertitude baisse : c’est pourquoi nous indiquons toujours le nombre de réponses derrière un chiffre.",
+				en: "Depending on the plan, each question is read once a week (free plan), once a day or four times a day, on each chosen engine. The more readings, the lower the uncertainty: this is why we always state how many answers stand behind a figure.",
+			},
+		],
+	},
+	{
+		id: "localisation",
+		title: { fr: "Pays et langue", en: "Country and language" },
+		paragraphs: [
+			{
+				fr: "Les IA ne répondent pas pareil à Abidjan, Dakar ou Paris. Chaque marque choisit le pays et la langue de ses relevés (230 pays, 93 langues). Quand un fournisseur sait cibler ce pays, la réponse est lue sur place ; sinon la question porte une consigne neutre de pays, ou la réponse est marquée « sans localisation ». Ce marquage est visible dans le tableau de bord.",
+				en: "AI do not answer the same in Abidjan, Dakar or Paris. Each brand picks the country and language of its readings (230 countries, 93 languages). When a provider can target that country, the answer is read there; otherwise the question carries a neutral country note, or the answer is marked “not localized”. That mark is visible in the dashboard.",
+			},
+		],
+	},
+	{
+		id: "variance",
+		title: { fr: "Variance des réponses et intervalle de confiance", en: "Answer variance and confidence interval" },
+		paragraphs: [
+			{
+				fr: "Posez deux fois la même question à une IA : la réponse change. Une visibilité de 30 % mesurée sur 20 réponses n’a donc pas la même valeur que sur 400. Nous calculons un intervalle de confiance à 95 % (méthode de Wilson) : la plage dans laquelle se situe très probablement la vraie visibilité. Essayez ci-dessous.",
+				en: "Ask an AI the same question twice: the answer changes. A 30% visibility measured on 20 answers is therefore not worth the same as on 400. We compute a 95% confidence interval (Wilson method): the range the true visibility most likely sits in. Try it below.",
+			},
+			{
+				fr: "Pour dire qu’une visibilité a vraiment changé entre deux périodes, nous utilisons un test de comparaison de deux proportions au seuil de 95 %. Les études de cas l’affichent pour chaque taux, et ne parlent de progrès que si l’écart dépasse cette marge. Une étude n’est publiable qu’avec au moins 60 réponses par période, sur les mêmes moteurs avant et après.",
+				en: "To say a visibility really changed between two periods, we use a two-proportion test at the 95% level. Case studies show it for each rate, and speak of progress only when the change exceeds that margin. A study can only be published with at least 60 answers per period, on the same engines before and after.",
+			},
+		],
+	},
+	{
+		id: "detection",
+		title: { fr: "Repérage des marques", en: "Finding brands in answers" },
+		paragraphs: [
+			{
+				fr: "La marque est repérée par son nom, ses variantes déclarées et son site, puis un modèle de lecture dédié vérifie qu’il s’agit bien d’elle (et pas d’un homonyme) et juge le ton. Les réponses restent consultables une à une : chacun peut vérifier ce qui a été compté.",
+				en: "The brand is found by its name, its declared variants and its site, then a dedicated reading model checks that it really is the brand (not a namesake) and judges the tone. Answers remain viewable one by one: anyone can check what was counted.",
+			},
+		],
+	},
+	{
+		id: "robots",
+		title: { fr: "Vérification des robots IA", en: "Verifying AI crawlers" },
+		paragraphs: [
+			{
+				fr: "Un robot qui se présente comme GPTBot n’en est pas forcément un. Nous retenons la meilleure preuve publiée par son éditeur : la signature cryptographique de la requête (Web Bot Auth), sinon ses adresses IP officielles, sinon une double recherche DNS. Les imitations sont comptées à part et exclues des totaux. Les listes d’adresses et annuaires de clés sont relus chaque jour, et leur format est contrôlé.",
+				en: "A crawler presenting itself as GPTBot is not necessarily one. We keep the best proof its publisher offers: the request’s cryptographic signature (Web Bot Auth), else its official IP addresses, else a double DNS lookup. Impersonators are counted apart and left out of totals. Address lists and key directories are re-read daily and their format is checked.",
+			},
+		],
+	},
+	{
+		id: "fiabilite",
+		title: { fr: "Fiabilité des sources", en: "Source reliability" },
+		paragraphs: [
+			{
+				fr: "Chaque service externe (fournisseurs IA, Google Search Console et Analytics, Bing, DataForSEO, listes de robots) est testé chaque jour en lecture seule, et sa réponse est comparée au format attendu. Si un fournisseur change son format ou tombe en panne, l’équipe est prévenue avant que les chiffres ne soient faussés.",
+				en: "Each external service (AI providers, Google Search Console and Analytics, Bing, DataForSEO, crawler lists) is tested daily read-only, and its answer is compared with the expected format. If a provider changes its format or goes down, the team is warned before figures are skewed.",
+			},
+		],
+	},
+	{
+		id: "limites",
+		title: { fr: "Limites", en: "Limits" },
+		paragraphs: [
+			{
+				fr: "Nos relevés décrivent ce que voit un internaute anonyme, pas un utilisateur connecté avec son historique. Les fournisseurs ne couvrent pas tous les pays sur tous les moteurs. Les relevés d’un même jour ne sont pas totalement indépendants (mêmes questions), l’intervalle affiché est donc une approximation. Le trafic venu des IA est un minimum : beaucoup d’applications ne transmettent pas leur origine. Un avant/après montre une évolution, pas une causalité certaine : d’autres facteurs (saison, actualité, mise à jour d’un modèle) peuvent jouer, et nous le disons.",
+				en: "Our readings describe what an anonymous user sees, not a signed-in user with a history. Providers do not cover every country on every engine. Readings of a same day are not fully independent (same questions), so the interval shown is an approximation. Traffic from AI is a floor: many apps do not pass on their origin. A before/after shows a change, not certain causation: other factors (season, news, a model update) can play, and we say so.",
+			},
+		],
+	},
+];
+
+const PERCENT = 100;
+
+/** Drag the number of answers and the rate observed: the 95% range around it narrows as answers accumulate. */
+function UncertaintyExplorer() {
+	const current = locale();
+	const answersId = useId();
+	const rateId = useId();
+	const [answers, setAnswers] = useState(40);
+	const [rate, setRate] = useState(30);
+	const mentioned = Math.round((rate / PERCENT) * answers);
+	const interval = wilsonInterval(mentioned, answers) ?? { low: 0, high: 0 };
+	const pct = (value: number) => `${Math.round(value * PERCENT)}${current === "fr" ? " %" : "%"}`;
+	const ladder = [20, 60, 120, 400, 1200].map((n) => ({
+		n,
+		interval: wilsonInterval(Math.round((rate / PERCENT) * n), n),
+	}));
+	return (
+		<div className="rounded-2xl border bg-white p-6 shadow-sm">
+			<p className="text-lg font-semibold">
+				{l({
+					fr: `${mentioned} réponses sur ${answers} citent la marque`,
+					en: `${mentioned} answers out of ${answers} mention the brand`,
+				})}
+			</p>
+			<p className="mt-1 text-muted-foreground">
+				{l({
+					fr: `Visibilité mesurée ${pct(mentioned / answers)} ; la vraie valeur est très probablement entre ${pct(interval.low)} et ${pct(interval.high)}.`,
+					en: `Measured visibility ${pct(mentioned / answers)}; the true value most likely lies between ${pct(interval.low)} and ${pct(interval.high)}.`,
+				})}
+			</p>
+			<div className="relative mt-5 h-6 rounded-sm bg-slate-100" aria-hidden>
+				<span
+					className="absolute inset-y-1 rounded-sm bg-indigo-200 transition-all motion-reduce:transition-none"
+					style={{ left: `${interval.low * PERCENT}%`, width: `${(interval.high - interval.low) * PERCENT}%` }}
+				/>
+				<span
+					className="absolute top-0 h-6 w-1 -translate-x-1/2 rounded-sm bg-indigo-700"
+					style={{ left: `${(mentioned / answers) * PERCENT}%` }}
+				/>
+			</div>
+			<div className="mt-1 flex justify-between text-xs text-muted-foreground" aria-hidden>
+				<span>0</span>
+				<span>{pct(1)}</span>
+			</div>
+			<div className="mt-6 grid gap-5 sm:grid-cols-2">
+				<label htmlFor={answersId} className="space-y-2 text-sm">
+					<span className="font-medium">{l({ fr: "Nombre de réponses relevées", en: "Answers read" })}</span>
+					<input
+						id={answersId}
+						type="range"
+						min={10}
+						max={1200}
+						step={10}
+						value={answers}
+						onChange={(event) => setAnswers(Number(event.target.value))}
+						className="w-full accent-indigo-700"
+					/>
+					<span className="block tabular-nums text-muted-foreground">{answers}</span>
+				</label>
+				<label htmlFor={rateId} className="space-y-2 text-sm">
+					<span className="font-medium">{l({ fr: "Visibilité observée", en: "Observed visibility" })}</span>
+					<input
+						id={rateId}
+						type="range"
+						min={0}
+						max={100}
+						value={rate}
+						onChange={(event) => setRate(Number(event.target.value))}
+						className="w-full accent-indigo-700"
+					/>
+					<span className="block tabular-nums text-muted-foreground">{pct(rate / PERCENT)}</span>
+				</label>
+			</div>
+			<table className="mt-6 w-full text-left text-sm tabular-nums">
+				<caption className="mb-2 text-left text-muted-foreground">
+					{l({
+						fr: `Pour la même visibilité de ${pct(rate / PERCENT)}, la marge selon le nombre de réponses :`,
+						en: `For the same ${pct(rate / PERCENT)} visibility, the margin by number of answers:`,
+					})}
+				</caption>
+				<thead>
+					<tr className="border-b text-muted-foreground">
+						<th className="py-1.5 font-medium">{l({ fr: "Réponses", en: "Answers" })}</th>
+						<th className="py-1.5 font-medium">{l({ fr: "Intervalle à 95 %", en: "95% interval" })}</th>
+					</tr>
+				</thead>
+				<tbody>
+					{ladder.map((row) => (
+						<tr key={row.n} className="border-b last:border-0">
+							<td className="py-1.5">{row.n}</td>
+							<td className="py-1.5">{row.interval ? `${pct(row.interval.low)} – ${pct(row.interval.high)}` : "—"}</td>
+						</tr>
+					))}
+				</tbody>
+			</table>
+		</div>
+	);
+}
+
+export function MethodologyPage() {
+	const current = locale();
+	return (
+		<MarketingShell alternate={PAGES.methodology}>
+			<section className="mx-auto max-w-4xl px-6 pt-10 pb-10">
+				<Breadcrumbs items={[home(), { name: l({ fr: "Méthodologie", en: "Methodology" }) }]} />
+				<h1 className="mt-6 text-balance text-4xl font-extrabold tracking-tight sm:text-5xl">
+					{l({ fr: "Comment Mentazia mesure", en: "How Mentazia measures" })}
+				</h1>
+				<p className="mt-5 max-w-3xl text-pretty text-lg text-muted-foreground">
+					{l({
+						fr: "Une mesure de visibilité dans les IA ne vaut que si l’on sait d’où elle vient et quelle est sa marge d’erreur. Voici, sans jargon, ce que nous relevons, comment, et ce que nos chiffres ne disent pas.",
+						en: "A visibility measure in AI is only worth something if you know where it comes from and how wide its margin of error is. Here, without jargon, is what we read, how, and what our figures do not say.",
+					})}
+				</p>
+				<p className="mt-4 text-sm text-muted-foreground">
+					{l({ fr: "Mis à jour le ", en: "Updated on " })}
+					<time dateTime={METHOD_UPDATED}>{formatDay(METHOD_UPDATED, current)}</time>
+				</p>
+			</section>
+			<div className="mx-auto grid max-w-6xl gap-10 px-6 pb-12 lg:grid-cols-[220px_1fr]">
+				<aside className="hidden lg:block">
+					<nav className="sticky top-24 space-y-2 text-sm" aria-label={l({ fr: "Sommaire", en: "Contents" })}>
+						{METHOD.map((section) => (
+							<a key={section.id} href={`#${section.id}`} className="block text-muted-foreground hover:text-foreground">
+								{l(section.title)}
+							</a>
+						))}
+					</nav>
+				</aside>
+				<article className="max-w-3xl space-y-12">
+					{METHOD.map((section) => (
+						<section key={section.id} id={section.id} className="scroll-mt-24 space-y-4">
+							<h2 className="text-2xl font-bold">{l(section.title)}</h2>
+							{section.paragraphs.map((paragraph) => (
+								<p key={paragraph.fr} className="text-lg leading-relaxed text-foreground/90">
+									{l(paragraph)}
+								</p>
+							))}
+							{section.id === "variance" ? <UncertaintyExplorer /> : null}
+						</section>
+					))}
+					<p className="text-sm text-muted-foreground">
+						{l({ fr: "Des résultats publiés selon cette méthode : ", en: "Results published with this method: " })}
+						<a href={l(PAGES.caseStudies)} className="underline">
+							{l({ fr: "études de cas", en: "case studies" })}
+						</a>
+						.
+					</p>
+				</article>
+			</div>
+			<CtaBand
+				title={l({ fr: "Voyez la méthode à l’œuvre sur votre marque", en: "See the method at work on your brand" })}
+				text={l({
+					fr: "Le test IA gratuit relève ce que ChatGPT, Gemini et Google répondent sur votre secteur.",
+					en: "The free AI check reads what ChatGPT, Gemini and Google answer about your industry.",
+				})}
+			/>
+		</MarketingShell>
+	);
+}

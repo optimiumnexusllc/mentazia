@@ -19,6 +19,7 @@ import { Route as FonctionnalitesRouteImport } from './routes/fonctionnalites'
 import { Route as GeoRouteImport } from './routes/geo'
 import { Route as LlmsFullDottxtRouteImport } from './routes/llms-full[.]txt'
 import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
+import { Route as MethodologieRouteImport } from './routes/methodologie'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TDotjsRouteImport } from './routes/t[.]js'
@@ -46,7 +47,10 @@ import { Route as EnFeaturesRouteImport } from './routes/en/features'
 import { Route as EnGeoRouteImport } from './routes/en/geo'
 import { Route as EnGeoServicesRouteImport } from './routes/en/geo-services'
 import { Route as EnHowItWorksRouteImport } from './routes/en/how-it-works'
+import { Route as EnMethodologyRouteImport } from './routes/en/methodology'
 import { Route as EnPricingRouteImport } from './routes/en/pricing'
+import { Route as EtudesDeCasIndexRouteImport } from './routes/etudes-de-cas/index'
+import { Route as EtudesDeCasSlugRouteImport } from './routes/etudes-de-cas/$slug'
 import { Route as GlossaireIndexRouteImport } from './routes/glossaire.index'
 import { Route as GlossaireSlugRouteImport } from './routes/glossaire.$slug'
 import { Route as LegalSlugRouteImport } from './routes/legal/$slug'
@@ -61,6 +65,8 @@ import { Route as DotwellKnownOauthProtectedResourceIndexRouteImport } from './r
 import { Route as DotwellKnownOauthProtectedResourceSplatRouteImport } from './routes/[.]well-known/oauth-protected-resource/$'
 import { Route as AuthedAcceptInvitationInvitationIdRouteImport } from './routes/_authed/accept-invitation/$invitationId'
 import { Route as AuthedAdminIndexRouteImport } from './routes/_authed/admin/index'
+import { Route as AuthedAdminCaseStudiesRouteImport } from './routes/_authed/admin/case-studies'
+import { Route as AuthedAdminIntegrationsRouteImport } from './routes/_authed/admin/integrations'
 import { Route as AuthedAdminLeadsRouteImport } from './routes/_authed/admin/leads'
 import { Route as AuthedAdminMaintenanceRouteImport } from './routes/_authed/admin/maintenance'
 import { Route as AuthedAdminToolsRouteImport } from './routes/_authed/admin/tools'
@@ -74,6 +80,7 @@ import { Route as ApiBadgeQrTokenRouteImport } from './routes/api/badge-qr/$toke
 import { Route as ApiBadgeStickerTokenRouteImport } from './routes/api/badge-sticker/$token'
 import { Route as ApiBadgeTokenRouteImport } from './routes/api/badge/$token'
 import { Route as ApiBrandMcpSplatRouteImport } from './routes/api/brand-mcp/$'
+import { Route as ApiCaseStudiesIdRouteImport } from './routes/api/case-studies/$id'
 import { Route as ApiClientReportBrandIdRouteImport } from './routes/api/client-report/$brandId'
 import { Route as ApiFeedTokenRouteImport } from './routes/api/feed/$token'
 import { Route as ApiHealthIndexRouteImport } from './routes/api/health/index'
@@ -87,6 +94,8 @@ import { Route as ApiUnsubscribeIndexRouteImport } from './routes/api/unsubscrib
 import { Route as ApiV1SplatRouteImport } from './routes/api/v1/$'
 import { Route as ApiV1MeRouteImport } from './routes/api/v1/me'
 import { Route as ApiV1ModelsRouteImport } from './routes/api/v1/models'
+import { Route as EnCaseStudiesIndexRouteImport } from './routes/en/case-studies/index'
+import { Route as EnCaseStudiesSlugRouteImport } from './routes/en/case-studies/$slug'
 import { Route as EnGlossaryIndexRouteImport } from './routes/en/glossary/index'
 import { Route as EnGlossarySlugRouteImport } from './routes/en/glossary/$slug'
 import { Route as EnIndustriesIndexRouteImport } from './routes/en/industries/index'
@@ -97,6 +106,7 @@ import { Route as AuthedAdminServicesIndexRouteImport } from './routes/_authed/a
 import { Route as AuthedAdminServicesIdRouteImport } from './routes/_authed/admin/services.$id'
 import { Route as AuthedAppOrgOrgRouteImport } from './routes/_authed/app/org/$org'
 import { Route as AuthedReportsRenderReportIdRouteImport } from './routes/_authed/reports/render/$reportId'
+import { Route as ApiCaseStudiesPublicSlugRouteImport } from './routes/api/case-studies/public.$slug'
 import { Route as ApiCollectV1EventsRouteImport } from './routes/api/collect/v1/events'
 import { Route as ApiCollectV1LogsRouteImport } from './routes/api/collect/v1/logs'
 import { Route as ApiFeedsTokenFileRouteImport } from './routes/api/feeds/$token/$file'
@@ -147,6 +157,7 @@ import { Route as AuthedAppOrgOrgBrandBrandSplatRouteImport } from './routes/_au
 import { Route as AuthedAppOrgOrgBrandBrandAccuracyRouteImport } from './routes/_authed/app/org/$org/brand/$brand/accuracy'
 import { Route as AuthedAppOrgOrgBrandBrandAiTrafficRouteImport } from './routes/_authed/app/org/$org/brand/$brand/ai-traffic'
 import { Route as AuthedAppOrgOrgBrandBrandAppliedRouteImport } from './routes/_authed/app/org/$org/brand/$brand/applied'
+import { Route as AuthedAppOrgOrgBrandBrandCaseStudyRouteImport } from './routes/_authed/app/org/$org/brand/$brand/case-study'
 import { Route as AuthedAppOrgOrgBrandBrandCitationsRouteImport } from './routes/_authed/app/org/$org/brand/$brand/citations'
 import { Route as AuthedAppOrgOrgBrandBrandClientReportRouteImport } from './routes/_authed/app/org/$org/brand/$brand/client-report'
 import { Route as AuthedAppOrgOrgBrandBrandContentRouteImport } from './routes/_authed/app/org/$org/brand/$brand/content'
@@ -220,6 +231,11 @@ const LlmsFullDottxtRoute = LlmsFullDottxtRouteImport.update({
 const LlmsDottxtRoute = LlmsDottxtRouteImport.update({
   id: '/llms.txt',
   path: '/llms.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MethodologieRoute = MethodologieRouteImport.update({
+  id: '/methodologie',
+  path: '/methodologie',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
@@ -358,9 +374,24 @@ const EnHowItWorksRoute = EnHowItWorksRouteImport.update({
   path: '/en/how-it-works',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EnMethodologyRoute = EnMethodologyRouteImport.update({
+  id: '/en/methodology',
+  path: '/en/methodology',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EnPricingRoute = EnPricingRouteImport.update({
   id: '/en/pricing',
   path: '/en/pricing',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EtudesDeCasIndexRoute = EtudesDeCasIndexRouteImport.update({
+  id: '/etudes-de-cas/',
+  path: '/etudes-de-cas/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EtudesDeCasSlugRoute = EtudesDeCasSlugRouteImport.update({
+  id: '/etudes-de-cas/$slug',
+  path: '/etudes-de-cas/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GlossaireIndexRoute = GlossaireIndexRouteImport.update({
@@ -438,6 +469,16 @@ const AuthedAdminIndexRoute = AuthedAdminIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthedAdminRoute,
 } as any)
+const AuthedAdminCaseStudiesRoute = AuthedAdminCaseStudiesRouteImport.update({
+  id: '/case-studies',
+  path: '/case-studies',
+  getParentRoute: () => AuthedAdminRoute,
+} as any)
+const AuthedAdminIntegrationsRoute = AuthedAdminIntegrationsRouteImport.update({
+  id: '/integrations',
+  path: '/integrations',
+  getParentRoute: () => AuthedAdminRoute,
+} as any)
 const AuthedAdminLeadsRoute = AuthedAdminLeadsRouteImport.update({
   id: '/leads',
   path: '/leads',
@@ -501,6 +542,11 @@ const ApiBadgeTokenRoute = ApiBadgeTokenRouteImport.update({
 const ApiBrandMcpSplatRoute = ApiBrandMcpSplatRouteImport.update({
   id: '/api/brand-mcp/$',
   path: '/api/brand-mcp/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCaseStudiesIdRoute = ApiCaseStudiesIdRouteImport.update({
+  id: '/api/case-studies/$id',
+  path: '/api/case-studies/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiClientReportBrandIdRoute = ApiClientReportBrandIdRouteImport.update({
@@ -568,6 +614,16 @@ const ApiV1ModelsRoute = ApiV1ModelsRouteImport.update({
   path: '/api/v1/models',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EnCaseStudiesIndexRoute = EnCaseStudiesIndexRouteImport.update({
+  id: '/en/case-studies/',
+  path: '/en/case-studies/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnCaseStudiesSlugRoute = EnCaseStudiesSlugRouteImport.update({
+  id: '/en/case-studies/$slug',
+  path: '/en/case-studies/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EnGlossaryIndexRoute = EnGlossaryIndexRouteImport.update({
   id: '/en/glossary/',
   path: '/en/glossary/',
@@ -619,6 +675,12 @@ const AuthedReportsRenderReportIdRoute =
     id: '/render/$reportId',
     path: '/render/$reportId',
     getParentRoute: () => AuthedReportsRoute,
+  } as any)
+const ApiCaseStudiesPublicSlugRoute =
+  ApiCaseStudiesPublicSlugRouteImport.update({
+    id: '/api/case-studies/public/$slug',
+    path: '/api/case-studies/public/$slug',
+    getParentRoute: () => rootRouteImport,
   } as any)
 const ApiCollectV1EventsRoute = ApiCollectV1EventsRouteImport.update({
   id: '/api/collect/v1/events',
@@ -902,6 +964,12 @@ const AuthedAppOrgOrgBrandBrandAppliedRoute =
     path: '/applied',
     getParentRoute: () => AuthedAppOrgOrgBrandBrandRoute,
   } as any)
+const AuthedAppOrgOrgBrandBrandCaseStudyRoute =
+  AuthedAppOrgOrgBrandBrandCaseStudyRouteImport.update({
+    id: '/case-study',
+    path: '/case-study',
+    getParentRoute: () => AuthedAppOrgOrgBrandBrandRoute,
+  } as any)
 const AuthedAppOrgOrgBrandBrandCitationsRoute =
   AuthedAppOrgOrgBrandBrandCitationsRouteImport.update({
     id: '/citations',
@@ -1063,6 +1131,7 @@ export interface FileRoutesByFullPath {
   '/geo': typeof GeoRoute
   '/llms-full.txt': typeof LlmsFullDottxtRoute
   '/llms.txt': typeof LlmsDottxtRoute
+  '/methodologie': typeof MethodologieRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/t.js': typeof TDotjsRoute
@@ -1089,19 +1158,24 @@ export interface FileRoutesByFullPath {
   '/en/geo': typeof EnGeoRoute
   '/en/geo-services': typeof EnGeoServicesRoute
   '/en/how-it-works': typeof EnHowItWorksRoute
+  '/en/methodology': typeof EnMethodologyRoute
   '/en/pricing': typeof EnPricingRoute
+  '/etudes-de-cas/$slug': typeof EtudesDeCasSlugRoute
   '/glossaire/$slug': typeof GlossaireSlugRoute
   '/legal/$slug': typeof LegalSlugRoute
   '/partage/$token': typeof PartageTokenRoute
   '/secteurs/$slug': typeof SecteursSlugRoute
   '/villes/$slug': typeof VillesSlugRoute
   '/en/': typeof EnIndexRoute
+  '/etudes-de-cas/': typeof EtudesDeCasIndexRoute
   '/glossaire/': typeof GlossaireIndexRoute
   '/secteurs/': typeof SecteursIndexRoute
   '/villes/': typeof VillesIndexRoute
   '/.well-known/oauth-authorization-server/$': typeof DotwellKnownOauthAuthorizationServerSplatRoute
   '/.well-known/oauth-protected-resource/$': typeof DotwellKnownOauthProtectedResourceSplatRoute
   '/accept-invitation/$invitationId': typeof AuthedAcceptInvitationInvitationIdRoute
+  '/admin/case-studies': typeof AuthedAdminCaseStudiesRoute
+  '/admin/integrations': typeof AuthedAdminIntegrationsRoute
   '/admin/leads': typeof AuthedAdminLeadsRoute
   '/admin/maintenance': typeof AuthedAdminMaintenanceRoute
   '/admin/tools': typeof AuthedAdminToolsRoute
@@ -1113,6 +1187,7 @@ export interface FileRoutesByFullPath {
   '/api/badge-sticker/$token': typeof ApiBadgeStickerTokenRoute
   '/api/badge/$token': typeof ApiBadgeTokenRoute
   '/api/brand-mcp/$': typeof ApiBrandMcpSplatRoute
+  '/api/case-studies/$id': typeof ApiCaseStudiesIdRoute
   '/api/client-report/$brandId': typeof ApiClientReportBrandIdRoute
   '/api/feed/$token': typeof ApiFeedTokenRoute
   '/api/kit/$brandId': typeof ApiKitBrandIdRoute
@@ -1120,6 +1195,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/v1/me': typeof ApiV1MeRoute
   '/api/v1/models': typeof ApiV1ModelsRoute
+  '/en/case-studies/$slug': typeof EnCaseStudiesSlugRoute
   '/en/glossary/$slug': typeof EnGlossarySlugRoute
   '/en/industries/$slug': typeof EnIndustriesSlugRoute
   '/en/locations/$slug': typeof EnLocationsSlugRoute
@@ -1134,12 +1210,14 @@ export interface FileRoutesByFullPath {
   '/api/setup-status/': typeof ApiSetupStatusIndexRoute
   '/api/site-icon/': typeof ApiSiteIconIndexRoute
   '/api/unsubscribe/': typeof ApiUnsubscribeIndexRoute
+  '/en/case-studies/': typeof EnCaseStudiesIndexRoute
   '/en/glossary/': typeof EnGlossaryIndexRoute
   '/en/industries/': typeof EnIndustriesIndexRoute
   '/en/locations/': typeof EnLocationsIndexRoute
   '/admin/services/$id': typeof AuthedAdminServicesIdRoute
   '/app/org/$org': typeof AuthedAppOrgOrgRouteWithChildren
   '/reports/render/$reportId': typeof AuthedReportsRenderReportIdRoute
+  '/api/case-studies/public/$slug': typeof ApiCaseStudiesPublicSlugRoute
   '/api/collect/v1/events': typeof ApiCollectV1EventsRoute
   '/api/collect/v1/logs': typeof ApiCollectV1LogsRoute
   '/api/feeds/$token/$file': typeof ApiFeedsTokenFileRoute
@@ -1190,6 +1268,7 @@ export interface FileRoutesByFullPath {
   '/app/org/$org/brand/$brand/accuracy': typeof AuthedAppOrgOrgBrandBrandAccuracyRoute
   '/app/org/$org/brand/$brand/ai-traffic': typeof AuthedAppOrgOrgBrandBrandAiTrafficRoute
   '/app/org/$org/brand/$brand/applied': typeof AuthedAppOrgOrgBrandBrandAppliedRoute
+  '/app/org/$org/brand/$brand/case-study': typeof AuthedAppOrgOrgBrandBrandCaseStudyRoute
   '/app/org/$org/brand/$brand/citations': typeof AuthedAppOrgOrgBrandBrandCitationsRoute
   '/app/org/$org/brand/$brand/client-report': typeof AuthedAppOrgOrgBrandBrandClientReportRoute
   '/app/org/$org/brand/$brand/content': typeof AuthedAppOrgOrgBrandBrandContentRoute
@@ -1227,6 +1306,7 @@ export interface FileRoutesByTo {
   '/geo': typeof GeoRoute
   '/llms-full.txt': typeof LlmsFullDottxtRoute
   '/llms.txt': typeof LlmsDottxtRoute
+  '/methodologie': typeof MethodologieRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/t.js': typeof TDotjsRoute
@@ -1250,19 +1330,24 @@ export interface FileRoutesByTo {
   '/en/geo': typeof EnGeoRoute
   '/en/geo-services': typeof EnGeoServicesRoute
   '/en/how-it-works': typeof EnHowItWorksRoute
+  '/en/methodology': typeof EnMethodologyRoute
   '/en/pricing': typeof EnPricingRoute
+  '/etudes-de-cas/$slug': typeof EtudesDeCasSlugRoute
   '/glossaire/$slug': typeof GlossaireSlugRoute
   '/legal/$slug': typeof LegalSlugRoute
   '/partage/$token': typeof PartageTokenRoute
   '/secteurs/$slug': typeof SecteursSlugRoute
   '/villes/$slug': typeof VillesSlugRoute
   '/en': typeof EnIndexRoute
+  '/etudes-de-cas': typeof EtudesDeCasIndexRoute
   '/glossaire': typeof GlossaireIndexRoute
   '/secteurs': typeof SecteursIndexRoute
   '/villes': typeof VillesIndexRoute
   '/.well-known/oauth-authorization-server/$': typeof DotwellKnownOauthAuthorizationServerSplatRoute
   '/.well-known/oauth-protected-resource/$': typeof DotwellKnownOauthProtectedResourceSplatRoute
   '/accept-invitation/$invitationId': typeof AuthedAcceptInvitationInvitationIdRoute
+  '/admin/case-studies': typeof AuthedAdminCaseStudiesRoute
+  '/admin/integrations': typeof AuthedAdminIntegrationsRoute
   '/admin/leads': typeof AuthedAdminLeadsRoute
   '/admin/maintenance': typeof AuthedAdminMaintenanceRoute
   '/admin/tools': typeof AuthedAdminToolsRoute
@@ -1274,6 +1359,7 @@ export interface FileRoutesByTo {
   '/api/badge-sticker/$token': typeof ApiBadgeStickerTokenRoute
   '/api/badge/$token': typeof ApiBadgeTokenRoute
   '/api/brand-mcp/$': typeof ApiBrandMcpSplatRoute
+  '/api/case-studies/$id': typeof ApiCaseStudiesIdRoute
   '/api/client-report/$brandId': typeof ApiClientReportBrandIdRoute
   '/api/feed/$token': typeof ApiFeedTokenRoute
   '/api/kit/$brandId': typeof ApiKitBrandIdRoute
@@ -1281,6 +1367,7 @@ export interface FileRoutesByTo {
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/v1/me': typeof ApiV1MeRoute
   '/api/v1/models': typeof ApiV1ModelsRoute
+  '/en/case-studies/$slug': typeof EnCaseStudiesSlugRoute
   '/en/glossary/$slug': typeof EnGlossarySlugRoute
   '/en/industries/$slug': typeof EnIndustriesSlugRoute
   '/en/locations/$slug': typeof EnLocationsSlugRoute
@@ -1295,11 +1382,13 @@ export interface FileRoutesByTo {
   '/api/setup-status': typeof ApiSetupStatusIndexRoute
   '/api/site-icon': typeof ApiSiteIconIndexRoute
   '/api/unsubscribe': typeof ApiUnsubscribeIndexRoute
+  '/en/case-studies': typeof EnCaseStudiesIndexRoute
   '/en/glossary': typeof EnGlossaryIndexRoute
   '/en/industries': typeof EnIndustriesIndexRoute
   '/en/locations': typeof EnLocationsIndexRoute
   '/admin/services/$id': typeof AuthedAdminServicesIdRoute
   '/reports/render/$reportId': typeof AuthedReportsRenderReportIdRoute
+  '/api/case-studies/public/$slug': typeof ApiCaseStudiesPublicSlugRoute
   '/api/collect/v1/events': typeof ApiCollectV1EventsRoute
   '/api/collect/v1/logs': typeof ApiCollectV1LogsRoute
   '/api/feeds/$token/$file': typeof ApiFeedsTokenFileRoute
@@ -1348,6 +1437,7 @@ export interface FileRoutesByTo {
   '/app/org/$org/brand/$brand/accuracy': typeof AuthedAppOrgOrgBrandBrandAccuracyRoute
   '/app/org/$org/brand/$brand/ai-traffic': typeof AuthedAppOrgOrgBrandBrandAiTrafficRoute
   '/app/org/$org/brand/$brand/applied': typeof AuthedAppOrgOrgBrandBrandAppliedRoute
+  '/app/org/$org/brand/$brand/case-study': typeof AuthedAppOrgOrgBrandBrandCaseStudyRoute
   '/app/org/$org/brand/$brand/citations': typeof AuthedAppOrgOrgBrandBrandCitationsRoute
   '/app/org/$org/brand/$brand/client-report': typeof AuthedAppOrgOrgBrandBrandClientReportRoute
   '/app/org/$org/brand/$brand/content': typeof AuthedAppOrgOrgBrandBrandContentRoute
@@ -1387,6 +1477,7 @@ export interface FileRoutesById {
   '/geo': typeof GeoRoute
   '/llms-full.txt': typeof LlmsFullDottxtRoute
   '/llms.txt': typeof LlmsDottxtRoute
+  '/methodologie': typeof MethodologieRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/t.js': typeof TDotjsRoute
@@ -1413,19 +1504,24 @@ export interface FileRoutesById {
   '/en/geo': typeof EnGeoRoute
   '/en/geo-services': typeof EnGeoServicesRoute
   '/en/how-it-works': typeof EnHowItWorksRoute
+  '/en/methodology': typeof EnMethodologyRoute
   '/en/pricing': typeof EnPricingRoute
+  '/etudes-de-cas/$slug': typeof EtudesDeCasSlugRoute
   '/glossaire/$slug': typeof GlossaireSlugRoute
   '/legal/$slug': typeof LegalSlugRoute
   '/partage/$token': typeof PartageTokenRoute
   '/secteurs/$slug': typeof SecteursSlugRoute
   '/villes/$slug': typeof VillesSlugRoute
   '/en/': typeof EnIndexRoute
+  '/etudes-de-cas/': typeof EtudesDeCasIndexRoute
   '/glossaire/': typeof GlossaireIndexRoute
   '/secteurs/': typeof SecteursIndexRoute
   '/villes/': typeof VillesIndexRoute
   '/.well-known/oauth-authorization-server/$': typeof DotwellKnownOauthAuthorizationServerSplatRoute
   '/.well-known/oauth-protected-resource/$': typeof DotwellKnownOauthProtectedResourceSplatRoute
   '/_authed/accept-invitation/$invitationId': typeof AuthedAcceptInvitationInvitationIdRoute
+  '/_authed/admin/case-studies': typeof AuthedAdminCaseStudiesRoute
+  '/_authed/admin/integrations': typeof AuthedAdminIntegrationsRoute
   '/_authed/admin/leads': typeof AuthedAdminLeadsRoute
   '/_authed/admin/maintenance': typeof AuthedAdminMaintenanceRoute
   '/_authed/admin/tools': typeof AuthedAdminToolsRoute
@@ -1437,6 +1533,7 @@ export interface FileRoutesById {
   '/api/badge-sticker/$token': typeof ApiBadgeStickerTokenRoute
   '/api/badge/$token': typeof ApiBadgeTokenRoute
   '/api/brand-mcp/$': typeof ApiBrandMcpSplatRoute
+  '/api/case-studies/$id': typeof ApiCaseStudiesIdRoute
   '/api/client-report/$brandId': typeof ApiClientReportBrandIdRoute
   '/api/feed/$token': typeof ApiFeedTokenRoute
   '/api/kit/$brandId': typeof ApiKitBrandIdRoute
@@ -1444,6 +1541,7 @@ export interface FileRoutesById {
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/v1/me': typeof ApiV1MeRoute
   '/api/v1/models': typeof ApiV1ModelsRoute
+  '/en/case-studies/$slug': typeof EnCaseStudiesSlugRoute
   '/en/glossary/$slug': typeof EnGlossarySlugRoute
   '/en/industries/$slug': typeof EnIndustriesSlugRoute
   '/en/locations/$slug': typeof EnLocationsSlugRoute
@@ -1458,12 +1556,14 @@ export interface FileRoutesById {
   '/api/setup-status/': typeof ApiSetupStatusIndexRoute
   '/api/site-icon/': typeof ApiSiteIconIndexRoute
   '/api/unsubscribe/': typeof ApiUnsubscribeIndexRoute
+  '/en/case-studies/': typeof EnCaseStudiesIndexRoute
   '/en/glossary/': typeof EnGlossaryIndexRoute
   '/en/industries/': typeof EnIndustriesIndexRoute
   '/en/locations/': typeof EnLocationsIndexRoute
   '/_authed/admin/services/$id': typeof AuthedAdminServicesIdRoute
   '/_authed/app/org/$org': typeof AuthedAppOrgOrgRouteWithChildren
   '/_authed/reports/render/$reportId': typeof AuthedReportsRenderReportIdRoute
+  '/api/case-studies/public/$slug': typeof ApiCaseStudiesPublicSlugRoute
   '/api/collect/v1/events': typeof ApiCollectV1EventsRoute
   '/api/collect/v1/logs': typeof ApiCollectV1LogsRoute
   '/api/feeds/$token/$file': typeof ApiFeedsTokenFileRoute
@@ -1514,6 +1614,7 @@ export interface FileRoutesById {
   '/_authed/app/org/$org/brand/$brand/accuracy': typeof AuthedAppOrgOrgBrandBrandAccuracyRoute
   '/_authed/app/org/$org/brand/$brand/ai-traffic': typeof AuthedAppOrgOrgBrandBrandAiTrafficRoute
   '/_authed/app/org/$org/brand/$brand/applied': typeof AuthedAppOrgOrgBrandBrandAppliedRoute
+  '/_authed/app/org/$org/brand/$brand/case-study': typeof AuthedAppOrgOrgBrandBrandCaseStudyRoute
   '/_authed/app/org/$org/brand/$brand/citations': typeof AuthedAppOrgOrgBrandBrandCitationsRoute
   '/_authed/app/org/$org/brand/$brand/client-report': typeof AuthedAppOrgOrgBrandBrandClientReportRoute
   '/_authed/app/org/$org/brand/$brand/content': typeof AuthedAppOrgOrgBrandBrandContentRoute
@@ -1553,6 +1654,7 @@ export interface FileRouteTypes {
     | '/geo'
     | '/llms-full.txt'
     | '/llms.txt'
+    | '/methodologie'
     | '/robots.txt'
     | '/sitemap.xml'
     | '/t.js'
@@ -1579,19 +1681,24 @@ export interface FileRouteTypes {
     | '/en/geo'
     | '/en/geo-services'
     | '/en/how-it-works'
+    | '/en/methodology'
     | '/en/pricing'
+    | '/etudes-de-cas/$slug'
     | '/glossaire/$slug'
     | '/legal/$slug'
     | '/partage/$token'
     | '/secteurs/$slug'
     | '/villes/$slug'
     | '/en/'
+    | '/etudes-de-cas/'
     | '/glossaire/'
     | '/secteurs/'
     | '/villes/'
     | '/.well-known/oauth-authorization-server/$'
     | '/.well-known/oauth-protected-resource/$'
     | '/accept-invitation/$invitationId'
+    | '/admin/case-studies'
+    | '/admin/integrations'
     | '/admin/leads'
     | '/admin/maintenance'
     | '/admin/tools'
@@ -1603,6 +1710,7 @@ export interface FileRouteTypes {
     | '/api/badge-sticker/$token'
     | '/api/badge/$token'
     | '/api/brand-mcp/$'
+    | '/api/case-studies/$id'
     | '/api/client-report/$brandId'
     | '/api/feed/$token'
     | '/api/kit/$brandId'
@@ -1610,6 +1718,7 @@ export interface FileRouteTypes {
     | '/api/v1/$'
     | '/api/v1/me'
     | '/api/v1/models'
+    | '/en/case-studies/$slug'
     | '/en/glossary/$slug'
     | '/en/industries/$slug'
     | '/en/locations/$slug'
@@ -1624,12 +1733,14 @@ export interface FileRouteTypes {
     | '/api/setup-status/'
     | '/api/site-icon/'
     | '/api/unsubscribe/'
+    | '/en/case-studies/'
     | '/en/glossary/'
     | '/en/industries/'
     | '/en/locations/'
     | '/admin/services/$id'
     | '/app/org/$org'
     | '/reports/render/$reportId'
+    | '/api/case-studies/public/$slug'
     | '/api/collect/v1/events'
     | '/api/collect/v1/logs'
     | '/api/feeds/$token/$file'
@@ -1680,6 +1791,7 @@ export interface FileRouteTypes {
     | '/app/org/$org/brand/$brand/accuracy'
     | '/app/org/$org/brand/$brand/ai-traffic'
     | '/app/org/$org/brand/$brand/applied'
+    | '/app/org/$org/brand/$brand/case-study'
     | '/app/org/$org/brand/$brand/citations'
     | '/app/org/$org/brand/$brand/client-report'
     | '/app/org/$org/brand/$brand/content'
@@ -1717,6 +1829,7 @@ export interface FileRouteTypes {
     | '/geo'
     | '/llms-full.txt'
     | '/llms.txt'
+    | '/methodologie'
     | '/robots.txt'
     | '/sitemap.xml'
     | '/t.js'
@@ -1740,19 +1853,24 @@ export interface FileRouteTypes {
     | '/en/geo'
     | '/en/geo-services'
     | '/en/how-it-works'
+    | '/en/methodology'
     | '/en/pricing'
+    | '/etudes-de-cas/$slug'
     | '/glossaire/$slug'
     | '/legal/$slug'
     | '/partage/$token'
     | '/secteurs/$slug'
     | '/villes/$slug'
     | '/en'
+    | '/etudes-de-cas'
     | '/glossaire'
     | '/secteurs'
     | '/villes'
     | '/.well-known/oauth-authorization-server/$'
     | '/.well-known/oauth-protected-resource/$'
     | '/accept-invitation/$invitationId'
+    | '/admin/case-studies'
+    | '/admin/integrations'
     | '/admin/leads'
     | '/admin/maintenance'
     | '/admin/tools'
@@ -1764,6 +1882,7 @@ export interface FileRouteTypes {
     | '/api/badge-sticker/$token'
     | '/api/badge/$token'
     | '/api/brand-mcp/$'
+    | '/api/case-studies/$id'
     | '/api/client-report/$brandId'
     | '/api/feed/$token'
     | '/api/kit/$brandId'
@@ -1771,6 +1890,7 @@ export interface FileRouteTypes {
     | '/api/v1/$'
     | '/api/v1/me'
     | '/api/v1/models'
+    | '/en/case-studies/$slug'
     | '/en/glossary/$slug'
     | '/en/industries/$slug'
     | '/en/locations/$slug'
@@ -1785,11 +1905,13 @@ export interface FileRouteTypes {
     | '/api/setup-status'
     | '/api/site-icon'
     | '/api/unsubscribe'
+    | '/en/case-studies'
     | '/en/glossary'
     | '/en/industries'
     | '/en/locations'
     | '/admin/services/$id'
     | '/reports/render/$reportId'
+    | '/api/case-studies/public/$slug'
     | '/api/collect/v1/events'
     | '/api/collect/v1/logs'
     | '/api/feeds/$token/$file'
@@ -1838,6 +1960,7 @@ export interface FileRouteTypes {
     | '/app/org/$org/brand/$brand/accuracy'
     | '/app/org/$org/brand/$brand/ai-traffic'
     | '/app/org/$org/brand/$brand/applied'
+    | '/app/org/$org/brand/$brand/case-study'
     | '/app/org/$org/brand/$brand/citations'
     | '/app/org/$org/brand/$brand/client-report'
     | '/app/org/$org/brand/$brand/content'
@@ -1876,6 +1999,7 @@ export interface FileRouteTypes {
     | '/geo'
     | '/llms-full.txt'
     | '/llms.txt'
+    | '/methodologie'
     | '/robots.txt'
     | '/sitemap.xml'
     | '/t.js'
@@ -1902,19 +2026,24 @@ export interface FileRouteTypes {
     | '/en/geo'
     | '/en/geo-services'
     | '/en/how-it-works'
+    | '/en/methodology'
     | '/en/pricing'
+    | '/etudes-de-cas/$slug'
     | '/glossaire/$slug'
     | '/legal/$slug'
     | '/partage/$token'
     | '/secteurs/$slug'
     | '/villes/$slug'
     | '/en/'
+    | '/etudes-de-cas/'
     | '/glossaire/'
     | '/secteurs/'
     | '/villes/'
     | '/.well-known/oauth-authorization-server/$'
     | '/.well-known/oauth-protected-resource/$'
     | '/_authed/accept-invitation/$invitationId'
+    | '/_authed/admin/case-studies'
+    | '/_authed/admin/integrations'
     | '/_authed/admin/leads'
     | '/_authed/admin/maintenance'
     | '/_authed/admin/tools'
@@ -1926,6 +2055,7 @@ export interface FileRouteTypes {
     | '/api/badge-sticker/$token'
     | '/api/badge/$token'
     | '/api/brand-mcp/$'
+    | '/api/case-studies/$id'
     | '/api/client-report/$brandId'
     | '/api/feed/$token'
     | '/api/kit/$brandId'
@@ -1933,6 +2063,7 @@ export interface FileRouteTypes {
     | '/api/v1/$'
     | '/api/v1/me'
     | '/api/v1/models'
+    | '/en/case-studies/$slug'
     | '/en/glossary/$slug'
     | '/en/industries/$slug'
     | '/en/locations/$slug'
@@ -1947,12 +2078,14 @@ export interface FileRouteTypes {
     | '/api/setup-status/'
     | '/api/site-icon/'
     | '/api/unsubscribe/'
+    | '/en/case-studies/'
     | '/en/glossary/'
     | '/en/industries/'
     | '/en/locations/'
     | '/_authed/admin/services/$id'
     | '/_authed/app/org/$org'
     | '/_authed/reports/render/$reportId'
+    | '/api/case-studies/public/$slug'
     | '/api/collect/v1/events'
     | '/api/collect/v1/logs'
     | '/api/feeds/$token/$file'
@@ -2003,6 +2136,7 @@ export interface FileRouteTypes {
     | '/_authed/app/org/$org/brand/$brand/accuracy'
     | '/_authed/app/org/$org/brand/$brand/ai-traffic'
     | '/_authed/app/org/$org/brand/$brand/applied'
+    | '/_authed/app/org/$org/brand/$brand/case-study'
     | '/_authed/app/org/$org/brand/$brand/citations'
     | '/_authed/app/org/$org/brand/$brand/client-report'
     | '/_authed/app/org/$org/brand/$brand/content'
@@ -2042,6 +2176,7 @@ export interface RootRouteChildren {
   GeoRoute: typeof GeoRoute
   LlmsFullDottxtRoute: typeof LlmsFullDottxtRoute
   LlmsDottxtRoute: typeof LlmsDottxtRoute
+  MethodologieRoute: typeof MethodologieRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TDotjsRoute: typeof TDotjsRoute
@@ -2063,13 +2198,16 @@ export interface RootRouteChildren {
   EnGeoRoute: typeof EnGeoRoute
   EnGeoServicesRoute: typeof EnGeoServicesRoute
   EnHowItWorksRoute: typeof EnHowItWorksRoute
+  EnMethodologyRoute: typeof EnMethodologyRoute
   EnPricingRoute: typeof EnPricingRoute
+  EtudesDeCasSlugRoute: typeof EtudesDeCasSlugRoute
   GlossaireSlugRoute: typeof GlossaireSlugRoute
   LegalSlugRoute: typeof LegalSlugRoute
   PartageTokenRoute: typeof PartageTokenRoute
   SecteursSlugRoute: typeof SecteursSlugRoute
   VillesSlugRoute: typeof VillesSlugRoute
   EnIndexRoute: typeof EnIndexRoute
+  EtudesDeCasIndexRoute: typeof EtudesDeCasIndexRoute
   GlossaireIndexRoute: typeof GlossaireIndexRoute
   SecteursIndexRoute: typeof SecteursIndexRoute
   VillesIndexRoute: typeof VillesIndexRoute
@@ -2080,6 +2218,7 @@ export interface RootRouteChildren {
   ApiBadgeStickerTokenRoute: typeof ApiBadgeStickerTokenRoute
   ApiBadgeTokenRoute: typeof ApiBadgeTokenRoute
   ApiBrandMcpSplatRoute: typeof ApiBrandMcpSplatRoute
+  ApiCaseStudiesIdRoute: typeof ApiCaseStudiesIdRoute
   ApiClientReportBrandIdRoute: typeof ApiClientReportBrandIdRoute
   ApiFeedTokenRoute: typeof ApiFeedTokenRoute
   ApiKitBrandIdRoute: typeof ApiKitBrandIdRoute
@@ -2087,6 +2226,7 @@ export interface RootRouteChildren {
   ApiV1SplatRoute: typeof ApiV1SplatRoute
   ApiV1MeRoute: typeof ApiV1MeRoute
   ApiV1ModelsRoute: typeof ApiV1ModelsRoute
+  EnCaseStudiesSlugRoute: typeof EnCaseStudiesSlugRoute
   EnGlossarySlugRoute: typeof EnGlossarySlugRoute
   EnIndustriesSlugRoute: typeof EnIndustriesSlugRoute
   EnLocationsSlugRoute: typeof EnLocationsSlugRoute
@@ -2098,9 +2238,11 @@ export interface RootRouteChildren {
   ApiSetupStatusIndexRoute: typeof ApiSetupStatusIndexRoute
   ApiSiteIconIndexRoute: typeof ApiSiteIconIndexRoute
   ApiUnsubscribeIndexRoute: typeof ApiUnsubscribeIndexRoute
+  EnCaseStudiesIndexRoute: typeof EnCaseStudiesIndexRoute
   EnGlossaryIndexRoute: typeof EnGlossaryIndexRoute
   EnIndustriesIndexRoute: typeof EnIndustriesIndexRoute
   EnLocationsIndexRoute: typeof EnLocationsIndexRoute
+  ApiCaseStudiesPublicSlugRoute: typeof ApiCaseStudiesPublicSlugRoute
   ApiCollectV1EventsRoute: typeof ApiCollectV1EventsRoute
   ApiCollectV1LogsRoute: typeof ApiCollectV1LogsRoute
   ApiFeedsTokenFileRoute: typeof ApiFeedsTokenFileRoute
@@ -2191,6 +2333,13 @@ declare module '@tanstack/react-router' {
       path: '/llms.txt'
       fullPath: '/llms.txt'
       preLoaderRoute: typeof LlmsDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/methodologie': {
+      id: '/methodologie'
+      path: '/methodologie'
+      fullPath: '/methodologie'
+      preLoaderRoute: typeof MethodologieRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/robots.txt': {
@@ -2382,11 +2531,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EnHowItWorksRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/en/methodology': {
+      id: '/en/methodology'
+      path: '/en/methodology'
+      fullPath: '/en/methodology'
+      preLoaderRoute: typeof EnMethodologyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/en/pricing': {
       id: '/en/pricing'
       path: '/en/pricing'
       fullPath: '/en/pricing'
       preLoaderRoute: typeof EnPricingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/etudes-de-cas/': {
+      id: '/etudes-de-cas/'
+      path: '/etudes-de-cas'
+      fullPath: '/etudes-de-cas/'
+      preLoaderRoute: typeof EtudesDeCasIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/etudes-de-cas/$slug': {
+      id: '/etudes-de-cas/$slug'
+      path: '/etudes-de-cas/$slug'
+      fullPath: '/etudes-de-cas/$slug'
+      preLoaderRoute: typeof EtudesDeCasSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/glossaire/': {
@@ -2487,6 +2657,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedAdminIndexRouteImport
       parentRoute: typeof AuthedAdminRoute
     }
+    '/_authed/admin/case-studies': {
+      id: '/_authed/admin/case-studies'
+      path: '/case-studies'
+      fullPath: '/admin/case-studies'
+      preLoaderRoute: typeof AuthedAdminCaseStudiesRouteImport
+      parentRoute: typeof AuthedAdminRoute
+    }
+    '/_authed/admin/integrations': {
+      id: '/_authed/admin/integrations'
+      path: '/integrations'
+      fullPath: '/admin/integrations'
+      preLoaderRoute: typeof AuthedAdminIntegrationsRouteImport
+      parentRoute: typeof AuthedAdminRoute
+    }
     '/_authed/admin/leads': {
       id: '/_authed/admin/leads'
       path: '/leads'
@@ -2576,6 +2760,13 @@ declare module '@tanstack/react-router' {
       path: '/api/brand-mcp/$'
       fullPath: '/api/brand-mcp/$'
       preLoaderRoute: typeof ApiBrandMcpSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/case-studies/$id': {
+      id: '/api/case-studies/$id'
+      path: '/api/case-studies/$id'
+      fullPath: '/api/case-studies/$id'
+      preLoaderRoute: typeof ApiCaseStudiesIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/client-report/$brandId': {
@@ -2669,6 +2860,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1ModelsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/en/case-studies/': {
+      id: '/en/case-studies/'
+      path: '/en/case-studies'
+      fullPath: '/en/case-studies/'
+      preLoaderRoute: typeof EnCaseStudiesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/en/case-studies/$slug': {
+      id: '/en/case-studies/$slug'
+      path: '/en/case-studies/$slug'
+      fullPath: '/en/case-studies/$slug'
+      preLoaderRoute: typeof EnCaseStudiesSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/en/glossary/': {
       id: '/en/glossary/'
       path: '/en/glossary'
@@ -2738,6 +2943,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/reports/render/$reportId'
       preLoaderRoute: typeof AuthedReportsRenderReportIdRouteImport
       parentRoute: typeof AuthedReportsRoute
+    }
+    '/api/case-studies/public/$slug': {
+      id: '/api/case-studies/public/$slug'
+      path: '/api/case-studies/public/$slug'
+      fullPath: '/api/case-studies/public/$slug'
+      preLoaderRoute: typeof ApiCaseStudiesPublicSlugRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/collect/v1/events': {
       id: '/api/collect/v1/events'
@@ -3089,6 +3301,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedAppOrgOrgBrandBrandAppliedRouteImport
       parentRoute: typeof AuthedAppOrgOrgBrandBrandRoute
     }
+    '/_authed/app/org/$org/brand/$brand/case-study': {
+      id: '/_authed/app/org/$org/brand/$brand/case-study'
+      path: '/case-study'
+      fullPath: '/app/org/$org/brand/$brand/case-study'
+      preLoaderRoute: typeof AuthedAppOrgOrgBrandBrandCaseStudyRouteImport
+      parentRoute: typeof AuthedAppOrgOrgBrandBrandRoute
+    }
     '/_authed/app/org/$org/brand/$brand/citations': {
       id: '/_authed/app/org/$org/brand/$brand/citations'
       path: '/citations'
@@ -3268,6 +3487,8 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthedAdminRouteChildren {
+  AuthedAdminCaseStudiesRoute: typeof AuthedAdminCaseStudiesRoute
+  AuthedAdminIntegrationsRoute: typeof AuthedAdminIntegrationsRoute
   AuthedAdminLeadsRoute: typeof AuthedAdminLeadsRoute
   AuthedAdminMaintenanceRoute: typeof AuthedAdminMaintenanceRoute
   AuthedAdminToolsRoute: typeof AuthedAdminToolsRoute
@@ -3279,6 +3500,8 @@ interface AuthedAdminRouteChildren {
 }
 
 const AuthedAdminRouteChildren: AuthedAdminRouteChildren = {
+  AuthedAdminCaseStudiesRoute: AuthedAdminCaseStudiesRoute,
+  AuthedAdminIntegrationsRoute: AuthedAdminIntegrationsRoute,
   AuthedAdminLeadsRoute: AuthedAdminLeadsRoute,
   AuthedAdminMaintenanceRoute: AuthedAdminMaintenanceRoute,
   AuthedAdminToolsRoute: AuthedAdminToolsRoute,
@@ -3332,6 +3555,7 @@ interface AuthedAppOrgOrgBrandBrandRouteChildren {
   AuthedAppOrgOrgBrandBrandAccuracyRoute: typeof AuthedAppOrgOrgBrandBrandAccuracyRoute
   AuthedAppOrgOrgBrandBrandAiTrafficRoute: typeof AuthedAppOrgOrgBrandBrandAiTrafficRoute
   AuthedAppOrgOrgBrandBrandAppliedRoute: typeof AuthedAppOrgOrgBrandBrandAppliedRoute
+  AuthedAppOrgOrgBrandBrandCaseStudyRoute: typeof AuthedAppOrgOrgBrandBrandCaseStudyRoute
   AuthedAppOrgOrgBrandBrandCitationsRoute: typeof AuthedAppOrgOrgBrandBrandCitationsRoute
   AuthedAppOrgOrgBrandBrandClientReportRoute: typeof AuthedAppOrgOrgBrandBrandClientReportRoute
   AuthedAppOrgOrgBrandBrandContentRoute: typeof AuthedAppOrgOrgBrandBrandContentRoute
@@ -3369,6 +3593,8 @@ const AuthedAppOrgOrgBrandBrandRouteChildren: AuthedAppOrgOrgBrandBrandRouteChil
       AuthedAppOrgOrgBrandBrandAiTrafficRoute,
     AuthedAppOrgOrgBrandBrandAppliedRoute:
       AuthedAppOrgOrgBrandBrandAppliedRoute,
+    AuthedAppOrgOrgBrandBrandCaseStudyRoute:
+      AuthedAppOrgOrgBrandBrandCaseStudyRoute,
     AuthedAppOrgOrgBrandBrandCitationsRoute:
       AuthedAppOrgOrgBrandBrandCitationsRoute,
     AuthedAppOrgOrgBrandBrandClientReportRoute:
@@ -3565,6 +3791,7 @@ const rootRouteChildren: RootRouteChildren = {
   GeoRoute: GeoRoute,
   LlmsFullDottxtRoute: LlmsFullDottxtRoute,
   LlmsDottxtRoute: LlmsDottxtRoute,
+  MethodologieRoute: MethodologieRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TDotjsRoute: TDotjsRoute,
@@ -3586,13 +3813,16 @@ const rootRouteChildren: RootRouteChildren = {
   EnGeoRoute: EnGeoRoute,
   EnGeoServicesRoute: EnGeoServicesRoute,
   EnHowItWorksRoute: EnHowItWorksRoute,
+  EnMethodologyRoute: EnMethodologyRoute,
   EnPricingRoute: EnPricingRoute,
+  EtudesDeCasSlugRoute: EtudesDeCasSlugRoute,
   GlossaireSlugRoute: GlossaireSlugRoute,
   LegalSlugRoute: LegalSlugRoute,
   PartageTokenRoute: PartageTokenRoute,
   SecteursSlugRoute: SecteursSlugRoute,
   VillesSlugRoute: VillesSlugRoute,
   EnIndexRoute: EnIndexRoute,
+  EtudesDeCasIndexRoute: EtudesDeCasIndexRoute,
   GlossaireIndexRoute: GlossaireIndexRoute,
   SecteursIndexRoute: SecteursIndexRoute,
   VillesIndexRoute: VillesIndexRoute,
@@ -3605,6 +3835,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiBadgeStickerTokenRoute: ApiBadgeStickerTokenRoute,
   ApiBadgeTokenRoute: ApiBadgeTokenRoute,
   ApiBrandMcpSplatRoute: ApiBrandMcpSplatRoute,
+  ApiCaseStudiesIdRoute: ApiCaseStudiesIdRoute,
   ApiClientReportBrandIdRoute: ApiClientReportBrandIdRoute,
   ApiFeedTokenRoute: ApiFeedTokenRoute,
   ApiKitBrandIdRoute: ApiKitBrandIdRoute,
@@ -3612,6 +3843,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1SplatRoute: ApiV1SplatRoute,
   ApiV1MeRoute: ApiV1MeRoute,
   ApiV1ModelsRoute: ApiV1ModelsRoute,
+  EnCaseStudiesSlugRoute: EnCaseStudiesSlugRoute,
   EnGlossarySlugRoute: EnGlossarySlugRoute,
   EnIndustriesSlugRoute: EnIndustriesSlugRoute,
   EnLocationsSlugRoute: EnLocationsSlugRoute,
@@ -3625,9 +3857,11 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSetupStatusIndexRoute: ApiSetupStatusIndexRoute,
   ApiSiteIconIndexRoute: ApiSiteIconIndexRoute,
   ApiUnsubscribeIndexRoute: ApiUnsubscribeIndexRoute,
+  EnCaseStudiesIndexRoute: EnCaseStudiesIndexRoute,
   EnGlossaryIndexRoute: EnGlossaryIndexRoute,
   EnIndustriesIndexRoute: EnIndustriesIndexRoute,
   EnLocationsIndexRoute: EnLocationsIndexRoute,
+  ApiCaseStudiesPublicSlugRoute: ApiCaseStudiesPublicSlugRoute,
   ApiCollectV1EventsRoute: ApiCollectV1EventsRoute,
   ApiCollectV1LogsRoute: ApiCollectV1LogsRoute,
   ApiFeedsTokenFileRoute: ApiFeedsTokenFileRoute,

@@ -22,6 +22,8 @@ export const PAGES = {
 	services: { fr: "/accompagnement-geo", en: "/en/geo-services" },
 	audit: { fr: "/audit", en: "/en/audit" },
 	aiCheck: { fr: "/test-ia", en: "/en/ai-check" },
+	methodology: { fr: "/methodologie", en: "/en/methodology" },
+	caseStudies: { fr: "/etudes-de-cas", en: "/en/case-studies" },
 } as const satisfies Record<string, Localized>;
 
 export type PageKey = keyof typeof PAGES;
@@ -32,6 +34,11 @@ export const industryPath = (slug: Localized): Localized => ({
 });
 
 export const locationPath = (slug: string): Localized => ({ fr: `/villes/${slug}`, en: `/en/locations/${slug}` });
+
+export const caseStudyPath = (slug: string): Localized => ({
+	fr: `/etudes-de-cas/${slug}`,
+	en: `/en/case-studies/${slug}`,
+});
 
 export const termPath = (slug: Localized): Localized => ({
 	fr: `/glossaire/${slug.fr}`,
@@ -49,7 +56,7 @@ export function localeOfPath(pathname: string): Locale {
 	return pathname === "/en" || pathname.startsWith("/en/") ? "en" : "fr";
 }
 
-const MARKETING_PREFIXES = ["/secteurs/", "/villes/", "/glossaire/", "/en/"];
+const MARKETING_PREFIXES = ["/secteurs/", "/villes/", "/glossaire/", "/etudes-de-cas/", "/en/"];
 const MARKETING_EXACT = new Set<string>(Object.values(PAGES).flatMap((page) => [page.fr, page.en]));
 
 /** Pages of the public site (marketing pages and the free tools), in either language. */

@@ -160,6 +160,8 @@ function SiteFooter() {
 					links={[
 						{ href: l(PAGES.guide), label: l({ fr: "Guide du GEO", en: "GEO guide" }) },
 						{ href: l(PAGES.glossary), label: l({ fr: "Glossaire", en: "Glossary" }) },
+						{ href: l(PAGES.methodology), label: l({ fr: "Méthodologie", en: "Methodology" }) },
+						{ href: l(PAGES.caseStudies), label: l({ fr: "Études de cas", en: "Case studies" }) },
 						{ href: l(PAGES.locations), label: l({ fr: "Villes", en: "Locations" }) },
 						{ href: l(PAGES.about), label: l({ fr: "À propos", en: "About" }) },
 					]}
