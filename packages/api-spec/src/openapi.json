@@ -2677,6 +2677,526 @@
 					}
 				},
 				"required": ["brandId", "accuracy", "answersChecked", "errors"]
+			},
+			"BrandDemand": {
+				"type": "object",
+				"properties": {
+					"brandId": {
+						"type": "string"
+					},
+					"market": {
+						"type": "object",
+						"properties": {
+							"country": {
+								"type": "string"
+							},
+							"language": {
+								"type": "string"
+							}
+						},
+						"required": ["country", "language"]
+					},
+					"mode": {
+						"type": "string",
+						"enum": ["full", "search-data", "none"],
+						"description": "`full` when DataForSEO volumes can be used; `search-data` when only Search Console, Bing and tracked answers can (estimates are wider and labelled so); `none` when nothing can be estimated."
+					},
+					"topicsAt": {
+						"type": ["string", "null"],
+						"format": "date-time"
+					},
+					"discoveredAt": {
+						"type": ["string", "null"],
+						"format": "date-time"
+					},
+					"notes": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						},
+						"description": "Why the last refresh may be incomplete: `not-configured`, `budget` (the brand's monthly data budget is spent), or a DataForSEO error code."
+					},
+					"sources": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
+					"interval": {
+						"type": "number",
+						"description": "Share of likely values each estimate's low–high interval covers."
+					},
+					"topics": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"key": {
+									"type": "string"
+								},
+								"label": {
+									"type": "string"
+								},
+								"keywords": {
+									"type": "array",
+									"items": {
+										"type": "string"
+									}
+								},
+								"questions": {
+									"type": "array",
+									"items": {
+										"type": "string"
+									}
+								},
+								"estimate": {
+									"type": ["object", "null"],
+									"properties": {
+										"low": {
+											"type": "integer"
+										},
+										"mid": {
+											"type": "integer"
+										},
+										"high": {
+											"type": "integer"
+										},
+										"confidence": {
+											"type": "string",
+											"enum": ["high", "medium", "low", "none"]
+										},
+										"sources": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"properties": {
+													"kind": {
+														"type": "string",
+														"enum": ["ai-volume", "google-volume", "search-console", "bing", "llm-mentions"]
+													},
+													"volume": {
+														"type": "integer"
+													},
+													"keywords": {
+														"type": "array",
+														"items": {
+															"type": "string"
+														}
+													}
+												},
+												"required": ["kind", "volume", "keywords"]
+											}
+										},
+										"ratio": {
+											"type": "object",
+											"properties": {
+												"value": {
+													"type": "number"
+												},
+												"calibrated": {
+													"type": "boolean"
+												},
+												"pairs": {
+													"type": "integer"
+												}
+											},
+											"required": ["value", "calibrated", "pairs"]
+										}
+									},
+									"required": ["low", "mid", "high", "confidence", "sources", "ratio"]
+								},
+								"promptTypes": {
+									"type": "array",
+									"items": {
+										"type": "object",
+										"properties": {
+											"type": {
+												"type": "string"
+											},
+											"share": {
+												"type": "number"
+											},
+											"low": {
+												"type": "integer"
+											},
+											"mid": {
+												"type": "integer"
+											},
+											"high": {
+												"type": "integer"
+											},
+											"examples": {
+												"type": "array",
+												"items": {
+													"type": "string"
+												}
+											}
+										},
+										"required": ["type", "share", "low", "mid", "high", "examples"]
+									}
+								},
+								"trend": {
+									"type": "object",
+									"properties": {
+										"direction": {
+											"type": ["string", "null"],
+											"enum": ["growing", "declining", "stable", null]
+										},
+										"change": {
+											"type": ["number", "null"]
+										},
+										"peakMonths": {
+											"type": "array",
+											"items": {
+												"type": "integer"
+											}
+										},
+										"months": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"properties": {
+													"year": {
+														"type": "integer"
+													},
+													"month": {
+														"type": "integer"
+													},
+													"volume": {
+														"type": ["integer", "null"]
+													}
+												},
+												"required": ["year", "month", "volume"]
+											}
+										}
+									},
+									"required": ["direction", "change", "peakMonths", "months"]
+								},
+								"brandShare": {
+									"type": ["number", "null"]
+								},
+								"shareOfVoice": {
+									"type": ["number", "null"]
+								},
+								"leader": {
+									"type": ["string", "null"]
+								},
+								"leaderShare": {
+									"type": ["number", "null"]
+								},
+								"runs": {
+									"type": "integer"
+								},
+								"trackedPrompts": {
+									"type": "array",
+									"items": {
+										"type": "object",
+										"properties": {
+											"promptId": {
+												"type": "string",
+												"format": "uuid"
+											},
+											"value": {
+												"type": "string"
+											}
+										},
+										"required": ["promptId", "value"]
+									}
+								}
+							},
+							"required": [
+								"key",
+								"label",
+								"keywords",
+								"questions",
+								"estimate",
+								"promptTypes",
+								"trend",
+								"brandShare",
+								"shareOfVoice",
+								"leader",
+								"leaderShare",
+								"runs",
+								"trackedPrompts"
+							]
+						}
+					},
+					"prompts": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"id": {
+									"type": "string",
+									"format": "uuid"
+								},
+								"prompt": {
+									"type": "string"
+								},
+								"query": {
+									"type": "string"
+								},
+								"origins": {
+									"type": "array",
+									"items": {
+										"type": "string"
+									}
+								},
+								"topicKey": {
+									"type": ["string", "null"]
+								},
+								"stage": {
+									"type": "string",
+									"enum": ["discovery", "comparison", "decision", "post-purchase"]
+								},
+								"intent": {
+									"type": "string",
+									"enum": ["informational", "commercial", "transactional", "navigational", "support"]
+								},
+								"promptType": {
+									"type": "string"
+								},
+								"estimate": {
+									"type": ["object", "null"],
+									"properties": {
+										"low": {
+											"type": "integer"
+										},
+										"mid": {
+											"type": "integer"
+										},
+										"high": {
+											"type": "integer"
+										},
+										"confidence": {
+											"type": "string",
+											"enum": ["high", "medium", "low", "none"]
+										},
+										"sources": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"properties": {
+													"kind": {
+														"type": "string",
+														"enum": ["ai-volume", "google-volume", "search-console", "bing", "llm-mentions"]
+													},
+													"volume": {
+														"type": "integer"
+													},
+													"keywords": {
+														"type": "array",
+														"items": {
+															"type": "string"
+														}
+													}
+												},
+												"required": ["kind", "volume", "keywords"]
+											}
+										},
+										"ratio": {
+											"type": "object",
+											"properties": {
+												"value": {
+													"type": "number"
+												},
+												"calibrated": {
+													"type": "boolean"
+												},
+												"pairs": {
+													"type": "integer"
+												}
+											},
+											"required": ["value", "calibrated", "pairs"]
+										}
+									},
+									"required": ["low", "mid", "high", "confidence", "sources", "ratio"]
+								},
+								"score": {
+									"type": "number"
+								},
+								"factors": {
+									"type": "object",
+									"properties": {
+										"volume": {
+											"type": "number"
+										},
+										"intent": {
+											"type": "number"
+										},
+										"gap": {
+											"type": "number"
+										},
+										"ease": {
+											"type": "number"
+										}
+									},
+									"required": ["volume", "intent", "gap", "ease"]
+								},
+								"competitors": {
+									"type": "array",
+									"items": {
+										"type": "string"
+									}
+								}
+							},
+							"required": [
+								"id",
+								"prompt",
+								"query",
+								"origins",
+								"topicKey",
+								"stage",
+								"intent",
+								"promptType",
+								"estimate",
+								"score",
+								"factors",
+								"competitors"
+							]
+						}
+					},
+					"serp": {
+						"type": "object",
+						"properties": {
+							"tracked": {
+								"type": "integer"
+							},
+							"withOverview": {
+								"type": "integer"
+							},
+							"cited": {
+								"type": "integer"
+							},
+							"topSources": {
+								"type": "array",
+								"items": {
+									"type": "object",
+									"properties": {
+										"domain": {
+											"type": "string"
+										},
+										"keywords": {
+											"type": "integer"
+										},
+										"isBrand": {
+											"type": "boolean"
+										}
+									},
+									"required": ["domain", "keywords", "isBrand"]
+								}
+							},
+							"keywords": {
+								"type": "array",
+								"items": {
+									"type": "object",
+									"properties": {
+										"keyword": {
+											"type": "string"
+										},
+										"checkedAt": {
+											"type": "string",
+											"format": "date-time"
+										},
+										"aiOverview": {
+											"type": "boolean"
+										},
+										"overviewCited": {
+											"type": "boolean"
+										},
+										"sources": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"properties": {
+													"domain": {
+														"type": "string"
+													},
+													"url": {
+														"type": "string"
+													},
+													"title": {
+														"type": ["string", "null"]
+													}
+												},
+												"required": ["domain", "url", "title"]
+											}
+										},
+										"competitorsCited": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										},
+										"peopleAlsoAsk": {
+											"type": "array",
+											"items": {
+												"type": "string"
+											}
+										},
+										"aiMode": {
+											"type": ["object", "null"],
+											"properties": {
+												"cited": {
+													"type": "boolean"
+												},
+												"sources": {
+													"type": "array",
+													"items": {
+														"type": "object",
+														"properties": {
+															"domain": {
+																"type": "string"
+															},
+															"url": {
+																"type": "string"
+															},
+															"title": {
+																"type": ["string", "null"]
+															}
+														},
+														"required": ["domain", "url", "title"]
+													}
+												},
+												"checkedAt": {
+													"type": "string",
+													"format": "date-time"
+												}
+											},
+											"required": ["cited", "sources", "checkedAt"]
+										}
+									},
+									"required": [
+										"keyword",
+										"checkedAt",
+										"aiOverview",
+										"overviewCited",
+										"sources",
+										"competitorsCited",
+										"peopleAlsoAsk",
+										"aiMode"
+									]
+								}
+							}
+						},
+						"required": ["tracked", "withOverview", "cited", "topSources", "keywords"]
+					}
+				},
+				"required": [
+					"brandId",
+					"market",
+					"mode",
+					"topicsAt",
+					"discoveredAt",
+					"notes",
+					"sources",
+					"interval",
+					"topics",
+					"prompts",
+					"serp"
+				],
+				"description": "The brand's AI demand: topics with an estimated monthly number of prompts asked to AI assistants in the brand's market (always an estimate, given as an 80% interval with a confidence level and the sources behind it), the brand's share of voice per topic, prompts proposed for tracking with their priority score, and Google's AI Overviews and AI Mode for the brand's tracked keywords.",
+				"x-stability": "experimental"
 			}
 		},
 		"responses": {
@@ -3399,6 +3919,52 @@
 							"application/json": {
 								"schema": {
 									"$ref": "#/components/schemas/BrandOpportunities"
+								}
+							}
+						}
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedError"
+					},
+					"403": {
+						"$ref": "#/components/responses/ForbiddenError"
+					},
+					"404": {
+						"$ref": "#/components/responses/NotFoundError"
+					},
+					"429": {
+						"$ref": "#/components/responses/RateLimitError"
+					},
+					"500": {
+						"$ref": "#/components/responses/InternalServerError"
+					}
+				},
+				"x-stability": "experimental"
+			}
+		},
+		"/brands/{brandId}/demand": {
+			"get": {
+				"summary": "Get the brand's AI demand",
+				"description": "**Experimental — the response shape may still change.**\n\nTopics the brand's market asks AI assistants about, each with an estimated monthly volume as an interval (never a measure), its trend, the prompt types it splits into and the brand's share of voice in tracked answers; prompts proposed for tracking, ranked by estimated volume × commercial intent × visibility gap × ease; and, for the brand's tracked keywords, whether Google shows an AI Overview, whether it cites the brand and which sources it cites.\n\nRead-only. Refreshing spends the brand's monthly data budget, so Mentazia refreshes topics once a month and proposed prompts once a week.",
+				"operationId": "getBrandDemand",
+				"tags": ["Demand"],
+				"security": [
+					{
+						"BearerAuth": ["read"]
+					}
+				],
+				"parameters": [
+					{
+						"$ref": "#/components/parameters/BrandIdPath"
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Get the brand's AI demand",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/BrandDemand"
 								}
 							}
 						}
@@ -5296,6 +5862,10 @@
 		{
 			"name": "Opportunities",
 			"description": "Where a brand could win more citations, and why"
+		},
+		{
+			"name": "Demand",
+			"description": "What a brand's market asks AI assistants, and how visible the brand is there"
 		}
 	]
 }
