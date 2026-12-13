@@ -62,28 +62,53 @@ class Mentazia_GEO_AI_Traffic {
 		'2c0f:f248::/32',
 	);
 
-	/** User-agent tokens of the AI crawlers, as the Mentazia server recognizes them. */
+	/** User-agent tokens of the AI crawlers and agents, as the Mentazia catalog lists them (kept in step by a test). */
 	const CRAWLERS = array(
-		'oai-searchbot',
+		'ai2bot',
+		'amazonbot',
+		'amzn-searchbot',
+		'amzn-user',
+		'applebot',
+		'baiduspider',
+		'bingbot',
+		'bytespider',
+		'ccbot',
 		'chatgpt-user',
-		'gptbot',
+		'claude-agent',
 		'claude-searchbot',
 		'claude-user',
 		'claudebot',
-		'perplexitybot',
-		'perplexity-user',
+		'cohere-ai',
+		'cohere-training-data-crawler',
+		'diffbot',
+		'duckassistbot',
+		'facebookbot',
+		'google-agent',
+		'google-cloudvertexbot',
+		'google-gemininotebook',
+		'google-notebooklm',
 		'googlebot',
-		'google-extended',
-		'bingbot',
-		'applebot-extended',
+		'gptbot',
 		'meta-externalagent',
 		'meta-externalfetcher',
-		'ccbot',
+		'meta-webindexer',
+		'mistralai-index',
+		'mistralai-training',
 		'mistralai-user',
-		'duckassistbot',
-		'bytespider',
-		'amazonbot',
+		'novaact',
+		'oai-searchbot',
+		'omgili/',
+		'omgilibot',
+		'perplexity-user',
+		'perplexitybot',
+		'petalbot',
+		'timpibot',
+		'yandexbot',
+		'youbot',
 	);
+
+	/** Signature-Agent values of the agents that sign their requests (Web Bot Auth). */
+	const SIGNATURE_AGENTS = array( 'https://chatgpt.com', 'https://agent.bot.goog' );
 
 	/** Sites of AI assistants, as a Referer host. */
 	const ASSISTANT_HOSTS = array(
@@ -251,6 +276,44 @@ class Mentazia_GEO_AI_Traffic {
 		return false;
 	}
 
+	/** Whether a Signature-Agent header names one of the signing agents Mentazia knows. */
+	public static function is_signed_agent( $signature_agent ) {
+		$agent = (string) $signature_agent;
+		if ( '' === $agent ) {
+			return false;
+		}
+		foreach ( self::SIGNATURE_AGENTS as $known ) {
+			if ( false !== strpos( $agent, $known ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The signature headers of a request from a signing agent, with the host, method and target they cover;
+	 * null when the request is not signed by a known agent.
+	 *
+	 * @param array $server $_SERVER.
+	 * @return array|null
+	 */
+	public static function signature( array $server ) {
+		$agent = isset( $server['HTTP_SIGNATURE_AGENT'] ) ? (string) $server['HTTP_SIGNATURE_AGENT'] : '';
+		if ( ! self::is_signed_agent( $agent ) || empty( $server['HTTP_SIGNATURE'] ) || empty( $server['HTTP_SIGNATURE_INPUT'] ) ) {
+			return null;
+		}
+		$https = ( ! empty( $server['HTTPS'] ) && 'off' !== strtolower( (string) $server['HTTPS'] ) ) || ( isset( $server['HTTP_X_FORWARDED_PROTO'] ) && 'https' === strtolower( (string) $server['HTTP_X_FORWARDED_PROTO'] ) );
+		return array(
+			'signature' => substr( (string) $server['HTTP_SIGNATURE'], 0, 4096 ),
+			'input'     => substr( (string) $server['HTTP_SIGNATURE_INPUT'], 0, 4096 ),
+			'agent'     => substr( $agent, 0, 500 ),
+			'authority' => isset( $server['HTTP_HOST'] ) ? substr( (string) $server['HTTP_HOST'], 0, 255 ) : '',
+			'method'    => isset( $server['REQUEST_METHOD'] ) ? substr( (string) $server['REQUEST_METHOD'], 0, 10 ) : 'GET',
+			'target'    => isset( $server['REQUEST_URI'] ) ? substr( (string) $server['REQUEST_URI'], 0, 2000 ) : '/',
+			'scheme'    => $https ? 'https' : 'http',
+		);
+	}
+
 	private static function bare_host( $host ) {
 		$host = strtolower( (string) $host );
 		return 0 === strpos( $host, 'www.' ) ? substr( $host, 4 ) : $host;
@@ -285,15 +348,16 @@ class Mentazia_GEO_AI_Traffic {
 	 * visit from an AI. Only the path is kept (no query string, so no personal
 	 * data that forms put there), the referrer is cut to its origin.
 	 *
-	 * @param array $request ua, ip, uri, status, bytes, referer, time.
+	 * @param array $request ua, ip, uri, status, bytes, referer, time, and optionally ms and sig (see signature()).
 	 * @return array|null
 	 */
 	public static function build_event( array $request ) {
+		$sig = isset( $request['sig'] ) && is_array( $request['sig'] ) ? $request['sig'] : null;
 		$path = (string) wp_parse_url( (string) $request['uri'], PHP_URL_PATH );
 		$path = '' === $path ? '/' : substr( $path, 0, 1000 );
 		$time = gmdate( 'c', (int) $request['time'] );
 		$id   = function_exists( 'wp_generate_uuid4' ) ? wp_generate_uuid4() : bin2hex( random_bytes( 16 ) );
-		if ( self::is_crawler( $request['ua'] ) ) {
+		if ( self::is_crawler( $request['ua'] ) || null !== $sig ) {
 			$event = array(
 				'type'   => 'crawl',
 				'id'     => $id,
@@ -305,6 +369,12 @@ class Mentazia_GEO_AI_Traffic {
 			);
 			if ( '' !== $request['ip'] ) {
 				$event['ip'] = $request['ip'];
+			}
+			if ( isset( $request['ms'] ) && $request['ms'] >= 0 ) {
+				$event['ms'] = (int) round( $request['ms'] );
+			}
+			if ( null !== $sig ) {
+				$event['sig'] = $sig;
 			}
 			return $event;
 		}
@@ -348,6 +418,8 @@ class Mentazia_GEO_AI_Traffic {
 				'bytes'   => self::response_bytes(),
 				'referer' => isset( $server['HTTP_REFERER'] ) ? (string) $server['HTTP_REFERER'] : '',
 				'time'    => time(),
+				'ms'      => isset( $server['REQUEST_TIME_FLOAT'] ) ? ( microtime( true ) - (float) $server['REQUEST_TIME_FLOAT'] ) * 1000 : -1,
+				'sig'     => self::signature( $server ),
 			)
 		);
 		if ( null !== $event ) {

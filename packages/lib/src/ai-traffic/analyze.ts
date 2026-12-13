@@ -7,7 +7,8 @@
  * machine. Reads Nginx/Apache combined logs, Caddy JSON and Cloudflare JSON.
  */
 
-import { AI_CRAWLERS, type CrawlerSpec } from "../site-audit/crawlers";
+import { entryForUserAgent } from "../ai-bots/catalog";
+import type { CrawlerSpec } from "../site-audit/crawlers";
 
 export interface LogEntry {
 	path: string;
@@ -112,14 +113,17 @@ export function parseLogLine(line: string): LogEntry | null {
 	};
 }
 
-/** Longest tokens first, so "ChatGPT-User" is not taken for a shorter name it contains. */
-const CRAWLER_MATCHERS = [...AI_CRAWLERS]
-	.sort((a, b) => b.userAgent.length - a.userAgent.length)
-	.map((spec) => ({ spec, token: spec.userAgent.toLowerCase() }));
-
+/** Every crawler of the catalog; training crawlers apart, all of them feed answers. */
 export function crawlerFor(userAgent: string): CrawlerSpec | null {
-	const ua = userAgent.toLowerCase();
-	return CRAWLER_MATCHERS.find((m) => ua.includes(m.token))?.spec ?? null;
+	const entry = entryForUserAgent(userAgent);
+	if (!entry) return null;
+	return {
+		id: entry.id,
+		userAgent: entry.name,
+		owner: entry.owner,
+		product: entry.product,
+		role: entry.kind === "training" ? "training" : "answers",
+	};
 }
 
 export interface AiSource {

@@ -3,7 +3,7 @@
  * Plugin Name:       Mentazia GEO
  * Plugin URI:        https://www.mentazia.com/en/features
  * Description:       Makes your site readable and citable by ChatGPT, Gemini, Claude, Perplexity and Google AI: opens robots.txt to AI answer crawlers, publishes an llms.txt, adds Organization structured data and a homepage canonical, publishes a Markdown version of each page for AI assistants, tells Bing about every change through IndexNow, and can report AI crawler visits to Mentazia. Connect it to Mentazia to apply your audit's fixes automatically.
- * Version:           1.2.0
+ * Version:           1.3.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Mentazia
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'MENTAZIA_GEO_VERSION', '1.2.0' );
+define( 'MENTAZIA_GEO_VERSION', '1.3.0' );
 define( 'MENTAZIA_GEO_FILE', __FILE__ );
 define( 'MENTAZIA_GEO_DIR', plugin_dir_path( __FILE__ ) );
 

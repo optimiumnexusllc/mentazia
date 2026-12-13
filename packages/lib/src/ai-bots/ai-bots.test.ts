@@ -220,7 +220,8 @@ describe("crawler verification", () => {
 		const { fetcher } = fakeFetch(() => ({ status: 500, body: {} }));
 		expect(await verifyCrawler("meta-externalagent", "203.0.113.9", { fetcher })).toBe("unverified");
 		expect(await verifyCrawler("gptbot", undefined, { fetcher })).toBe("unverified");
-		expect(await verifyCrawler("bingbot", "203.0.113.9", { fetcher })).toBe("unverified");
+		const resolver = { reverse: () => Promise.reject(new Error("timeout")), lookup: () => Promise.resolve([]) };
+		expect(await verifyCrawler("bingbot", "203.0.113.9", { fetcher, resolver })).toBe("unverified");
 		expect(cleanIp("[2001:db8::1]:443")).toBe("2001:db8::1");
 		expect(cleanIp("203.0.113.9:8080")).toBe("203.0.113.9");
 		expect(cleanIp("not-an-ip")).toBeNull();
@@ -240,11 +241,11 @@ describe("daily summaries", () => {
 			days,
 		);
 		expect(days).toEqual(["2026-12-08", "2026-12-09", "2026-12-10"]);
-		expect(summary.totals).toEqual({ crawlerHits: 7, verifiedHits: 5, spoofedHits: 3, errorHits: 2 });
+		expect(summary.totals).toMatchObject({ crawlerHits: 7, verifiedHits: 5, spoofedHits: 3, errorHits: 2 });
 		expect(summary.crawlerDays).toEqual([
-			{ day: "2026-12-08", live: 0, index: 0, training: 0 },
-			{ day: "2026-12-09", live: 0, index: 0, training: 5 },
-			{ day: "2026-12-10", live: 2, index: 0, training: 0 },
+			{ day: "2026-12-08", live: 0, index: 0, training: 0, agent: 0 },
+			{ day: "2026-12-09", live: 0, index: 0, training: 5, agent: 0 },
+			{ day: "2026-12-10", live: 2, index: 0, training: 0, agent: 0 },
 		]);
 		expect(summary.crawlers[0]).toMatchObject({ id: "gptbot", hits: 5, verified: 5, spoofed: 3, errors: 0 });
 	});

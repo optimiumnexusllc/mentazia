@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { pagePath, parseLogLine } from "../ai-traffic/analyze";
 import { assistantFor, classifyCrawler } from "./classify";
+import type { SignatureEvidence } from "./web-bot-auth";
 
 export const MAX_EVENTS_PER_BATCH = 500;
 export const MAX_BATCH_BYTES = 512 * 1024;
@@ -20,6 +21,12 @@ const FUTURE_TOLERANCE = 60 * MINUTE;
 const MAX_ID = 128;
 const MAX_URL = 2_048;
 const MAX_UA = 512;
+const MAX_SIGNATURE = 4_096;
+const MAX_SIGNED_HEADERS = 8;
+const MAX_HEADER_NAME = 64;
+const MAX_METHOD = 10;
+const MAX_HOST = 255;
+const MAX_DURATION_MS = 600_000;
 const MAX_NAME = 64;
 const MAX_VALUE = 1e9;
 /**
@@ -29,6 +36,7 @@ const MAX_VALUE = 1e9;
  */
 export const MAX_BROWSER_CONVERSION_VALUE = 1_000_000;
 const MIN_STATUS = 100;
+export const UNKNOWN_STATUS = 0;
 const MAX_STATUS = 599;
 const SECONDS_THRESHOLD = 1e11;
 const MILLIS = 1_000;
@@ -39,6 +47,21 @@ const CURRENCY_LENGTH = 3;
 const id = z.string().trim().min(1).max(MAX_ID).optional();
 const ts = z.union([z.string().max(MAX_ID), z.number()]).optional();
 
+/** The signature headers of a signed request, and the parts of the request they cover. Checked, then dropped. */
+export const signatureSchema = z.object({
+	signature: z.string().min(1).max(MAX_SIGNATURE),
+	input: z.string().min(1).max(MAX_SIGNATURE),
+	agent: z.string().min(1).max(MAX_UA),
+	authority: z.string().max(MAX_HOST).optional(),
+	method: z.string().max(MAX_METHOD).optional(),
+	target: z.string().max(MAX_URL).optional(),
+	scheme: z.enum(["http", "https"]).optional(),
+	headers: z
+		.record(z.string().max(MAX_HEADER_NAME), z.string().max(MAX_SIGNATURE))
+		.refine((headers) => Object.keys(headers).length <= MAX_SIGNED_HEADERS)
+		.optional(),
+});
+
 const crawlSchema = z.object({
 	type: z.literal("crawl"),
 	id,
@@ -46,8 +69,14 @@ const crawlSchema = z.object({
 	ua: z.string().max(MAX_UA),
 	ip: z.string().max(MAX_ID).optional(),
 	url: z.string().min(1).max(MAX_URL),
-	status: z.number().int().min(MIN_STATUS).max(MAX_STATUS),
+	/** Left out by collectors that can't see the response (Next.js middleware): stored as 0, "unknown". */
+	status: z.number().int().min(MIN_STATUS).max(MAX_STATUS).optional(),
 	bytes: z.number().int().min(0).optional(),
+	/** Time to serve the response, in milliseconds. */
+	ms: z.number().min(0).max(MAX_DURATION_MS).optional(),
+	/** The firewall answered with a block or a challenge (Cloudflare's `cf-mitigated: challenge`, a WAF rule…). */
+	challenge: z.boolean().optional(),
+	sig: signatureSchema.optional(),
 });
 
 const visitSchema = z.object({
@@ -92,6 +121,9 @@ export type CrawlEvent = Base & {
 	path: string;
 	status: number;
 	bytes: number;
+	durationMs: number | null;
+	challenged: boolean;
+	signature: SignatureEvidence | null;
 };
 
 export type VisitEvent = Base & { type: "visit"; assistant: string; path: string; visitId: string | null };
@@ -156,7 +188,7 @@ function dedupeKey(event: RawEvent, origin: BatchOrigin): string {
 	if (origin === "browser" && event.type === "visit") return hashed("bv", [event.visitId]);
 	if (origin === "browser" && event.type === "conversion") return hashed("bc", [event.visitId, event.name]);
 	if (event.id) return `id:${event.id}`;
-	const { ip: _ip, ...rest } = event as RawEvent & { ip?: string };
+	const { ip: _ip, sig: _sig, ...rest } = event as RawEvent & { ip?: string; sig?: unknown };
 	return hashed("h", rest);
 }
 
@@ -169,7 +201,7 @@ function browserReject(event: RawEvent): RejectReason | null {
 type Normalized = CollectEvent | RejectReason;
 
 function normalizeCrawl(event: z.infer<typeof crawlSchema>, base: Base): Normalized {
-	const crawler = classifyCrawler(event.ua);
+	const crawler = classifyCrawler(event.ua, event.sig?.agent);
 	if (!crawler) return "not-ai";
 	return {
 		...base,
@@ -178,8 +210,11 @@ function normalizeCrawl(event: z.infer<typeof crawlSchema>, base: Base): Normali
 		userAgent: event.ua,
 		ip: event.ip ?? null,
 		path: pathOf(event.url),
-		status: event.status,
+		status: event.status ?? UNKNOWN_STATUS,
 		bytes: event.bytes ?? 0,
+		durationMs: event.ms === undefined ? null : Math.round(event.ms),
+		challenged: event.challenge ?? false,
+		signature: event.sig ?? null,
 	};
 }
 
@@ -254,7 +289,13 @@ interface LineDetails {
 	ip: string | null;
 	time: Date | null;
 	bytes: number;
+	durationMs?: number | null;
+	challenged?: boolean;
+	signature?: SignatureEvidence | null;
 }
+
+/** Cloudflare security actions that kept the visitor from the page. */
+const MITIGATIONS = new Set(["block", "challenge", "jschallenge", "managedchallenge", "managed_challenge"]);
 
 /** "10/Oct/2026:13:55:36 +0000", as Nginx and Apache write it. */
 export function combinedTime(stamp: string): Date | null {
@@ -281,17 +322,45 @@ function epochTime(value: unknown): Date | null {
 	return new Date(epochMs(n));
 }
 
+function headerOf(headers: unknown, name: string): string | undefined {
+	if (!headers || typeof headers !== "object") return undefined;
+	const found = Object.entries(headers as Record<string, unknown>).find(([key]) => key.toLowerCase() === name);
+	return typeof found?.[1] === "string" ? found[1] : undefined;
+}
+
+/** Signature headers, when the Logpush job adds them as custom fields (RequestHeaders). */
+function logpushSignature(record: Record<string, unknown>): SignatureEvidence | null {
+	const headers = record.RequestHeaders;
+	const parsed = signatureSchema.safeParse({
+		signature: headerOf(headers, "signature"),
+		input: headerOf(headers, "signature-input"),
+		agent: headerOf(headers, "signature-agent"),
+		authority: typeof record.ClientRequestHost === "string" ? record.ClientRequestHost : undefined,
+		method: typeof record.ClientRequestMethod === "string" ? record.ClientRequestMethod : undefined,
+		target: typeof record.ClientRequestURI === "string" ? record.ClientRequestURI : undefined,
+	});
+	return parsed.success ? parsed.data : null;
+}
+
+/** Cloudflare Logpush, HTTP requests dataset. */
+function cloudflareDetails(record: Record<string, unknown>): LineDetails {
+	const actions = [record.SecurityAction, ...(Array.isArray(record.SecurityActions) ? record.SecurityActions : [])];
+	const duration = Number(record.OriginResponseDurationMs ?? record.EdgeTimeToFirstByteMs);
+	return {
+		ip: String(record.ClientIP ?? "") || null,
+		time: epochTime(record.EdgeStartTimestamp),
+		bytes: Number(record.EdgeResponseBytes) || 0,
+		durationMs: Number.isFinite(duration) && duration >= 0 ? Math.round(duration) : null,
+		challenged: actions.some((action) => MITIGATIONS.has(String(action ?? "").toLowerCase())),
+		signature: logpushSignature(record),
+	};
+}
+
 function jsonDetails(json: string): LineDetails {
 	try {
 		const record = JSON.parse(json) as Record<string, unknown>;
 		const request = (record.request ?? {}) as Record<string, unknown>;
-		if ("ClientIP" in record || "EdgeStartTimestamp" in record) {
-			return {
-				ip: String(record.ClientIP ?? "") || null,
-				time: epochTime(record.EdgeStartTimestamp),
-				bytes: Number(record.EdgeResponseBytes) || 0,
-			};
-		}
+		if ("ClientIP" in record || "EdgeStartTimestamp" in record) return cloudflareDetails(record);
 		const ip = request.client_ip ?? request.remote_ip ?? request.remote_addr;
 		return { ip: typeof ip === "string" ? ip : null, time: epochTime(record.ts), bytes: Number(record.size) || 0 };
 	} catch {
@@ -317,7 +386,7 @@ function lineEvent(line: string, occurrence: number, now: Date): Normalized | nu
 		dedupeKey: `log:${createHash("sha256").update(`${line.trim()}#${occurrence}`).digest("base64url")}`,
 		occurredAt,
 	};
-	const crawler = classifyCrawler(entry.userAgent);
+	const crawler = classifyCrawler(entry.userAgent, details.signature?.agent);
 	if (crawler) {
 		return {
 			...base,
@@ -328,6 +397,9 @@ function lineEvent(line: string, occurrence: number, now: Date): Normalized | nu
 			path: pathOf(entry.path),
 			status: entry.status,
 			bytes: details.bytes,
+			durationMs: details.durationMs ?? null,
+			challenged: details.challenged ?? false,
+			signature: details.signature ?? null,
 		};
 	}
 	const assistant = assistantFor({ referrer: entry.referrer, url: entry.path });

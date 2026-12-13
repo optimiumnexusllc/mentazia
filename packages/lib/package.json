@@ -96,6 +96,8 @@
 		"./ai-traffic": "./src/ai-traffic/analyze.ts",
 		"./ai-bots": "./src/ai-bots/index.ts",
 		"./ai-bots/classify": "./src/ai-bots/classify.ts",
+		"./ai-bots/catalog": "./src/ai-bots/catalog.ts",
+		"./ai-bots/collectors": "./src/ai-bots/collectors.ts",
 		"./ai-bots/nightly": "./src/ai-bots/nightly.ts",
 		"./site-audit/crawlers": "./src/site-audit/crawlers.ts",
 		"./geo-services/workflow": "./src/geo-services/workflow.ts",

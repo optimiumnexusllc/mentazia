@@ -8,6 +8,7 @@ import { DEFAULT_APP_URL } from "@workspace/config/constants";
 import { getEnv } from "@workspace/config/env";
 import { isLocale, type Locale } from "@workspace/i18n";
 import { runWithLocale } from "@workspace/i18n/server";
+import { alertsSince } from "@workspace/lib/ai-bots";
 import { brandSegment } from "@workspace/lib/app-urls";
 import {
 	comparePeriods,
@@ -121,7 +122,7 @@ export async function compareBrandWeeks(brand: { id: string; name: string }, now
 }
 
 const newsCount = (section: DigestBrandSection) =>
-	section.comparison.alerts.length + (section.accuracy?.newErrors.length ?? 0);
+	section.comparison.alerts.length + (section.accuracy?.newErrors.length ?? 0) + (section.aiBots?.alerts.length ?? 0);
 
 /** Brands with something to say come first, then the most-tracked. */
 function byNewsworthiness(a: DigestBrandSection, b: DigestBrandSection): number {
@@ -164,12 +165,22 @@ export async function unsubscribeFromDigest(userId: string): Promise<boolean> {
 
 type Section = DigestBrandSection & { organizationId: string };
 
+/** AI crawler alerts that started this week; none when they can't be read. */
+async function weekBotAlerts(brandId: string, now: Date) {
+	const alerts = await alertsSince(brandId, periodWindows(now, 7).current.from).catch((error) => {
+		console.error(`[digest] AI crawler alerts unavailable for brand ${brandId}:`, error);
+		return [];
+	});
+	return alerts.map(({ kind, subject, details }) => ({ kind, subject, details }));
+}
+
 /** Sequential on purpose: each brand is a handful of aggregate reads, and the job runs weekly. */
 async function buildSections(brandRows: BrandRow[], now: Date, appUrl: string): Promise<Section[]> {
 	const sections: Section[] = [];
 	for (const brand of brandRows) {
 		const comparison = await compareBrandWeeks(brand, now);
-		if (comparison.current.runs === 0 && comparison.previous.runs === 0) continue;
+		const botAlerts = await weekBotAlerts(brand.id, now);
+		if (comparison.current.runs === 0 && comparison.previous.runs === 0 && botAlerts.length === 0) continue;
 		const base = `${appUrl}/app/org/${encodeURIComponent(brand.orgSlug)}/brand/${encodeURIComponent(brandSegment(brand))}`;
 		sections.push({
 			brandName: brand.name,
@@ -177,6 +188,7 @@ async function buildSections(brandRows: BrandRow[], now: Date, appUrl: string): 
 			opportunitiesUrl: `${base}/opportunities`,
 			comparison,
 			accuracy: { newErrors: await weekErrors(brand.id, now), url: `${base}/accuracy` },
+			aiBots: { alerts: botAlerts, url: `${base}/ai-traffic` },
 			organizationId: brand.organizationId,
 		});
 	}

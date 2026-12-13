@@ -2,10 +2,12 @@
 
 import {
 	bigint,
+	boolean,
 	date,
 	doublePrecision,
 	index,
 	integer,
+	jsonb,
 	pgTable,
 	primaryKey,
 	text,
@@ -36,6 +38,10 @@ export const aiCollectSettings = pgTable(
 		ga4Status: text("ga4_status"),
 		ga4Error: text("ga4_error"),
 		ga4CheckedAt: timestamp("ga4_checked_at", { withTimezone: true }),
+		/** HTTPS address that receives the alerts, signed with HMAC-SHA256. */
+		webhookUrl: text("webhook_url"),
+		/** The signing secret, sealed with secret-box. */
+		webhookSecret: text("webhook_secret"),
 		updatedAt: timestamp("updated_at", { withTimezone: true })
 			.defaultNow()
 			.$onUpdate(() => new Date())
@@ -68,6 +74,11 @@ export const aiTrafficEvents = pgTable(
 		path: text("path"),
 		status: integer("status"),
 		bytes: bigint("bytes", { mode: "number" }),
+		/** "signature", "ip" or "dns": how a verified crawler was recognized. */
+		verifiedBy: text("verified_by"),
+		durationMs: integer("duration_ms"),
+		/** The firewall answered with a block or a challenge page instead of the content. */
+		challenged: boolean("challenged"),
 		assistant: text("assistant"),
 		/** A hash of the anonymous visit id the site generated, scoped to the brand. */
 		visitHash: text("visit_hash"),
@@ -96,6 +107,11 @@ export const aiCrawlerDaily = pgTable(
 		status: integer("status").notNull(),
 		hits: integer("hits").notNull().default(0),
 		bytes: bigint("bytes", { mode: "number" }).notNull().default(0),
+		signedHits: integer("signed_hits").notNull().default(0),
+		challengedHits: integer("challenged_hits").notNull().default(0),
+		/** Total response time of the `timedHits` that reported one. */
+		durationMs: bigint("duration_ms", { mode: "number" }).notNull().default(0),
+		timedHits: integer("timed_hits").notNull().default(0),
 	},
 	(table) => [
 		primaryKey({
@@ -157,4 +173,31 @@ export const aiGa4Daily = pgTable(
 		revenue: doublePrecision("revenue").notNull().default(0),
 	},
 	(table) => [primaryKey({ name: "ai_ga4_daily_pk", columns: [table.brandId, table.day, table.assistant] })],
+).enableRLS();
+
+/**
+ * One row per problem the nightly check found (an answer crawler blocked, a drop in its visits…). A problem that
+ * persists keeps its row, so it is announced once; it is closed when it goes away.
+ */
+export const aiBotAlerts = pgTable(
+	"ai_bot_alerts",
+	{
+		id: uuid("id").defaultRandom().primaryKey().notNull(),
+		brandId: text("brand_id")
+			.notNull()
+			.references(() => brands.id, { onDelete: "cascade" }),
+		kind: text("kind").notNull(),
+		/** The crawler, assistant or status class it is about; "" when it is about the whole site. */
+		subject: text("subject").notNull(),
+		severity: text("severity").notNull(),
+		details: jsonb("details").$type<Record<string, string | number | string[]>>().notNull(),
+		firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).defaultNow().notNull(),
+		lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).defaultNow().notNull(),
+		resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+		notifiedAt: timestamp("notified_at", { withTimezone: true }),
+	},
+	(table) => [
+		uniqueIndex("ai_bot_alerts_subject_idx").on(table.brandId, table.kind, table.subject),
+		index("ai_bot_alerts_open_idx").on(table.brandId, table.resolvedAt),
+	],
 ).enableRLS();

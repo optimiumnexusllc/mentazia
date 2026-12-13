@@ -16,7 +16,7 @@ import {
 import { type CollectEvent, type ConversionEvent, type CrawlEvent, RETENTION_DAYS } from "./batch";
 import { ASSISTANT_LABELS } from "./classify";
 import { hashCollectKey, looksLikeCollectKey, looksLikeSiteId, visitHash } from "./keys";
-import { type Verification, verifyCrawler } from "./verify";
+import { type DnsResolver, type VerifyResult, verifyRequest } from "./verify";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type EventRow = typeof aiTrafficEvents.$inferInsert;
@@ -48,8 +48,17 @@ export async function brandForSiteId(siteId: string): Promise<{ brandId: string;
 	return row ?? null;
 }
 
-async function verifications(events: CrawlEvent[], fetcher?: typeof fetch): Promise<Verification[]> {
-	return Promise.all(events.map((event) => verifyCrawler(event.crawlerId, event.ip, { fetcher })));
+async function verifications(events: CrawlEvent[], options: IngestOptions): Promise<VerifyResult[]> {
+	return Promise.all(
+		events.map((event) =>
+			verifyRequest(event.crawlerId, event.ip, {
+				fetcher: options.fetcher,
+				resolver: options.resolver,
+				signature: event.signature,
+				at: event.occurredAt,
+			}),
+		),
+	);
 }
 
 /** The assistant each conversion's visit came from, looked up among stored visits and this batch's. */
@@ -89,7 +98,7 @@ function conversionAssistant(brandId: string, event: ConversionEvent, visits: Ma
 function toRow(
 	brandId: string,
 	event: CollectEvent,
-	verification: Verification | undefined,
+	verification: VerifyResult | undefined,
 	visits: Map<string, string>,
 ): EventRow {
 	const base = { brandId, type: event.type, dedupeKey: event.dedupeKey, occurredAt: event.occurredAt };
@@ -97,10 +106,13 @@ function toRow(
 		return {
 			...base,
 			crawlerId: event.crawlerId,
-			verification: verification ?? "unverified",
+			verification: verification?.verification ?? "unverified",
+			verifiedBy: verification?.verification === "verified" ? verification.by : null,
 			path: event.path,
 			status: event.status,
 			bytes: event.bytes,
+			durationMs: event.durationMs,
+			challenged: event.challenged,
 		};
 	}
 	if (event.type === "visit") {
@@ -157,10 +169,20 @@ async function addCrawlTotals(tx: Tx, brandId: string, rows: StoredRow[]): Promi
 			status: row.status ?? 0,
 			hits: 0,
 			bytes: 0,
+			signedHits: 0,
+			challengedHits: 0,
+			durationMs: 0,
+			timedHits: 0,
 		}),
 		(total, row) => {
 			total.hits += 1;
 			total.bytes += row.bytes ?? 0;
+			if (row.verifiedBy === "signature") total.signedHits += 1;
+			if (row.challenged) total.challengedHits += 1;
+			if (row.durationMs !== null) {
+				total.durationMs += row.durationMs;
+				total.timedHits += 1;
+			}
 		},
 	);
 	if (totals.length === 0) return;
@@ -179,6 +201,10 @@ async function addCrawlTotals(tx: Tx, brandId: string, rows: StoredRow[]): Promi
 			set: {
 				hits: sql`${aiCrawlerDaily.hits} + excluded.hits`,
 				bytes: sql`${aiCrawlerDaily.bytes} + excluded.bytes`,
+				signedHits: sql`${aiCrawlerDaily.signedHits} + excluded.signed_hits`,
+				challengedHits: sql`${aiCrawlerDaily.challengedHits} + excluded.challenged_hits`,
+				durationMs: sql`${aiCrawlerDaily.durationMs} + excluded.duration_ms`,
+				timedHits: sql`${aiCrawlerDaily.timedHits} + excluded.timed_hits`,
 			},
 		});
 }
@@ -246,15 +272,21 @@ export interface IngestResult {
 	duplicates: number;
 	verified: number;
 	spoofed: number;
+	signed: number;
+}
+
+export interface IngestOptions {
+	fetcher?: typeof fetch;
+	resolver?: DnsResolver;
 }
 
 export async function ingestEvents(
 	brandId: string,
 	events: CollectEvent[],
-	options: { fetcher?: typeof fetch } = {},
+	options: IngestOptions = {},
 ): Promise<IngestResult> {
 	const crawls = events.filter((event): event is CrawlEvent => event.type === "crawl");
-	const checks = await verifications(crawls, options.fetcher);
+	const checks = await verifications(crawls, options);
 	const verificationOf = new Map(crawls.map((event, i) => [event, checks[i]]));
 	const visits = await attribution(brandId, events);
 	const rows = events.map((event) => toRow(brandId, event, verificationOf.get(event as CrawlEvent), visits));
@@ -281,6 +313,7 @@ export async function ingestEvents(
 		duplicates: rows.length - stored.length,
 		verified: stored.filter((row) => row.verification === "verified").length,
 		spoofed: stored.filter((row) => row.verification === "spoofed").length,
+		signed: stored.filter((row) => row.verifiedBy === "signature").length,
 	};
 }
 

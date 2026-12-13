@@ -1,4 +1,4 @@
-/** "Installation": the collection key and the four ways to feed the "Live" tab. */
+/** "Installation": the collection key and every way to feed the "Live" tab. */
 
 import { IconBrandGoogle, IconBrandWordpress, IconCode, IconFileText, IconKey, IconRefresh } from "@tabler/icons-react";
 import { getLocale, tl } from "@workspace/i18n";
@@ -22,6 +22,7 @@ import {
 	rotateCollectKeyFn,
 	syncGa4Fn,
 } from "@/server/ai-traffic-fn";
+import { CollectorsCard, WebhookCard } from "./collectors-card";
 
 const KEY_PLACEHOLDER = "VOTRE_CLE";
 
@@ -312,8 +313,8 @@ export function SetupTab({
 				icon={<IconBrandWordpress className="size-5" aria-hidden />}
 				title={tl("Site WordPress", "WordPress Site")}
 				description={tl(
-					"L’extension Mentazia GEO (1.2.0 ou plus) repère côté serveur les robots IA et les visites venues des IA, puis les envoie par lots, sans ralentir vos pages ni poser de cookie.",
-					"The Mentazia GEO plugin (1.2.0 or later) spots AI crawlers and visits from AI on the server, then sends them in batches, without slowing your pages or setting a cookie.",
+					"L’extension Mentazia GEO (1.3.0 ou plus) repère côté serveur les robots et agents IA (avec leur signature quand ils en ont une) et les visites venues des IA, puis les envoie par lots, sans ralentir vos pages ni poser de cookie.",
+					"The Mentazia GEO plugin (1.3.0 or later) spots AI crawlers and agents on the server (with their signature when they have one) and visits from AI, then sends them in batches, without slowing your pages or setting a cookie.",
 				)}
 			>
 				<ol className="list-decimal space-y-2 pl-5">
@@ -376,8 +377,10 @@ export function SetupTab({
 					<InlineCode>POST {endpoint}/events</InlineCode>
 				</p>
 			</Step>
+			<CollectorsCard endpoint={endpoint} keyPlaceholder={KEY_PLACEHOLDER} />
 			<SiteVerificationCard brandId={brandId} onVerified={onChanged} />
 			<Ga4Card brandId={brandId} setup={setup} onChanged={onChanged} />
+			<WebhookCard brandId={brandId} setup={setup} onChanged={onChanged} />
 		</div>
 	);
 }

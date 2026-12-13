@@ -6,6 +6,7 @@
 
 import { getModelMeta } from "@workspace/config/models";
 import { getLocale, tl } from "@workspace/i18n";
+import { ASSISTANT_LABELS, crawlerInfo } from "@workspace/lib/ai-bots/classify";
 import type { DigestAlert, PeriodComparison } from "@workspace/lib/brand-summary/summary";
 import { type EmailContent, escapeHtml } from "./email-templates";
 
@@ -13,6 +14,13 @@ export interface DigestAccuracyError {
 	factLabel: string;
 	stated: string;
 	expected: string;
+}
+
+/** An AI crawler alert that started this week (see packages/lib/src/ai-bots/alerts.ts). */
+export interface DigestBotAlert {
+	kind: string;
+	subject: string;
+	details: Record<string, string | number | string[]>;
 }
 
 export interface DigestBrandSection {
@@ -23,6 +31,8 @@ export interface DigestBrandSection {
 	comparison: PeriodComparison;
 	/** Wrong facts AI started giving this week, from the Exactitude page. */
 	accuracy?: { newErrors: DigestAccuracyError[]; url: string };
+	/** AI crawler and AI traffic alerts that started this week, from the AI traffic page. */
+	aiBots?: { alerts: DigestBotAlert[]; url: string };
 }
 
 const MAX_ERRORS_LISTED = 3;
@@ -98,6 +108,55 @@ export function describeAlert(alert: DigestAlert, brandName: string): string {
 }
 
 const newErrorCount = (section: DigestBrandSection) => section.accuracy?.newErrors.length ?? 0;
+
+const PERCENT = 100;
+
+/** One line per AI crawler alert, in the recipient's language. */
+export function describeBotAlert(alert: DigestBotAlert): string {
+	const name = crawlerInfo(alert.subject).userAgent;
+	const n = (key: string) => formatNumber(Number(alert.details[key] ?? 0));
+	const rate = (key: string) => formatNumber(Number(alert.details[key] ?? 0) * PERCENT);
+	const texts: Record<string, () => string> = {
+		"answer-drop": () =>
+			tl(
+				`${name} passe beaucoup moins sur votre site : ${n("current")} passages contre ${n("previous")} la semaine précédente.`,
+				`${name} visits your site much less: ${n("current")} visits against ${n("previous")} the week before.`,
+			),
+		"answer-blocked": () =>
+			alert.details.source === "robots"
+				? tl(`Votre robots.txt interdit votre site à ${name}.`, `Your robots.txt shuts ${name} out of your site.`)
+				: tl(
+						`Votre pare-feu refoule ${name} (${n("blocked")} refus sur ${n("hits")} demandes).`,
+						`Your firewall turns ${name} away (${n("blocked")} refusals out of ${n("hits")} requests).`,
+					),
+		"error-spike": () =>
+			tl(
+				`Pic d’erreurs servies aux robots IA : ${rate("rate")} % des demandes, contre ${rate("previousRate")} % la semaine précédente.`,
+				`Surge of errors served to AI crawlers: ${rate("rate")}% of requests, against ${rate("previousRate")}% the week before.`,
+			),
+		"new-source": () =>
+			tl(
+				`Nouvelle source de visites : ${ASSISTANT_LABELS[alert.subject] ?? alert.subject} (${n("visits")} visite(s)).`,
+				`New source of visits: ${ASSISTANT_LABELS[alert.subject] ?? alert.subject} (${n("visits")} visit(s)).`,
+			),
+	};
+	return texts[alert.kind]?.() ?? alert.kind;
+}
+
+function botAlertsHtml(section: DigestBrandSection): string {
+	const alerts = section.aiBots?.alerts ?? [];
+	if (!section.aiBots || alerts.length === 0) return "";
+	const items = alerts
+		.slice(0, MAX_ERRORS_LISTED)
+		.map((alert) => `<li style="margin:0 0 6px;">${escapeHtml(describeBotAlert(alert))}</li>`)
+		.join("");
+	return `
+		<div style="margin:16px 0 0;padding:12px 14px;border-left:3px solid ${BRAND};background:#eef2ff;">
+			<p style="margin:0 0 8px;font-size:14px;font-weight:700;color:${INK};">${escapeHtml(tl("Robots et trafic IA", "AI crawlers and traffic"))}</p>
+			<ul style="margin:0;padding-left:18px;color:${INK};font-size:14px;">${items}</ul>
+			<p style="margin:8px 0 0;"><a href="${escapeHtml(section.aiBots.url)}" style="color:${BRAND};font-size:14px;">${escapeHtml(tl("Voir le trafic IA", "See AI traffic"))}</a></p>
+		</div>`;
+}
 
 export function describeAccuracyError(error: DigestAccuracyError): string {
 	return tl(
@@ -214,6 +273,7 @@ function brandSectionHtml(section: DigestBrandSection): string {
 		${position}
 		${alerts ? `<ul style="margin:16px 0 0;padding-left:18px;color:${INK};font-size:14px;">${alerts}</ul>` : ""}
 		${accuracyHtml(section)}
+		${botAlertsHtml(section)}
 		${models ? `<table style="width:100%;margin:16px 0 0;border-collapse:collapse;font-size:14px;">${models}</table>` : ""}
 		${
 			leader && brandVoice
@@ -241,6 +301,7 @@ function brandSectionText(section: DigestBrandSection): string {
 		...(section.accuracy?.newErrors ?? [])
 			.slice(0, MAX_ERRORS_LISTED)
 			.map((error) => `• ${describeAccuracyError(error)}`),
+		...(section.aiBots?.alerts ?? []).slice(0, MAX_ERRORS_LISTED).map((alert) => `• ${describeBotAlert(alert)}`),
 		...c.modelDeltas
 			.slice(0, 6)
 			.map((row) => `  ${modelLabel(row.model)} : ${formatPercent(row.current)} (${formatPoints(row.delta)})`),
