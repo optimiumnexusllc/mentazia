@@ -3,7 +3,7 @@
  * the GA4 revenue of every brand that linked a property. The monthly reports due are listed for the sender.
  */
 
-import { and, eq, isNotNull, ne, or, isNull, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { db } from "../db/db";
 import { brands } from "../db/schema";
 import { aiCollectSettings } from "../db/schema-ai-bots";
