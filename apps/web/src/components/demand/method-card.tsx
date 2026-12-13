@@ -86,8 +86,8 @@ export function MethodCard({ brandId, data }: { brandId: string; data: DemandPag
 						</li>
 						<li>
 							{tl(
-								`Chaque source a sa marge d’erreur ; les plus sûres pèsent le plus. La fourchette couvre ${Math.round(data.interval * PERCENT)} % des valeurs probables ; plus elle est étroite, plus la confiance est élevée.`,
-								`Each source has its own margin of error; the surest weigh most. The range covers ${Math.round(data.interval * PERCENT)} % of likely values; the narrower it is, the higher the confidence.`,
+								`Chaque source a sa marge d’erreur ; les plus sûres pèsent le plus. Les recherches partagent le même ratio : son incertitude compte une fois, quel que soit le nombre de sources de recherche. La fourchette couvre ${Math.round(data.interval * PERCENT)} % des valeurs probables ; plus elle est étroite, plus la confiance est élevée.`,
+								`Each source has its own margin of error; the surest weigh most. Searches share the same ratio: its uncertainty counts once, however many search sources there are. The range covers ${Math.round(data.interval * PERCENT)} % of likely values; the narrower it is, the higher the confidence.`,
 							)}
 						</li>
 						<li>
