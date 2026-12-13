@@ -6,3 +6,4 @@ export * from "./schedule";
 export * from "./series";
 export * from "./tokens";
 export * from "./unsubscribe";
+export * from "./free-plan";

@@ -49,6 +49,7 @@ import { Route as EnPricingRouteImport } from './routes/en/pricing'
 import { Route as GlossaireIndexRouteImport } from './routes/glossaire.index'
 import { Route as GlossaireSlugRouteImport } from './routes/glossaire.$slug'
 import { Route as LegalSlugRouteImport } from './routes/legal/$slug'
+import { Route as PartageTokenRouteImport } from './routes/partage.$token'
 import { Route as SecteursIndexRouteImport } from './routes/secteurs.index'
 import { Route as SecteursSlugRouteImport } from './routes/secteurs.$slug'
 import { Route as VillesIndexRouteImport } from './routes/villes.index'
@@ -72,6 +73,7 @@ import { Route as ApiBadgeQrTokenRouteImport } from './routes/api/badge-qr/$toke
 import { Route as ApiBadgeStickerTokenRouteImport } from './routes/api/badge-sticker/$token'
 import { Route as ApiBadgeTokenRouteImport } from './routes/api/badge/$token'
 import { Route as ApiClientReportBrandIdRouteImport } from './routes/api/client-report/$brandId'
+import { Route as ApiFeedTokenRouteImport } from './routes/api/feed/$token'
 import { Route as ApiHealthIndexRouteImport } from './routes/api/health/index'
 import { Route as ApiManifestIndexRouteImport } from './routes/api/manifest/index'
 import { Route as ApiMcpSplatRouteImport } from './routes/api/mcp/$'
@@ -356,6 +358,11 @@ const LegalSlugRoute = LegalSlugRouteImport.update({
   path: '/legal/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PartageTokenRoute = PartageTokenRouteImport.update({
+  id: '/partage/$token',
+  path: '/partage/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SecteursIndexRoute = SecteursIndexRouteImport.update({
   id: '/secteurs/',
   path: '/secteurs/',
@@ -474,6 +481,11 @@ const ApiBadgeTokenRoute = ApiBadgeTokenRouteImport.update({
 const ApiClientReportBrandIdRoute = ApiClientReportBrandIdRouteImport.update({
   id: '/api/client-report/$brandId',
   path: '/api/client-report/$brandId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiFeedTokenRoute = ApiFeedTokenRouteImport.update({
+  id: '/api/feed/$token',
+  path: '/api/feed/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiHealthIndexRoute = ApiHealthIndexRouteImport.update({
@@ -981,6 +993,7 @@ export interface FileRoutesByFullPath {
   '/en/pricing': typeof EnPricingRoute
   '/glossaire/$slug': typeof GlossaireSlugRoute
   '/legal/$slug': typeof LegalSlugRoute
+  '/partage/$token': typeof PartageTokenRoute
   '/secteurs/$slug': typeof SecteursSlugRoute
   '/villes/$slug': typeof VillesSlugRoute
   '/en/': typeof EnIndexRoute
@@ -1001,6 +1014,7 @@ export interface FileRoutesByFullPath {
   '/api/badge-sticker/$token': typeof ApiBadgeStickerTokenRoute
   '/api/badge/$token': typeof ApiBadgeTokenRoute
   '/api/client-report/$brandId': typeof ApiClientReportBrandIdRoute
+  '/api/feed/$token': typeof ApiFeedTokenRoute
   '/api/mcp/$': typeof ApiMcpSplatRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/v1/me': typeof ApiV1MeRoute
@@ -1125,6 +1139,7 @@ export interface FileRoutesByTo {
   '/en/pricing': typeof EnPricingRoute
   '/glossaire/$slug': typeof GlossaireSlugRoute
   '/legal/$slug': typeof LegalSlugRoute
+  '/partage/$token': typeof PartageTokenRoute
   '/secteurs/$slug': typeof SecteursSlugRoute
   '/villes/$slug': typeof VillesSlugRoute
   '/en': typeof EnIndexRoute
@@ -1145,6 +1160,7 @@ export interface FileRoutesByTo {
   '/api/badge-sticker/$token': typeof ApiBadgeStickerTokenRoute
   '/api/badge/$token': typeof ApiBadgeTokenRoute
   '/api/client-report/$brandId': typeof ApiClientReportBrandIdRoute
+  '/api/feed/$token': typeof ApiFeedTokenRoute
   '/api/mcp/$': typeof ApiMcpSplatRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/v1/me': typeof ApiV1MeRoute
@@ -1271,6 +1287,7 @@ export interface FileRoutesById {
   '/en/pricing': typeof EnPricingRoute
   '/glossaire/$slug': typeof GlossaireSlugRoute
   '/legal/$slug': typeof LegalSlugRoute
+  '/partage/$token': typeof PartageTokenRoute
   '/secteurs/$slug': typeof SecteursSlugRoute
   '/villes/$slug': typeof VillesSlugRoute
   '/en/': typeof EnIndexRoute
@@ -1291,6 +1308,7 @@ export interface FileRoutesById {
   '/api/badge-sticker/$token': typeof ApiBadgeStickerTokenRoute
   '/api/badge/$token': typeof ApiBadgeTokenRoute
   '/api/client-report/$brandId': typeof ApiClientReportBrandIdRoute
+  '/api/feed/$token': typeof ApiFeedTokenRoute
   '/api/mcp/$': typeof ApiMcpSplatRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/api/v1/me': typeof ApiV1MeRoute
@@ -1420,6 +1438,7 @@ export interface FileRouteTypes {
     | '/en/pricing'
     | '/glossaire/$slug'
     | '/legal/$slug'
+    | '/partage/$token'
     | '/secteurs/$slug'
     | '/villes/$slug'
     | '/en/'
@@ -1440,6 +1459,7 @@ export interface FileRouteTypes {
     | '/api/badge-sticker/$token'
     | '/api/badge/$token'
     | '/api/client-report/$brandId'
+    | '/api/feed/$token'
     | '/api/mcp/$'
     | '/api/v1/$'
     | '/api/v1/me'
@@ -1564,6 +1584,7 @@ export interface FileRouteTypes {
     | '/en/pricing'
     | '/glossaire/$slug'
     | '/legal/$slug'
+    | '/partage/$token'
     | '/secteurs/$slug'
     | '/villes/$slug'
     | '/en'
@@ -1584,6 +1605,7 @@ export interface FileRouteTypes {
     | '/api/badge-sticker/$token'
     | '/api/badge/$token'
     | '/api/client-report/$brandId'
+    | '/api/feed/$token'
     | '/api/mcp/$'
     | '/api/v1/$'
     | '/api/v1/me'
@@ -1709,6 +1731,7 @@ export interface FileRouteTypes {
     | '/en/pricing'
     | '/glossaire/$slug'
     | '/legal/$slug'
+    | '/partage/$token'
     | '/secteurs/$slug'
     | '/villes/$slug'
     | '/en/'
@@ -1729,6 +1752,7 @@ export interface FileRouteTypes {
     | '/api/badge-sticker/$token'
     | '/api/badge/$token'
     | '/api/client-report/$brandId'
+    | '/api/feed/$token'
     | '/api/mcp/$'
     | '/api/v1/$'
     | '/api/v1/me'
@@ -1853,6 +1877,7 @@ export interface RootRouteChildren {
   EnPricingRoute: typeof EnPricingRoute
   GlossaireSlugRoute: typeof GlossaireSlugRoute
   LegalSlugRoute: typeof LegalSlugRoute
+  PartageTokenRoute: typeof PartageTokenRoute
   SecteursSlugRoute: typeof SecteursSlugRoute
   VillesSlugRoute: typeof VillesSlugRoute
   EnIndexRoute: typeof EnIndexRoute
@@ -1866,6 +1891,7 @@ export interface RootRouteChildren {
   ApiBadgeStickerTokenRoute: typeof ApiBadgeStickerTokenRoute
   ApiBadgeTokenRoute: typeof ApiBadgeTokenRoute
   ApiClientReportBrandIdRoute: typeof ApiClientReportBrandIdRoute
+  ApiFeedTokenRoute: typeof ApiFeedTokenRoute
   ApiMcpSplatRoute: typeof ApiMcpSplatRoute
   ApiV1SplatRoute: typeof ApiV1SplatRoute
   ApiV1MeRoute: typeof ApiV1MeRoute
@@ -2182,6 +2208,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LegalSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/partage/$token': {
+      id: '/partage/$token'
+      path: '/partage/$token'
+      fullPath: '/partage/$token'
+      preLoaderRoute: typeof PartageTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/secteurs/': {
       id: '/secteurs/'
       path: '/secteurs'
@@ -2341,6 +2374,13 @@ declare module '@tanstack/react-router' {
       path: '/api/client-report/$brandId'
       fullPath: '/api/client-report/$brandId'
       preLoaderRoute: typeof ApiClientReportBrandIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/feed/$token': {
+      id: '/api/feed/$token'
+      path: '/api/feed/$token'
+      fullPath: '/api/feed/$token'
+      preLoaderRoute: typeof ApiFeedTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/health/': {
@@ -3227,6 +3267,7 @@ const rootRouteChildren: RootRouteChildren = {
   EnPricingRoute: EnPricingRoute,
   GlossaireSlugRoute: GlossaireSlugRoute,
   LegalSlugRoute: LegalSlugRoute,
+  PartageTokenRoute: PartageTokenRoute,
   SecteursSlugRoute: SecteursSlugRoute,
   VillesSlugRoute: VillesSlugRoute,
   EnIndexRoute: EnIndexRoute,
@@ -3242,6 +3283,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiBadgeStickerTokenRoute: ApiBadgeStickerTokenRoute,
   ApiBadgeTokenRoute: ApiBadgeTokenRoute,
   ApiClientReportBrandIdRoute: ApiClientReportBrandIdRoute,
+  ApiFeedTokenRoute: ApiFeedTokenRoute,
   ApiMcpSplatRoute: ApiMcpSplatRoute,
   ApiV1SplatRoute: ApiV1SplatRoute,
   ApiV1MeRoute: ApiV1MeRoute,
