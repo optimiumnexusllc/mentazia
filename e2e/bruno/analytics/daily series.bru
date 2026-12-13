@@ -1,0 +1,39 @@
+meta {
+  name: daily series for BI tools
+  type: http
+  seq: 16
+}
+
+get {
+  url: {{baseUrl}}/api/v1/brands/{{brandId}}/timeseries?start={{windowStart}}&end={{windowEnd}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{orgFullKey}}
+}
+
+params:query {
+  start: {{windowStart}}
+  end: {{windowEnd}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.data: isArray
+  res.body.pagination.page: eq 1
+}
+
+tests {
+  test("each row is one UTC day of one model, with ratios between 0 and 1", function() {
+    for (const row of res.getBody().data) {
+      expect(row.date).to.match(/^\d{4}-\d{2}-\d{2}$/);
+      expect(row.model).to.be.a("string");
+      expect(row.answers).to.be.at.least(1);
+      for (const ratio of [row.visibility, row.shareOfVoice, row.sentiment]) {
+        if (ratio !== null) expect(ratio).to.be.within(0, 1);
+      }
+    }
+  });
+}

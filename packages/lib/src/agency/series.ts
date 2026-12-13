@@ -95,9 +95,16 @@ export function seriesToCsv(points: readonly DailySeriesPoint[]): string {
 	return toCsv(SERIES_COLUMNS, rows);
 }
 
-function scope(alias: string, brandId: string, from: Date, to: Date): SQL {
+export interface SeriesOptions {
+	/** False sums every model into one row a day, named "all". */
+	byModel?: boolean;
+	model?: string;
+}
+
+function scope(alias: string, brandId: string, from: Date, to: Date, model?: string): SQL {
 	const a = sql.raw(alias);
-	return sql`${a}.brand_id = ${brandId}
+	const onModel = model ? sql` AND ${a}.model = ${model}` : sql``;
+	return sql`${a}.brand_id = ${brandId}${onModel}
 		AND ${a}.bucket >= ${from.toISOString()}::timestamptz
 		AND ${a}.bucket < ${to.toISOString()}::timestamptz
 		AND ${a}.prompt_id IN (
@@ -106,16 +113,23 @@ function scope(alias: string, brandId: string, from: Date, to: Date): SQL {
 		)`;
 }
 
+const modelColumn = (alias: string, byModel: boolean) => (byModel ? sql.raw(`${alias}.model`) : sql`'all'`);
+
 const day = (alias: string) => sql.raw(`to_char(${alias}.bucket AT TIME ZONE 'UTC', 'YYYY-MM-DD')`);
 
 async function rows<T>(query: SQL): Promise<T[]> {
 	return (await db.execute(query)).rows as T[];
 }
 
-export async function loadDailySeries(brandId: string, from: Date, to: Date): Promise<DailySeriesPoint[]> {
+export async function loadDailySeries(
+	brandId: string,
+	from: Date,
+	to: Date,
+	{ byModel = true, model }: SeriesOptions = {},
+): Promise<DailySeriesPoint[]> {
 	const [runs, competitorMentions, citations] = await Promise.all([
 		rows<DailyRunRow>(sql`
-			SELECT ${day("r")} AS "day", r.model,
+			SELECT ${day("r")} AS "day", ${modelColumn("r", byModel)} AS "model",
 				sum(r.runs)::int AS "runs",
 				sum(r.brand_mentioned_runs)::int AS "mentioned",
 				sum(r.positive_runs)::int AS "positive",
@@ -123,19 +137,19 @@ export async function loadDailySeries(brandId: string, from: Date, to: Date): Pr
 				sum(r.negative_runs)::int AS "negative",
 				sum(r.mixed_runs)::int AS "mixed"
 			FROM rollup_prompt_runs r
-			WHERE ${scope("r", brandId, from, to)}
+			WHERE ${scope("r", brandId, from, to, model)}
 			GROUP BY 1, 2
 		`),
 		rows<DailyCountRow>(sql`
-			SELECT ${day("c")} AS "day", c.model, sum(c.runs)::int AS "value"
+			SELECT ${day("c")} AS "day", ${modelColumn("c", byModel)} AS "model", sum(c.runs)::int AS "value"
 			FROM rollup_competitor_mentions c
-			WHERE ${scope("c", brandId, from, to)}
+			WHERE ${scope("c", brandId, from, to, model)}
 			GROUP BY 1, 2
 		`),
 		rows<DailyCountRow>(sql`
-			SELECT ${day("u")} AS "day", u.model, sum(u.citations)::int AS "value"
+			SELECT ${day("u")} AS "day", ${modelColumn("u", byModel)} AS "model", sum(u.citations)::int AS "value"
 			FROM rollup_citation_urls u
-			WHERE ${scope("u", brandId, from, to)}
+			WHERE ${scope("u", brandId, from, to, model)}
 			GROUP BY 1, 2
 		`),
 	]);
