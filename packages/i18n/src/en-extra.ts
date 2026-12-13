@@ -315,4 +315,15 @@ export const EN_EXTRA: Record<string, string> = {
 		"Get alerts, reports and visibility changes in Zapier, Make or your own tools.",
 	"Vos chiffres de visibilité IA dans Looker Studio, marque par marque et jour par jour.":
 		"Your AI visibility figures in Looker Studio, brand by brand and day by day.",
+	Intégrations: "Integrations",
+	"Études de cas": "Case Studies",
+	"Étude de cas": "Case Study",
+	Baromètre: "Barometer",
+	"État des services externes de l’instance : IA, Google, Bing, DataForSEO, Stripe, Resend.":
+		"Status of the instance's external services: AI, Google, Bing, DataForSEO, Stripe, Resend.",
+	"Générer et publier les études de cas des marques qui l’ont accepté.":
+		"Generate and publish case studies for brands that agreed.",
+	"Autoriser ou refuser la publication d’une étude de cas sur vos résultats.":
+		"Allow or refuse publishing a case study of your results.",
+	"Panels du baromètre public de la visibilité IA.": "Panels of the public AI visibility barometer.",
 };

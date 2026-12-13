@@ -34,6 +34,7 @@ import {
 	IconSpeakerphone,
 	IconStethoscope,
 	IconTarget,
+	IconTrophy,
 	IconUserSearch,
 	IconUsers,
 	IconWand,
@@ -194,6 +195,7 @@ function brandGroups(organization: OrganizationSummary, brand: Brand): NavGroup[
 						link: { to: "/app/org/$org/brand/$brand/client-report", params },
 						icon: IconFileTypePdf,
 					},
+					{ title: "Étude de cas", link: { to: "/app/org/$org/brand/$brand/case-study", params }, icon: IconTrophy },
 					{
 						title: "Partage et rapports",
 						link: { to: "/app/org/$org/brand/$brand/sharing", params },
