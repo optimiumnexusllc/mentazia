@@ -1,10 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseBatch } from "./batch";
-import { signatureAgents, userAgentPattern } from "./catalog";
+import { signatureAgents, userAgentPattern, userAgentTokens } from "./catalog";
 import {
 	buildCrawlEvent,
 	type CollectedRequest,
@@ -165,5 +165,17 @@ describe("snippets", () => {
 		);
 		const values = JSON.parse(logpushFilter()).where.or.map((clause: { value: string }) => clause.value);
 		expect(values).toEqual(expect.arrayContaining(["GPTBot", "gptbot", "chatgpt.com"]));
+	});
+});
+
+describe("WordPress plugin", () => {
+	const plugin = readFileSync(
+		join(__dirname, "../../../../integrations/wordpress/mentazia-geo/includes/class-ai-traffic.php"),
+		"utf8",
+	);
+
+	it("lists every crawler token and signing agent of the catalog", () => {
+		expect(userAgentTokens().filter((token) => !plugin.includes(`'${token}'`))).toEqual([]);
+		expect(signatureAgents().filter((agent) => !plugin.includes(`'${agent}'`))).toEqual([]);
 	});
 });

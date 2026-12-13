@@ -238,3 +238,51 @@ mentazia_test(
 		assert_same( 0, mz_pending() );
 	}
 );
+
+mentazia_test(
+	'recognizes the crawlers added to the catalog: Claude-Agent, Google-Agent, Amzn-User, MistralAI-Index',
+	function () {
+		foreach ( array( 'Mozilla/5.0 Chrome/141 Claude-Agent/1.0', 'Mozilla/5.0 (compatible; Google-Agent)', 'Mozilla/5.0 (compatible; Amzn-User/0.1)', 'MistralAI-Index/1.0' ) as $ua ) {
+			assert_same( true, Mentazia_GEO_AI_Traffic::is_crawler( $ua ), $ua );
+		}
+	}
+);
+
+mentazia_test(
+	'forwards the signature of a known signing agent, with the host, method and target it covers',
+	function () {
+		$server = array(
+			'HTTP_SIGNATURE'       => 'sig1=:AAAA:',
+			'HTTP_SIGNATURE_INPUT' => 'sig1=("@authority" "signature-agent");created=1;keyid="k";tag="web-bot-auth"',
+			'HTTP_SIGNATURE_AGENT' => '"https://chatgpt.com"',
+			'HTTP_HOST'            => 'shop.example',
+			'REQUEST_METHOD'       => 'GET',
+			'REQUEST_URI'          => '/panier?step=2',
+			'HTTPS'                => 'on',
+		);
+		$sig    = Mentazia_GEO_AI_Traffic::signature( $server );
+		assert_same( '"https://chatgpt.com"', $sig['agent'] );
+		assert_same( 'shop.example', $sig['authority'] );
+		assert_same( '/panier?step=2', $sig['target'] );
+		assert_same( 'https', $sig['scheme'] );
+		$event = Mentazia_GEO_AI_Traffic::build_event( mz_request( array( 'sig' => $sig, 'ms' => 12.4 ) ) );
+		assert_same( 'crawl', $event['type'], 'a signed agent with a browser user agent is still recorded' );
+		assert_same( '/tarifs', $event['url'] );
+		assert_same( 12, $event['ms'] );
+		assert_same( $sig, $event['sig'] );
+	}
+);
+
+mentazia_test(
+	'ignores signatures from unknown agents and incomplete ones',
+	function () {
+		$base = array(
+			'HTTP_SIGNATURE'       => 'sig1=:AAAA:',
+			'HTTP_SIGNATURE_INPUT' => 'sig1=("@authority")',
+			'HTTP_SIGNATURE_AGENT' => '"https://unknown.example"',
+		);
+		assert_same( null, Mentazia_GEO_AI_Traffic::signature( $base ) );
+		assert_same( null, Mentazia_GEO_AI_Traffic::signature( array( 'HTTP_SIGNATURE_AGENT' => '"https://chatgpt.com"' ) ) );
+		assert_same( null, Mentazia_GEO_AI_Traffic::build_event( mz_request( array( 'sig' => null ) ) ) );
+	}
+);
