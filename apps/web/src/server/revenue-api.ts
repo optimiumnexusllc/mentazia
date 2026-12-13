@@ -31,10 +31,7 @@ export function publicRevenue(brandId: string, view: RevenueView) {
 		},
 		firstTouch: bucket(current.firstTouch),
 		assisted: bucket(current.assisted),
-		storeShare:
-			current.store && current.store.revenue.amount > 0
-				? current.lastClick.revenue.amount / current.store.revenue.amount
-				: null,
+		storeShare: current.storeShare,
 		byAssistant: view.funnel.map((row) => ({
 			assistant: row.assistant,
 			visibility: row.visibility,

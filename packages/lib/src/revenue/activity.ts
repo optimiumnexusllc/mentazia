@@ -164,9 +164,12 @@ export async function promptsCitingPaths(
 	}, new Map<string, { promptId: string; value: string; citations: number }[]>());
 }
 
-/** Weekly visibility (all assistants) and weekly direct + organic GA4 revenue, oldest first. */
+/**
+ * Weekly visibility (all assistants) and weekly direct + organic GA4 revenue, oldest first, with the first and last
+ * day the channel data covers.
+ */
 export async function influenceSeries(brandId: string, from: Date, to: Date) {
-	const [visibility, channels] = await Promise.all([
+	const [visibility, channels, [coverage]] = await Promise.all([
 		rows<{ week: string; runs: number; mentioned: number }>(sql`
 			SELECT to_char(date_trunc('week', r.bucket), 'YYYY-MM-DD') AS "week",
 				sum(r.runs)::int AS "runs", sum(r.brand_mentioned_runs)::int AS "mentioned"
@@ -194,6 +197,13 @@ export async function influenceSeries(brandId: string, from: Date, to: Date) {
 				),
 			)
 			.groupBy(sql`1`, revenueChannelDaily.currency),
+		db
+			.select({
+				first: sql<string | null>`min(${revenueChannelDaily.day})::text`,
+				last: sql<string | null>`max(${revenueChannelDaily.day})::text`,
+			})
+			.from(revenueChannelDaily)
+			.where(sql`${revenueChannelDaily.brandId} = ${brandId}`),
 	]);
-	return { visibility, channels };
+	return { visibility, channels, coverage: { first: coverage?.first ?? null, last: coverage?.last ?? null } };
 }

@@ -7,7 +7,7 @@ import { aiCollectSettings } from "../db/schema-ai-bots";
 import { type Activity, influenceSeries, loadActivity, promptsCitingPaths } from "./activity";
 import { type DedupeResult, dedupeOrders, type StoredOrder } from "./dedupe";
 import { RateBook, type RateUse, REFERENCE_MAX_AGE_DAYS } from "./fx";
-import { estimateInfluence, type Influence, type WeekPoint } from "./influence";
+import { estimateInfluence, fullWeeks, type Influence, type WeekPoint } from "./influence";
 import {
 	citationValue,
 	computeRoi,
@@ -43,6 +43,7 @@ const DAY_LENGTH = 10;
 const WEEK_DAYS = 7;
 const INFLUENCE_WEEKS = 16;
 const TOP_PROMPTS = 3;
+const MATCH_MARGIN_MS = DAY_MS;
 
 export interface FunnelRow {
 	assistant: string;
@@ -102,19 +103,33 @@ const iso = (date: Date | null | undefined) => date?.toISOString() ?? null;
 const dayOf = (date: Date) => date.toISOString().slice(0, DAY_LENGTH);
 const ratio = (part: number, whole: number) => (whole > 0 ? part / whole : null);
 
-export function windows(now: Date, days: number) {
+/** `previousFrom`, when given, starts the comparison period (a calendar month before a calendar month). */
+export function windows(now: Date, days: number, previousFrom?: Date) {
 	const to = new Date(now);
 	const from = new Date(to.getTime() - days * DAY_MS);
-	return { to, from, previousFrom: new Date(from.getTime() - days * DAY_MS) };
+	return { to, from, previousFrom: previousFrom ?? new Date(from.getTime() - days * DAY_MS) };
 }
 
-function split(result: DedupeResult, from: Date) {
-	const inCurrent = (order: StoredOrder) => order.occurredAt >= from;
+/**
+ * Orders are loaded a day beyond each end, so a sale's copy just outside the window (GA4 dates a sale at noon of
+ * its day) is still matched with it; then each kept sale counts in the period of its own date only.
+ */
+export function split(result: DedupeResult, bounds: { previousFrom: Date; from: Date; to: Date }) {
+	const within = (start: Date, end: Date) => (order: StoredOrder) =>
+		order.occurredAt >= start && order.occurredAt < end;
+	const current = result.orders.filter(within(bounds.from, bounds.to));
 	return {
-		current: result.orders.filter(inCurrent),
-		previous: result.orders.filter((order) => !inCurrent(order)),
-		unmatched: result.unmatched.filter(inCurrent),
+		current,
+		previous: result.orders.filter(within(bounds.previousFrom, bounds.from)),
+		unmatched: result.unmatched.filter(within(bounds.from, bounds.to)),
+		duplicates: current.reduce((sum, order) => sum + order.copies, 0),
 	};
+}
+
+/** Costs are converted on the first day of their month, so rates are needed from before that day. */
+export function rateWindowStart(previousFrom: Date): string {
+	const monthStart = Date.UTC(previousFrom.getUTCFullYear(), previousFrom.getUTCMonth(), 1);
+	return dayOf(new Date(monthStart - (REFERENCE_MAX_AGE_DAYS + 1) * DAY_MS));
 }
 
 function unmatchedMoney(orders: StoredOrder[], currency: string, book: RateBook): Money {
@@ -186,7 +201,7 @@ async function influenceFor(
 	const revenueByWeek = new Map(
 		series.channels.filter((row) => row.currency === ga4Currency).map((row) => [row.week, row.revenue]),
 	);
-	const points: WeekPoint[] = series.visibility
+	const points: WeekPoint[] = fullWeeks(series.visibility, series.coverage)
 		.filter((row) => row.runs > 0 && revenueByWeek.has(row.week))
 		.sort((a, b) => a.week.localeCompare(b.week))
 		.map((row) => ({
@@ -241,16 +256,15 @@ async function brandBasics(brandId: string) {
 
 export async function revenueView(
 	brandId: string,
-	options: { days: number; now?: Date; withInfluence?: boolean },
+	options: { days: number; now?: Date; withInfluence?: boolean; previousFrom?: Date },
 ): Promise<RevenueView> {
-	const { from, to, previousFrom } = windows(options.now ?? new Date(), options.days);
+	const { from, to, previousFrom } = windows(options.now ?? new Date(), options.days, options.previousFrom);
 	const settings = await revenueSettingsFor(brandId);
 	const currency = settings.reportingCurrency;
-	const rateFrom = dayOf(new Date(previousFrom.getTime() - (REFERENCE_MAX_AGE_DAYS + 1) * DAY_MS));
 	const [orders, connected, reference, manual, activityNow, activityBefore, costs, basics] = await Promise.all([
-		loadOrders(brandId, previousFrom, to),
+		loadOrders(brandId, new Date(previousFrom.getTime() - MATCH_MARGIN_MS), new Date(to.getTime() + MATCH_MARGIN_MS)),
 		storeConnected(brandId),
-		loadReferenceRates(rateFrom, dayOf(new Date(to.getTime() + DAY_MS))),
+		loadReferenceRates(rateWindowStart(previousFrom), dayOf(new Date(to.getTime() + DAY_MS + MATCH_MARGIN_MS))),
 		listManualRates(brandId),
 		loadActivity(brandId, from, to),
 		loadActivity(brandId, previousFrom, from),
@@ -259,7 +273,7 @@ export async function revenueView(
 	]);
 	const book = new RateBook(reference, manual);
 	const deduped = dedupeOrders(orders, { storeConnected: connected });
-	const parts = split(deduped, from);
+	const parts = split(deduped, { previousFrom, from, to });
 	const current = periodRevenue(parts.current, currency, book);
 	const previous = periodRevenue(parts.previous, currency, book);
 	const prompts = await promptsCitingPaths(
@@ -311,7 +325,7 @@ export async function revenueView(
 				? { status: "unavailable", reason: "no-ga4" }
 				: await influenceFor(brandId, to, options.days, visibility, currency, book),
 		dedupe: {
-			duplicates: deduped.duplicates,
+			duplicates: parts.duplicates,
 			unmatched: { orders: parts.unmatched.length, revenue: unmatchedMoney(parts.unmatched, currency, book) },
 		},
 		rates: [...current.ratesUsed],

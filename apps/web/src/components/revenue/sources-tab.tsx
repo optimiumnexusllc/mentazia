@@ -153,10 +153,15 @@ function ShopifySecretForm({ brandId, setup, view, onChanged }: Props) {
 				className="font-mono"
 			/>
 			<p className="text-xs text-muted-foreground">
-				{tl(
-					"Enregistrer une clé crée aussi une nouvelle adresse de webhook : mettez-la à jour dans Shopify.",
-					"Saving a key also creates a new webhook address: update it in Shopify.",
-				)}
+				{configured
+					? tl(
+							"Remplacer la clé crée aussi une nouvelle adresse de webhook ; l’ancienne reste acceptée 72 heures, le temps de la mettre à jour dans Shopify.",
+							"Replacing the key also creates a new webhook address; the old one is still accepted for 72 hours, while you update it in Shopify.",
+						)
+					: tl(
+							"La première clé enregistrée ne change pas l’adresse du webhook.",
+							"Saving the first key does not change the webhook address.",
+						)}
 			</p>
 			<div className="flex flex-wrap gap-2">
 				<Button type="submit" disabled={busy || secret.trim() === ""}>
@@ -183,6 +188,35 @@ interface Props {
 	setup: RevenueSetup;
 	view: RevenueView;
 	onChanged: () => Promise<void>;
+}
+
+function WebhookAddress({ setup }: { setup: RevenueSetup }) {
+	if (!setup.webhookUrl) {
+		return (
+			<p className="text-sm">
+				<span className="font-mono break-all">{setup.webhookHint}</span>{" "}
+				<span className="text-muted-foreground">
+					{tl(
+						"(adresse complète visible des administrateurs de l’organisation)",
+						"(full address visible to the organization’s administrators)",
+					)}
+				</span>
+			</p>
+		);
+	}
+	return (
+		<>
+			<CopyField value={setup.webhookUrl} label={tl("Adresse du webhook", "Webhook address")} />
+			{setup.previousAddressUntil && (
+				<p className="text-xs text-muted-foreground">
+					{tl(
+						`L’adresse précédente reste acceptée jusqu’au ${when(setup.previousAddressUntil)} : remplacez-la dans Shopify d’ici là.`,
+						`The previous address is still accepted until ${when(setup.previousAddressUntil)}: replace it in Shopify before then.`,
+					)}
+				</p>
+			)}
+		</>
+	);
 }
 
 function ShopifyCard(props: Props) {
@@ -217,7 +251,7 @@ function ShopifyCard(props: Props) {
 								"Create three webhooks in JSON format, with the latest API version, to this address:",
 							)}
 						</p>
-						<CopyField value={setup.webhookUrl} label={tl("Adresse du webhook", "Webhook address")} />
+						<WebhookAddress setup={setup} />
 						<ul className="list-disc pl-5">
 							<li>{tl("Création de commande", "Order creation")}</li>
 							<li>{tl("Mise à jour de commande", "Order update")}</li>

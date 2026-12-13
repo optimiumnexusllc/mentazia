@@ -1,7 +1,7 @@
 /** Reads and writes of the revenue tables. */
 
 import { randomBytes } from "node:crypto";
-import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, lt, or, sql } from "drizzle-orm";
 import { db } from "../db/db";
 import {
 	revenueCosts,
@@ -32,9 +32,19 @@ export async function revenueSettingsFor(brandId: string): Promise<RevenueSettin
 	return row;
 }
 
-export async function settingsForToken(token: string): Promise<RevenueSettings | null> {
+/** The brand a webhook address belongs to: its current address, or the one before it while its grace lasts. */
+export async function settingsForToken(token: string, now = new Date()): Promise<RevenueSettings | null> {
 	if (!token.startsWith("mzr_")) return null;
-	const [row] = await db.select().from(revenueSettings).where(eq(revenueSettings.webhookToken, token)).limit(1);
+	const [row] = await db
+		.select()
+		.from(revenueSettings)
+		.where(
+			or(
+				eq(revenueSettings.webhookToken, token),
+				and(eq(revenueSettings.previousWebhookToken, token), gt(revenueSettings.previousTokenUntil, now)),
+			),
+		)
+		.limit(1);
 	return row ?? null;
 }
 
@@ -42,9 +52,18 @@ export function secretHint(secret: string): string {
 	return secret.length > MIN_SECRET_FOR_HINT ? `…${secret.slice(-HINT_CHARS)}` : "…";
 }
 
-/** Saving a secret (or clearing it) also forgets the store it was pinned to and starts a new address. */
-export async function setShopifySecret(brandId: string, secret: string | null): Promise<void> {
-	await revenueSettingsFor(brandId);
+/** After a key is replaced, Shopify keeps posting to the old address until the merchant updates it. */
+export const PREVIOUS_ADDRESS_GRACE_MS = 72 * 60 * 60 * 1_000;
+
+/**
+ * Saving the first secret keeps the address the merchant already gave Shopify. Replacing a secret starts a new
+ * address and keeps the old one working (signed with the new secret) for PREVIOUS_ADDRESS_GRACE_MS; clearing it
+ * retires both. Either way the store it was pinned to is forgotten.
+ */
+export async function setShopifySecret(brandId: string, secret: string | null, now = new Date()): Promise<void> {
+	const current = await revenueSettingsFor(brandId);
+	const replacing = Boolean(current.shopifySecret) && secret !== null;
+	const keepAddress = !current.shopifySecret && secret !== null;
 	await db
 		.update(revenueSettings)
 		.set({
@@ -52,7 +71,9 @@ export async function setShopifySecret(brandId: string, secret: string | null): 
 			shopifySecretHint: secret ? secretHint(secret) : null,
 			shopifyShop: null,
 			shopifyError: null,
-			webhookToken: generateWebhookToken(),
+			webhookToken: keepAddress ? current.webhookToken : generateWebhookToken(),
+			previousWebhookToken: replacing ? current.webhookToken : null,
+			previousTokenUntil: replacing ? new Date(now.getTime() + PREVIOUS_ADDRESS_GRACE_MS) : null,
 		})
 		.where(eq(revenueSettings.brandId, brandId));
 }

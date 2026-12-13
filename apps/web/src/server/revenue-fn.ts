@@ -32,6 +32,7 @@ import { canManageBrand } from "@/lib/auth/brand-admin";
 import { requireBrandAdmin, requireBrandSession } from "@/lib/auth/helpers";
 import { takeManualSlot } from "@/lib/manual-slot";
 import { REVENUE_WINDOWS } from "@/lib/revenue-windows";
+import { shopifyAddress } from "./revenue-webhooks";
 
 const brandInput = z.object({ brandId: z.string() });
 const MAX_SECRET = 200;
@@ -52,7 +53,9 @@ function appBase(): string {
 
 export interface RevenueSetup {
 	canManage: boolean;
-	webhookUrl: string;
+	webhookUrl: string | null;
+	webhookHint: string;
+	previousAddressUntil: string | null;
 	ordersEndpoint: string;
 	collectKeyHint: string | null;
 	ga4ServiceAccount: string | null;
@@ -91,8 +94,7 @@ export const getRevenueFn = createServerFn({ method: "GET" })
 			view,
 			setup: {
 				canManage,
-				// The address alone proves nothing (deliveries must be signed): members may see it.
-				webhookUrl: `${base}/api/revenue/shopify/${settings.webhookToken}`,
+				...shopifyAddress(settings, canManage, base),
 				ordersEndpoint: `${base}/api/collect/v1/orders`,
 				collectKeyHint: collect.keyHint,
 				ga4ServiceAccount: googleServiceAccount()?.clientEmail ?? null,

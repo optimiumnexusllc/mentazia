@@ -255,7 +255,8 @@ export interface WooOrderInput {
 	first?: WooTouchInput;
 }
 
-const WOO_PAID = new Set(["processing", "completed", "on-hold"]);
+/** "on-hold" waits for a payment (bank transfer, cheque): pending until WooCommerce moves it on. */
+const WOO_PAID = new Set(["processing", "completed"]);
 const WOO_CANCELLED = new Set(["cancelled", "failed", "trash", "checkout-draft"]);
 
 export function wooStatus(status: string, total: number, refunded: number): OrderStatus {

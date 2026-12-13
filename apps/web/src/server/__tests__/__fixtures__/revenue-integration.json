@@ -52,5 +52,32 @@
 	"ga4Amount": 120,
 	"cost": 100,
 	"costXof": 65595.7,
-	"expected": { "orders": 2, "revenue": 200, "cost": 98.65591 }
+	"expected": { "orders": 2, "revenue": 200, "cost": 98.65591 },
+	"limits": {
+		"otherSecret": "shpss_other_store_signing_secret_456",
+		"newSecret": "shpss_replaced_signing_secret_7890",
+		"wrongSecret": "wrong-secret-0000000000",
+		"otherShop": "atelier-baobab.myshopify.com",
+		"otherOrderId": 7002,
+		"otherOrderName": "#2002",
+		"sharedSender": "203.0.113.50",
+		"flood": 25,
+		"senders": 31,
+		"perSender": 20,
+		"senderPrefix": "192.0.2.",
+		"lateSender": "192.0.2.200",
+		"quietSender": "192.0.2.201",
+		"token": "mzr_abcdefghijklmnopqrstuvwxyz0123456789ABCD",
+		"base": "https://app.example",
+		"graceMs": 3600000,
+		"hintChars": 4
+	},
+	"rates": {
+		"currency": "USD",
+		"perEur": 1.1,
+		"days": ["2026-10-31", "2026-11-30"],
+		"months": ["2026-11", "2026-12"],
+		"cost": 50,
+		"now": "2027-01-19T12:00:00Z"
+	}
 }

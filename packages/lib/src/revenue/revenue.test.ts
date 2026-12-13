@@ -3,10 +3,12 @@ import fx from "./__fixtures__/revenue.json";
 import { dedupeOrders, type StoredOrder, UNMATCHABLE_PREFIX } from "./dedupe";
 import { parseEcbXml, RateBook } from "./fx";
 import { ga4Sales, saleRecord } from "./ga4-revenue";
-import { estimateInfluence } from "./influence";
+import { estimateInfluence, fullWeeks } from "./influence";
 import { citationValue, computeRoi, periodCost, periodRevenue } from "./model";
 import { journeyTouches, orderHash, shopifyOrderDraft, withKeys, wooOrderDraft } from "./orders";
+import { previousMonth } from "./report";
 import { parseShopifyDelivery, shopDomain, shopifyHmac, verifyShopifyHmac } from "./shopify";
+import { rateWindowStart, split } from "./view";
 
 const BRAND = "brand-1";
 const { shopify, money } = fx;
@@ -132,6 +134,11 @@ describe("WooCommerce orders", () => {
 	it("counts a fully refunded order as refunded", () => {
 		expect(wooOrderDraft({ ...fx.woo, refunded: fx.woo.total })?.status).toBe("refunded");
 		expect(wooOrderDraft({ ...fx.woo, status: "failed" })?.status).toBe("cancelled");
+	});
+
+	it("waits for an on-hold order's payment before counting it", () => {
+		expect(wooOrderDraft({ ...fx.woo, status: "on-hold" })?.status).toBe("pending");
+		expect(wooOrderDraft({ ...fx.woo, status: "completed" })?.status).toBe("paid");
 	});
 });
 
@@ -268,6 +275,22 @@ describe("revenue of a period", () => {
 		expect(revenue.store?.orders).toBe(money.storeOrders);
 	});
 
+	it("measures the share of store sales from AI on store orders only", () => {
+		const withGa4Only = dedupeOrders(
+			[
+				order({ orderKey: "s1", lastAssistant: "chatgpt" }),
+				order({ orderKey: "s2" }),
+				order({ orderKey: "g1", source: "ga4", lastAssistant: "chatgpt" }),
+				order({ orderKey: "g2", source: "ga4", lastAssistant: "gemini" }),
+			],
+			{ storeConnected: true },
+		).orders;
+		const result = periodRevenue(withGa4Only, "EUR", new RateBook());
+		expect(result.lastClick.orders).toBe(TWO + 1);
+		expect(result.storeShare).toBe(1 / TWO);
+		expect(periodRevenue([], "EUR", new RateBook()).storeShare).toBeNull();
+	});
+
 	it("groups by landing page", () => {
 		expect(revenue.byLanding[0]).toMatchObject({ path: "/p", orders: TWO, assistants: ["chatgpt", "perplexity"] });
 	});
@@ -299,11 +322,15 @@ describe("ROI", () => {
 	});
 });
 
+const WEEK_MS = 7 * 86_400_000;
+const mondayAfter = (start: string, k: number) =>
+	new Date(Date.parse(`${start}T00:00:00Z`) + k * WEEK_MS).toISOString().slice(0, fx.dayLength);
+
 describe("AI influence estimate", () => {
 	const weeks = (count: number, revenue: (k: number, v: number) => number) =>
 		Array.from({ length: count }, (_, k) => {
 			const visibility = fx.influence.visibility[k % fx.influence.visibility.length];
-			return { week: `w${k}`, visibility, revenue: revenue(k, visibility) };
+			return { week: mondayAfter(fx.influence.firstMonday, k), visibility, revenue: revenue(k, visibility) };
 		});
 
 	it("needs twelve weeks", () => {
@@ -330,6 +357,23 @@ describe("AI influence estimate", () => {
 		if (result.status !== "estimate") return;
 		expect(result.perPoint.value).toBeCloseTo(perPoint, 0);
 		expect(result.perPoint.low).toBeGreaterThan(0);
+	});
+
+	it("reads the trend from the weeks' dates, so a missing week does not bend it", () => {
+		const { base, perPoint, trend } = fx.influence;
+		const all = weeks(fx.influence.long + TWO, (k, v) => base + perPoint * v * fx.influence.points + trend * k);
+		const withGaps = all.filter((_, k) => !fx.influence.missingWeeks.includes(k));
+		const result = estimateInfluence(withGaps, fx.influence.periodVisibility, 1);
+		expect(result.status).toBe("estimate");
+		if (result.status !== "estimate") return;
+		expect(result.perPoint.value).toBeCloseTo(perPoint, fx.money.digits);
+	});
+
+	it("keeps only the weeks the channel data covers from Monday to Sunday", () => {
+		const rows = [0, 1, TWO].map((k) => ({ week: mondayAfter(fx.influence.firstMonday, k) }));
+		const covered = fullWeeks(rows, { first: fx.influence.coverageFirst, last: fx.influence.coverageLast });
+		expect(covered.map((row) => row.week)).toEqual([rows[1].week]);
+		expect(fullWeeks(rows, { first: null, last: null })).toEqual([]);
 	});
 
 	it("says nothing when revenue only follows time", () => {
@@ -362,5 +406,57 @@ describe("GA4 revenue", () => {
 		const record = saleRecord(BRAND, pieces[0], "EUR");
 		expect(record.orderKey.startsWith(UNMATCHABLE_PREFIX)).toBe(true);
 		expect(saleRecord(BRAND, byId.get("T1") as never, "EUR").matchKeys).toEqual([orderHash(BRAND, "T1")]);
+	});
+
+	it("keeps rows without an id apart when their source or page only differs by case", () => {
+		const sales = ga4Sales(fx.ga4.caseRows, { rows: [] });
+		const keys = new Set(sales.map((sale) => saleRecord(BRAND, sale, "EUR").orderKey));
+		expect(sales).toHaveLength(TWO);
+		expect(keys.size).toBe(TWO);
+	});
+
+	it("adds up a transaction GA4 reports under ids that only differ by case, instead of losing one", () => {
+		const sales = ga4Sales(fx.ga4.caseIds, { rows: [] });
+		expect(sales).toHaveLength(1);
+		expect(sales[0].amount).toBe(fx.ga4.caseIdsTotal);
+	});
+});
+
+describe("periods", () => {
+	const at = (iso: string) => new Date(iso);
+
+	it("matches a store order with its GA4 copy across the comparison period's start, and counts it on the store's date", () => {
+		const { edge } = fx;
+		const result = dedupeOrders(
+			[
+				order({ orderKey: "early", matchKeys: ["early"], occurredAt: at(edge.storeBefore), lastAssistant: null }),
+				order({
+					source: "ga4",
+					orderKey: "early",
+					matchKeys: ["early"],
+					occurredAt: at(edge.ga4Inside),
+					lastAssistant: "chatgpt",
+				}),
+				order({ orderKey: "inside", matchKeys: ["inside"], occurredAt: at(edge.storeInside) }),
+				order({ source: "ga4", orderKey: "inside", matchKeys: ["inside"], occurredAt: at(edge.storeInside) }),
+				order({ orderKey: "before", matchKeys: ["before"], occurredAt: at(edge.previousInside) }),
+				order({ source: "ga4", orderKey: "before", matchKeys: ["before"], occurredAt: at(edge.previousInside) }),
+			],
+			{ storeConnected: true },
+		);
+		const parts = split(result, { previousFrom: at(edge.previousFrom), from: at(edge.from), to: at(edge.to) });
+		expect(parts.current.map((o) => o.orderKey)).toEqual(["inside"]);
+		expect(parts.previous.map((o) => o.orderKey)).toEqual(["before"]);
+		expect(parts.duplicates).toBe(1);
+	});
+
+	it("loads exchange rates early enough to convert the first month's costs", () => {
+		expect(rateWindowStart(at(fx.edge.previousFrom))).toBe(fx.edge.rateFrom);
+	});
+
+	it("compares the monthly report with the calendar month before", () => {
+		const march = previousMonth(at(fx.edge.reportNow));
+		expect(march.month).toBe(fx.edge.reportMonth);
+		expect(march.previousFrom.toISOString()).toBe(fx.edge.reportPreviousFrom);
 	});
 });

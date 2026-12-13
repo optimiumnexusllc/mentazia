@@ -237,7 +237,7 @@ function landingTable(ctx: ReportCtx, view: RevenueView, locale: Locale, t: T): 
 
 function notes(view: RevenueView, locale: Locale, t: T): string[] {
 	const lines: string[] = [];
-	const { firstTouch, assisted, store } = view.current;
+	const { firstTouch, assisted, storeShare: share } = view.current;
 	if (firstTouch.orders > 0) {
 		lines.push(
 			t(
@@ -246,8 +246,7 @@ function notes(view: RevenueView, locale: Locale, t: T): string[] {
 			),
 		);
 	}
-	if (store && store.revenue.amount > 0) {
-		const share = view.current.lastClick.revenue.amount / store.revenue.amount;
+	if (share !== null) {
 		lines.push(
 			t(
 				`Part des ventes en ligne venue des IA : ${pct(locale, share)}.`,
