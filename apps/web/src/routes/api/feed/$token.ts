@@ -36,7 +36,8 @@ export const Route = createFileRoute("/api/feed/$token")({
 						headers: { ...PRIVATE_HEADERS, "Retry-After": String(RETRY_AFTER_SECONDS) },
 					});
 				}
-				if (result.status === "not-found") return new Response("Not found", { status: HTTP_NOT_FOUND, headers: PRIVATE_HEADERS });
+				if (result.status === "not-found")
+					return new Response("Not found", { status: HTTP_NOT_FOUND, headers: PRIVATE_HEADERS });
 				return new Response(result.body, {
 					headers: {
 						...PRIVATE_HEADERS,

@@ -64,13 +64,16 @@ function points(delta: number | null): string {
 	if (delta === null) return tl("pas de période précédente", "no previous period");
 	if (delta === 0) return tl("stable", "steady");
 	const value = Math.abs(delta).toLocaleString(getLocale() === "fr" ? "fr-FR" : "en-US", { maximumFractionDigits: 1 });
-	return delta > 0 ? tl(`en hausse de ${value} pt`, `up ${value} pt`) : tl(`en baisse de ${value} pt`, `down ${value} pt`);
+	return delta > 0
+		? tl(`en hausse de ${value} pt`, `up ${value} pt`)
+		: tl(`en baisse de ${value} pt`, `down ${value} pt`);
 }
 
 function formatDate(iso: string): string {
-	return new Intl.DateTimeFormat(getLocale() === "en" ? "en-US" : "fr-FR", { dateStyle: "medium", timeZone: "UTC" }).format(
-		new Date(iso),
-	);
+	return new Intl.DateTimeFormat(getLocale() === "en" ? "en-US" : "fr-FR", {
+		dateStyle: "medium",
+		timeZone: "UTC",
+	}).format(new Date(iso));
 }
 
 function safeColor(color: string): string {
@@ -82,7 +85,9 @@ function Header({ branding }: { branding: SharedBranding | null }) {
 		<header className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-6 py-5">
 			{branding?.agencyName ? (
 				<div className="flex items-center gap-3">
-					{branding.logoDataUrl && <img src={branding.logoDataUrl} alt="" className="h-10 w-auto max-w-40 object-contain" />}
+					{branding.logoDataUrl && (
+						<img src={branding.logoDataUrl} alt="" className="h-10 w-auto max-w-40 object-contain" />
+					)}
 					<span className="text-lg font-semibold">{branding.agencyName}</span>
 				</div>
 			) : (
@@ -163,7 +168,10 @@ function Trend({ data, color, brandName }: { data: SharedDashboardData; color: s
 			<CardContent>
 				{rows.length < MIN_TREND_POINTS ? (
 					<p className="text-sm text-muted-foreground">
-						{tl("Pas encore assez de jours mesurés pour tracer une courbe.", "Not enough measured days yet to draw a line.")}
+						{tl(
+							"Pas encore assez de jours mesurés pour tracer une courbe.",
+							"Not enough measured days yet to draw a line.",
+						)}
 					</p>
 				) : (
 					<div className="flex flex-col" style={{ height: CHART_HEIGHT }}>
@@ -187,7 +195,9 @@ function Models({ data, color }: { data: SharedDashboardData; color: string }) {
 			</CardHeader>
 			<CardContent>
 				{data.models.length === 0 ? (
-					<p className="text-sm text-muted-foreground">{tl("Aucune réponse sur la période.", "No answers in this period.")}</p>
+					<p className="text-sm text-muted-foreground">
+						{tl("Aucune réponse sur la période.", "No answers in this period.")}
+					</p>
 				) : (
 					<ul className="space-y-3">
 						{data.models.map((model) => (
@@ -195,7 +205,8 @@ function Models({ data, color }: { data: SharedDashboardData; color: string }) {
 								<div className="flex justify-between text-sm">
 									<span>{model.label}</span>
 									<span className="font-semibold">
-										{pct(model.visibility)} <span className="font-normal text-muted-foreground">({points(model.delta)})</span>
+										{pct(model.visibility)}{" "}
+										<span className="font-normal text-muted-foreground">({points(model.delta)})</span>
 									</span>
 								</div>
 								<Bar value={model.visibility ?? 0} color={color} label={`${model.label} : ${pct(model.visibility)}`} />
@@ -249,17 +260,23 @@ function Sources({ data }: { data: SharedDashboardData }) {
 		<Card>
 			<CardHeader>
 				<CardTitle>{tl("Sources les plus citées", "Most Cited Sources")}</CardTitle>
-				<CardDescription>{tl("Les sites sur lesquels les IA s’appuient.", "The sites AI assistants rely on.")}</CardDescription>
+				<CardDescription>
+					{tl("Les sites sur lesquels les IA s’appuient.", "The sites AI assistants rely on.")}
+				</CardDescription>
 			</CardHeader>
 			<CardContent>
 				{data.topDomains.length === 0 ? (
-					<p className="text-sm text-muted-foreground">{tl("Aucune source citée sur la période.", "No cited sources in this period.")}</p>
+					<p className="text-sm text-muted-foreground">
+						{tl("Aucune source citée sur la période.", "No cited sources in this period.")}
+					</p>
 				) : (
 					<ol className="space-y-2 text-sm">
 						{data.topDomains.map((domain) => (
 							<li key={domain.domain} className="flex justify-between gap-4">
 								<span className="truncate">{domain.domain}</span>
-								<span className="text-muted-foreground">{tl(`${domain.citations} citations`, `${domain.citations} citations`)}</span>
+								<span className="text-muted-foreground">
+									{tl(`${domain.citations} citations`, `${domain.citations} citations`)}
+								</span>
 							</li>
 						))}
 					</ol>
@@ -283,12 +300,17 @@ function Sentiment({ data }: { data: SharedDashboardData }) {
 			<CardHeader>
 				<CardTitle>{tl("Ton des réponses", "Tone of Answers")}</CardTitle>
 				<CardDescription>
-					{tl("Comment les IA parlent de la marque quand elles la citent.", "How AI assistants talk about the brand when they mention it.")}
+					{tl(
+						"Comment les IA parlent de la marque quand elles la citent.",
+						"How AI assistants talk about the brand when they mention it.",
+					)}
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
 				{assessed === 0 ? (
-					<p className="text-sm text-muted-foreground">{tl("Pas encore de réponse évaluée.", "No assessed answers yet.")}</p>
+					<p className="text-sm text-muted-foreground">
+						{tl("Pas encore de réponse évaluée.", "No assessed answers yet.")}
+					</p>
 				) : (
 					<ul className="space-y-3">
 						{SENTIMENT_ROWS.map((row) => {
@@ -323,7 +345,9 @@ function Quotes({ data }: { data: SharedDashboardData }) {
 		<Card>
 			<CardHeader>
 				<CardTitle>{tl("Extraits récents", "Recent Excerpts")}</CardTitle>
-				<CardDescription>{tl("Ce que les IA ont dit de la marque.", "What AI assistants said about the brand.")}</CardDescription>
+				<CardDescription>
+					{tl("Ce que les IA ont dit de la marque.", "What AI assistants said about the brand.")}
+				</CardDescription>
 			</CardHeader>
 			<CardContent className="space-y-4">
 				{data.quotes.map((quote) => (
@@ -332,7 +356,12 @@ function Quotes({ data }: { data: SharedDashboardData }) {
 						<figcaption className="mt-2 text-xs text-muted-foreground">
 							{quote.model} · {tl(QUOTE_LABELS[quote.sentiment].fr, QUOTE_LABELS[quote.sentiment].en)} ·{" "}
 							{formatDate(quote.createdAt)}
-							{quote.prompt && <> · {tl("question :", "question:")} « {quote.prompt} »</>}
+							{quote.prompt && (
+								<>
+									{" "}
+									· {tl("question :", "question:")} « {quote.prompt} »
+								</>
+							)}
 						</figcaption>
 					</figure>
 				))}
@@ -357,7 +386,11 @@ function Dashboard({ token, branding, data }: { token: string; branding: SharedB
 				<PeriodPicker token={token} days={data.days} color={color} />
 			</div>
 			<dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-				<Kpi label={tl("Visibilité", "Visibility")} value={pct(data.visibility)} detail={points(data.visibilityDelta)} />
+				<Kpi
+					label={tl("Visibilité", "Visibility")}
+					value={pct(data.visibility)}
+					detail={points(data.visibilityDelta)}
+				/>
 				<Kpi label={tl("Part de voix", "Share of Voice")} value={pct(brandVoice?.share ?? null)} />
 				<Kpi
 					label={tl("Position moyenne", "Average Position")}
@@ -414,7 +447,10 @@ function SharedDashboardPage() {
 				{result.status === "rate-limited" && (
 					<Message
 						title={tl("Trop de requêtes", "Too Many Requests")}
-						body={tl("Ce lien a été ouvert trop souvent en peu de temps. Réessayez dans une minute.", "This link was opened too often in a short time. Try again in a minute.")}
+						body={tl(
+							"Ce lien a été ouvert trop souvent en peu de temps. Réessayez dans une minute.",
+							"This link was opened too often in a short time. Try again in a minute.",
+						)}
 					/>
 				)}
 			</main>

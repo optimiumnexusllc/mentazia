@@ -33,7 +33,6 @@ const MAX_RECIPIENTS = 10;
 const MAX_EMAIL_LENGTH = 254;
 const MAX_UNSUBSCRIBE_TOKEN = 600;
 
-
 export const getSharingSettingsFn = createServerFn({ method: "GET" })
 	.validator(brandInput)
 	.handler(async ({ data }): Promise<SharingSettings> => {

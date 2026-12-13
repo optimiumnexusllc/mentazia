@@ -66,7 +66,10 @@ const auditWebsite: AuditLoader = (brand) =>
 	auditSite(brand.website, { pageSpeedKey: getEnv("PAGESPEED_API_KEY", "") || undefined });
 
 /** The audit is a bonus: a site that is down or unreachable still gets the rest of its report. */
-export async function auditOrNull(brand: ReportBrand, load: AuditLoader = auditWebsite): Promise<SiteAuditResult | null> {
+export async function auditOrNull(
+	brand: ReportBrand,
+	load: AuditLoader = auditWebsite,
+): Promise<SiteAuditResult | null> {
 	try {
 		return await load(brand);
 	} catch {

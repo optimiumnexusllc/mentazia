@@ -16,5 +16,8 @@ export function csvCell(value: CsvCell): string {
 }
 
 export function toCsv(header: readonly string[], rows: readonly (readonly CsvCell[])[]): string {
-	return [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n").concat("\r\n");
+	return [header, ...rows]
+		.map((row) => row.map(csvCell).join(","))
+		.join("\r\n")
+		.concat("\r\n");
 }

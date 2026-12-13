@@ -53,10 +53,7 @@ export const clientReportSchedules = pgTable(
 		/** "monthly" or "weekly". */
 		frequency: text("frequency").notNull().default("monthly"),
 		locale: text("locale").notNull().default("fr"),
-		recipients: text("recipients")
-			.array()
-			.notNull()
-			.default(sql`'{}'::text[]`),
+		recipients: text("recipients").array().notNull().default(sql`'{}'::text[]`),
 		/** The dashboard link the e-mail carries; recreated if someone revokes it. */
 		shareLinkId: uuid("share_link_id").references(() => brandAccessLinks.id, { onDelete: "set null" }),
 		nextSendAt: timestamp("next_send_at", { withTimezone: true }).notNull(),

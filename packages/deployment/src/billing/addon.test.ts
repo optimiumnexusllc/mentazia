@@ -1,4 +1,4 @@
-import { PLAN_KEYS, type PaidPlanKey, PREMIUM_ADDON_LOOKUP_KEYS, stripePlanLookupKey } from "@workspace/config/plans";
+import { type PaidPlanKey, PLAN_KEYS, PREMIUM_ADDON_LOOKUP_KEYS, stripePlanLookupKey } from "@workspace/config/plans";
 import { describe, expect, it } from "vitest";
 import { baseItemInterval, extractPremiumAddonQuantity, isPremiumAddonItem, type SubscriptionItemLike } from "./addon";
 import { buildStripePlans } from "./plugin";

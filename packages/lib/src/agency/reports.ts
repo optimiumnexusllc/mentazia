@@ -39,7 +39,11 @@ export function normalizeRecipients(recipients: readonly string[]): string[] {
 }
 
 async function scheduleRow(brandId: string): Promise<ClientReportSchedule | undefined> {
-	const [row] = await db.select().from(clientReportSchedules).where(eq(clientReportSchedules.brandId, brandId)).limit(1);
+	const [row] = await db
+		.select()
+		.from(clientReportSchedules)
+		.where(eq(clientReportSchedules.brandId, brandId))
+		.limit(1);
 	return row;
 }
 
@@ -106,7 +110,10 @@ export async function resubscribeRecipient(brandId: string, email: string): Prom
 	await db
 		.delete(clientReportUnsubscribes)
 		.where(
-			and(eq(clientReportUnsubscribes.brandId, brandId), eq(clientReportUnsubscribes.email, email.trim().toLowerCase())),
+			and(
+				eq(clientReportUnsubscribes.brandId, brandId),
+				eq(clientReportUnsubscribes.email, email.trim().toLowerCase()),
+			),
 		);
 }
 

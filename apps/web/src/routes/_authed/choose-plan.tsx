@@ -227,7 +227,11 @@ function FreePlanCard({ organizationId, disabled }: { organizationId: string; di
 			forgetPaywall(queryClient);
 			navigate({ to: "/app" });
 		} catch (cause) {
-			setError(cause instanceof Error ? cause.message : tl("Impossible d’activer l’offre gratuite", "Couldn’t start the free plan"));
+			setError(
+				cause instanceof Error
+					? cause.message
+					: tl("Impossible d’activer l’offre gratuite", "Couldn’t start the free plan"),
+			);
 			setWorking(false);
 		}
 	};
@@ -235,7 +239,9 @@ function FreePlanCard({ organizationId, disabled }: { organizationId: string; di
 	return (
 		<div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border bg-muted/40 p-5">
 			<div className="space-y-1">
-				<p className="font-semibold">{tl("Commencer gratuitement, sans carte bancaire", "Start Free, No Card Needed")}</p>
+				<p className="font-semibold">
+					{tl("Commencer gratuitement, sans carte bancaire", "Start Free, No Card Needed")}
+				</p>
 				<p className="text-sm text-muted-foreground">
 					{tl(
 						`${free.maxBrands} marque, ${free.maxPrompts} questions suivies sur ChatGPT, relevé une fois par semaine. Passez à une offre payante quand vous voulez.`,

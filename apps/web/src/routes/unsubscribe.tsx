@@ -44,7 +44,15 @@ function ReportUnsubscribe({ token, brandName }: { token: string; brandName: str
 	}
 
 	if (state === "invalid") {
-		return <FullPageCard title={tl("Lien invalide", "Invalid Link")} subtitle={tl("Ce lien de désinscription est incomplet ou a expiré.", "This unsubscribe link is incomplete or has expired.")} />;
+		return (
+			<FullPageCard
+				title={tl("Lien invalide", "Invalid Link")}
+				subtitle={tl(
+					"Ce lien de désinscription est incomplet ou a expiré.",
+					"This unsubscribe link is incomplete or has expired.",
+				)}
+			/>
+		);
 	}
 	if (state === "unsubscribed") {
 		return (
@@ -67,7 +75,10 @@ function ReportUnsubscribe({ token, brandName }: { token: string; brandName: str
 		return (
 			<FullPageCard
 				title={tl("Réabonnement confirmé", "Resubscribed")}
-				subtitle={tl(`Vous recevrez de nouveau le rapport de ${brandName}.`, `You will receive the ${brandName} report again.`)}
+				subtitle={tl(
+					`Vous recevrez de nouveau le rapport de ${brandName}.`,
+					`You will receive the ${brandName} report again.`,
+				)}
 			/>
 		);
 	}

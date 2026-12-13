@@ -4,15 +4,15 @@
  * identity. Agencies send it to their customers; brands share it internally.
  */
 
-import { IconDownload, IconExternalLink, IconPalette } from "@tabler/icons-react";
+import { IconDownload, IconExternalLink, IconPalette, IconShare } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { getLocale, type Locale, tl } from "@workspace/i18n";
 import { buttonVariants } from "@workspace/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@workspace/ui/components/card";
 import { Skeleton } from "@workspace/ui/components/skeleton";
-import { cn } from "@workspace/ui/lib/utils";
 import { useState } from "react";
+import { ChoiceGroup } from "@/components/choice-group";
 import { PageHeader } from "@/components/page-header";
 import { useBrandId } from "@/hooks/use-brand-id";
 import { useOrganization } from "@/hooks/use-organizations";
@@ -27,37 +27,6 @@ export const Route = createFileRoute("/_authed/app/org/$org/brand/$brand/client-
 
 const PERIODS = [7, 30, 90] as const;
 
-function Choice<T extends string | number>({
-	value,
-	options,
-	onChange,
-}: {
-	value: T;
-	options: Array<{ value: T; label: string }>;
-	onChange: (value: T) => void;
-}) {
-	return (
-		<div className="inline-flex rounded-md border p-0.5">
-			{options.map((option) => (
-				<button
-					key={String(option.value)}
-					type="button"
-					aria-pressed={option.value === value}
-					onClick={() => onChange(option.value)}
-					className={cn(
-						"cursor-pointer rounded px-3 py-1 text-sm",
-						option.value === value
-							? "bg-primary text-primary-foreground"
-							: "text-muted-foreground hover:text-foreground",
-					)}
-				>
-					{option.label}
-				</button>
-			))}
-		</div>
-	);
-}
-
 function formatPct(value: number | null): string {
 	if (value === null) return "—";
 	return getLocale() === "fr" ? `${Math.round(value * 100)} %` : `${Math.round(value * 100)}%`;
@@ -66,6 +35,7 @@ function formatPct(value: number | null): string {
 function ClientReportPage() {
 	const brandId = useBrandId();
 	const organization = useOrganization();
+	const { brand: brandSegment } = Route.useParams();
 	const [days, setDays] = useState<(typeof PERIODS)[number]>(30);
 	const [lang, setLang] = useState<Locale>(getLocale());
 	const preview = useQuery({
@@ -100,7 +70,7 @@ function ClientReportPage() {
 						<div className="flex flex-wrap items-center gap-6">
 							<div className="space-y-1.5">
 								<p className="text-sm font-medium">Période</p>
-								<Choice
+								<ChoiceGroup
 									value={days}
 									onChange={setDays}
 									options={PERIODS.map((value) => ({ value, label: tl(`${value} jours`, `${value} days`) }))}
@@ -108,7 +78,7 @@ function ClientReportPage() {
 							</div>
 							<div className="space-y-1.5">
 								<p className="text-sm font-medium">Langue du rapport</p>
-								<Choice
+								<ChoiceGroup
 									value={lang}
 									onChange={setLang}
 									options={[
@@ -171,6 +141,27 @@ function ClientReportPage() {
 									</div>
 								</dl>
 							)}
+						</CardContent>
+					</Card>
+					<Card>
+						<CardHeader>
+							<CardTitle>{tl("Envoi automatique et partage", "Scheduled Sending and Sharing")}</CardTitle>
+							<CardDescription>
+								{tl(
+									"Envoyez ce rapport chaque mois à votre client et partagez son tableau de bord en ligne.",
+									"Send this report to your client every month and share their live dashboard.",
+								)}
+							</CardDescription>
+						</CardHeader>
+						<CardContent>
+							<Link
+								to="/app/org/$org/brand/$brand/sharing"
+								params={{ org: organization.slug, brand: brandSegment }}
+								className={buttonVariants({ variant: "outline", size: "sm" })}
+							>
+								<IconShare className="size-4" />
+								{tl("Partage et rapports", "Sharing and Reports")}
+							</Link>
 						</CardContent>
 					</Card>
 					<Card>
