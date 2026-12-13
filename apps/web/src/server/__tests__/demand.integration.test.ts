@@ -2,6 +2,7 @@ import { db } from "@workspace/lib/db/db";
 import {
 	brandKeywords,
 	brandSearchSnapshots,
+	brands,
 	competitors,
 	prompts,
 	rollupCompetitorMentions,
@@ -113,6 +114,8 @@ async function addPrompt(value: string) {
 beforeAll(async () => {
 	vi.stubEnv("ONBOARDING_LLM_TARGET", "stub:stub");
 	brandId = await createBrand({ name: "Acme", website: "https://acme.example" });
+	// A market of its own: keyword volumes are cached per market for every brand, and other suites run alongside.
+	await db.update(brands).set({ aiCountry: "BE", aiLanguage: "fr" }).where(eq(brands.id, brandId));
 	await db.insert(competitors).values({ brandId, name: "Rival", domains: ["rival.example"] });
 	const bank = await addPrompt("Quelle est la meilleure banque en ligne au Sénégal ?");
 	await addPrompt("Comment envoyer de l'argent par mobile money ?");
