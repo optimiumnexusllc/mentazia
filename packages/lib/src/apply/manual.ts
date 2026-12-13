@@ -6,7 +6,7 @@
 
 import { tl } from "@workspace/i18n";
 import { escapeHtml, faqJsonLd, jsonLdScript, markdownToHtml } from "../content/markdown";
-import { hostedUrl, LLMS_PATH } from "./hosted";
+import { hostedSupports, hostedUrl, LLMS_PATH } from "./hosted";
 import type { ValidAsset } from "./validate";
 
 export const PLATFORMS = ["wix", "shopify", "webflow", "squarespace", "custom"] as const;
@@ -327,11 +327,17 @@ const GUIDES: { readonly [K in ValidAsset["kind"]]: GuideBuilder<K> } = {
 	file: (asset, token) => ({
 		placement: "file",
 		blocks: [
-			{
-				label: tl("Adresse hébergée", "Hosted address"),
-				language: "text",
-				content: hostedUrl(token, `files/${asset.payload.filename}`),
-			},
+			hostedSupports(asset)
+				? {
+						label: tl("Adresse hébergée", "Hosted address"),
+						language: "text",
+						content: hostedUrl(token, `files/${asset.payload.filename}`),
+					}
+				: {
+						label: asset.payload.filename,
+						language: asset.payload.mimeType === "text/html" ? "html" : "text",
+						content: asset.payload.content,
+					},
 		],
 	}),
 };

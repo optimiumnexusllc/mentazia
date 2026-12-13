@@ -103,7 +103,20 @@ function endRecord(count: number, size: number, offset: number): Buffer {
 	]);
 }
 
+// A name that would leave the folder it is unpacked in: a leading "/", a "\\", or a ".." segment.
+// Matches "/etc/x", "a\\b", "../x", "a/../b", "a/.."; leaves "a/b..c.md" alone.
+// https://regex101.com/?flavor=javascript&regex=%5E%5C%2F%7C%5C%5C%7C(%3F%3A%5E%7C%5C%2F)%5C.%5C.(%3F%3A%5C%2F%7C%24)&flags=gm&testString=%2Fetc%2Fx%0Aa%5Cb%0A..%2Fx%0Aa%2F..%2Fb%0Aa%2F..%0Aa%2Fb..c.md
+const ESCAPING_NAME = /^\/|\\|(?:^|\/)\.\.(?:\/|$)/;
+
+export class UnsafeZipNameError extends Error {
+	constructor(name: string) {
+		super(`unsafe-zip-name: ${name}`);
+	}
+}
+
 export function buildZip(entries: readonly ZipEntry[]): Buffer {
+	const unsafe = entries.find((entry) => !entry.name || ESCAPING_NAME.test(entry.name));
+	if (unsafe) throw new UnsafeZipNameError(unsafe.name);
 	const packed = entries.reduce<{ items: Packed[]; offset: number }>(
 		(state, entry) => {
 			const raw = typeof entry.content === "string" ? Buffer.from(entry.content, "utf8") : Buffer.from(entry.content);

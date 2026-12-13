@@ -42,6 +42,8 @@ export interface ApplyAssetButtonProps {
 	readonly kind: string;
 	readonly title: string;
 	readonly status: KitStatus;
+	/** Applied, then edited: the new version can be applied over the one on the site. */
+	readonly modified?: boolean;
 	readonly canManage: boolean;
 	/** Called after an apply or an undo, to refresh the kit's list. */
 	readonly onChanged?: () => void | Promise<void>;
@@ -323,6 +325,11 @@ function ApplyDialog({ props, onClose }: { props: ApplyAssetButtonProps; onClose
 						{error}
 					</p>
 				)}
+				{error && !preview && !result && channel !== "manual" && (
+					<Button variant="outline" className="self-start" onClick={() => setChannel("manual")}>
+						{tl("Voir le guide pour le faire à la main", "See the Guide to Do It by Hand")}
+					</Button>
+				)}
 				<DialogFooter>
 					<Button variant="outline" onClick={onClose}>
 						{result ? tl("Fermer", "Close") : tl("Annuler", "Cancel")}
@@ -395,6 +402,12 @@ export function ApplyAssetButton(props: ApplyAssetButtonProps) {
 							<IconRefresh aria-hidden />
 							{tl("Vérifier sur le site", "Check on the Site")}
 						</Button>
+						{props.canManage && props.modified && (
+							<Button size="sm" disabled={busy} onClick={() => setOpen(true)}>
+								<IconWand aria-hidden />
+								{tl("Appliquer la nouvelle version", "Apply the New Version")}
+							</Button>
+						)}
 						{props.canManage && (
 							<Button size="sm" variant="outline" disabled={busy} onClick={undo}>
 								<IconArrowBackUp aria-hidden />

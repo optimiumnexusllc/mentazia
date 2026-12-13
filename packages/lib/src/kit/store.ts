@@ -171,14 +171,18 @@ export async function kitAsset(brandId: string, id: string): Promise<KitAssetRow
 	return row;
 }
 
-/** The customer's edit, checked against the contract; an edited asset is approved, so regeneration keeps it. */
+/**
+ * The customer's edit, checked against the contract; an edited asset is approved, so regeneration keeps it.
+ * An applied one stays applied, with what undoes it: the site keeps the applied version until the new one is applied.
+ */
 export async function editKitAsset(brandId: string, id: string, payload: unknown): Promise<string[]> {
 	const asset = await kitAsset(brandId, id);
 	const parsed = kitPayloads[asset.kind as KitAssetKind].safeParse(payload);
 	if (!parsed.success) return parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`);
+	const status = asset.status === "applied" ? {} : { status: "approved" as const };
 	await db
 		.update(geoKitAssets)
-		.set({ payload: parsed.data as Record<string, unknown>, status: "approved", updatedAt: new Date() })
+		.set({ payload: parsed.data as Record<string, unknown>, ...status, updatedAt: new Date() })
 		.where(and(eq(geoKitAssets.brandId, brandId), eq(geoKitAssets.id, id)));
 	return [];
 }

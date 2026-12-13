@@ -30,18 +30,16 @@ Aucune nouvelle. Le kit réutilise :
 
 - **Aucun appel LLM** pour l’analyse, le plan et les actifs : tout est calculé par règles et gabarits. Le seul appel LLM est « Rédiger la page complète », qui passe par `generateContentDraft` et consomme une rédaction du quota mensuel de l’organisation (Starter 5, Basic 15, Pro 40, Business 100 ; rendue si la rédaction échoue).
 - « Relancer l’analyse » : une fois toutes les 10 minutes par marque. Elle lance l’audit technique (cache de 10 minutes), lit le sitemap et jusqu’à 14 pages du site (`safeFetch`, protégé contre les adresses internes, 10 s et 1,5 Mo par page), et interroge Wikidata (2 requêtes publiques à `www.wikidata.org/w/api.php`, sans clé ; une marque n’est reconnue que si l’élément porte son site officiel P856).
-- Régénérer une recommandation : une fois toutes les 10 secondes ; appliquer : toutes les 3 secondes, **administrateurs de la marque uniquement**.
+- Régénérer une recommandation : une fois toutes les 10 secondes ; appliquer : **administrateurs de la marque uniquement** (limites du module d’application).
 - Un actif modifié, approuvé, appliqué ou écarté n’est jamais écrasé ni reproposé par une régénération ; seuls les actifs « proposés » sont remplacés.
 
-### Canal d’application (autre équipe)
+### Canal d’application
 
-Le kit écrit dans `geo_kit_assets` (contrat partagé : `packages/lib/src/kit/contract.ts`, kinds inchangés ; ajout compatible d’une colonne `notes`). Le point d’appel unique est `packages/lib/src/kit/apply-hook.ts` :
+Le kit écrit dans `geo_kit_assets` (contrat partagé : `packages/lib/src/kit/contract.ts`). Chaque actif est appliqué, vérifié et annulé par `ApplyAssetButton` (`apps/web/src/components/apply`), qui appelle directement `@workspace/lib/apply` (WordPress, fichiers hébergés ou guide manuel) ; ce module écrit `status`, `applied_via`, `applied_at`, `error` et `revert_data`.
 
-```ts
-registerApplyChannel({ apply: applyAsset, supports: (kind) => … });
-```
-
-À brancher au démarrage du serveur web (par ex. en important `@workspace/lib/apply` qui appelle `registerApplyChannel`), ou en remplaçant le corps de `applyKitAsset` par un import direct. `applyAsset(brandId, assetId, mode)` peut renvoyer `{ ok, code?, via? }` (ou `appliedVia` / `error`). Sans canal, le bouton « Appliquer automatiquement » n’apparaît pas. Le statut `applied` / `failed`, `applied_via`, `applied_at` et `error` sont écrits par le kit à partir du résultat ; `revert_data` reste au canal.
+- Un conseil sans rien à écrire sur la page (mise à jour de page sans titre, description ni section) se lit et se copie, sans bouton « Appliquer ».
+- Modifier, écarter ou faire rédiger un actif applicable est réservé aux administrateurs de la marque. Un actif appliqué puis modifié reste « Appliqué », marqué « Modifié depuis l’application » : le site garde la version appliquée jusqu’à « Appliquer la nouvelle version ». Un actif appliqué ne peut pas être écarté : il faut d’abord annuler la modification.
+- Un fichier HTML (balises Open Graph) n’est jamais servi par Mentazia : il passe par le guide manuel.
 
 Conventions des payloads produits : `robots-rules.allow` = noms de robots (user-agents) à autoriser sur `/` ; `product-feed.source` = origine du site (le canal génère le flux depuis le catalogue) ; `page.jsonld` = FAQPage/HowTo tirés du texte rédigé ; `file` = documents à télécharger (Markdown, texte, CSV, HTML).
 
