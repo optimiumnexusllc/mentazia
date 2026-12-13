@@ -66,6 +66,8 @@ The Markdown version is the same page in a lighter format: same text, same facts
 == Changelog ==
 
 = 1.3.0 =
+* Security: structured data sent by Mentazia is made inert before it is stored and again when merged into Yoast's or Rank Math's graph, so no text can break out of its script tag; the page title from Mentazia is escaped.
+* Undo works in any order: each change records what it wrote and only restores its backup if the value is still its own.
 * AI traffic: recognizes every crawler and agent of Mentazia's catalog (Claude-Agent, Google-Agent, Amzn-User, MistralAI-Index, Meta-WebIndexer, Applebot…).
 * AI traffic: forwards the HTTP message signature of agents that sign their requests (ChatGPT agent, Google-Agent), so Mentazia can verify them; nothing is sent for other visitors.
 * AI traffic: reports the time taken to serve each crawler request.

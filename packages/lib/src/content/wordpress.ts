@@ -5,7 +5,7 @@
  * site is never overwritten.
  */
 
-import { assertPublicUrl, normalizeAuditUrl, UnsafeUrlError } from "../site-audit/safe-fetch";
+import { assertPublicUrl, normalizeAuditUrl, pinnedRequest, UnsafeUrlError } from "../site-audit/safe-fetch";
 
 export type WordPressType = "posts" | "pages";
 
@@ -41,6 +41,24 @@ export interface WordPressDeps {
 }
 
 const TIMEOUT_MS = 20_000;
+const MAX_RESPONSE_BYTES = 2_000_000;
+
+/**
+ * The default transport: one request on a connection pinned to the address that
+ * was checked, so DNS can't be switched to a private address between the check
+ * and the call. Redirects are never followed.
+ */
+const pinnedFetch: typeof fetch = async (input, init) => {
+	const answer = await pinnedRequest(new URL(String(input)), {
+		method: init?.method === "POST" ? "POST" : "GET",
+		headers: Object.fromEntries(new Headers(init?.headers).entries()),
+		body: typeof init?.body === "string" ? init.body : undefined,
+		timeoutMs: TIMEOUT_MS,
+		maxBytes: MAX_RESPONSE_BYTES,
+	});
+	const empty = [204, 205, 304].includes(answer.status);
+	return new Response(empty ? null : answer.body, { status: answer.status, headers: answer.headers });
+};
 const HTTP_UNAUTHORIZED = 401;
 const HTTP_FORBIDDEN = 403;
 const HTTP_NOT_FOUND = 404;
@@ -96,7 +114,7 @@ async function wpRequest(
 	} catch (error) {
 		throw error instanceof UnsafeUrlError ? new WordPressError("unsafe-url") : error;
 	}
-	const response = await (deps.fetcher ?? fetch)(url, {
+	const response = await (deps.fetcher ?? pinnedFetch)(url, {
 		method: init.method,
 		headers: {
 			Authorization: authorization(credentials),
