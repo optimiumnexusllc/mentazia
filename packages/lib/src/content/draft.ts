@@ -6,6 +6,7 @@
 
 import { z } from "zod";
 import type { ContentKind } from "../db/schema-content";
+import { isMarketLanguage, LANGUAGES } from "../markets";
 import { completeStructured, llmMode } from "./llm";
 import { parseFaq, plainText } from "./markdown";
 
@@ -77,14 +78,12 @@ const KIND_BRIEFS: Record<ContentKind, string> = {
 		"A rewrite of the brand's existing page shown in the site excerpt: keep every true fact it states, make it clearer and more complete, and answer the target questions.",
 };
 
-const LANGUAGE_NAMES: Record<string, string> = { fr: "French", en: "English" };
-
 function section(title: string, body: string): string {
 	return `=== ${title} ===\n${body.trim() || "(none)"}`;
 }
 
 export function buildDraftPrompt(context: DraftContext): string {
-	const language = LANGUAGE_NAMES[context.language] ?? "French";
+	const language = isMarketLanguage(context.language) ? LANGUAGES[context.language].en : "French";
 	return [
 		`You write web content for ${context.brandName} (${context.website}) that AI assistants such as ChatGPT, Gemini or Perplexity can quote when people ask the questions below.`,
 		"",
@@ -115,7 +114,15 @@ export function buildDraftPrompt(context: DraftContext): string {
 	].join("\n");
 }
 
-const FAQ_HEADINGS: Record<string, string> = { fr: "Questions fréquentes", en: "Frequently Asked Questions" };
+const FAQ_HEADINGS: Record<string, string> = {
+	fr: "Questions fréquentes",
+	en: "Frequently Asked Questions",
+	es: "Preguntas frecuentes",
+	pt: "Perguntas frequentes",
+	de: "Häufig gestellte Fragen",
+	it: "Domande frequenti",
+	nl: "Veelgestelde vragen",
+};
 const FORBIDDEN_MARKUP = ["<script", "<iframe", "<object", "<embed", "javascript:"];
 
 const hasDigit = (word: string) => [...word].some((char) => char >= "0" && char <= "9");
@@ -133,7 +140,7 @@ export type DraftValidation = { ok: true; draft: GeneratedDraft } | { ok: false;
 function composeMarkdown(raw: RawDraft, language: string): string {
 	const body = raw.markdown.trim();
 	if (raw.faq.length === 0 || parseFaq(body).length > 0) return body;
-	const heading = FAQ_HEADINGS[language] ?? FAQ_HEADINGS.fr;
+	const heading = FAQ_HEADINGS[language] ?? (language === "fr" ? FAQ_HEADINGS.fr : FAQ_HEADINGS.en);
 	const entries = raw.faq.map((entry) => `### ${entry.question.trim()}\n\n${entry.answer.trim()}`).join("\n\n");
 	return `${body}\n\n## ${heading}\n\n${entries}`;
 }

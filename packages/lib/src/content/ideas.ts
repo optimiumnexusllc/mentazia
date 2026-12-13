@@ -10,6 +10,7 @@ import { db } from "../db/db";
 import { brands, prompts } from "../db/schema";
 import { promptDemand, promptIdeas } from "../db/schema-content";
 import { assertAllowed, assertCanAddPrompts, decidePromptCap, withQuotaLock } from "../entitlements";
+import { isMarketLanguage, LANGUAGES } from "../markets";
 import { dataForSeoConfigured, dataForSeoErrorCode } from "../search-engines/dataforseo";
 import { type BingSnapshot, type GoogleSnapshot, latestSnapshot } from "../search-engines/sync";
 import { computeSystemTags } from "../tag-utils";
@@ -84,7 +85,7 @@ function rephrasePrompt(candidates: readonly IdeaCandidate[], language: string):
 	const lines = candidates.map((candidate, index) => `${index}. ${candidate.query}`).join("\n");
 	return [
 		"You turn search queries into the questions a person would type into an AI assistant such as ChatGPT.",
-		`Write each question in ${language === "en" ? "English" : "French"}, as one natural sentence, without inventing details (no brand, price, city or date that the query does not contain).`,
+		`Write each question in ${isMarketLanguage(language) ? LANGUAGES[language].en : "French"}, as one natural sentence, without inventing details (no brand, price, city or date that the query does not contain).`,
 		"Keep the intent of the query. Return one entry per query with the same index.",
 		"",
 		lines,

@@ -67,6 +67,8 @@ describe("AI readings market", () => {
 		expect(view).toMatchObject({ country: "CI", language: "fr", deduced: true });
 		expect(view?.markets.find((market) => market.code === "CI")?.name).toBe("Côte d’Ivoire");
 		expect(view?.targets).toEqual([{ model: "chatgpt", label: "ChatGPT", provider: "stub", expected: "native" }]);
+		expect(view?.coverage.CI).toEqual({ level: "full", unlocalized: [] });
+		expect(Object.keys(view?.coverage ?? {})).toContain("US");
 	});
 
 	it("saves the chosen market and reads the next answers from it", async () => {
@@ -117,6 +119,19 @@ describe("AI readings market", () => {
 		expect(updated).toMatchObject({ aiCountry: "FR", aiLanguage: "en" });
 
 		expect(updateBrandBodySchema.safeParse({ aiCountry: "XX" }).success).toBe(false);
+
+		const spanish = updateBrandBodySchema.parse({ aiCountry: "us", aiLanguage: "es" });
+		expect(await updateBrand(apiUpdateInputToInternal(brandId, spanish))).toMatchObject({
+			aiCountry: "US",
+			aiLanguage: "es",
+		});
+		const japanese = updateBrandBodySchema.parse({ aiCountry: "JP", aiLanguage: "ja" });
+		expect(await updateBrand(apiUpdateInputToInternal(brandId, japanese))).toMatchObject({
+			aiCountry: "JP",
+			aiLanguage: "ja",
+		});
+		expect(updateBrandBodySchema.safeParse({ aiCountry: "JP", aiLanguage: "de" }).success).toBe(false);
+		expect(updateBrandBodySchema.safeParse({ aiLanguage: "xx" }).success).toBe(false);
 
 		const reset = updateBrandBodySchema.parse({ aiCountry: null, aiLanguage: null });
 		await updateBrand(apiUpdateInputToInternal(brandId, reset));

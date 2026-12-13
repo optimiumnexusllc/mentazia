@@ -178,4 +178,10 @@ describe("oxylabs localization", () => {
 		expect(JSON.parse(fetchMock.mock.calls[0][1].body)).not.toHaveProperty("geo_location");
 		expect(result.localization?.method).toBe("none");
 	});
+
+	it("expects every country Oxylabs lists, spelled its way, and none it leaves out", () => {
+		const chatgpt = { model: "chatgpt", provider: "oxylabs", webSearch: true } as const;
+		expect(oxylabs.expectedLocalization?.(chatgpt, { country: "KR", language: "ko" })).toBe("native");
+		expect(oxylabs.expectedLocalization?.(chatgpt, { country: "XK", language: "sq" })).toBe("none");
+	});
 });

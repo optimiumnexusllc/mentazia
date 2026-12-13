@@ -59,6 +59,7 @@
 		"./secrets": "./src/secrets/index.ts",
 		"./providers": "./src/providers/index.ts",
 		"./providers/types": "./src/providers/types.ts",
+		"./providers/market-coverage": "./src/providers/market-coverage.ts",
 		"./entitlements": "./src/entitlements/index.ts",
 		"./run-policy": "./src/run-policy/index.ts",
 		"./queues/prompt-jobs": "./src/queues/prompt-jobs.ts",

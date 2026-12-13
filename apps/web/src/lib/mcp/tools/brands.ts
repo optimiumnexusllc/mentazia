@@ -28,7 +28,7 @@ export const getBrand = defineTool({
 	name: "get_brand",
 	title: "Get one brand",
 	description:
-		"One brand's configuration: its domains, aliases, tracked models, cadence, and the country and language its AI answers are read from (aiCountry, aiLanguage).",
+		"One brand's configuration: its domains, aliases, tracked models, cadence, and the country and language its AI answers are read from (aiCountry, an ISO 3166-1 alpha-2 code; aiLanguage, an ISO 639-1 code).",
 	scopes: ["read"],
 	readOnly: true,
 	input: { brandId: brandIdArg },

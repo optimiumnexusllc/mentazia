@@ -1,7 +1,7 @@
 import { getCredential } from "../../secrets";
 import { type Citation, extractCitationsFromSearchapi, searchapiText } from "../../text-extraction";
 import { configuredWhen, reportedWebQueries } from "../config";
-import { type AiLocale, type Localization, NATIVE, unlocalized } from "../localization";
+import { type AiLocale, bingMarket, googleLanguage, type Localization, NATIVE, unlocalized } from "../localization";
 import type { ModelConfig, Provider, ProviderOptions, ScrapeResult } from "../types";
 import {
 	type Attempt,
@@ -18,12 +18,6 @@ const SEARCHAPI_URL = "https://www.searchapi.io/api/v1/search";
 /** A run without a market is read for a US audience, as SearchApi's own defaults do. */
 const DEFAULT_LOCALE: AiLocale = { country: "US", language: "en" };
 
-/**
- * Bing serves only some language-country markets; SearchApi passes `market_code`
- * straight through. These are the ones among the app's markets.
- */
-const BING_MARKETS = new Set(["fr-FR", "fr-BE", "fr-CH", "fr-CA", "en-CA", "en-GB", "en-US", "en-ZA"]);
-
 type Localize = (locale: AiLocale) => Record<string, string> | null;
 
 const SEARCHAPI_TIMEOUT_MS = 3 * 60 * 1000;
@@ -36,7 +30,7 @@ type SearchapiTarget = {
 	localize: Localize;
 };
 
-const googleLocale: Localize = (locale) => ({ gl: locale.country.toLowerCase(), hl: locale.language });
+const googleLocale: Localize = (locale) => ({ gl: locale.country.toLowerCase(), hl: googleLanguage(locale) });
 
 // AI Overview rides on the SERP engine: Google inlines the overview on some
 // result pages, and on the rest hands back an ai_overview.page_token that only
@@ -46,9 +40,10 @@ const SEARCHAPI_TARGETS: Record<string, SearchapiTarget> = {
 	// SearchApi's name for bing.com/copilotsearch, which Bing now titles AI Mode.
 	"bing-ai-mode": {
 		engine: "bing_copilot",
+		// SearchApi passes `market_code` straight to Bing, which serves only some language-country pairs.
 		localize: (locale) => {
-			const market = `${locale.language}-${locale.country}`;
-			return BING_MARKETS.has(market) ? { market_code: market } : null;
+			const market = bingMarket(locale);
+			return market ? { market_code: market } : null;
 		},
 	},
 	// Gemini answers in the language of the question; only the country is a parameter.

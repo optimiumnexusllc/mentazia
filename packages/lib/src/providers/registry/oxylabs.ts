@@ -2,6 +2,7 @@ import { marketFor } from "../../markets";
 import { getCredential } from "../../secrets";
 import { type Citation, extractCitationsFromOxylabs } from "../../text-extraction";
 import { configuredWhen, reportedWebQueries } from "../config";
+import { OXYLABS_AI_MODE_UNAVAILABLE, OXYLABS_COUNTRY_NAMES } from "../country-lists";
 import { type AiLocale, type Localization, NATIVE, unlocalized } from "../localization";
 import type { ModelConfig, Provider, ProviderOptions, ScrapeResult } from "../types";
 import { pollTask, type TaskState } from "./poll-task";
@@ -26,21 +27,12 @@ const OXYLABS_SOURCES: Record<string, { source: string; field: "prompt" | "query
 	"google-ai-overview": { source: "google_search", field: "query", render: "html" },
 };
 
-/** Oxylabs takes country names, spelled its own way for a few (its "List of supported geo_location values"). */
-const OXYLABS_COUNTRY_NAMES: Record<string, string> = {
-	CI: "Côte dIvoire",
-	CG: "Congo",
-	CD: "Congo the Democratic Republic of the",
-};
-
-/** Oxylabs documents AI Mode as unavailable in these countries. */
-const AI_MODE_UNAVAILABLE = new Set(["FR", "TR", "CN", "IR", "KP", "SY", "CU"]);
-
 function geoLocation(model: string, locale: AiLocale): string | null {
 	const market = marketFor(locale.country);
 	if (!market) return null;
-	if (model === "google-ai-mode" && AI_MODE_UNAVAILABLE.has(market.code)) return null;
-	return OXYLABS_COUNTRY_NAMES[market.code] ?? market.en;
+	if (model === "google-ai-mode" && OXYLABS_AI_MODE_UNAVAILABLE.has(market.code)) return null;
+	const spelled = OXYLABS_COUNTRY_NAMES[market.code];
+	return spelled === undefined ? market.en : spelled;
 }
 
 function oxylabsLocale(

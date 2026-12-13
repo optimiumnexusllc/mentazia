@@ -1,7 +1,14 @@
 import { getCredential } from "../../secrets";
 import { type Citation, cloroAnswer, extractCitationsFromCloro } from "../../text-extraction";
 import { configuredWhen, reportedWebQueries } from "../config";
-import { type AiLocale, type Localization, NATIVE, supportedCountries, unlocalized } from "../localization";
+import {
+	type AiLocale,
+	googleLanguage,
+	type Localization,
+	NATIVE,
+	supportedCountries,
+	unlocalized,
+} from "../localization";
 import type { ModelConfig, Provider, ProviderOptions, ScrapeResult } from "../types";
 import { pollTask, type TaskState } from "./poll-task";
 import { failureDetails, isTransientStatus, queriesFromKeys, responseError } from "./scrape-shared";
@@ -154,12 +161,16 @@ async function loadCountries(model: string): Promise<string[]> {
 	return Array.isArray(body) ? body.filter((code): code is string => typeof code === "string") : [];
 }
 
+function servedCountries(task: CloroTaskConfig): Promise<Set<string> | null> {
+	return supportedCountries(`cloro:${task.countries}`, () => loadCountries(task.countries));
+}
+
 async function cloroLocale(
 	task: CloroTaskConfig,
 	locale: AiLocale | undefined,
 ): Promise<{ fields: Record<string, string>; localization?: Localization }> {
 	if (!locale) return { fields: { country: CLORO_FALLBACK_COUNTRY } };
-	const served = await supportedCountries(`cloro:${task.countries}`, () => loadCountries(task.countries));
+	const served = await servedCountries(task);
 	if (served && !served.has(locale.country)) {
 		return {
 			fields: { country: CLORO_FALLBACK_COUNTRY },
@@ -167,7 +178,7 @@ async function cloroLocale(
 		};
 	}
 	return {
-		fields: { country: locale.country, ...(task.hl ? { hl: locale.language } : {}) },
+		fields: { country: locale.country, ...(task.hl ? { hl: googleLanguage(locale) } : {}) },
 		localization: NATIVE,
 	};
 }
@@ -195,6 +206,11 @@ export const cloro: Provider = {
 
 	expectedLocalization(config) {
 		return CLORO_TASKS[config.model] ? "varies" : "none";
+	},
+
+	async servedCountries(config) {
+		const task = CLORO_TASKS[config.model];
+		return task ? servedCountries(task) : null;
 	},
 
 	async run(model: string, prompt: string, options?: ProviderOptions): Promise<ScrapeResult> {

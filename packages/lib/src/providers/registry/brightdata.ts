@@ -3,7 +3,8 @@ import { marketFor } from "../../markets";
 import { getCredential } from "../../secrets";
 import { extractCitationsFromBrightdata } from "../../text-extraction";
 import { configuredWhen, reportedWebQueries } from "../config";
-import { type AiLocale, type Localization, NATIVE, unlocalized } from "../localization";
+import { BRIGHTDATA_COUNTRIES } from "../country-lists";
+import { type AiLocale, googleLanguage, type Localization, NATIVE, unlocalized } from "../localization";
 import type { ModelConfig, Provider, ProviderOptions, ScrapeResult } from "../types";
 import { pollTask, type TaskState } from "./poll-task";
 import { type Attempt, hasWebSearchToggle, nonEmptyStrings, retryTransient } from "./scrape-shared";
@@ -29,14 +30,24 @@ function createClient(): bdclient {
 const BRIGHTDATA_REQUEST_URL = "https://api.brightdata.com/request";
 
 /**
- * Bright Data publishes each scraper's countries (github.com/brightdata/answer-engines-country-codes);
- * every market the app offers is on the ChatGPT, Gemini and AI Mode lists, so a
- * market outside the app's list is the only one read unlocalized.
+ * Bright Data publishes each scraper's countries; AI Overview goes through the SERP
+ * API, whose `gl` takes any Google country. A custom dataset has no list to check.
  */
-function brightdataLocale(locale: AiLocale | undefined): { locale: AiLocale | null; localization?: Localization } {
+function brightdataServes(model: string, country: string, customDataset: boolean): boolean {
+	if (!marketFor(country)) return false;
+	if (customDataset || model === AI_OVERVIEW_MODEL) return true;
+	const listed = BRIGHTDATA_COUNTRIES[model as keyof typeof BRIGHTDATA_COUNTRIES];
+	return listed ? listed.has(country) : true;
+}
+
+function brightdataLocale(
+	model: string,
+	locale: AiLocale | undefined,
+	customDataset = false,
+): { locale: AiLocale | null; localization?: Localization } {
 	if (!locale) return { locale: null };
-	if (!marketFor(locale.country)) {
-		return { locale: null, localization: unlocalized(`Bright Data's lists don't include ${locale.country}`) };
+	if (!brightdataServes(model, locale.country, customDataset)) {
+		return { locale: null, localization: unlocalized(`Bright Data's ${model} list doesn't include ${locale.country}`) };
 	}
 	return { locale, localization: NATIVE };
 }
@@ -51,9 +62,9 @@ const BD_LANGUAGE_MODELS = new Set(["google-ai-mode"]);
  */
 async function runGoogleAiOverview(prompt: string, requested: AiLocale | undefined): Promise<ScrapeResult> {
 	const zone = process.env.BRIGHTDATA_SERP_ZONE ?? "sdk_serp";
-	const { locale, localization } = brightdataLocale(requested);
+	const { locale, localization } = brightdataLocale(AI_OVERVIEW_MODEL, requested);
 	const gl = locale?.country.toLowerCase() ?? "us";
-	const hl = locale?.language ?? "en";
+	const hl = locale ? googleLanguage(locale) : "en";
 	const url = `https://www.google.com/search?q=${encodeURIComponent(prompt)}&brd_json=1&brd_ai_overview=2&gl=${gl}&hl=${hl}`;
 
 	const result = await retryTransient(
@@ -169,8 +180,8 @@ export const brightdata: Provider = {
 		return null;
 	},
 
-	expectedLocalization(_config, locale) {
-		return marketFor(locale.country) ? "native" : "none";
+	expectedLocalization(config, locale) {
+		return brightdataServes(config.model, locale.country, Boolean(config.version)) ? "native" : "none";
 	},
 
 	async run(model: string, prompt: string, options?: ProviderOptions): Promise<ScrapeResult> {
@@ -190,7 +201,7 @@ export const brightdata: Provider = {
 		const client = createClient();
 		let snapshotId: string | undefined;
 		let consumed = false;
-		const { locale, localization } = brightdataLocale(options?.locale);
+		const { locale, localization } = brightdataLocale(model, options?.locale, Boolean(options?.version));
 		try {
 			snapshotId = await triggerSnapshot({ datasetId, model, prompt, webSearch: options?.webSearch ?? false, locale });
 			await pollUntilReady(snapshotId);
@@ -254,7 +265,7 @@ async function triggerSnapshot({
 					index: 1,
 					...(hasWebSearchToggle(model) ? { web_search: webSearch } : {}),
 					...(locale ? { country: locale.country } : {}),
-					...(locale && BD_LANGUAGE_MODELS.has(model) ? { hl: locale.language } : {}),
+					...(locale && BD_LANGUAGE_MODELS.has(model) ? { hl: googleLanguage(locale) } : {}),
 				},
 			]),
 		},

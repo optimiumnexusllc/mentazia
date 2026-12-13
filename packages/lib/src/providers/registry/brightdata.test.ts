@@ -172,4 +172,25 @@ describe("brightdata localization", () => {
 		const [input] = JSON.parse((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body as string);
 		expect(input).toMatchObject({ prompt: "meilleure banque", country: "SN", hl: "fr" });
 	});
+
+	it("asks Google's AI Overview in Brazilian Portuguese from Brazil", async () => {
+		vi.stubEnv("BRIGHTDATA_API_TOKEN", "test-token");
+		const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ ai_overview: { texts: [] } }));
+		vi.stubGlobal("fetch", fetchMock);
+
+		await brightdata.run("google-ai-overview", "melhor banco", {
+			webSearch: true,
+			locale: { country: "BR", language: "pt" },
+		});
+
+		const { url } = JSON.parse(fetchMock.mock.calls[0][1].body);
+		expect(new URL(url).searchParams.get("gl")).toBe("br");
+		expect(new URL(url).searchParams.get("hl")).toBe("pt-br");
+	});
+
+	it("expects a country off Bright Data's published ChatGPT list to read unlocalized", () => {
+		const chatgpt = { model: "chatgpt", provider: "brightdata", webSearch: true } as const;
+		expect(brightdata.expectedLocalization?.(chatgpt, { country: "US", language: "en" })).toBe("native");
+		expect(brightdata.expectedLocalization?.(chatgpt, { country: "CN", language: "zh" })).toBe("none");
+	});
 });

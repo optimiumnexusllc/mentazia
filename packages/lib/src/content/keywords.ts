@@ -161,6 +161,8 @@ export function questionFrom(query: string, language: string): string {
 	if (!trimmed) return "";
 	const capitalized = trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
 	const english = language === "en";
+	// Only French and English have a template; elsewhere the search itself, as a question, reads naturally.
+	if (language !== "fr" && !english) return `${capitalized}?`;
 	if (looksLikeQuestion(trimmed)) return `${capitalized}${english ? "?" : " ?"}`;
 	return english ? `What do you recommend for ${trimmed}?` : `Que recommandez-vous pour « ${trimmed} » ?`;
 }

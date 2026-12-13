@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { db } from "../db/db";
 import { brandSearchSettings, brands } from "../db/schema";
-import { type Market, marketFor, resolveAiLocale } from "../markets";
+import { isLanguageFor, type Market, marketFor, resolveAiLocale } from "../markets";
 
 export interface BrandMarket {
 	market: Market;
@@ -29,7 +29,9 @@ export async function brandMarket(brandId: string): Promise<BrandMarket> {
 	if (!row) throw new Error("brand");
 	if (!row.aiCountry) {
 		const ranked = marketFor(row.rankCountry);
-		if (ranked) return { market: ranked, language: row.rankLanguage ?? ranked.language };
+		if (ranked) {
+			return { market: ranked, language: isLanguageFor(ranked, row.rankLanguage) ? row.rankLanguage : ranked.language };
+		}
 	}
 	const resolved = resolveAiLocale(row);
 	return { market: resolved.market, language: resolved.language };

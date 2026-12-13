@@ -14,6 +14,17 @@ describe("localeInstruction", () => {
 		expect(text).toContain("French");
 		expect(text).not.toMatch(/\?|recommend|brand|answer in/i);
 	});
+
+	it.each([
+		[{ country: "US", language: "es" }, "United States (US)", "Spanish"],
+		[{ country: "JP", language: "ja" }, "Japan (JP)", "Japanese"],
+		[{ country: "AE", language: "ar" }, "United Arab Emirates (AE)", "Arabic"],
+		[{ country: "BR", language: "pt" }, "Brazil (BR)", "Portuguese"],
+	])("names %o's place and language in English", (locale, place, language) => {
+		const text = localeInstruction(locale);
+		expect(text).toContain(`approximate location ${place}`);
+		expect(text).toContain(`interface language ${language}`);
+	});
 });
 
 describe("runLocaleColumns", () => {

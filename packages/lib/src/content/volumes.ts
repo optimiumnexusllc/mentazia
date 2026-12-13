@@ -9,6 +9,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../db/db";
 import { keywordVolumes, type MonthlyVolume } from "../db/schema-content";
+import { dataForSeoLanguage } from "../providers/localization";
 import { dataForSeoErrorCode, dfsPost, dfsPostResults } from "../search-engines/dataforseo";
 import type { BrandMarket } from "./market";
 
@@ -130,7 +131,11 @@ async function fetchBatch(
 	place: BrandMarket,
 	fetcher: typeof fetch,
 ): Promise<{ readings: Map<string, Reading>; costUsd: number }> {
-	const task = { keywords, location_code: place.market.location, language_code: place.language };
+	const task = {
+		keywords,
+		location_code: place.market.location,
+		language_code: dataForSeoLanguage({ country: place.market.code, language: place.language }, "keywords"),
+	};
 	if (source === "ai") {
 		const result = await dfsPost<AiResult>(AI_VOLUME_PATH, task, fetcher);
 		return {

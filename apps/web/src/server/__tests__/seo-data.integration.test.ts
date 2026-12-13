@@ -128,6 +128,26 @@ describe("keyword positions", () => {
 		expect(row?.google?.history.map((point) => point.position)).toEqual([8, 5]);
 	});
 
+	it("checks positions from any country, in a language DataForSEO knows", async () => {
+		await db
+			.update(brandSearchSettings)
+			.set({ rankCountry: "BR", rankLanguage: "pt" })
+			.where(eq(brandSearchSettings.brandId, brandId));
+		const sent: Record<string, unknown>[] = [];
+		const fetcher = (async (_url: string, init?: RequestInit) => {
+			sent.push(...(JSON.parse(String(init?.body)) as Record<string, unknown>[]));
+			return new Response(
+				JSON.stringify({ status_code: 20000, tasks: [{ status_code: 20000, result: [{ items: [] }] }] }),
+			);
+		}) as typeof fetch;
+		await ranks.checkRanks(brandId, { fetcher });
+		expect(sent[0]).toMatchObject({ location_code: 2076, language_code: "pt-BR" });
+		await db
+			.update(brandSearchSettings)
+			.set({ rankCountry: null, rankLanguage: null })
+			.where(eq(brandSearchSettings.brandId, brandId));
+	});
+
 	it("records why an engine failed", async () => {
 		const failing = (async () =>
 			new Response(
