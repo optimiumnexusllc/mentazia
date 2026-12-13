@@ -59,8 +59,9 @@ const UNAUTHORIZED = 401;
 const FORBIDDEN = 403;
 const TOO_MANY_REQUESTS = 429;
 const BLOCK_STATUSES = new Set([UNAUTHORIZED, FORBIDDEN, TOO_MANY_REQUESTS]);
+const SUCCESS = 200;
 const STATUS_CLASSES: ReadonlyArray<readonly [StatusClass, number, number]> = [
-	["2xx", 0, REDIRECT],
+	["2xx", SUCCESS, REDIRECT],
 	["3xx", REDIRECT, CLIENT_ERROR],
 	["4xx", CLIENT_ERROR, SERVER_ERROR],
 	["5xx", SERVER_ERROR, UPPER],
@@ -71,8 +72,9 @@ export const ANSWER_CRAWLER_IDS: readonly string[] = AI_CATALOG.filter((entry) =
 	(entry) => entry.id,
 );
 
-export function statusClassOf(status: number): StatusClass {
-	return STATUS_CLASSES.find(([, from, to]) => status >= from && status < to)?.[0] ?? "5xx";
+/** Null for a request whose answer the collector could not see. */
+export function statusClassOf(status: number): StatusClass | null {
+	return STATUS_CLASSES.find(([, from, to]) => status >= from && status < to)?.[0] ?? null;
 }
 
 export function isBlockStatus(status: number): boolean {
@@ -165,7 +167,7 @@ export function summarizeCrawlers(rows: CrawlerDailyRow[], days: string[], previ
 		}
 		crawlers.set(row.crawlerId, withHits(entry, row));
 		const status = statusClassOf(row.status);
-		statuses.set(status, (statuses.get(status) ?? 0) + row.hits);
+		if (status) statuses.set(status, (statuses.get(status) ?? 0) + row.hits);
 		const bucket = byDay.get(row.day);
 		if (bucket) bucket[entry.kind] += row.hits;
 	});

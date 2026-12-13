@@ -3,6 +3,7 @@ export * from "./alerts-store";
 export * from "./batch";
 export * from "./catalog";
 export * from "./classify";
+export * from "./collectors";
 export * from "./ga4";
 export * from "./ga4-admin";
 export * from "./ingest";

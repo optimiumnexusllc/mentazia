@@ -36,6 +36,7 @@ const MAX_VALUE = 1e9;
  */
 export const MAX_BROWSER_CONVERSION_VALUE = 1_000_000;
 const MIN_STATUS = 100;
+export const UNKNOWN_STATUS = 0;
 const MAX_STATUS = 599;
 const SECONDS_THRESHOLD = 1e11;
 const MILLIS = 1_000;
@@ -68,7 +69,8 @@ const crawlSchema = z.object({
 	ua: z.string().max(MAX_UA),
 	ip: z.string().max(MAX_ID).optional(),
 	url: z.string().min(1).max(MAX_URL),
-	status: z.number().int().min(MIN_STATUS).max(MAX_STATUS),
+	/** Left out by collectors that can't see the response (Next.js middleware): stored as 0, "unknown". */
+	status: z.number().int().min(MIN_STATUS).max(MAX_STATUS).optional(),
 	bytes: z.number().int().min(0).optional(),
 	/** Time to serve the response, in milliseconds. */
 	ms: z.number().min(0).max(MAX_DURATION_MS).optional(),
@@ -208,7 +210,7 @@ function normalizeCrawl(event: z.infer<typeof crawlSchema>, base: Base): Normali
 		userAgent: event.ua,
 		ip: event.ip ?? null,
 		path: pathOf(event.url),
-		status: event.status,
+		status: event.status ?? UNKNOWN_STATUS,
 		bytes: event.bytes ?? 0,
 		durationMs: event.ms === undefined ? null : Math.round(event.ms),
 		challenged: event.challenge ?? false,
