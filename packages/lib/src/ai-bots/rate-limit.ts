@@ -22,11 +22,19 @@ export class RateLimiter {
 
 	constructor(private readonly limit: Limit) {}
 
-	take(key: string, cost = 1, now = Date.now()): boolean {
+	private refilled(key: string, now: number): Bucket {
 		const bucket = this.buckets.get(key) ?? { tokens: this.limit.capacity, at: now };
 		const refill = ((now - bucket.at) / MS_PER_SECOND) * this.limit.perSecond;
-		bucket.tokens = Math.min(this.limit.capacity, bucket.tokens + refill);
-		bucket.at = now;
+		return { tokens: Math.min(this.limit.capacity, bucket.tokens + refill), at: now };
+	}
+
+	/** Whether `cost` tokens are there, without taking them. */
+	has(key: string, cost = 1, now = Date.now()): boolean {
+		return this.refilled(key, now).tokens >= cost;
+	}
+
+	take(key: string, cost = 1, now = Date.now()): boolean {
+		const bucket = this.refilled(key, now);
 		if (this.buckets.size >= MAX_BUCKETS && !this.buckets.has(key)) this.buckets.clear();
 		this.buckets.set(key, bucket);
 		if (bucket.tokens < cost) return false;

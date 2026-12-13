@@ -1,4 +1,4 @@
-const REFERRER_HOSTS: Record<string, string> = {
+export const REFERRER_HOSTS: Record<string, string> = {
 	"chatgpt.com": "ChatGPT",
 	"chat.openai.com": "ChatGPT",
 	"perplexity.ai": "Perplexity",
@@ -18,7 +18,7 @@ const REFERRER_HOSTS: Record<string, string> = {
 	"chat.mistral.ai": "Le Chat",
 };
 
-const UTM_SOURCES: Record<string, string> = {
+export const UTM_SOURCES: Record<string, string> = {
 	...REFERRER_HOSTS,
 	chatgpt: "ChatGPT",
 	openai: "ChatGPT",
