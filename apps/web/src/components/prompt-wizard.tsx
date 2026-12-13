@@ -7,7 +7,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
-import { getLocale, tl } from "@workspace/i18n";
+import { tl } from "@workspace/i18n";
 import { cleanAndValidateDomain, validateAdditionalDomain } from "@workspace/lib/citations/domain-categories";
 import { resolveAiLocale } from "@workspace/lib/markets";
 import { Button } from "@workspace/ui/components/button";
@@ -136,7 +136,7 @@ export default function PromptWizard({ onComplete }: PromptWizardProps) {
 
 	const brandId = brand?.id;
 	const [chosenMarket, setMarket] = useState<AiMarket | null>(null);
-	const deduced = brand ? resolveAiLocale(brand, getLocale()) : null;
+	const deduced = brand ? resolveAiLocale(brand) : null;
 	const market: AiMarket | null =
 		chosenMarket ?? (deduced ? { country: deduced.country, language: deduced.language } : null);
 

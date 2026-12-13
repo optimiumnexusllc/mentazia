@@ -40,7 +40,7 @@ function brandTargets(enabledModels: string[] | null): ModelConfig[] {
 export async function aiMarketView(brandId: string, locale: "fr" | "en"): Promise<AiMarketView | null> {
 	const brand = await db.query.brands.findFirst({ where: eq(brands.id, brandId) });
 	if (!brand) return null;
-	const resolved = resolveAiLocale(brand, locale);
+	const resolved = resolveAiLocale(brand);
 	const market = { country: resolved.country, language: resolved.language };
 
 	const since = new Date(Date.now() - RECENT_MS);

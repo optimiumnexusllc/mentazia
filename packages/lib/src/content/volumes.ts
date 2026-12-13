@@ -105,6 +105,112 @@ export interface VolumeFetch {
 	/** Short error codes per source ("access", "balance", "invalid"…), when one failed. */
 	errors: { ai?: string; google?: string };
 	costUsd: number;
+	/** The keywords each source answered for: only those may overwrite a cached volume. */
+	answered: { ai: Set<string>; google: Set<string> };
+}
+
+type Source = "ai" | "google";
+
+interface SourceFetch {
+	readings: Map<string, Reading>;
+	answered: Set<string>;
+	failure?: unknown;
+	costUsd: number;
+}
+
+function batches<T>(items: readonly T[], size: number): T[][] {
+	return Array.from({ length: Math.ceil(items.length / size) }, (_, index) =>
+		items.slice(index * size, (index + 1) * size),
+	);
+}
+
+async function fetchBatch(
+	source: Source,
+	keywords: string[],
+	place: BrandMarket,
+	fetcher: typeof fetch,
+): Promise<{ readings: Map<string, Reading>; costUsd: number }> {
+	const task = { keywords, location_code: place.market.location, language_code: place.language };
+	if (source === "ai") {
+		const result = await dfsPost<AiResult>(AI_VOLUME_PATH, task, fetcher);
+		return {
+			readings: parseAiVolumes(result),
+			costUsd: VOLUME_PRICES.aiTask + VOLUME_PRICES.aiKeyword * keywords.length,
+		};
+	}
+	const results = await dfsPostResults<GoogleResult>(GOOGLE_VOLUME_PATH, task, fetcher);
+	return { readings: parseGoogleVolumes(results), costUsd: VOLUME_PRICES.googleTask };
+}
+
+/** One source, a thousand keywords per task; a failed task leaves the others' readings. */
+async function fetchSource(
+	source: Source,
+	keywords: readonly string[],
+	place: BrandMarket,
+	fetcher: typeof fetch,
+): Promise<SourceFetch> {
+	const out: SourceFetch = { readings: new Map(), answered: new Set(), costUsd: 0 };
+	for (const batch of batches(keywords, MAX_KEYWORDS_PER_TASK)) {
+		try {
+			const { readings, costUsd } = await fetchBatch(source, batch, place, fetcher);
+			for (const [keyword, reading] of readings) out.readings.set(keyword, reading);
+			for (const keyword of batch) out.answered.add(keyword);
+			out.costUsd += costUsd;
+		} catch (error) {
+			out.failure ??= error;
+		}
+	}
+	return out;
+}
+
+const NOTHING_ASKED: SourceFetch = { readings: new Map(), answered: new Set(), costUsd: 0 };
+
+function combine(keywords: readonly string[], ai: SourceFetch, google: SourceFetch): VolumeFetch {
+	return {
+		volumes: new Map(
+			keywords.map((keyword) => [
+				keyword,
+				{
+					keyword,
+					aiVolume: ai.readings.get(keyword)?.volume ?? null,
+					aiTrend: ai.readings.get(keyword)?.trend ?? [],
+					googleVolume: google.readings.get(keyword)?.volume ?? null,
+					googleTrend: google.readings.get(keyword)?.trend ?? [],
+				},
+			]),
+		),
+		errors: {
+			...(ai.failure !== undefined ? { ai: dataForSeoErrorCode(ai.failure) } : {}),
+			...(google.failure !== undefined ? { google: dataForSeoErrorCode(google.failure) } : {}),
+		},
+		costUsd: ai.costUsd + google.costUsd,
+		answered: { ai: ai.answered, google: google.answered },
+	};
+}
+
+const normalize = (keywords: readonly string[]) => [
+	...new Set(keywords.map((keyword) => keyword.toLowerCase()).filter(Boolean)),
+];
+
+interface Sources {
+	ai: SourceFetch;
+	google: SourceFetch;
+	/** Every source asked failed on every task: the account or the market is at fault, not a keyword. */
+	failure?: unknown;
+}
+
+async function fetchSources(
+	lists: { ai: readonly string[]; google: readonly string[] },
+	place: BrandMarket,
+	fetcher: typeof fetch,
+): Promise<Sources> {
+	const [ai, google] = await Promise.all([
+		lists.ai.length ? fetchSource("ai", lists.ai, place, fetcher) : NOTHING_ASKED,
+		lists.google.length ? fetchSource("google", lists.google, place, fetcher) : NOTHING_ASKED,
+	]);
+	const asked = [ai, google].filter((_, index) => [lists.ai, lists.google][index].length > 0);
+	const failed = asked.every((source) => source.answered.size === 0 && source.failure !== undefined);
+	return { ai, google, ...(failed ? { failure: asked[0]?.failure } : {}) };
 }
 
 /** Asks both endpoints; one failing (a market AI data doesn't cover) still returns the other. */
@@ -113,91 +219,114 @@ export async function fetchVolumes(
 	place: BrandMarket,
 	fetcher: typeof fetch = fetch,
 ): Promise<VolumeFetch> {
-	const list = [...new Set(keywords.map((keyword) => keyword.toLowerCase()))].slice(0, MAX_KEYWORDS_PER_TASK);
-	const task = { keywords: list, location_code: place.market.location, language_code: place.language };
-	const [ai, google] = await Promise.allSettled([
-		dfsPost<AiResult>(AI_VOLUME_PATH, task, fetcher),
-		dfsPostResults<GoogleResult>(GOOGLE_VOLUME_PATH, task, fetcher),
-	]);
-	if (ai.status === "rejected" && google.status === "rejected") throw ai.reason;
-	const aiReadings = ai.status === "fulfilled" ? parseAiVolumes(ai.value) : new Map<string, Reading>();
-	const googleReadings = google.status === "fulfilled" ? parseGoogleVolumes(google.value) : new Map<string, Reading>();
-	const volumes = new Map(
-		list.map((keyword) => [
-			keyword,
-			{
-				keyword,
-				aiVolume: aiReadings.get(keyword)?.volume ?? null,
-				aiTrend: aiReadings.get(keyword)?.trend ?? [],
-				googleVolume: googleReadings.get(keyword)?.volume ?? null,
-				googleTrend: googleReadings.get(keyword)?.trend ?? [],
-			},
-		]),
-	);
-	const costUsd =
-		(ai.status === "fulfilled" ? VOLUME_PRICES.aiTask + VOLUME_PRICES.aiKeyword * list.length : 0) +
-		(google.status === "fulfilled" ? VOLUME_PRICES.googleTask : 0);
-	return {
-		volumes,
-		errors: {
-			...(ai.status === "rejected" ? { ai: dataForSeoErrorCode(ai.reason) } : {}),
-			...(google.status === "rejected" ? { google: dataForSeoErrorCode(google.reason) } : {}),
-		},
-		costUsd,
-	};
+	const list = normalize(keywords);
+	const { ai, google, failure } = await fetchSources({ ai: list, google: list }, place, fetcher);
+	if (failure !== undefined) throw failure;
+	return combine(list, ai, google);
 }
 
-const sqlExcluded = (column: string) => sql.raw(`excluded.${column}`);
-
-export interface CachedVolumes extends Omit<VolumeFetch, "costUsd"> {
-	costUsd: number;
+export interface CachedVolumes extends Omit<VolumeFetch, "answered"> {
 	fetched: number;
 }
 
-/** Volumes for `keywords`, from the cache when younger than a month, else from DataForSEO. */
-export async function cachedVolumes(
-	keywords: readonly string[],
-	place: BrandMarket,
-	options: { fetcher?: typeof fetch; now?: Date; force?: boolean } = {},
-): Promise<CachedVolumes> {
-	const now = options.now ?? new Date();
-	const wanted = [...new Set(keywords.map((keyword) => keyword.toLowerCase()).filter(Boolean))];
-	if (wanted.length === 0) return { volumes: new Map(), errors: {}, costUsd: 0, fetched: 0 };
-	const where = and(
-		inArray(keywordVolumes.keyword, wanted),
-		eq(keywordVolumes.locationCode, place.market.location),
-		eq(keywordVolumes.languageCode, place.language),
-	);
-	const cached = await db.select().from(keywordVolumes).where(where);
-	const fresh = cached.filter(
-		(row) => !options.force && now.getTime() - row.fetchedAt.getTime() < VOLUME_MAX_AGE_DAYS * DAY_MS,
-	);
-	const volumes = new Map<string, KeywordVolume>(fresh.map((row) => [row.keyword, row]));
-	const missing = wanted.filter((keyword) => !volumes.has(keyword));
-	if (missing.length === 0) return { volumes, errors: {}, costUsd: 0, fetched: 0 };
+type VolumeRow = typeof keywordVolumes.$inferSelect;
 
-	const result = await fetchVolumes(missing, place, options.fetcher);
-	const rows = [...result.volumes.values()].map((volume) => ({
-		...volume,
-		locationCode: place.market.location,
-		languageCode: place.language,
-		fetchedAt: now,
-	}));
+const isFresh = (at: Date | null, now: Date) =>
+	at !== null && now.getTime() - at.getTime() < VOLUME_MAX_AGE_DAYS * DAY_MS;
+
+function merged(keyword: string, row: VolumeRow | undefined, result: VolumeFetch): KeywordVolume {
+	const fetched = result.volumes.get(keyword);
+	const ai = fetched && result.answered.ai.has(keyword) ? fetched : row;
+	const google = fetched && result.answered.google.has(keyword) ? fetched : row;
+	return {
+		keyword,
+		aiVolume: ai?.aiVolume ?? null,
+		aiTrend: ai?.aiTrend ?? [],
+		googleVolume: google?.googleVolume ?? null,
+		googleTrend: google?.googleTrend ?? [],
+	};
+}
+
+/** Writes only what a source answered, with that source's date. */
+async function store(keywords: readonly string[], result: VolumeFetch, place: BrandMarket, now: Date): Promise<void> {
+	const rows = keywords
+		.filter((keyword) => result.answered.ai.has(keyword) || result.answered.google.has(keyword))
+		.map((keyword) => {
+			const volume = result.volumes.get(keyword) as KeywordVolume;
+			const ai = result.answered.ai.has(keyword);
+			const google = result.answered.google.has(keyword);
+			return {
+				keyword,
+				locationCode: place.market.location,
+				languageCode: place.language,
+				aiVolume: ai ? volume.aiVolume : null,
+				aiTrend: ai ? volume.aiTrend : [],
+				aiFetchedAt: ai ? now : null,
+				googleVolume: google ? volume.googleVolume : null,
+				googleTrend: google ? volume.googleTrend : [],
+				googleFetchedAt: google ? now : null,
+				fetchedAt: now,
+			};
+		});
+	if (rows.length === 0) return;
+	const keep = (column: string, when: string) =>
+		sql.raw(`case when excluded.${when} is null then keyword_volumes.${column} else excluded.${column} end`);
 	await db
 		.insert(keywordVolumes)
 		.values(rows)
 		.onConflictDoUpdate({
 			target: [keywordVolumes.keyword, keywordVolumes.locationCode, keywordVolumes.languageCode],
 			set: {
-				aiVolume: sqlExcluded("ai_volume"),
-				aiTrend: sqlExcluded("ai_trend"),
-				googleVolume: sqlExcluded("google_volume"),
-				googleTrend: sqlExcluded("google_trend"),
-				fetchedAt: sqlExcluded("fetched_at"),
+				aiVolume: keep("ai_volume", "ai_fetched_at"),
+				aiTrend: keep("ai_trend", "ai_fetched_at"),
+				aiFetchedAt: keep("ai_fetched_at", "ai_fetched_at"),
+				googleVolume: keep("google_volume", "google_fetched_at"),
+				googleTrend: keep("google_trend", "google_fetched_at"),
+				googleFetchedAt: keep("google_fetched_at", "google_fetched_at"),
+				fetchedAt: sql.raw("excluded.fetched_at"),
 			},
 		});
+}
+
+/** Volumes for `keywords`, each source from the cache when younger than a month, else from DataForSEO. */
+export async function cachedVolumes(
+	keywords: readonly string[],
+	place: BrandMarket,
+	options: { fetcher?: typeof fetch; now?: Date; force?: boolean } = {},
+): Promise<CachedVolumes> {
+	const now = options.now ?? new Date();
+	const wanted = normalize(keywords);
+	if (wanted.length === 0) return { volumes: new Map(), errors: {}, costUsd: 0, fetched: 0 };
+	const cached = await db
+		.select()
+		.from(keywordVolumes)
+		.where(
+			and(
+				inArray(keywordVolumes.keyword, wanted),
+				eq(keywordVolumes.locationCode, place.market.location),
+				eq(keywordVolumes.languageCode, place.language),
+			),
+		);
+	const rows = new Map(cached.map((row) => [row.keyword, row]));
+	const stale = (at: (row: VolumeRow) => Date | null) =>
+		wanted.filter((keyword) => {
+			const row = rows.get(keyword);
+			return options.force || !row || !isFresh(at(row), now);
+		});
+	const lists = { ai: stale((row) => row.aiFetchedAt), google: stale((row) => row.googleFetchedAt) };
+	const missing = normalize([...lists.ai, ...lists.google]);
+	const empty: VolumeFetch = {
+		volumes: new Map(),
+		errors: {},
+		costUsd: 0,
+		answered: { ai: new Set(), google: new Set() },
+	};
+	const sources = missing.length === 0 ? null : await fetchSources(lists, place, options.fetcher ?? fetch);
+	if (sources?.failure !== undefined && rows.size === 0) throw sources.failure;
+	const result = sources ? combine(missing, sources.ai, sources.google) : empty;
+	await store(missing, result, place, now);
 	return {
-		volumes: new Map([...volumes, ...result.volumes]),
+		volumes: new Map(wanted.map((keyword) => [keyword, merged(keyword, rows.get(keyword), result)])),
 		errors: result.errors,
 		costUsd: result.costUsd,
 		fetched: missing.length,

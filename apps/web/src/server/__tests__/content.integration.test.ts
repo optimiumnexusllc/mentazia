@@ -89,6 +89,42 @@ describe("prompt demand", () => {
 	});
 });
 
+describe("volume cache", () => {
+	const place = { market: { location: 2686 } as never, language: "fr" };
+	const KEYWORD = "cache partiel sénégal";
+
+	it("keeps a source's cached volumes when only the other source answers", async () => {
+		const month = new Date("2026-10-01T00:00:00Z");
+		await db.insert(keywordVolumes).values({
+			keyword: KEYWORD,
+			locationCode: 2686,
+			languageCode: "fr",
+			aiVolume: 40,
+			googleVolume: 500,
+			fetchedAt: month,
+		});
+		const paths: string[] = [];
+		const aiDown = (async (url: string, init: RequestInit) => {
+			const path = new URL(url).pathname;
+			paths.push(path);
+			if (path.includes("ai_optimization")) return Response.json({ status_code: 40210, status_message: "Balance" });
+			return dataForSeo(url, init);
+		}) as unknown as typeof fetch;
+
+		const now = new Date("2026-12-10T04:00:00Z");
+		const result = await content.cachedVolumes([KEYWORD], place, { fetcher: aiDown, now });
+		expect(result.errors).toEqual({ ai: "balance" });
+		expect(result.volumes.get(KEYWORD)).toMatchObject({ aiVolume: 40, googleVolume: 1000 });
+		const [row] = await db.select().from(keywordVolumes).where(eq(keywordVolumes.keyword, KEYWORD));
+		expect(row).toMatchObject({ aiVolume: 40, googleVolume: 1000 });
+
+		paths.length = 0;
+		await content.cachedVolumes([KEYWORD], place, { fetcher: aiDown, now });
+		expect(paths.filter((path) => path.includes("ai_optimization"))).toHaveLength(1);
+		expect(paths.filter((path) => path.includes("google_ads"))).toHaveLength(0);
+	});
+});
+
 describe("prompt research", () => {
 	it("proposes new prompts from Search Console and fan-out, without repeating tracked ones", async () => {
 		await storeSnapshot(brandId, "google", {

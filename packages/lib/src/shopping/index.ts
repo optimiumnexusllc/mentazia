@@ -30,8 +30,9 @@ export function extractShopping(
 	extractorKey: string,
 	text: string | null,
 	config: MentionConfig,
+	model?: string,
 ): RunShoppingResult {
-	const structured = structuredProducts(rawOutput, extractorKey);
+	const structured = structuredProducts(rawOutput, extractorKey, model);
 	const products = structured.length > 0 ? structured : textProducts(text);
 	if (products.length === 0) return { source: "none", products: [] };
 	const seen = new Set<string>();

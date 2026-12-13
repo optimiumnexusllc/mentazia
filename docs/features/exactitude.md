@@ -15,8 +15,8 @@
 
 | Constante | Valeur | Rôle |
 | --- | --- | --- |
-| `DAILY_CHECK_LIMIT` | 250 | Réponses vérifiées au plus par marque et par jour UTC (un appel LLM chacune). Au-delà, les réponses du jour ne sont pas vérifiées. |
-| `FIXED_AFTER_CLEAN_DAYS` | 3 | Jours de relevés (UTC) sans réapparition avant le passage automatique à « corrigée ». Un jour ne compte que si une réponse d'une IA ayant commis l'erreur a été vérifiée ce jour-là, après le jour de la dernière apparition. |
+| `DAILY_CHECK_LIMIT` | 250 | Réponses vérifiées au plus par marque et par jour UTC (un appel LLM chacune). Au-delà, les réponses du jour ne sont pas vérifiées. Le budget est réservé sous verrou par marque (table `fact_check_budget`) avant les appels, pour que deux vérifications en parallèle ne le dépassent pas. |
+| `FIXED_AFTER_CLEAN_DAYS` | 3 | Jours de relevés (UTC) sans réapparition avant le passage automatique à « corrigée ». Un jour ne compte que si la même IA a répondu à la même question que celle où l'erreur a été vue (colonne `accuracy_errors.seen_in`, « prompt|modèle »), que la réponse a été vérifiée ce jour-là, après le jour de la dernière apparition. |
 | `RECENT_RUN_DAYS` | 3 | Seules les réponses de moins de 3 jours sont vérifiées : un retraitement de l'historique ne coûte rien. |
 | `MAX_ANSWER_CHARS` | 12 000 | Texte de réponse envoyé au vérificateur au plus. |
 

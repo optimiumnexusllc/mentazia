@@ -271,8 +271,7 @@ describe("keyword positions", () => {
 	it("guesses the market from the country domain", () => {
 		expect(defaultMarket("https://www.banqueatlantique.ci").code).toBe("CI");
 		expect(defaultMarket("https://www.example.sn/").code).toBe("SN");
-		expect(defaultMarket("https://example.com", "fr").code).toBe("FR");
-		expect(defaultMarket("https://example.com", "en").code).toBe("US");
+		expect(defaultMarket("https://example.com").code).toBe("FR");
 	});
 
 	it("cleans pasted keywords and suggests unbranded queries", () => {

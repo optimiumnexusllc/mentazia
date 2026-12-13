@@ -49,7 +49,7 @@ import { unindexedPages } from "@workspace/lib/search-engines/coverage-sync";
 import { latestSnapshot } from "@workspace/lib/search-engines/sync";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { checkCopy } from "@/components/site-audit/check-copy";
-import { topCitedDomains } from "@/server/citations";
+import { topCitedDomains } from "@/server/citation-scope";
 import { publishedOpportunities } from "@/server/opportunities-core";
 import { auditBrandSite } from "@/server/site-audit";
 

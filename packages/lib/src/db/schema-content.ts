@@ -26,6 +26,9 @@ export const keywordVolumes = pgTable(
 		googleVolume: integer("google_volume"),
 		googleTrend: jsonb("google_trend").$type<MonthlyVolume[]>().notNull().default([]),
 		fetchedAt: timestamp("fetched_at", { withTimezone: true }).defaultNow().notNull(),
+		/** When each source last answered for this keyword: one failing leaves the other's volumes and date alone. */
+		aiFetchedAt: timestamp("ai_fetched_at", { withTimezone: true }),
+		googleFetchedAt: timestamp("google_fetched_at", { withTimezone: true }),
 	},
 	(table) => ({
 		pk: primaryKey({ columns: [table.keyword, table.locationCode, table.languageCode] }),

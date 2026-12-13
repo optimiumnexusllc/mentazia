@@ -6,7 +6,7 @@
 
 import { BRAND } from "@workspace/config/brand";
 import { SERVICE_OFFERS } from "@workspace/config/geo-services";
-import { PLAN_KEYS, PLANS } from "@workspace/config/plans";
+import { AGENCY_TOOLS_PLANS, PLAN_KEYS, PLANS } from "@workspace/config/plans";
 import { AI_CRAWLERS } from "@workspace/lib/site-audit/crawlers";
 import { LEGAL_CONTENT } from "@/lib/legal-content";
 import { CITIES, FEATURES, GLOSSARY, HOME_FAQ, INDUSTRIES } from "./content";
@@ -235,7 +235,7 @@ function servicesBlock(locale: "fr" | "en"): string[] {
 export function llmsFullTxt(): string {
 	const plans = PLAN_KEYS.map((key) => {
 		const plan = PLANS[key];
-		return `- ${plan.name}: $${plan.monthlyPriceUsd}/month or $${plan.annualPriceUsd}/year; ${plan.maxBrands} brand(s), ${plan.maxPrompts} tracked questions, ${plan.standardRunsPerDay} run(s) per day${plan.premiumIncluded ? `, ${plan.premiumIncluded} premium web-search slots` : ""}${key === "pro" || key === "business" ? ", white-label reports" : ""}.`;
+		return `- ${plan.name}: $${plan.monthlyPriceUsd}/month or $${plan.annualPriceUsd}/year; ${plan.maxBrands} brand(s), ${plan.maxPrompts} tracked questions, ${plan.standardRunsPerDay} run(s) per day${plan.premiumIncluded ? `, ${plan.premiumIncluded} premium web-search slots` : ""}${AGENCY_TOOLS_PLANS.has(key) ? ", white-label reports" : ""}.`;
 	});
 	const section = (locale: "fr" | "en") => [
 		locale === "en" ? "## English" : "## Français",

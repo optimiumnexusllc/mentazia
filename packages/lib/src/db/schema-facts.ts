@@ -71,6 +71,20 @@ export const factChecks = pgTable(
 	],
 ).enableRLS();
 
+/** Checks granted per brand and UTC day, taken under a lock before any is made, so parallel jobs share one budget. */
+export const factCheckBudget = pgTable(
+	"fact_check_budget",
+	{
+		brandId: text("brand_id")
+			.notNull()
+			.references(() => brands.id, { onDelete: "cascade" }),
+		/** "YYYY-MM-DD" (UTC). */
+		day: text("day").notNull(),
+		reserved: integer("reserved").notNull().default(0),
+	},
+	(table) => [primaryKey({ columns: [table.brandId, table.day] })],
+).enableRLS();
+
 /** A wrong claim, grouped across every answer that repeats it. */
 export const accuracyErrors = pgTable(
 	"accuracy_errors",
@@ -93,7 +107,9 @@ export const accuracyErrors = pgTable(
 		lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull(),
 		occurrences: integer("occurrences").notNull().default(0),
 		models: text("models").array().notNull().default([]),
-		/** Days with checked answers from these models and no repeat since `lastSeenAt`. */
+		/** Where it was seen, as "promptId|model": only answers to these questions from these models count as clean. */
+		seenIn: text("seen_in").array().notNull().default([]),
+		/** Days with checked answers where it was seen and no repeat since `lastSeenAt`. */
 		cleanDays: integer("clean_days").notNull().default(0),
 		/** The last day counted in `cleanDays`, "YYYY-MM-DD" (UTC). */
 		lastCleanDay: text("last_clean_day"),

@@ -99,7 +99,7 @@ export const getContentOverviewFn = createServerFn({ method: "GET" })
 			contentSettings(data.brandId),
 			allowanceOf(data.brandId),
 			wordpressView(data.brandId),
-			brandMarket(data.brandId, locale()),
+			brandMarket(data.brandId),
 			canManageBrand(session.user.id, data.brandId),
 		]);
 		return {

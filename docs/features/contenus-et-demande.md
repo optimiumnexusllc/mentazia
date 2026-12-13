@@ -34,7 +34,7 @@ Le nombre de rédactions par mois dépend de l’offre (compteur visible sur la 
 
 - Volumes IA : `POST /v3/ai_optimization/ai_keyword_data/keywords_search_volume/live` (AI Keyword Data). Estimés par DataForSEO à partir des « Autres questions posées » de Google, 12 mois d’historique. 0,01 $ par tâche + 0,0001 $ par mot-clé (le tarif double le 13 janvier 2027). Le produit « AI Optimization » doit être activé sur le compte (sinon : message « service non activé »). Tous les pays ne sont pas couverts : quand le marché ne l’est pas, seuls les volumes Google s’affichent.
 - Volumes Google : `POST /v3/keywords_data/google_ads/search_volume/live`. 0,09 $ par tâche (jusqu’à 1 000 mots-clés), 12 requêtes par minute au maximum.
-- Une marque de 100 prompts (≈ 300 mots-clés) coûte donc environ 0,13 $ par mois. Les volumes sont mis en cache un mois par mot-clé et par marché (table `keyword_volumes`), partagés entre marques.
+- Une marque de 100 prompts (≈ 300 mots-clés) coûte donc environ 0,13 $ par mois. Les volumes sont mis en cache un mois par mot-clé et par marché (table `keyword_volumes`), partagés entre marques. Au-delà de 1 000 mots-clés, ils sont demandés par lots de 1 000 (coûts et erreurs cumulés). Chaque source a sa propre date de fraîcheur (`ai_fetched_at`, `google_fetched_at`) : si l’une échoue, ses volumes en cache sont gardés et redemandés au prochain passage, sans toucher à l’autre.
 - Le worker lance chaque nuit à 04:41 UTC la file `content-demand-refresh`, qui ne remesure que les marques dont la dernière mesure date de plus de 28 jours. Le bouton « Mesurer maintenant » est limité à une fois par heure et par marque ; « Chercher des idées » à une fois toutes les 10 minutes.
 
 ### Marché mesuré

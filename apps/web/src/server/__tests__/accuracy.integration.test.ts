@@ -150,3 +150,81 @@ describe("from a wrong answer to a fixed error", () => {
 		expect(await facts.listErrors(brandId)).toEqual([]);
 	});
 });
+
+describe("clean days", () => {
+	let otherBrandId: string;
+	let askedPromptId: string;
+	let unrelatedPromptId: string;
+
+	async function answerTo(prompt: string, at: string, text: string) {
+		const run = await createRun(otherBrandId, prompt, { at, brandMentioned: true, text, model: "chatgpt" });
+		await facts.verifyRuns(otherBrandId, [run.id], { checker: stubFactChecker, now: hourAfter(at) });
+	}
+
+	async function status() {
+		const [error] = await facts.listErrors(otherBrandId, { statuses: ["new", "fixing", "fixed"] });
+		return error?.status;
+	}
+
+	beforeAll(async () => {
+		otherBrandId = await createBrand({ name: "Acme", website: "https://acme-clean.example" });
+		askedPromptId = await createPrompt(otherBrandId, { value: "Comment contacter Acme ?" });
+		unrelatedPromptId = await createPrompt(otherBrandId, { value: "Où se trouve Acme ?" });
+		await facts.saveFacts(otherBrandId, [
+			{ category: "phone", label: "Téléphone", value: "+225 27 20 00 00 00", importance: "high" },
+		]);
+	});
+
+	afterAll(async () => {
+		await deleteBrand(otherBrandId);
+	});
+
+	it("count only answers to the question where the error was seen", async () => {
+		await answerTo(askedPromptId, "2026-12-01T08:00:00Z", WRONG);
+		for (const day of ["02", "03", "04", "05"]) await answerTo(unrelatedPromptId, `2026-12-${day}T08:00:00Z`, RIGHT);
+		expect(await status()).toBe("new");
+
+		for (const day of ["06", "07", "08"]) await answerTo(askedPromptId, `2026-12-${day}T08:00:00Z`, RIGHT);
+		expect(await status()).toBe("fixed");
+	});
+});
+
+describe("daily budget", () => {
+	let budgetBrandId: string;
+	let budgetPromptId: string;
+
+	beforeAll(async () => {
+		budgetBrandId = await createBrand({ name: "Acme", website: "https://acme-budget.example" });
+		budgetPromptId = await createPrompt(budgetBrandId, { value: "Comment contacter Acme ?" });
+		await facts.saveFacts(budgetBrandId, [{ category: "phone", label: "Téléphone", value: "+225 27 20 00 00 00" }]);
+	});
+
+	afterAll(async () => {
+		await deleteBrand(budgetBrandId);
+	});
+
+	it("holds when two jobs check the same brand at once", async () => {
+		const at = "2026-12-01T08:00:00Z";
+		const runs = await Promise.all(
+			[0, 1, 2, 3].map((minute) =>
+				createRun(budgetBrandId, budgetPromptId, {
+					at: `2026-12-01T08:0${minute}:00Z`,
+					brandMentioned: true,
+					text: RIGHT,
+				}),
+			),
+		);
+		const slow = {
+			async check(input: Parameters<typeof stubFactChecker.check>[0]) {
+				await new Promise((resolve) => setTimeout(resolve, 50));
+				return stubFactChecker.check(input);
+			},
+		};
+		const options = { checker: slow, now: hourAfter(at), limit: 3 };
+		const results = await Promise.all([
+			facts.verifyRuns(budgetBrandId, [runs[0].id, runs[1].id], options),
+			facts.verifyRuns(budgetBrandId, [runs[2].id, runs[3].id], options),
+		]);
+		expect(results[0].checked + results[1].checked).toBe(3);
+	});
+});

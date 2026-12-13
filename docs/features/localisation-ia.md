@@ -6,7 +6,7 @@ ChatGPT, Gemini, Google AI Overviews, AI Mode et Copilot ne donnent pas la même
 
 Désormais, chaque marque a un **pays** et une **langue** de relevé :
 
-- Par défaut, ils sont déduits du site : un domaine national (.ci, .sn, .cm…) donne ce pays ; sinon la France pour une marque francophone. La langue par défaut est celle du pays.
+- Par défaut, ils sont déduits du site : un domaine national (.ci, .sn, .cm…) donne ce pays ; sinon la France, quelle que soit la langue de l’interface de la personne qui consulte : ce qui est affiché est toujours ce qui est relevé. La langue par défaut est celle du pays. Une marque en .com qui vise les États-Unis choisit ce pays dans ses paramètres.
 - À l’onboarding, la valeur déduite est proposée et modifiable avant l’analyse : les prompts suggérés en tiennent compte (ville principale, devise locale, langue).
 - Dans **Paramètres → Marque**, la carte « Pays et langue des relevés IA » permet de changer ce réglage ou de revenir à la valeur déduite. Elle montre, plateforme par plateforme, comment le pays est pris en compte, et signale les réponses des 14 derniers jours qu’un fournisseur n’a pas pu relever dans ce pays.
 - Le tableau de bord affiche discrètement le marché courant (« Relevés IA : Côte d’Ivoire · Français »), avec un avertissement si certaines réponses ont été relevées sans localisation.
