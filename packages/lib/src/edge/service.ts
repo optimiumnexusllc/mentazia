@@ -539,14 +539,24 @@ export function forgetManifest(brandId?: string): void {
 	else manifestCache.clear();
 }
 
+/** The version each element had when it was applied through Edge (not its current, maybe edited, payload). */
+function appliedPayload(revertData: Record<string, unknown> | null): unknown {
+	const answer = revertData?.answer;
+	return answer && typeof answer === "object" && "payload" in answer ? answer.payload : null;
+}
+
 async function edgeAssets(brandId: string): Promise<ManifestAsset[]> {
-	return db
-		.select({ id: geoKitAssets.id, kind: geoKitAssets.kind, payload: geoKitAssets.payload })
+	const rows = await db
+		.select({ id: geoKitAssets.id, kind: geoKitAssets.kind, revertData: geoKitAssets.revertData })
 		.from(geoKitAssets)
 		.where(
 			and(eq(geoKitAssets.brandId, brandId), eq(geoKitAssets.status, "applied"), eq(geoKitAssets.appliedVia, "edge")),
 		)
 		.orderBy(asc(geoKitAssets.appliedAt));
+	return rows.flatMap((row) => {
+		const payload = appliedPayload(row.revertData);
+		return payload ? [{ id: row.id, kind: row.kind, payload }] : [];
+	});
 }
 
 async function livePages(brandId: string): Promise<{ path: string; contentHash: string }[]> {

@@ -402,7 +402,8 @@ async function execute(
 		return {
 			before: null,
 			after: edgeChangeLines(asset),
-			answer: { channel: "edge" },
+			// The interceptor serves this exact version; an edit to the asset waits for the next apply.
+			answer: { channel: "edge", payload: asset.payload },
 			hostedPath: null,
 			previousBody: null,
 			previousType: null,

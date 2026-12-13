@@ -257,11 +257,20 @@ describe("Kit GEO through the edge channel", () => {
 		expect(result).toMatchObject({ outcome: "applied", channel: "edge" });
 		const manifest = (await (await call("manifest", token)).json()) as { ld: Record<string, unknown[]> };
 		expect(manifest.ld["*"]).toEqual([{ "@context": "https://schema.org", "@type": "Organization", name: "Acme" }]);
+		await db
+			.update(geoKitAssets)
+			.set({ payload: { scope: "site", json: { "@type": "Organization", name: "Acme SA" } } })
+			.where(eq(geoKitAssets.id, id));
+		const edited = (await (await call("manifest", token)).json()) as { ld: Record<string, { name: string }[]> };
+		expect(edited.ld["*"]?.[0]?.name).toBe("Acme");
+		await apply.applyAsset(brandId, id, { mode: "draft", actorUserId: admin, channel: "edge" });
+		const reapplied = (await (await call("manifest", token)).json()) as { ld: Record<string, { name: string }[]> };
+		expect(reapplied.ld["*"]?.[0]?.name).toBe("Acme SA");
 		await apply.revertAsset(brandId, id, { actorUserId: admin });
 		const after = (await (await call("manifest", token)).json()) as { ld: Record<string, unknown[]> };
 		expect(after.ld).toEqual({});
 		const log = await apply.applyHistory(brandId, { assetId: id });
-		expect(log.map((event) => `${event.action}:${event.channel}`)).toEqual(["revert:edge", "apply:edge"]);
+		expect(log.map((event) => `${event.action}:${event.channel}`)).toEqual(["revert:edge", "apply:edge", "apply:edge"]);
 	});
 
 	it("publishes content only with consent, and refuses what the platform cannot do", async () => {
