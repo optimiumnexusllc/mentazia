@@ -19,6 +19,7 @@ import {
 	RateLimiter,
 } from "@workspace/lib/ai-bots";
 import { clientAddress as addressOf } from "./client-address";
+import { BodyTooLarge, readCapped } from "./read-capped";
 
 export const CORS_HEADERS: Record<string, string> = {
 	"Access-Control-Allow-Origin": "*",
@@ -83,32 +84,6 @@ function bearerKey(request: Request): string | null {
 	return fromBearer || request.headers.get("x-mentazia-key")?.trim() || null;
 }
 
-class TooLarge extends Error {}
-
-/** The body as text, gunzipped if sent so, refused past `max` bytes without reading the rest. */
-export async function readCapped(request: Request, max: number): Promise<string> {
-	const declared = Number(request.headers.get("content-length") ?? 0);
-	if (declared > max) throw new TooLarge();
-	if (!request.body) return "";
-	const gzipped = (request.headers.get("content-encoding") ?? "").toLowerCase().includes("gzip");
-	const stream = gzipped ? request.body.pipeThrough(new DecompressionStream("gzip")) : request.body;
-	const reader = stream.getReader();
-	const decoder = new TextDecoder();
-	let size = 0;
-	let text = "";
-	for (;;) {
-		const { done, value } = await reader.read();
-		if (done) break;
-		size += value.byteLength;
-		if (size > max) {
-			await reader.cancel();
-			throw new TooLarge();
-		}
-		text += decoder.decode(value, { stream: true });
-	}
-	return text + decoder.decode();
-}
-
 function bareHost(host: string): string {
 	const lower = host.toLowerCase();
 	return lower.startsWith("www.") ? lower.slice("www.".length) : lower;
@@ -171,7 +146,7 @@ export async function handleEvents(request: Request): Promise<Response> {
 	try {
 		body = JSON.parse(await readCapped(request, MAX_BATCH_BYTES));
 	} catch (error) {
-		if (error instanceof TooLarge) return json({ error: "too_large", maxBytes: MAX_BATCH_BYTES }, HTTP.tooLarge);
+		if (error instanceof BodyTooLarge) return json({ error: "too_large", maxBytes: MAX_BATCH_BYTES }, HTTP.tooLarge);
 		return json({ error: "invalid_json" }, HTTP.bad);
 	}
 	const auth = await authenticate(request, body);
@@ -195,7 +170,7 @@ export async function handleLogs(request: Request): Promise<Response> {
 	try {
 		text = await readCapped(request, MAX_LOG_BYTES);
 	} catch (error) {
-		if (error instanceof TooLarge) return json({ error: "too_large", maxBytes: MAX_LOG_BYTES }, HTTP.tooLarge);
+		if (error instanceof BodyTooLarge) return json({ error: "too_large", maxBytes: MAX_LOG_BYTES }, HTTP.tooLarge);
 		return json({ error: "unreadable_body" }, HTTP.bad);
 	}
 	const parsed = logToEvents(text);

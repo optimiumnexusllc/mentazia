@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
+import { type HopRequest, type HopResponse, UnsafeUrlError } from "../../site-audit/safe-fetch";
 import { AlertChannelError, deliverAlert, validateChannelTarget } from "./deliver";
 import {
 	type AlertMessage,
@@ -113,36 +114,45 @@ describe("channel targets", () => {
 });
 
 describe("delivery", () => {
-	it("posts the signed JSON to a webhook, refusing redirects", async () => {
-		const fetcher = vi.fn(async () => new Response("ok", { status: 200 }));
+	const answer = (status: number, body: string): HopResponse => ({ status, body, headers: new Headers() });
+
+	it("posts the signed JSON to a webhook", async () => {
+		const send = vi.fn(async (_url: URL, _init: HopRequest) => answer(200, "ok"));
 		await deliverAlert({ kind: "webhook", target: "https://hooks.acme.example/in", secret: "s3cret" }, message, {
-			fetcher: fetcher as unknown as typeof fetch,
+			send,
 			checkUrl: async () => undefined,
 			now: () => 1_700_000_000_000,
 		});
-		const [url, init] = fetcher.mock.calls[0] as unknown as [URL, RequestInit];
+		const [url, init] = send.mock.calls[0] as [URL, HopRequest];
 		expect(String(url)).toBe("https://hooks.acme.example/in");
-		expect(init.redirect).toBe("manual");
-		const headers = init.headers as Record<string, string>;
+		expect(init.method).toBe("POST");
 		expect(
 			verifyWebhookSignature(
 				String(init.body),
 				"s3cret",
 				1_700_000_000,
-				headers[SIGNATURE_HEADER] as string,
+				init.headers[SIGNATURE_HEADER] as string,
 				1_700_000_000_000,
 			),
 		).toBe(true);
 	});
 
-	it("fails on a non-2xx answer, so the log records it", async () => {
-		const fetcher = vi.fn(async () => new Response("invalid_payload", { status: 400 }));
+	it("checks the address again on the connection itself, whatever the first check said", async () => {
 		await expect(
-			deliverAlert({ kind: "slack", target: "https://hooks.slack.com/services/x", secret: null }, message, {
-				fetcher: fetcher as unknown as typeof fetch,
+			deliverAlert({ kind: "webhook", target: "https://127.0.0.1:9/in", secret: "s3cret" }, message, {
 				checkUrl: async () => undefined,
 			}),
-		).rejects.toThrow(/400: invalid_payload/);
+		).rejects.toBeInstanceOf(UnsafeUrlError);
+	});
+
+	it("fails on a non-2xx answer, and on a redirect, so the log records it", async () => {
+		const channel = { kind: "slack" as const, target: "https://hooks.slack.com/services/x", secret: null };
+		const deps = (status: number, body: string) => ({
+			send: async () => answer(status, body),
+			checkUrl: async () => undefined,
+		});
+		await expect(deliverAlert(channel, message, deps(400, "invalid_payload"))).rejects.toThrow(/400: invalid_payload/);
+		await expect(deliverAlert(channel, message, deps(302, ""))).rejects.toThrow(/HTTP 302/);
 	});
 
 	it("sends one e-mail per address", async () => {
