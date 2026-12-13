@@ -58,6 +58,7 @@ The Markdown version is the same page in a lighter format: same text, same facts
 * Optional: serve the Markdown version to AI answer crawlers (off by default; never to search engines).
 * Measurement of the weight saved (HTML against Markdown) in the settings.
 * AI traffic: server-side tracking of AI crawlers and of visits from AI assistants, sent to Mentazia in batches.
+* Site verification: publishes the Mentazia verification meta tag on the homepage, needed to link Search Console and Google Analytics.
 
 
 = 1.1.0 =

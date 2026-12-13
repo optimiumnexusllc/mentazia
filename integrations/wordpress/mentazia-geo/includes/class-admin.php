@@ -86,6 +86,13 @@ class Mentazia_GEO_Admin {
 		$clean['brand_id'] = preg_match( '/^[A-Za-z0-9_.:-]{0,128}$/', $brand ) ? $brand : $current['brand_id'];
 		$key               = isset( $input['api_key'] ) ? trim( sanitize_text_field( $input['api_key'] ) ) : '';
 		$clean['api_key']  = ! empty( $input['forget_key'] ) ? '' : ( '' !== $key ? $key : $current['api_key'] );
+		// Read raw: a pasted meta tag would be stripped to nothing, and only 32 hex characters are ever kept.
+		$token = Mentazia_GEO_Plugin::verification_token( isset( $input['site_verification'] ) ? (string) $input['site_verification'] : '' );
+		if ( null === $token ) {
+			add_settings_error( Mentazia_GEO_Plugin::OPTION, 'site_verification', __( 'This verification code is not valid: copy it again from Mentazia.', 'mentazia-geo' ) );
+			$token = $current['site_verification'];
+		}
+		$clean['site_verification'] = $token;
 		if ( ! empty( $input['forget_key'] ) || '' === $clean['brand_id'] ) {
 			delete_option( Mentazia_GEO_Plugin::SNAPSHOT );
 		}
@@ -255,6 +262,10 @@ class Mentazia_GEO_Admin {
 					<tr><th scope="row"><label for="mentazia-brand"><?php esc_html_e( 'Brand ID', 'mentazia-geo' ); ?></label></th><td>
 						<input id="mentazia-brand" type="text" class="regular-text code" name="<?php echo esc_attr( $name ); ?>[brand_id]" value="<?php echo esc_attr( $settings['brand_id'] ); ?>">
 						<p class="description"><?php esc_html_e( 'Shown on the "Site audit" page of your brand in Mentazia.', 'mentazia-geo' ); ?></p>
+					</td></tr>
+					<tr><th scope="row"><label for="mentazia-verification"><?php esc_html_e( 'Site verification code', 'mentazia-geo' ); ?></label></th><td>
+						<input id="mentazia-verification" type="text" class="regular-text code" autocomplete="off" name="<?php echo esc_attr( $name ); ?>[site_verification]" value="<?php echo esc_attr( $settings['site_verification'] ); ?>">
+						<p class="description"><?php esc_html_e( 'Mentazia → your brand → Search engines → Connections → "Verify your site": paste the meta tag or its code. The tag is added to your homepage, then click "Verify" in Mentazia.', 'mentazia-geo' ); ?></p>
 					</td></tr>
 					<tr><th scope="row"><label for="mentazia-base"><?php esc_html_e( 'Mentazia address', 'mentazia-geo' ); ?></label></th><td>
 						<input id="mentazia-base" type="url" class="regular-text code" name="<?php echo esc_attr( $name ); ?>[api_base]" value="<?php echo esc_attr( $settings['api_base'] ); ?>" placeholder="<?php echo esc_attr( Mentazia_GEO_Remote::DEFAULT_API ); ?>">

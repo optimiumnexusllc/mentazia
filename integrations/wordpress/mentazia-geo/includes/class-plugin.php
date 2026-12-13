@@ -29,17 +29,18 @@ class Mentazia_GEO_Plugin {
 
 	public static function defaults() {
 		return array(
-			'robots'         => true,
-			'allow_training' => true,
-			'llms'           => true,
-			'schema'         => true,
-			'schema_force'   => false,
-			'canonical'      => true,
-			'indexnow'       => true,
-			'same_as'        => '',
-			'api_base'       => '',
-			'api_key'        => '',
-			'brand_id'       => '',
+			'robots'            => true,
+			'allow_training'    => true,
+			'llms'              => true,
+			'schema'            => true,
+			'schema_force'      => false,
+			'canonical'         => true,
+			'indexnow'          => true,
+			'same_as'           => '',
+			'api_base'          => '',
+			'api_key'           => '',
+			'brand_id'          => '',
+			'site_verification' => '',
 		);
 	}
 
@@ -53,6 +54,7 @@ class Mentazia_GEO_Plugin {
 		add_action( 'init', array( $this, 'serve_llms' ), 0 );
 		add_action( 'wp_head', array( $this, 'print_schema' ), 5 );
 		add_action( 'wp_head', array( $this, 'print_canonical' ), 4 );
+		add_action( 'wp_head', array( $this, 'print_verification' ), 1 );
 		add_action( self::CRON, array( __CLASS__, 'sync' ) );
 		add_filter( 'gettext', array( __CLASS__, 'translate' ), 10, 3 );
 		add_action( 'init', array( __CLASS__, 'load_textdomain' ) );
@@ -262,6 +264,30 @@ class Mentazia_GEO_Plugin {
 			return;
 		}
 		echo '<link rel="canonical" href="' . esc_url( home_url( '/' ) ) . '">' . "\n";
+	}
+
+	/**
+	 * The verification token from what was pasted: the token itself, the whole
+	 * meta tag or the DNS value. Null when nothing usable was found.
+	 *
+	 * @param string $input Pasted text.
+	 */
+	public static function verification_token( $input ) {
+		$input = trim( (string) $input );
+		if ( '' === $input ) {
+			return '';
+		}
+		return 1 === preg_match( '/(?:^|[="\'\s])([a-f0-9]{32})(?:$|["\'\s>\/])/i', $input, $match ) ? strtolower( $match[1] ) : null;
+	}
+
+	/** Proves to Mentazia that this site belongs to the brand, so Search Console and GA4 can be linked. */
+	public function print_verification() {
+		$settings = self::settings();
+		$token    = self::verification_token( $settings['site_verification'] );
+		if ( ! $token || ! is_front_page() ) {
+			return;
+		}
+		echo '<meta name="mentazia-site-verification" content="' . esc_attr( $token ) . '">' . "\n";
 	}
 
 	public function print_schema() {
