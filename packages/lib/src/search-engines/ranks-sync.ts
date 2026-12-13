@@ -6,6 +6,7 @@
 import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { db } from "../db/db";
 import { brandKeywordRanks, brandKeywords } from "../db/schema";
+import { recordSerpFeatures } from "../demand/serp";
 import { isLanguageFor, type MarketLanguage } from "../markets";
 import { dataForSeoLanguage } from "../providers/localization";
 import { brandContext } from "./brand-context";
@@ -113,6 +114,17 @@ export async function checkRanks(
 				aiOverview: reading.aiOverview,
 				checkedAt: now,
 			});
+			if (engine === "google") {
+				// The demand page reads the same page's AI Overview sources and questions: a failure there never fails the rank.
+				await recordSerpFeatures({
+					brandId,
+					keywordId: keyword.id,
+					keyword: keyword.keyword,
+					serp,
+					brandDomains: context.domains,
+					now,
+				}).catch((error) => console.warn("[demand] could not store SERP features", error));
+			}
 			result.checked++;
 		} catch (error) {
 			result.failed++;

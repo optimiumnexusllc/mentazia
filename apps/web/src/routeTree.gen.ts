@@ -120,6 +120,7 @@ import { Route as AuthedAppOrgOrgSettingsRouteImport } from './routes/_authed/ap
 import { Route as ApiPlausibleJsScriptIndexRouteImport } from './routes/api/plausible/js/script/index'
 import { Route as ApiV1BrandsBrandIdAccuracyErrorsRouteImport } from './routes/api/v1/brands/$brandId/accuracy-errors'
 import { Route as ApiV1BrandsBrandIdAnalyticsRouteImport } from './routes/api/v1/brands/$brandId/analytics'
+import { Route as ApiV1BrandsBrandIdDemandRouteImport } from './routes/api/v1/brands/$brandId/demand'
 import { Route as ApiV1BrandsBrandIdOpportunitiesRouteImport } from './routes/api/v1/brands/$brandId/opportunities'
 import { Route as ApiV1BrandsBrandIdPromptPerformanceRouteImport } from './routes/api/v1/brands/$brandId/prompt-performance'
 import { Route as ApiV1BrandsBrandIdQueryFanoutRouteImport } from './routes/api/v1/brands/$brandId/query-fanout'
@@ -150,6 +151,7 @@ import { Route as AuthedAppOrgOrgBrandBrandAppliedRouteImport } from './routes/_
 import { Route as AuthedAppOrgOrgBrandBrandCitationsRouteImport } from './routes/_authed/app/org/$org/brand/$brand/citations'
 import { Route as AuthedAppOrgOrgBrandBrandClientReportRouteImport } from './routes/_authed/app/org/$org/brand/$brand/client-report'
 import { Route as AuthedAppOrgOrgBrandBrandContentRouteImport } from './routes/_authed/app/org/$org/brand/$brand/content'
+import { Route as AuthedAppOrgOrgBrandBrandDemandRouteImport } from './routes/_authed/app/org/$org/brand/$brand/demand'
 import { Route as AuthedAppOrgOrgBrandBrandGeoServicesRouteImport } from './routes/_authed/app/org/$org/brand/$brand/geo-services'
 import { Route as AuthedAppOrgOrgBrandBrandKitRouteImport } from './routes/_authed/app/org/$org/brand/$brand/kit'
 import { Route as AuthedAppOrgOrgBrandBrandLabRouteImport } from './routes/_authed/app/org/$org/brand/$brand/lab'
@@ -740,6 +742,12 @@ const ApiV1BrandsBrandIdAnalyticsRoute =
     path: '/analytics',
     getParentRoute: () => ApiV1BrandsBrandIdRoute,
   } as any)
+const ApiV1BrandsBrandIdDemandRoute =
+  ApiV1BrandsBrandIdDemandRouteImport.update({
+    id: '/demand',
+    path: '/demand',
+    getParentRoute: () => ApiV1BrandsBrandIdRoute,
+  } as any)
 const ApiV1BrandsBrandIdOpportunitiesRoute =
   ApiV1BrandsBrandIdOpportunitiesRouteImport.update({
     id: '/opportunities',
@@ -918,6 +926,12 @@ const AuthedAppOrgOrgBrandBrandContentRoute =
   AuthedAppOrgOrgBrandBrandContentRouteImport.update({
     id: '/content',
     path: '/content',
+    getParentRoute: () => AuthedAppOrgOrgBrandBrandRoute,
+  } as any)
+const AuthedAppOrgOrgBrandBrandDemandRoute =
+  AuthedAppOrgOrgBrandBrandDemandRouteImport.update({
+    id: '/demand',
+    path: '/demand',
     getParentRoute: () => AuthedAppOrgOrgBrandBrandRoute,
   } as any)
 const AuthedAppOrgOrgBrandBrandGeoServicesRoute =
@@ -1162,6 +1176,7 @@ export interface FileRoutesByFullPath {
   '/app/org/$org/settings': typeof AuthedAppOrgOrgSettingsRouteWithChildren
   '/api/v1/brands/$brandId/accuracy-errors': typeof ApiV1BrandsBrandIdAccuracyErrorsRoute
   '/api/v1/brands/$brandId/analytics': typeof ApiV1BrandsBrandIdAnalyticsRoute
+  '/api/v1/brands/$brandId/demand': typeof ApiV1BrandsBrandIdDemandRoute
   '/api/v1/brands/$brandId/opportunities': typeof ApiV1BrandsBrandIdOpportunitiesRoute
   '/api/v1/brands/$brandId/prompt-performance': typeof ApiV1BrandsBrandIdPromptPerformanceRoute
   '/api/v1/brands/$brandId/query-fanout': typeof ApiV1BrandsBrandIdQueryFanoutRoute
@@ -1193,6 +1208,7 @@ export interface FileRoutesByFullPath {
   '/app/org/$org/brand/$brand/citations': typeof AuthedAppOrgOrgBrandBrandCitationsRoute
   '/app/org/$org/brand/$brand/client-report': typeof AuthedAppOrgOrgBrandBrandClientReportRoute
   '/app/org/$org/brand/$brand/content': typeof AuthedAppOrgOrgBrandBrandContentRoute
+  '/app/org/$org/brand/$brand/demand': typeof AuthedAppOrgOrgBrandBrandDemandRoute
   '/app/org/$org/brand/$brand/geo-services': typeof AuthedAppOrgOrgBrandBrandGeoServicesRoute
   '/app/org/$org/brand/$brand/kit': typeof AuthedAppOrgOrgBrandBrandKitRoute
   '/app/org/$org/brand/$brand/lab': typeof AuthedAppOrgOrgBrandBrandLabRoute
@@ -1321,6 +1337,7 @@ export interface FileRoutesByTo {
   '/app/org/$org/new': typeof AuthedAppOrgOrgNewRoute
   '/api/v1/brands/$brandId/accuracy-errors': typeof ApiV1BrandsBrandIdAccuracyErrorsRoute
   '/api/v1/brands/$brandId/analytics': typeof ApiV1BrandsBrandIdAnalyticsRoute
+  '/api/v1/brands/$brandId/demand': typeof ApiV1BrandsBrandIdDemandRoute
   '/api/v1/brands/$brandId/opportunities': typeof ApiV1BrandsBrandIdOpportunitiesRoute
   '/api/v1/brands/$brandId/prompt-performance': typeof ApiV1BrandsBrandIdPromptPerformanceRoute
   '/api/v1/brands/$brandId/query-fanout': typeof ApiV1BrandsBrandIdQueryFanoutRoute
@@ -1351,6 +1368,7 @@ export interface FileRoutesByTo {
   '/app/org/$org/brand/$brand/citations': typeof AuthedAppOrgOrgBrandBrandCitationsRoute
   '/app/org/$org/brand/$brand/client-report': typeof AuthedAppOrgOrgBrandBrandClientReportRoute
   '/app/org/$org/brand/$brand/content': typeof AuthedAppOrgOrgBrandBrandContentRoute
+  '/app/org/$org/brand/$brand/demand': typeof AuthedAppOrgOrgBrandBrandDemandRoute
   '/app/org/$org/brand/$brand/geo-services': typeof AuthedAppOrgOrgBrandBrandGeoServicesRoute
   '/app/org/$org/brand/$brand/kit': typeof AuthedAppOrgOrgBrandBrandKitRoute
   '/app/org/$org/brand/$brand/lab': typeof AuthedAppOrgOrgBrandBrandLabRoute
@@ -1486,6 +1504,7 @@ export interface FileRoutesById {
   '/_authed/app/org/$org/settings': typeof AuthedAppOrgOrgSettingsRouteWithChildren
   '/api/v1/brands/$brandId/accuracy-errors': typeof ApiV1BrandsBrandIdAccuracyErrorsRoute
   '/api/v1/brands/$brandId/analytics': typeof ApiV1BrandsBrandIdAnalyticsRoute
+  '/api/v1/brands/$brandId/demand': typeof ApiV1BrandsBrandIdDemandRoute
   '/api/v1/brands/$brandId/opportunities': typeof ApiV1BrandsBrandIdOpportunitiesRoute
   '/api/v1/brands/$brandId/prompt-performance': typeof ApiV1BrandsBrandIdPromptPerformanceRoute
   '/api/v1/brands/$brandId/query-fanout': typeof ApiV1BrandsBrandIdQueryFanoutRoute
@@ -1517,6 +1536,7 @@ export interface FileRoutesById {
   '/_authed/app/org/$org/brand/$brand/citations': typeof AuthedAppOrgOrgBrandBrandCitationsRoute
   '/_authed/app/org/$org/brand/$brand/client-report': typeof AuthedAppOrgOrgBrandBrandClientReportRoute
   '/_authed/app/org/$org/brand/$brand/content': typeof AuthedAppOrgOrgBrandBrandContentRoute
+  '/_authed/app/org/$org/brand/$brand/demand': typeof AuthedAppOrgOrgBrandBrandDemandRoute
   '/_authed/app/org/$org/brand/$brand/geo-services': typeof AuthedAppOrgOrgBrandBrandGeoServicesRoute
   '/_authed/app/org/$org/brand/$brand/kit': typeof AuthedAppOrgOrgBrandBrandKitRoute
   '/_authed/app/org/$org/brand/$brand/lab': typeof AuthedAppOrgOrgBrandBrandLabRoute
@@ -1652,6 +1672,7 @@ export interface FileRouteTypes {
     | '/app/org/$org/settings'
     | '/api/v1/brands/$brandId/accuracy-errors'
     | '/api/v1/brands/$brandId/analytics'
+    | '/api/v1/brands/$brandId/demand'
     | '/api/v1/brands/$brandId/opportunities'
     | '/api/v1/brands/$brandId/prompt-performance'
     | '/api/v1/brands/$brandId/query-fanout'
@@ -1683,6 +1704,7 @@ export interface FileRouteTypes {
     | '/app/org/$org/brand/$brand/citations'
     | '/app/org/$org/brand/$brand/client-report'
     | '/app/org/$org/brand/$brand/content'
+    | '/app/org/$org/brand/$brand/demand'
     | '/app/org/$org/brand/$brand/geo-services'
     | '/app/org/$org/brand/$brand/kit'
     | '/app/org/$org/brand/$brand/lab'
@@ -1811,6 +1833,7 @@ export interface FileRouteTypes {
     | '/app/org/$org/new'
     | '/api/v1/brands/$brandId/accuracy-errors'
     | '/api/v1/brands/$brandId/analytics'
+    | '/api/v1/brands/$brandId/demand'
     | '/api/v1/brands/$brandId/opportunities'
     | '/api/v1/brands/$brandId/prompt-performance'
     | '/api/v1/brands/$brandId/query-fanout'
@@ -1841,6 +1864,7 @@ export interface FileRouteTypes {
     | '/app/org/$org/brand/$brand/citations'
     | '/app/org/$org/brand/$brand/client-report'
     | '/app/org/$org/brand/$brand/content'
+    | '/app/org/$org/brand/$brand/demand'
     | '/app/org/$org/brand/$brand/geo-services'
     | '/app/org/$org/brand/$brand/kit'
     | '/app/org/$org/brand/$brand/lab'
@@ -1975,6 +1999,7 @@ export interface FileRouteTypes {
     | '/_authed/app/org/$org/settings'
     | '/api/v1/brands/$brandId/accuracy-errors'
     | '/api/v1/brands/$brandId/analytics'
+    | '/api/v1/brands/$brandId/demand'
     | '/api/v1/brands/$brandId/opportunities'
     | '/api/v1/brands/$brandId/prompt-performance'
     | '/api/v1/brands/$brandId/query-fanout'
@@ -2006,6 +2031,7 @@ export interface FileRouteTypes {
     | '/_authed/app/org/$org/brand/$brand/citations'
     | '/_authed/app/org/$org/brand/$brand/client-report'
     | '/_authed/app/org/$org/brand/$brand/content'
+    | '/_authed/app/org/$org/brand/$brand/demand'
     | '/_authed/app/org/$org/brand/$brand/geo-services'
     | '/_authed/app/org/$org/brand/$brand/kit'
     | '/_authed/app/org/$org/brand/$brand/lab'
@@ -2900,6 +2926,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1BrandsBrandIdAnalyticsRouteImport
       parentRoute: typeof ApiV1BrandsBrandIdRoute
     }
+    '/api/v1/brands/$brandId/demand': {
+      id: '/api/v1/brands/$brandId/demand'
+      path: '/demand'
+      fullPath: '/api/v1/brands/$brandId/demand'
+      preLoaderRoute: typeof ApiV1BrandsBrandIdDemandRouteImport
+      parentRoute: typeof ApiV1BrandsBrandIdRoute
+    }
     '/api/v1/brands/$brandId/opportunities': {
       id: '/api/v1/brands/$brandId/opportunities'
       path: '/opportunities'
@@ -3108,6 +3141,13 @@ declare module '@tanstack/react-router' {
       path: '/content'
       fullPath: '/app/org/$org/brand/$brand/content'
       preLoaderRoute: typeof AuthedAppOrgOrgBrandBrandContentRouteImport
+      parentRoute: typeof AuthedAppOrgOrgBrandBrandRoute
+    }
+    '/_authed/app/org/$org/brand/$brand/demand': {
+      id: '/_authed/app/org/$org/brand/$brand/demand'
+      path: '/demand'
+      fullPath: '/app/org/$org/brand/$brand/demand'
+      preLoaderRoute: typeof AuthedAppOrgOrgBrandBrandDemandRouteImport
       parentRoute: typeof AuthedAppOrgOrgBrandBrandRoute
     }
     '/_authed/app/org/$org/brand/$brand/geo-services': {
@@ -3335,6 +3375,7 @@ interface AuthedAppOrgOrgBrandBrandRouteChildren {
   AuthedAppOrgOrgBrandBrandCitationsRoute: typeof AuthedAppOrgOrgBrandBrandCitationsRoute
   AuthedAppOrgOrgBrandBrandClientReportRoute: typeof AuthedAppOrgOrgBrandBrandClientReportRoute
   AuthedAppOrgOrgBrandBrandContentRoute: typeof AuthedAppOrgOrgBrandBrandContentRoute
+  AuthedAppOrgOrgBrandBrandDemandRoute: typeof AuthedAppOrgOrgBrandBrandDemandRoute
   AuthedAppOrgOrgBrandBrandGeoServicesRoute: typeof AuthedAppOrgOrgBrandBrandGeoServicesRoute
   AuthedAppOrgOrgBrandBrandKitRoute: typeof AuthedAppOrgOrgBrandBrandKitRoute
   AuthedAppOrgOrgBrandBrandLabRoute: typeof AuthedAppOrgOrgBrandBrandLabRoute
@@ -3375,6 +3416,7 @@ const AuthedAppOrgOrgBrandBrandRouteChildren: AuthedAppOrgOrgBrandBrandRouteChil
       AuthedAppOrgOrgBrandBrandClientReportRoute,
     AuthedAppOrgOrgBrandBrandContentRoute:
       AuthedAppOrgOrgBrandBrandContentRoute,
+    AuthedAppOrgOrgBrandBrandDemandRoute: AuthedAppOrgOrgBrandBrandDemandRoute,
     AuthedAppOrgOrgBrandBrandGeoServicesRoute:
       AuthedAppOrgOrgBrandBrandGeoServicesRoute,
     AuthedAppOrgOrgBrandBrandKitRoute: AuthedAppOrgOrgBrandBrandKitRoute,
@@ -3498,6 +3540,7 @@ const AuthedRouteWithChildren =
 interface ApiV1BrandsBrandIdRouteChildren {
   ApiV1BrandsBrandIdAccuracyErrorsRoute: typeof ApiV1BrandsBrandIdAccuracyErrorsRoute
   ApiV1BrandsBrandIdAnalyticsRoute: typeof ApiV1BrandsBrandIdAnalyticsRoute
+  ApiV1BrandsBrandIdDemandRoute: typeof ApiV1BrandsBrandIdDemandRoute
   ApiV1BrandsBrandIdOpportunitiesRoute: typeof ApiV1BrandsBrandIdOpportunitiesRoute
   ApiV1BrandsBrandIdPromptPerformanceRoute: typeof ApiV1BrandsBrandIdPromptPerformanceRoute
   ApiV1BrandsBrandIdQueryFanoutRoute: typeof ApiV1BrandsBrandIdQueryFanoutRoute
@@ -3510,6 +3553,7 @@ interface ApiV1BrandsBrandIdRouteChildren {
 const ApiV1BrandsBrandIdRouteChildren: ApiV1BrandsBrandIdRouteChildren = {
   ApiV1BrandsBrandIdAccuracyErrorsRoute: ApiV1BrandsBrandIdAccuracyErrorsRoute,
   ApiV1BrandsBrandIdAnalyticsRoute: ApiV1BrandsBrandIdAnalyticsRoute,
+  ApiV1BrandsBrandIdDemandRoute: ApiV1BrandsBrandIdDemandRoute,
   ApiV1BrandsBrandIdOpportunitiesRoute: ApiV1BrandsBrandIdOpportunitiesRoute,
   ApiV1BrandsBrandIdPromptPerformanceRoute:
     ApiV1BrandsBrandIdPromptPerformanceRoute,

@@ -12,6 +12,7 @@ import { AI_BOTS_QUEUE, type AiBotsData, aiBotsJob } from "./jobs/ai-bots";
 import { type AnalyzeBrandData, analyzeBrandJob } from "./jobs/analyze-brand";
 import { type ClientReportsData, clientReportsEnabled, clientReportsJob } from "./jobs/client-reports";
 import { CONTENT_DEMAND_QUEUE, type ContentDemandData, contentDemandJob } from "./jobs/content-demand";
+import { DEMAND_QUEUE, demandJob } from "./jobs/demand";
 import { DERIVE_RUNS_QUEUE, type DeriveRunsData, deriveRunsJob } from "./jobs/derive-runs";
 import { DERIVE_SHOPPING_QUEUE, type DeriveShoppingData, deriveShoppingJob } from "./jobs/derive-shopping";
 import { type GenerateReportData, generateReportJob } from "./jobs/generate-report";
@@ -253,6 +254,12 @@ export async function registerHandlers(boss: PgBoss): Promise<void> {
 			withSentry(CONTENT_DEMAND_QUEUE, contentDemandJob, { sampleRate: JOB_TRACE_RATE.rare }),
 		);
 		console.log(`Registered handler: ${CONTENT_DEMAND_QUEUE}`);
+		await boss.work(
+			DEMAND_QUEUE,
+			{ localConcurrency: 1 },
+			withSentry(DEMAND_QUEUE, demandJob, { sampleRate: JOB_TRACE_RATE.rare }),
+		);
+		console.log(`Registered handler: ${DEMAND_QUEUE}`);
 	}
 
 	if (searchEnginesEnabled()) {

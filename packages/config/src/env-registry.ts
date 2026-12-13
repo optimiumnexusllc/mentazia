@@ -486,6 +486,13 @@ export const ENV_REGISTRY: EnvVarSpec[] = [
 		requiredBy: "optional",
 		description: "Cloud only: Cloudflare Turnstile site key for the widget on the email auth forms.",
 	},
+	{
+		name: "DEMAND_MONTHLY_BUDGET_USD",
+		scope: "server",
+		requiredBy: "optional",
+		description:
+			"DataForSEO spend allowed per brand and month for the AI demand page when no plan applies (self-hosted). Default 5; 0 turns paid calls off.",
+	},
 ];
 
 /**

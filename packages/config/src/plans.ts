@@ -428,3 +428,16 @@ export const CONTENT_GENERATIONS_PER_MONTH: Record<PlanKey, number> = {
 	agency: 300,
 	free: 2,
 };
+
+/**
+ * DataForSEO spend allowed per brand and month for "Demande IA" (volumes, suggestions,
+ * LLM mentions, AI Mode); custom plans get Business's. A typical brand spends well under it.
+ */
+export const DEMAND_BUDGET_USD_PER_MONTH: Record<PlanKey, number> = {
+	starter: 0.5,
+	basic: 1,
+	pro: 3,
+	business: 6,
+	agency: 6,
+	free: 0,
+};
