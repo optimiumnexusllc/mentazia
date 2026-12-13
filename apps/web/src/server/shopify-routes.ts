@@ -36,7 +36,10 @@ function redirect(path: string, result: string): Response {
 	const separator = path.includes("?") ? "&" : "?";
 	return new Response(null, {
 		status: HTTP_FOUND,
-		headers: { location: `${path}${separator}connector=shopify&result=${encodeURIComponent(result)}`, "cache-control": "no-store" },
+		headers: {
+			location: `${path}${separator}connector=shopify&result=${encodeURIComponent(result)}`,
+			"cache-control": "no-store",
+		},
 	});
 }
 
@@ -67,7 +70,10 @@ export async function shopifyWebhookResponse(request: Request, deps: ShopifyRout
 	const length = Number(request.headers.get("content-length") ?? 0);
 	if (length > MAX_WEBHOOK_BYTES) return new Response(null, { status: HTTP_TOO_LARGE });
 	const body = await request.text();
-	if (body.length > MAX_WEBHOOK_BYTES || !verifyShopifyWebhook(body, request.headers.get("x-shopify-hmac-sha256"), app.secret)) {
+	if (
+		body.length > MAX_WEBHOOK_BYTES ||
+		!verifyShopifyWebhook(body, request.headers.get("x-shopify-hmac-sha256"), app.secret)
+	) {
 		return new Response(null, { status: HTTP_UNAUTHORIZED });
 	}
 	const topic = request.headers.get("x-shopify-topic") ?? "";

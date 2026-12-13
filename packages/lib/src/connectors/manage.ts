@@ -490,7 +490,14 @@ export async function forgetShop(shop: string, reason: string): Promise<number> 
 		.returning({ brandId: brandConnectors.brandId });
 	await Promise.all(
 		rows.map((row) =>
-			logConnectorEvent({ brandId: row.brandId, platform: "shopify", action: "revoke", outcome: "ok", actorUserId: null, detail: reason }),
+			logConnectorEvent({
+				brandId: row.brandId,
+				platform: "shopify",
+				action: "revoke",
+				outcome: "ok",
+				actorUserId: null,
+				detail: reason,
+			}),
 		),
 	);
 	return rows.length;

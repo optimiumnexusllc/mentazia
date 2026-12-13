@@ -104,6 +104,16 @@ function ModeChoice({
 }) {
 	const confirmId = useId();
 	if (!preview.contentChange || preview.channel === "manual") return null;
+	if (preview.channel === "github") {
+		return (
+			<p className="text-sm text-muted-foreground">
+				{tl(
+					"Une demande de fusion sera ouverte sur GitHub : rien ne change sur le site avant que vous la fusionniez.",
+					"A pull request will be opened on GitHub: nothing changes on the site until you merge it.",
+				)}
+			</p>
+		);
+	}
 	return (
 		<div className="space-y-2">
 			<ChoiceGroup
@@ -126,7 +136,15 @@ function ModeChoice({
 					)}
 				</p>
 			)}
-			{mode === "publish" && !preview.publishAllowed && (
+			{mode === "publish" && !preview.publishAllowed && preview.channel !== "wordpress" && (
+				<p className="text-sm text-destructive">
+					{tl(
+						"La publication directe n’est pas autorisée pour cette connexion : activez-la dans « Appliqué sur votre site » → Connexions du site, ou enregistrez un brouillon.",
+						"Direct publishing is not allowed for this connection: turn it on in “Applied on Your Site” → Site Connections, or save a draft.",
+					)}
+				</p>
+			)}
+			{mode === "publish" && !preview.publishAllowed && preview.channel === "wordpress" && (
 				<p className="text-sm text-destructive">
 					{tl(
 						"Le site n’autorise pas la publication directe : cochez « Autoriser Mentazia à publier directement du contenu » dans WordPress (Réglages → Mentazia GEO), ou enregistrez un brouillon.",
@@ -152,6 +170,7 @@ function ModeChoice({
 function outcomeText(result: ApplyOutcomeView): string {
 	if (result.outcome === "unchanged")
 		return tl("Déjà en place : rien n’a été renvoyé.", "Already in place: nothing was sent again.");
+	if (result.channel === "github") return tl("Demande de fusion ouverte.", "Pull request opened.");
 	return result.liveStatus === "draft"
 		? tl("Enregistré en brouillon.", "Saved as a draft.")
 		: tl("Appliqué.", "Applied.");
@@ -179,6 +198,7 @@ function Outcome({ result }: { result: ApplyOutcomeView }) {
 					{result.link}
 				</a>
 			)}
+			{result.note && <p className="text-sm text-muted-foreground">{result.note}</p>}
 			{result.verification && <VerificationResult verification={result.verification} />}
 			{result.auditScore !== null && (
 				<p className="text-sm">

@@ -103,7 +103,12 @@ export const getApplyChannelsFn = createServerFn({ method: "GET" })
 			channelFor(data.brandId),
 			canManageBrand(session.user.id, data.brandId),
 		]);
-		const drivers = channels.drivers.map(({ id, label, ready, publishAllowed }) => ({ id, label, ready, publishAllowed }));
+		const drivers = channels.drivers.map(({ id, label, ready, publishAllowed }) => ({
+			id,
+			label,
+			ready,
+			publishAllowed,
+		}));
 		return { ...channels, drivers, canManage };
 	});
 
