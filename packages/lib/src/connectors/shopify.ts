@@ -104,6 +104,8 @@ interface TokenAnswer {
 	readonly accessToken: string;
 	readonly expiresIn: number | null;
 	readonly refreshToken: string | null;
+	/** The scopes granted, comma-separated: they can be fewer than asked. */
+	readonly scope: string;
 }
 
 /** POSTs a form to the store's token endpoint (client credentials, code or refresh). */
@@ -133,6 +135,7 @@ export async function tokenRequest(
 		accessToken: token,
 		expiresIn: Number.isFinite(expiresIn) && expiresIn > 0 ? expiresIn : null,
 		refreshToken: text(json.refresh_token) || null,
+		scope: text(json.scope),
 	};
 }
 

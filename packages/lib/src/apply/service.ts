@@ -4,6 +4,7 @@
  * by hand. Every attempt is logged with who, when, what, before and after.
  */
 
+import "../connectors/register";
 import { isOrgAdminRole } from "@workspace/config/roles";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { db } from "../db/db";
