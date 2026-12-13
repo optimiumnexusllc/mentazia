@@ -29,6 +29,7 @@ import {
 	teamUpdateMission,
 } from "@/server/geo-services";
 import { takePublicAuditSlot } from "@/server/site-audit";
+import { clientAddress } from "./client-address";
 
 function locale(): "fr" | "en" {
 	return getLocale() === "en" ? "en" : "fr";
@@ -92,9 +93,7 @@ async function requireTeam(): Promise<Actor> {
 }
 
 function clientKey(): string {
-	const headers = getRequestHeaders();
-	const forwarded = headers.get("cf-connecting-ip") ?? headers.get("x-forwarded-for")?.split(",")[0];
-	return forwarded?.trim() || headers.get("x-real-ip") || "unknown";
+	return clientAddress(getRequestHeaders());
 }
 
 const text = (max: number) => z.string().max(max).default("");
