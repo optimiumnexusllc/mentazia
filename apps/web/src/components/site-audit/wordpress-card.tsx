@@ -1,7 +1,7 @@
 /**
  * The WordPress plugin offer on the site-audit page: download, the three steps
- * and the brand ID to paste. The plugin applies the robots.txt, llms.txt and
- * structured-data fixes by itself, so a WordPress site needs no manual copy.
+ * and the brand ID to paste. The plugin applies the robots.txt, llms.txt,
+ * structured-data and Markdown-version fixes by itself, so a WordPress site needs no manual copy.
  */
 
 import { IconBrandWordpress, IconDownload } from "@tabler/icons-react";
@@ -23,8 +23,8 @@ export function WordPressCard({ brandId, org }: { brandId: string; org: string }
 				</CardTitle>
 				<CardDescription>
 					{tl(
-						"L’extension Mentazia GEO ouvre robots.txt aux robots des IA, publie llms.txt et ajoute les données structurées, sans toucher au code. Elle affiche aussi votre score dans WordPress.",
-						"The Mentazia GEO plugin opens robots.txt to AI crawlers, publishes llms.txt and adds structured data, with no code to edit. It also shows your score in WordPress.",
+						"L’extension Mentazia GEO ouvre robots.txt aux robots des IA, publie llms.txt, ajoute les données structurées et une version Markdown de chaque page pour les IA (le même texte, sans menus ni scripts), sans toucher au code. Elle affiche aussi votre score dans WordPress.",
+						"The Mentazia GEO plugin opens robots.txt to AI crawlers, publishes llms.txt, adds structured data and a Markdown version of each page for AI (the same text, without menus or scripts), with no code to edit. It also shows your score in WordPress.",
 					)}
 				</CardDescription>
 			</CardHeader>

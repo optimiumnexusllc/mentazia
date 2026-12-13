@@ -105,6 +105,22 @@ export function checkCopy(check: AuditCheck): CheckCopy {
 			),
 			finding: d.found ? tl("Présent.", "Present.") : tl("Absent.", "Missing."),
 		}),
+		"markdown-version": () => ({
+			title: tl("Version Markdown pour les IA", "Markdown Version for AI"),
+			why: tl(
+				"Une version Markdown de vos pages (le même texte, sans menus ni scripts) est plus légère à lire pour les assistants IA. Pratique émergente : un bonus, pas une obligation.",
+				"A Markdown version of your pages (the same text, without menus or scripts) is lighter for AI assistants to read. An emerging practice: a bonus, not a requirement.",
+			),
+			fix: tl(
+				'Publiez une version .md de vos pages clés, annoncez-la avec <link rel="alternate" type="text/markdown"> et listez-la dans llms.txt. Sur WordPress, l’extension Mentazia GEO le fait pour vous. Le contenu doit rester identique à la page.',
+				'Publish a .md version of your key pages, announce it with <link rel="alternate" type="text/markdown"> and list it in llms.txt. On WordPress, the Mentazia GEO plugin does it for you. The content must stay identical to the page.',
+			),
+			finding: d.alternate
+				? tl(`Annoncée sur la page d’accueil : ${d.alternate}.`, `Announced on the homepage: ${d.alternate}.`)
+				: Number(d.llmsLinks) > 0
+					? tl(`${d.llmsLinks} lien(s) .md dans llms.txt.`, `${d.llmsLinks} .md link(s) in llms.txt.`)
+					: tl("Aucune version Markdown trouvée.", "No Markdown version found."),
+		}),
 		"server-rendered": () => ({
 			title: tl("Contenu lisible sans JavaScript", "Content readable without JavaScript"),
 			why: tl(

@@ -2177,7 +2177,7 @@
 					},
 					"checks": {
 						"type": "array",
-						"description": "Every audit check and its result. Ids: `reachable`, `https`, `answer-crawlers`, `training-crawlers`, `robots-txt`, `sitemap`, `llms-txt`, `server-rendered`, `structured-data`, `meta`, `indexable`, `open-graph`, `canonical`, `hreflang`, `broken-links`, `page-speed` (only when the server has a PageSpeed key).",
+						"description": "Every audit check and its result. Ids: `reachable`, `https`, `answer-crawlers`, `training-crawlers`, `robots-txt`, `sitemap`, `llms-txt`, `markdown-version`, `server-rendered`, `structured-data`, `meta`, `indexable`, `open-graph`, `canonical`, `hreflang`, `broken-links`, `page-speed` (only when the server has a PageSpeed key).",
 						"items": {
 							"type": "object",
 							"properties": {
