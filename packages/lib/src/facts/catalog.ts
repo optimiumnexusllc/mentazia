@@ -1,5 +1,7 @@
 /** The kinds of facts a brand can vouch for, and the knobs that bound the checking. */
 
+export const VERIFY_FACTS_QUEUE = "verify-facts";
+
 export const FACT_CATEGORIES = [
 	"legal-name",
 	"founded",

@@ -5,6 +5,7 @@ import {
 	IconBuildings,
 	IconCertificate,
 	IconChartBar,
+	IconChecklist,
 	IconCode,
 	IconCpu,
 	IconCreditCard,
@@ -111,6 +112,7 @@ function brandGroups(organization: OrganizationSummary, brand: Brand): NavGroup[
 				icon: IconSpeakerphone,
 			},
 			{ title: "Sentiment", link: { to: "/app/org/$org/brand/$brand/sentiment", params }, icon: IconMoodSmile },
+			{ title: "Exactitude", link: { to: "/app/org/$org/brand/$brand/accuracy", params }, icon: IconChecklist },
 			{ title: "Réponses", link: { to: "/app/org/$org/brand/$brand/responses", params }, icon: IconMessages },
 			{
 				title: "Requêtes générées",

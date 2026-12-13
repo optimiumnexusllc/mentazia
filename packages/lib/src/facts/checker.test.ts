@@ -130,12 +130,21 @@ describe("the cost guard", () => {
 			{ factCount: 3, checkedToday: 0, now },
 		);
 		expect(plan.check).toEqual(["ok"]);
-		expect(plan.skipped).toEqual({ done: "already-checked", absent: "not-mentioned", empty: "no-text", old: "too-old" });
+		expect(plan.skipped).toEqual({
+			done: "already-checked",
+			absent: "not-mentioned",
+			empty: "no-text",
+			old: "too-old",
+		});
 	});
 
 	it("stops at the brand's daily limit, oldest answers first", () => {
 		const plan = planChecks(
-			[run("late", { createdAt: new Date("2026-12-10T10:00:00Z") }), run("early"), run("mid", { createdAt: new Date("2026-12-10T09:00:00Z") })],
+			[
+				run("late", { createdAt: new Date("2026-12-10T10:00:00Z") }),
+				run("early"),
+				run("mid", { createdAt: new Date("2026-12-10T09:00:00Z") }),
+			],
 			{ factCount: 3, checkedToday: 8, now, limit: 10 },
 		);
 		expect(plan.check).toEqual(["early", "mid"]);

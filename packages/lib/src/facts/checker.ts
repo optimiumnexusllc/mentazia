@@ -46,7 +46,9 @@ export const checkerReplySchema = z.object({
 					.describe("The exact words of the answer making the claim, copied verbatim (one sentence at most)."),
 				fact: z
 					.string()
-					.describe('The reference fact the claim is about, by its id (e.g. "F3"); "" when no reference fact covers it.'),
+					.describe(
+						'The reference fact the claim is about, by its id (e.g. "F3"); "" when no reference fact covers it.',
+					),
 				verdict: z
 					.enum(["supported", "contradicted", "unverifiable"])
 					.describe(
@@ -158,11 +160,13 @@ export function llmFactChecker(provider: Provider): FactChecker {
 
 /** Sentence-sized pieces of an answer. */
 function sentences(text: string): string[] {
-	return text
-		// After ".", "!" or "?" plus a space, or at line breaks: splits "a. b", not "1.5".
-		.split(/(?<=[.!?])\s+|\n+/)
-		.map((sentence) => sentence.trim())
-		.filter(Boolean);
+	return (
+		text
+			// After ".", "!" or "?" plus a space, or at line breaks: splits "a. b", not "1.5".
+			.split(/(?<=[.!?])\s+|\n+/)
+			.map((sentence) => sentence.trim())
+			.filter(Boolean)
+	);
 }
 
 /**

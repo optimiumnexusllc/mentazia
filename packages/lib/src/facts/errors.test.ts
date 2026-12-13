@@ -64,9 +64,9 @@ describe("error lifecycle", () => {
 		expect(applySighting(tracked({ status: "ignored" }), { at: at("2026-12-09"), model: "chatgpt" }).status).toBe(
 			undefined,
 		);
-		expect(applySighting(tracked({ status: "false_positive" }), { at: at("2026-12-09"), model: "chatgpt" }).status).toBe(
-			undefined,
-		);
+		expect(
+			applySighting(tracked({ status: "false_positive" }), { at: at("2026-12-09"), model: "chatgpt" }).status,
+		).toBe(undefined);
 	});
 
 	it("marks an error fixed after three clean collection days", () => {

@@ -8,7 +8,13 @@ import { and, count, eq, gte, inArray, isNull } from "drizzle-orm";
 import { db } from "../db/db";
 import type { DbConnection } from "../db/db-connection";
 import { brands, citations, promptRuns, prompts, runExtractions, runMentions } from "../db/schema";
-import { accuracyErrorOccurrences, accuracyErrors, brandFacts, type CheckedClaim, factChecks } from "../db/schema-facts";
+import {
+	accuracyErrorOccurrences,
+	accuracyErrors,
+	brandFacts,
+	type CheckedClaim,
+	factChecks,
+} from "../db/schema-facts";
 import { DAILY_CHECK_LIMIT, OPEN_ERROR_STATUSES, RECENT_RUN_DAYS } from "./catalog";
 import { createFactChecker, type FactChecker, type ReferenceFact } from "./checker";
 import { applyCleanCheck, applySighting, errorFingerprint, utcDay } from "./errors";
@@ -249,7 +255,11 @@ async function recordCheck(
 	});
 }
 
-export async function verifyRuns(brandId: string, runIds: string[], options: VerifyOptions = {}): Promise<VerifyResult> {
+export async function verifyRuns(
+	brandId: string,
+	runIds: string[],
+	options: VerifyOptions = {},
+): Promise<VerifyResult> {
 	const conn = options.conn ?? db;
 	const now = options.now ?? new Date();
 	const result: VerifyResult = { checked: 0, contradictions: 0, failed: 0, skipped: {} };
@@ -295,7 +305,11 @@ export async function verifyRuns(brandId: string, runIds: string[], options: Ver
 }
 
 /** Recent answers that mention the brand and were never checked, for a catch-up after facts are first saved. */
-export async function uncheckedRecentRuns(brandId: string, now = new Date(), conn: DbConnection = db): Promise<string[]> {
+export async function uncheckedRecentRuns(
+	brandId: string,
+	now = new Date(),
+	conn: DbConnection = db,
+): Promise<string[]> {
 	const rows = await conn
 		.select({ id: promptRuns.id })
 		.from(promptRuns)

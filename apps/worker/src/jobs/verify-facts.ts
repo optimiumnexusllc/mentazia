@@ -1,7 +1,7 @@
-import { verifyRuns } from "@workspace/lib/facts";
+import { VERIFY_FACTS_QUEUE, verifyRuns } from "@workspace/lib/facts";
 import type { Job, PgBoss, QueueOptions } from "pg-boss";
 
-export const VERIFY_FACTS_QUEUE = "verify-facts";
+export { VERIFY_FACTS_QUEUE };
 
 export const VERIFY_FACTS_QUEUE_OPTIONS = {
 	retryLimit: 2,

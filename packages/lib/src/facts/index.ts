@@ -25,4 +25,4 @@ export {
 	saveFacts,
 	setErrorStatus,
 } from "./store";
-export { type VerifyResult, uncheckedRecentRuns, verifyRuns } from "./verify";
+export { uncheckedRecentRuns, type VerifyResult, verifyRuns } from "./verify";

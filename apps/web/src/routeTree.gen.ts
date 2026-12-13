@@ -134,6 +134,7 @@ import { Route as ApiV1PromptsPromptIdRunsIndexRouteImport } from './routes/api/
 import { Route as ApiV1PromptsPromptIdRunsRunIdRouteImport } from './routes/api/v1/prompts/$promptId/runs/$runId'
 import { Route as AuthedAppOrgOrgBrandBrandIndexRouteImport } from './routes/_authed/app/org/$org/brand/$brand/index'
 import { Route as AuthedAppOrgOrgBrandBrandSplatRouteImport } from './routes/_authed/app/org/$org/brand/$brand/$'
+import { Route as AuthedAppOrgOrgBrandBrandAccuracyRouteImport } from './routes/_authed/app/org/$org/brand/$brand/accuracy'
 import { Route as AuthedAppOrgOrgBrandBrandAiTrafficRouteImport } from './routes/_authed/app/org/$org/brand/$brand/ai-traffic'
 import { Route as AuthedAppOrgOrgBrandBrandCitationsRouteImport } from './routes/_authed/app/org/$org/brand/$brand/citations'
 import { Route as AuthedAppOrgOrgBrandBrandClientReportRouteImport } from './routes/_authed/app/org/$org/brand/$brand/client-report'
@@ -816,6 +817,12 @@ const AuthedAppOrgOrgBrandBrandSplatRoute =
     path: '/$',
     getParentRoute: () => AuthedAppOrgOrgBrandBrandRoute,
   } as any)
+const AuthedAppOrgOrgBrandBrandAccuracyRoute =
+  AuthedAppOrgOrgBrandBrandAccuracyRouteImport.update({
+    id: '/accuracy',
+    path: '/accuracy',
+    getParentRoute: () => AuthedAppOrgOrgBrandBrandRoute,
+  } as any)
 const AuthedAppOrgOrgBrandBrandAiTrafficRoute =
   AuthedAppOrgOrgBrandBrandAiTrafficRouteImport.update({
     id: '/ai-traffic',
@@ -1067,6 +1074,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/brands/$brandId/tags/': typeof ApiV1BrandsBrandIdTagsIndexRoute
   '/api/v1/prompts/$promptId/runs/': typeof ApiV1PromptsPromptIdRunsIndexRoute
   '/app/org/$org/brand/$brand/$': typeof AuthedAppOrgOrgBrandBrandSplatRoute
+  '/app/org/$org/brand/$brand/accuracy': typeof AuthedAppOrgOrgBrandBrandAccuracyRoute
   '/app/org/$org/brand/$brand/ai-traffic': typeof AuthedAppOrgOrgBrandBrandAiTrafficRoute
   '/app/org/$org/brand/$brand/citations': typeof AuthedAppOrgOrgBrandBrandCitationsRoute
   '/app/org/$org/brand/$brand/client-report': typeof AuthedAppOrgOrgBrandBrandClientReportRoute
@@ -1208,6 +1216,7 @@ export interface FileRoutesByTo {
   '/api/v1/brands/$brandId/tags': typeof ApiV1BrandsBrandIdTagsIndexRoute
   '/api/v1/prompts/$promptId/runs': typeof ApiV1PromptsPromptIdRunsIndexRoute
   '/app/org/$org/brand/$brand/$': typeof AuthedAppOrgOrgBrandBrandSplatRoute
+  '/app/org/$org/brand/$brand/accuracy': typeof AuthedAppOrgOrgBrandBrandAccuracyRoute
   '/app/org/$org/brand/$brand/ai-traffic': typeof AuthedAppOrgOrgBrandBrandAiTrafficRoute
   '/app/org/$org/brand/$brand/citations': typeof AuthedAppOrgOrgBrandBrandCitationsRoute
   '/app/org/$org/brand/$brand/client-report': typeof AuthedAppOrgOrgBrandBrandClientReportRoute
@@ -1357,6 +1366,7 @@ export interface FileRoutesById {
   '/api/v1/brands/$brandId/tags/': typeof ApiV1BrandsBrandIdTagsIndexRoute
   '/api/v1/prompts/$promptId/runs/': typeof ApiV1PromptsPromptIdRunsIndexRoute
   '/_authed/app/org/$org/brand/$brand/$': typeof AuthedAppOrgOrgBrandBrandSplatRoute
+  '/_authed/app/org/$org/brand/$brand/accuracy': typeof AuthedAppOrgOrgBrandBrandAccuracyRoute
   '/_authed/app/org/$org/brand/$brand/ai-traffic': typeof AuthedAppOrgOrgBrandBrandAiTrafficRoute
   '/_authed/app/org/$org/brand/$brand/citations': typeof AuthedAppOrgOrgBrandBrandCitationsRoute
   '/_authed/app/org/$org/brand/$brand/client-report': typeof AuthedAppOrgOrgBrandBrandClientReportRoute
@@ -1506,6 +1516,7 @@ export interface FileRouteTypes {
     | '/api/v1/brands/$brandId/tags/'
     | '/api/v1/prompts/$promptId/runs/'
     | '/app/org/$org/brand/$brand/$'
+    | '/app/org/$org/brand/$brand/accuracy'
     | '/app/org/$org/brand/$brand/ai-traffic'
     | '/app/org/$org/brand/$brand/citations'
     | '/app/org/$org/brand/$brand/client-report'
@@ -1647,6 +1658,7 @@ export interface FileRouteTypes {
     | '/api/v1/brands/$brandId/tags'
     | '/api/v1/prompts/$promptId/runs'
     | '/app/org/$org/brand/$brand/$'
+    | '/app/org/$org/brand/$brand/accuracy'
     | '/app/org/$org/brand/$brand/ai-traffic'
     | '/app/org/$org/brand/$brand/citations'
     | '/app/org/$org/brand/$brand/client-report'
@@ -1795,6 +1807,7 @@ export interface FileRouteTypes {
     | '/api/v1/brands/$brandId/tags/'
     | '/api/v1/prompts/$promptId/runs/'
     | '/_authed/app/org/$org/brand/$brand/$'
+    | '/_authed/app/org/$org/brand/$brand/accuracy'
     | '/_authed/app/org/$org/brand/$brand/ai-traffic'
     | '/_authed/app/org/$org/brand/$brand/citations'
     | '/_authed/app/org/$org/brand/$brand/client-report'
@@ -2777,6 +2790,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedAppOrgOrgBrandBrandSplatRouteImport
       parentRoute: typeof AuthedAppOrgOrgBrandBrandRoute
     }
+    '/_authed/app/org/$org/brand/$brand/accuracy': {
+      id: '/_authed/app/org/$org/brand/$brand/accuracy'
+      path: '/accuracy'
+      fullPath: '/app/org/$org/brand/$brand/accuracy'
+      preLoaderRoute: typeof AuthedAppOrgOrgBrandBrandAccuracyRouteImport
+      parentRoute: typeof AuthedAppOrgOrgBrandBrandRoute
+    }
     '/_authed/app/org/$org/brand/$brand/ai-traffic': {
       id: '/_authed/app/org/$org/brand/$brand/ai-traffic'
       path: '/ai-traffic'
@@ -2989,6 +3009,7 @@ const AuthedAppOrgOrgSettingsRouteWithChildren =
 
 interface AuthedAppOrgOrgBrandBrandRouteChildren {
   AuthedAppOrgOrgBrandBrandSplatRoute: typeof AuthedAppOrgOrgBrandBrandSplatRoute
+  AuthedAppOrgOrgBrandBrandAccuracyRoute: typeof AuthedAppOrgOrgBrandBrandAccuracyRoute
   AuthedAppOrgOrgBrandBrandAiTrafficRoute: typeof AuthedAppOrgOrgBrandBrandAiTrafficRoute
   AuthedAppOrgOrgBrandBrandCitationsRoute: typeof AuthedAppOrgOrgBrandBrandCitationsRoute
   AuthedAppOrgOrgBrandBrandClientReportRoute: typeof AuthedAppOrgOrgBrandBrandClientReportRoute
@@ -3016,6 +3037,8 @@ interface AuthedAppOrgOrgBrandBrandRouteChildren {
 const AuthedAppOrgOrgBrandBrandRouteChildren: AuthedAppOrgOrgBrandBrandRouteChildren =
   {
     AuthedAppOrgOrgBrandBrandSplatRoute: AuthedAppOrgOrgBrandBrandSplatRoute,
+    AuthedAppOrgOrgBrandBrandAccuracyRoute:
+      AuthedAppOrgOrgBrandBrandAccuracyRoute,
     AuthedAppOrgOrgBrandBrandAiTrafficRoute:
       AuthedAppOrgOrgBrandBrandAiTrafficRoute,
     AuthedAppOrgOrgBrandBrandCitationsRoute:

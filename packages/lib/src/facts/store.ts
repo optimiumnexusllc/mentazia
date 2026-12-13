@@ -64,6 +64,28 @@ export async function listFacts(brandId: string, conn: DbConnection = db): Promi
 	}));
 }
 
+type ParsedFact = z.output<typeof factInputSchema>;
+
+async function writeFact(
+	tx: DbConnection,
+	brandId: string,
+	position: number,
+	fact: ParsedFact,
+	existing: Map<string, typeof brandFacts.$inferSelect>,
+): Promise<void> {
+	const { id, ...values } = fact;
+	const previous = id ? existing.get(id) : undefined;
+	if (!previous) {
+		await tx.insert(brandFacts).values({ brandId, position, ...values });
+		return;
+	}
+	const changed = (Object.keys(values) as (keyof typeof values)[]).some((key) => previous[key] !== values[key]);
+	if (!changed && previous.position === position) return;
+	// A move alone keeps the fact's date: its value is no newer.
+	const set = changed ? { position, ...values } : { position, updatedAt: previous.updatedAt };
+	await tx.update(brandFacts).set(set).where(eq(brandFacts.id, previous.id));
+}
+
 /**
  * The sheet as the customer validated it: facts keep their ids (errors point at them), the
  * ones left out are deleted, and a fact's date moves only when something about it changed.
@@ -76,24 +98,8 @@ export async function saveFacts(brandId: string, input: FactInput[], conn: DbCon
 		const kept = facts.flatMap((fact) => (fact.id && byId.has(fact.id) ? [fact.id] : []));
 		await tx
 			.delete(brandFacts)
-			.where(
-				and(eq(brandFacts.brandId, brandId), kept.length > 0 ? notInArray(brandFacts.id, kept) : undefined),
-			);
-		for (const [position, fact] of facts.entries()) {
-			const { id, ...values } = fact;
-			const previous = id ? byId.get(id) : undefined;
-			if (!previous) {
-				await tx.insert(brandFacts).values({ brandId, position, ...values });
-				continue;
-			}
-			const changed = (Object.keys(values) as (keyof typeof values)[]).some((key) => previous[key] !== values[key]);
-			if (changed) await tx.update(brandFacts).set({ position, ...values }).where(eq(brandFacts.id, previous.id));
-			else if (previous.position !== position)
-				await tx
-					.update(brandFacts)
-					.set({ position, updatedAt: previous.updatedAt })
-					.where(eq(brandFacts.id, previous.id));
-		}
+			.where(and(eq(brandFacts.brandId, brandId), kept.length > 0 ? notInArray(brandFacts.id, kept) : undefined));
+		for (const [position, fact] of facts.entries()) await writeFact(tx, brandId, position, fact, byId);
 		return facts.length;
 	});
 }
@@ -274,9 +280,7 @@ export async function errorDetail(
 		.orderBy(desc(accuracyErrorOccurrences.seenAt));
 	return {
 		error: errorView(error, probableSources(rows)),
-		occurrences: rows
-			.slice(0, MAX_OCCURRENCES_SHOWN)
-			.map((row) => ({ ...row, seenAt: row.seenAt.toISOString() })),
+		occurrences: rows.slice(0, MAX_OCCURRENCES_SHOWN).map((row) => ({ ...row, seenAt: row.seenAt.toISOString() })),
 	};
 }
 

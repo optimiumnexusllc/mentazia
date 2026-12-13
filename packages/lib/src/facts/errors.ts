@@ -58,7 +58,7 @@ export function isOpenStatus(status: string): boolean {
 export function applySighting(error: TrackedError, sighting: { at: Date; model: string }): ErrorPatch {
 	const patch: ErrorPatch = {
 		occurrences: error.occurrences + 1,
-		lastSeenAt: sighting.at > error.lastSeenAt ? sighting.at : error.lastSeenAt,
+		lastSeenAt: new Date(Math.max(sighting.at.getTime(), error.lastSeenAt.getTime())),
 		models: error.models.includes(sighting.model) ? error.models : [...error.models, sighting.model],
 		cleanDays: 0,
 		lastCleanDay: null,
