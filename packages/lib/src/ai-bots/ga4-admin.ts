@@ -76,7 +76,10 @@ export function propertySummaries(page: AccountSummariesPage): Ga4PropertySummar
 }
 
 /** The GA4 properties the service account can read (first page of accountSummaries.list). */
-export async function ga4Properties(account: ServiceAccount, fetcher: typeof fetch = fetch): Promise<Ga4PropertySummary[]> {
+export async function ga4Properties(
+	account: ServiceAccount,
+	fetcher: typeof fetch = fetch,
+): Promise<Ga4PropertySummary[]> {
 	const token = await accessToken(account, fetcher, SCOPE);
 	const url = new URL(`${ADMIN_API}/accountSummaries`);
 	url.searchParams.set("pageSize", String(PAGE_SIZE));
