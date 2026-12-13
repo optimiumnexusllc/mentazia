@@ -52,8 +52,8 @@ interface Cue {
 
 const CUES: Record<Exclude<PromptType, "other">, Cue> = {
 	support: {
-		stems: ["resili", "annul", "rembours", "reclam", "panne", "erreur", "bloque", "cancel", "refund", "unsubscri"],
-		exact: ["bug", "contacter", "contact"],
+		stems: ["resili", "annul", "rembours", "reclam", "erreur", "bloque", "cancel", "refund", "unsubscri"],
+		exact: ["bug", "panne", "pannes", "contacter", "contact"],
 		phrases: [
 			"mot de passe",
 			"service client",
