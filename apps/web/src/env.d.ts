@@ -86,6 +86,8 @@ declare global {
 			readonly RESEND_API_KEY?: string;
 			readonly GOOGLE_CLIENT_ID?: string;
 			readonly GOOGLE_CLIENT_SECRET?: string;
+			readonly SHOPIFY_API_KEY?: string;
+			readonly SHOPIFY_API_SECRET?: string;
 			readonly RESEND_FROM_EMAIL?: string;
 			readonly TURNSTILE_SECRET_KEY?: string;
 		}

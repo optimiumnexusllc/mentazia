@@ -24,6 +24,14 @@ export const APPLY_ERROR_CODES = [
 	"wp-refused",
 	"wp-redirect",
 	"wp-unreachable",
+	"not-connected",
+	"connector-auth",
+	"connector-scope",
+	"connector-refused",
+	"connector-unreachable",
+	"connector-conflict",
+	"connector-throttled",
+	"connector-changed",
 ] as const;
 
 export type ApplyErrorCode = (typeof APPLY_ERROR_CODES)[number];
@@ -109,6 +117,39 @@ const MESSAGES: { readonly [K in ApplyErrorCode]: () => string } = {
 		tl(
 			"L’extension Mentazia GEO (version 1.3.0 ou plus) ne répond pas sur ce site.",
 			"The Mentazia GEO plugin (version 1.3.0 or later) does not answer on this site.",
+		),
+	"not-connected": () =>
+		tl(
+			"Cette plateforme n’est pas connectée, ou son dernier test a échoué : testez la connexion dans « Appliqué sur votre site ».",
+			"This platform is not connected, or its last test failed: test the connection in “Applied on Your Site”.",
+		),
+	"connector-auth": () =>
+		tl(
+			"La plateforme refuse le jeton : il a été révoqué ou a expiré. Remplacez-le dans « Appliqué sur votre site ».",
+			"The platform refuses the token: it was revoked or has expired. Replace it in “Applied on Your Site”.",
+		),
+	"connector-scope": () =>
+		tl(
+			"Le jeton n’a pas la permission nécessaire pour cette modification. Ajoutez-la sur la plateforme, puis testez la connexion.",
+			"The token lacks the permission this change needs. Add it on the platform, then test the connection.",
+		),
+	"connector-refused": () => tl("La plateforme a refusé la modification.", "The platform refused the change."),
+	"connector-unreachable": () =>
+		tl("La plateforme n’a pas répondu. Réessayez plus tard.", "The platform did not answer. Try again later."),
+	"connector-conflict": () =>
+		tl(
+			"Un élément du même nom existe déjà sur le site : renommez-le dans le Kit ou sur le site.",
+			"An item with the same name already exists on the site: rename it in the kit or on the site.",
+		),
+	"connector-throttled": () =>
+		tl(
+			"La plateforme limite le nombre de requêtes : réessayez dans une minute.",
+			"The platform limits the number of requests: try again in a minute.",
+		),
+	"connector-changed": () =>
+		tl(
+			"Le contenu a été modifié sur le site depuis l’application : il a été laissé tel quel.",
+			"The content was edited on the site since it was applied: it was left as is.",
 		),
 };
 

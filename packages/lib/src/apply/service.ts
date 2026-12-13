@@ -4,6 +4,7 @@
  * by hand. Every attempt is logged with who, when, what, before and after.
  */
 
+import "../connectors/register";
 import { isOrgAdminRole } from "@workspace/config/roles";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { db } from "../db/db";
@@ -27,6 +28,16 @@ import {
 } from "./hosted";
 import { type ManualGuide, manualGuide } from "./manual";
 import {
+	BUILTIN_CHANNELS,
+	type ChangeLine,
+	type ChannelDriver,
+	channelDriver,
+	channelDrivers,
+	type DriverContext,
+	type DriverState,
+	type Transport,
+} from "./registry";
+import {
 	AssetValidationError,
 	assetUrl,
 	isContentChange,
@@ -46,7 +57,9 @@ import {
 	wordPressSupports,
 } from "./wordpress";
 
-export type ApplyChannel = "wordpress" | "hosted" | "manual";
+/** A built-in channel, or the id of a registered driver (shopify, github, edge…). */
+export type ApplyChannel = (typeof BUILTIN_CHANNELS)[number] | (string & {});
+export type { ChangeLine } from "./registry";
 export type WordPressState = "unverified" | "not-paired" | "pending" | "error" | "disabled" | "connected";
 
 export interface ChannelInfo {
@@ -61,6 +74,8 @@ export interface ChannelInfo {
 	};
 	readonly hosted: { readonly snippet: string; readonly llmsUrl: string };
 	readonly manual: true;
+	/** Registered channels the brand has set up (Shopify, Webflow, Ghost, GitHub, webhook…). */
+	readonly drivers: readonly DriverState[];
 }
 
 export interface ApplyOptions {
@@ -70,12 +85,6 @@ export interface ApplyOptions {
 	readonly channel?: ApplyChannel;
 	/** The person ticked "publish now" for a content change; required with mode "publish". */
 	readonly confirmPublish?: boolean;
-}
-
-export interface ChangeLine {
-	readonly label: string;
-	readonly before: string | null;
-	readonly after: string | null;
 }
 
 export interface ApplyPreview {
@@ -95,11 +104,17 @@ export interface ApplyResult {
 	readonly eventId: string;
 	readonly liveStatus: "draft" | "live" | null;
 	readonly link: string | null;
+	/** What the channel wants the person to know next (a pull request to merge, a site to publish). */
+	readonly note: string | null;
 }
 
 export interface ServiceDeps {
 	readonly wordpress?: WordPressDeps;
 	readonly verify?: VerifyDeps;
+	/** For registered drivers: their HTTP exchanges, waits and clock. */
+	readonly transport?: Transport;
+	readonly sleep?: (ms: number) => Promise<void>;
+	readonly now?: () => number;
 }
 
 interface RevertData {
@@ -112,6 +127,8 @@ interface RevertData {
 	readonly previousType: string | null;
 	/** The asset whose version was there before, so it owns the file again once this one is undone. */
 	readonly previousAssetId?: string | null;
+	/** What a registered driver needs to undo its change. */
+	readonly driverUndo?: Record<string, unknown> | null;
 	readonly [key: string]: unknown;
 }
 
@@ -203,8 +220,18 @@ function wordPressState(verified: boolean, link: Awaited<ReturnType<typeof wordP
 	return known.find((state) => state === link.status) ?? "pending";
 }
 
+async function driverStates(brandId: string): Promise<DriverState[]> {
+	const states = await Promise.all(channelDrivers().map((driver) => driver.state(brandId)));
+	return states.filter((state): state is DriverState => state !== null);
+}
+
 export async function channelFor(brandId: string): Promise<ChannelInfo> {
-	const [site, link, token] = await Promise.all([brandSite(brandId), wordPressLink(brandId), hostedToken(brandId)]);
+	const [site, link, token, drivers] = await Promise.all([
+		brandSite(brandId),
+		wordPressLink(brandId),
+		hostedToken(brandId),
+		driverStates(brandId),
+	]);
 	return {
 		verified: site.verified,
 		domain: site.domain,
@@ -217,7 +244,14 @@ export async function channelFor(brandId: string): Promise<ChannelInfo> {
 		},
 		hosted: { snippet: schemaSnippet(token), llmsUrl: hostedUrl(token, LLMS_PATH) },
 		manual: true,
+		drivers: site.verified ? drivers : drivers.map((state) => ({ ...state, ready: false })),
 	};
+}
+
+function readyDriver(info: ChannelInfo, id: string, asset: ValidAsset): DriverState | null {
+	const state = info.drivers.find((item) => item.id === id && item.ready);
+	const driver = channelDriver(id);
+	return state && driver?.supports(asset, state) ? state : null;
 }
 
 function wooReady(kind: ValidAsset["kind"], capabilities: WordPressCapabilities | null): boolean {
@@ -229,8 +263,10 @@ export function channelsFor(asset: ValidAsset, info: ChannelInfo): ApplyChannel[
 	const kind = asset.kind;
 	const wordpress =
 		info.wordpress.state === "connected" && wordPressSupports(kind) && wooReady(kind, info.wordpress.capabilities);
+	const drivers = info.drivers.filter((state) => readyDriver(info, state.id, asset)).map((state) => state.id);
 	return [
 		...(wordpress ? (["wordpress"] as const) : []),
+		...drivers,
 		...(hostedSupports(asset) ? (["hosted"] as const) : []),
 		"manual" as const,
 	];
@@ -245,7 +281,10 @@ function pickChannel(asset: ValidAsset, info: ChannelInfo, requested?: ApplyChan
 	const available = channelsFor(asset, info);
 	if (requested && !available.includes(requested)) {
 		const wordpress = WORDPRESS_REFUSAL[info.wordpress.state] ?? "not-paired";
-		throw new ApplyError(requested === "wordpress" ? wordpress : "unsupported");
+		if (requested === "wordpress") throw new ApplyError(wordpress);
+		if (!info.verified) throw new ApplyError("unverified");
+		const connected = info.drivers.some((state) => state.id === requested && state.ready);
+		throw new ApplyError(channelDriver(requested) && !connected ? "not-connected" : "unsupported");
 	}
 	return requested ?? (available[0] as ApplyChannel);
 }
@@ -257,6 +296,10 @@ function revertDataOf(row: AssetRow): RevertData | null {
 
 function clip(text: string | null): string | null {
 	return text === null || text.length <= PREVIEW_CHARS ? text : `${text.slice(0, PREVIEW_CHARS)}…`;
+}
+
+function clipLine(line: ChangeLine): ChangeLine {
+	return { label: line.label, before: clip(line.before), after: clip(line.after) };
 }
 
 function changeLines(value: unknown): ChangeLine[] {
@@ -279,9 +322,28 @@ function requireConsent(
 	if (!isContentChange(asset)) return null;
 	if (options.mode !== "publish") return "draft";
 	if (!options.confirmPublish) throw new ApplyError("consent-required");
-	if (channel === "wordpress" && !info.wordpress.capabilities?.publishAllowed)
-		throw new ApplyError("publish-not-allowed");
+	if (!publishAllowedOn(info, channel)) throw new ApplyError("publish-not-allowed");
 	return "publish";
+}
+
+function publishAllowedOn(info: ChannelInfo, channel: ApplyChannel): boolean {
+	if (channel === "wordpress") return Boolean(info.wordpress.capabilities?.publishAllowed);
+	const state = info.drivers.find((item) => item.id === channel);
+	return state ? state.publishAllowed : true;
+}
+
+function driverOf(channel: ApplyChannel): ChannelDriver | null {
+	return (BUILTIN_CHANNELS as readonly string[]).includes(channel) ? null : channelDriver(channel);
+}
+
+function driverContext(
+	brandId: string,
+	assetId: string,
+	mode: ApplyMode | null,
+	actorUserId: string | null,
+	deps: ServiceDeps,
+): DriverContext {
+	return { brandId, assetId, mode, actorUserId, transport: deps.transport, sleep: deps.sleep, now: deps.now };
 }
 
 async function hostedBefore(brandId: string, asset: ValidAsset, assetId: string): Promise<ChangeLine[]> {
@@ -318,8 +380,14 @@ export async function previewAsset(
 		guide,
 		alreadyApplied,
 	};
-	const publishAllowed = channel !== "wordpress" || Boolean(info.wordpress.capabilities?.publishAllowed);
+	const publishAllowed = publishAllowedOn(info, channel);
 	const preview = { ...base, publishAllowed };
+	const driver = driverOf(channel);
+	if (driver) {
+		const mode = isContentChange(asset) ? options.mode : null;
+		const ctx = driverContext(brandId, assetId, mode, options.actorUserId, deps);
+		return { ...preview, changes: (await driver.preview(asset, ctx)).map(clipLine) };
+	}
 	if (channel === "hosted") return { ...preview, changes: await hostedBefore(brandId, asset, assetId) };
 	if (channel === "manual") {
 		return {
@@ -350,6 +418,21 @@ interface Executed {
 	readonly previousBody: string | null;
 	readonly previousType: string | null;
 	readonly previousAssetId: string | null;
+	readonly driverUndo?: Record<string, unknown> | null;
+}
+
+async function executeDriver(driver: ChannelDriver, asset: ValidAsset, ctx: DriverContext): Promise<Executed> {
+	const done = await driver.apply(asset, ctx);
+	return {
+		before: done.changes,
+		after: done.changes,
+		answer: { status: done.status, link: done.link, note: done.note ?? null },
+		hostedPath: null,
+		previousBody: null,
+		previousType: null,
+		previousAssetId: null,
+		driverUndo: done.undo,
+	};
 }
 
 async function executeHosted(brandId: string, asset: ValidAsset, assetId: string): Promise<Executed> {
@@ -376,6 +459,8 @@ async function execute(
 	deps: ServiceDeps,
 ): Promise<Executed> {
 	if (channel === "hosted") return executeHosted(brandId, asset, assetId);
+	const driver = driverOf(channel);
+	if (driver) return executeDriver(driver, asset, driverContext(brandId, assetId, mode, null, deps));
 	if (channel === "manual") {
 		return {
 			before: null,
@@ -407,6 +492,10 @@ async function execute(
 function liveStatusOf(answer: Record<string, unknown> | null): "draft" | "live" | null {
 	const status = answer?.status;
 	return status === "draft" || status === "live" ? status : null;
+}
+
+function noteOf(answer: Record<string, unknown> | null): string | null {
+	return typeof answer?.note === "string" ? answer.note : null;
 }
 
 function linkOf(answer: Record<string, unknown> | null): string | null {
@@ -472,13 +561,14 @@ export async function applyAsset(
 				eventId,
 				liveStatus: liveStatusOf(previous.answer),
 				link: linkOf(previous.answer),
+				note: noteOf(previous.answer),
 			};
 		}
 		takeApplySlot(brandId);
 		let done: Executed;
 		try {
-			if (channel === "hosted" && row.status === "applied" && previous?.channel === "hosted") {
-				await undoHosted(brandId, assetId, previous);
+			if (row.status === "applied" && previous?.channel === channel && channel !== "wordpress") {
+				await undo(brandId, assetId, previous, deps);
 			}
 			done = await execute(brandId, asset, assetId, channel, mode, deps);
 		} catch (error) {
@@ -495,6 +585,7 @@ export async function applyAsset(
 			previousBody: done.previousBody,
 			previousType: done.previousType,
 			previousAssetId: done.previousAssetId,
+			driverUndo: done.driverUndo ?? null,
 		};
 		const now = new Date();
 		await db
@@ -508,6 +599,7 @@ export async function applyAsset(
 			eventId,
 			liveStatus: liveStatusOf(done.answer),
 			link: linkOf(done.answer),
+			note: noteOf(done.answer),
 		};
 	});
 }
@@ -559,6 +651,10 @@ async function undo(brandId: string, assetId: string, data: RevertData, deps: Se
 		return answer.changes ?? null;
 	}
 	if (data.channel === "hosted") return undoHosted(brandId, assetId, data);
+	const driver = driverOf(data.channel);
+	if (driver && data.driverUndo) {
+		return driver.undo(data.driverUndo, driverContext(brandId, assetId, data.mode, null, deps));
+	}
 	return null;
 }
 
@@ -616,11 +712,22 @@ export async function verifyApplied(
 	const site = await brandSite(brandId);
 	const asset = validated(row, site.domain);
 	const token = data.channel === "hosted" ? await hostedToken(brandId) : null;
-	const verification = await verifyAsset(
-		asset,
-		{ origin: site.origin, channel: data.channel, mode: data.mode, answer: data.answer, hostedToken: token },
-		deps.verify,
-	);
+	const driver = driverOf(data.channel);
+	const own =
+		driver?.verify && data.driverUndo
+			? await driver.verify(
+					asset,
+					data.driverUndo,
+					driverContext(brandId, assetId, data.mode, options.actorUserId, deps),
+				)
+			: null;
+	const verification =
+		own ??
+		(await verifyAsset(
+			asset,
+			{ origin: site.origin, channel: data.channel, mode: data.mode, answer: data.answer, hostedToken: token },
+			deps.verify,
+		));
 	await logEvent({
 		brandId,
 		assetId,
@@ -694,4 +801,59 @@ export async function refreshWordPress(brandId: string, deps: WordPressDeps = {}
 		})),
 	);
 	return status;
+}
+
+/**
+ * Asks a registered driver which of its changes are gone from the site (a pull
+ * request closed without merging, a page deleted there) and marks them undone.
+ */
+export async function refreshDriver(brandId: string, channel: string, deps: ServiceDeps = {}): Promise<string[]> {
+	const driver = driverOf(channel);
+	if (!driver?.gone) return [];
+	const applied = await db
+		.select()
+		.from(geoKitAssets)
+		.where(
+			and(eq(geoKitAssets.brandId, brandId), eq(geoKitAssets.status, "applied"), eq(geoKitAssets.appliedVia, channel)),
+		);
+	const tracked = applied.flatMap((row) => {
+		const undoState = revertDataOf(row)?.driverUndo;
+		return undoState ? [{ assetId: row.id, undo: undoState }] : [];
+	});
+	if (!tracked.length) return [];
+	const gone = new Set(
+		await driver.gone(tracked, {
+			brandId,
+			actorUserId: null,
+			transport: deps.transport,
+			sleep: deps.sleep,
+			now: deps.now,
+		}),
+	);
+	const rows = applied.filter((row) => gone.has(row.id));
+	if (!rows.length) return [];
+	await db
+		.update(geoKitAssets)
+		.set({ status: "reverted", revertData: null, updatedAt: new Date() })
+		.where(
+			inArray(
+				geoKitAssets.id,
+				rows.map((row) => row.id),
+			),
+		);
+	await db.insert(applyEvents).values(
+		rows.map((row) => ({
+			brandId,
+			assetId: row.id,
+			assetKind: row.kind,
+			assetTitle: row.title,
+			target: row.target,
+			action: "revert",
+			channel,
+			outcome: "ok",
+			actorUserId: null,
+			detail: "undone-on-site",
+		})),
+	);
+	return rows.map((row) => row.id);
 }

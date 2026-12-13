@@ -28,6 +28,7 @@
 		"./kit/contract": "./src/kit/contract.ts",
 		"./db/schema-apply": "./src/db/schema-apply.ts",
 		"./apply": "./src/apply/index.ts",
+		"./connectors": "./src/connectors/index.ts",
 		"./db/schema-agentic": "./src/db/schema-agentic.ts",
 		"./db/schema-lab": "./src/db/schema-lab.ts",
 		"./db/schema-edge": "./src/db/schema-edge.ts",
