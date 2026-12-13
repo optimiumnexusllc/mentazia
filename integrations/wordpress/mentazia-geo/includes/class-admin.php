@@ -239,6 +239,7 @@ class Mentazia_GEO_Admin {
 							</p>
 						<?php endif; ?>
 					</td></tr>
+					<?php Mentazia_GEO_Markdown::admin_rows(); ?>
 				</table>
 
 				<h2><?php esc_html_e( 'Connect to Mentazia (optional)', 'mentazia-geo' ); ?></h2>
@@ -269,6 +270,7 @@ class Mentazia_GEO_Admin {
 					<?php submit_button( __( 'Send all pages to Bing now', 'mentazia-geo' ), 'secondary', 'submit', false ); ?>
 				</form>
 			<?php endif; ?>
+			<?php Mentazia_GEO_Markdown::admin_measure(); ?>
 			<?php if ( '' !== $settings['api_key'] && '' !== $settings['brand_id'] ) : ?>
 				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 					<input type="hidden" name="action" value="mentazia_geo_sync">

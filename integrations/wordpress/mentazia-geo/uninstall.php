@@ -16,3 +16,19 @@ delete_option( 'mentazia_geo_indexnow_key' );
 delete_option( 'mentazia_geo_indexnow_last' );
 delete_transient( 'mentazia_geo_llms' );
 wp_clear_scheduled_hook( 'mentazia_geo_sync' );
+
+// Markdown for AI (1.2.0), on every site of a network.
+$mentazia_geo_markdown_cleanup = function () {
+	delete_option( 'mentazia_geo_markdown' );
+	delete_option( 'mentazia_geo_markdown_measure' );
+	delete_transient( 'mentazia_geo_llms_full' );
+};
+if ( is_multisite() ) {
+	foreach ( get_sites( array( 'fields' => 'ids' ) ) as $mentazia_geo_site ) {
+		switch_to_blog( $mentazia_geo_site );
+		$mentazia_geo_markdown_cleanup();
+		restore_current_blog();
+	}
+} else {
+	$mentazia_geo_markdown_cleanup();
+}

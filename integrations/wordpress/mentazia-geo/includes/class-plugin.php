@@ -235,12 +235,15 @@ class Mentazia_GEO_Plugin {
 				'has_password'   => false,
 			)
 		);
-		return array(
-			'name'        => get_bloginfo( 'name' ),
-			'description' => get_bloginfo( 'description' ),
-			'url'         => home_url( '/' ),
-			'pages'       => array_map( $entry, $pages ),
-			'posts'       => array_map( $entry, $posts ),
+		return apply_filters(
+			'mentazia_geo_site_summary',
+			array(
+				'name'        => get_bloginfo( 'name' ),
+				'description' => get_bloginfo( 'description' ),
+				'url'         => home_url( '/' ),
+				'pages'       => array_map( $entry, $pages ),
+				'posts'       => array_map( $entry, $posts ),
+			)
 		);
 	}
 

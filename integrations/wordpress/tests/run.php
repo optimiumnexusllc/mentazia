@@ -397,5 +397,7 @@ check( 'other domains untouched', 'Synchronize now' === __( 'Synchronize now', '
 $GLOBALS['locale'] = 'de_DE';
 check( 'english elsewhere', 'Synchronize now' === __( 'Synchronize now', 'mentazia-geo' ) );
 
+require __DIR__ . '/markdown.php';
+
 echo "$count checks, $failures failed\n";
 exit( $failures > 0 ? 1 : 0 );
