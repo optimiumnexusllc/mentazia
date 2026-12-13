@@ -18,7 +18,7 @@ function scoreColor(score: number): string {
 	return "#dc2626";
 }
 
-function ScoreRing({ score }: { score: number }) {
+export function ScoreRing({ score }: { score: number }) {
 	const radius = 52;
 	const circumference = 2 * Math.PI * radius;
 	return (
