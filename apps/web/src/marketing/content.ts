@@ -554,8 +554,8 @@ export const FEATURES: Feature[] = [
 		id: "tracking",
 		title: { fr: "Suivi quotidien, depuis votre pays", en: "Daily tracking, from your country" },
 		text: {
-			fr: "Vos questions clés posées chaque jour à ChatGPT, Gemini, Claude, Perplexity, Google AI, Copilot et d’autres, comme un internaute d’Abidjan, de Dakar ou de Paris, dans sa langue, avec la demande réelle estimée derrière chaque question.",
-			en: "Your key questions asked every day to ChatGPT, Gemini, Claude, Perplexity, Google AI, Copilot and more, as a user in Abidjan, Dakar or Paris would, in their language, with the real demand estimated behind each question.",
+			fr: "Vos questions clés posées chaque jour à ChatGPT, Gemini, Claude, Perplexity, Google AI, Copilot et d’autres, comme un internaute d’Abidjan, de Dakar, de Paris ou de New York, dans sa langue (230 pays), avec la demande réelle estimée derrière chaque question.",
+			en: "Your key questions asked every day to ChatGPT, Gemini, Claude, Perplexity, Google AI, Copilot and more, as a user in Abidjan, Dakar, Paris or New York would, in their language (230 countries), with the real demand estimated behind each question.",
 		},
 	},
 	{
@@ -620,6 +620,30 @@ export const FEATURES: Feature[] = [
 		text: {
 			fr: "En continu : les robots IA qui lisent votre site (vrais ou imitateurs), les pages en erreur pour eux, et les visiteurs envoyés par les assistants IA reliés à vos ventes. Extension WordPress, script sans cookie ou GA4.",
 			en: "Continuously: the AI crawlers reading your site (real or impostors), the pages that fail for them, and visitors sent by AI assistants tied to your sales. WordPress plugin, cookie-free script or GA4.",
+		},
+	},
+	{
+		id: "kit",
+		title: { fr: "Kit GEO prêt à appliquer", en: "Ready-to-apply GEO kit" },
+		text: {
+			fr: "Plus de 70 recommandations déclenchées par vos données, chacune avec ses fichiers prêts (données structurées, FAQ, pages, llms.txt, Wikidata, annuaires), un plan 30/60/90 jours, et l’application en un clic sur WordPress, avec aperçu et annulation.",
+			en: "Over 70 recommendations triggered by your data, each with its files ready (structured data, FAQs, pages, llms.txt, Wikidata, directories), a 30/60/90-day plan, and one-click apply on WordPress, with preview and undo.",
+		},
+	},
+	{
+		id: "agents",
+		title: { fr: "Prêt pour les agents IA", en: "Ready for AI agents" },
+		text: {
+			fr: "Score de préparation aux agents qui achètent et réservent pour vos clients, flux produits au format ChatGPT et Google, et un serveur MCP à votre nom qui donne aux IA vos informations vérifiées.",
+			en: "A readiness score for the agents that buy and book for your customers, product feeds in ChatGPT and Google formats, and an MCP server in your name that gives AI your verified information.",
+		},
+	},
+	{
+		id: "lab",
+		title: { fr: "Laboratoire et prévisions", en: "Lab and forecasts" },
+		text: {
+			fr: "Testez une page avant de la publier face aux sources que les IA citent déjà, suivez vos questions par profil de client et en conversation, anticipez à 30 jours, et recevez les alertes sur Slack, Teams ou e-mail.",
+			en: "Test a page before publishing it against the sources AI already cites, follow your questions by customer profile and in conversation, look 30 days ahead, and get alerts on Slack, Teams or email.",
 		},
 	},
 	{

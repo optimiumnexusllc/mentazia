@@ -399,3 +399,25 @@ Le détail technique de chacune est dans `docs/features/`. Une seule migration (
 - Les produits recommandés par ChatGPT, Gemini, AI Mode et AI Overviews sont extraits de chaque réponse (cartes produits quand le fournisseur les renvoie, sinon lecture prudente du texte), attribués à la marque, à un concurrent ou à une autre marque. Les cartes produits de ChatGPT chez Cloro sont une option payante : `CLORO_CHATGPT_SHOPPING=1` pour les demander.
 
 **Extension WordPress 1.2** (à re-télécharger depuis l’audit) : version Markdown de chaque page pour les assistants IA (`/page.md`, annoncée dans la page et dans llms.txt, `llms-full.txt` en option), option désactivée par défaut pour la servir directement aux robots de réponse (jamais à Googlebot ni Bingbot), mesure du poids économisé, et suivi du trafic IA. Un nouveau contrôle de l’audit vérifie la présence d’une version Markdown.
+
+## Deuxième vague : Kit GEO, application automatique, agents IA, laboratoire (décembre 2026)
+
+Détails techniques dans `docs/features/` (kit-geo, application-automatique, agents-ia, labo-et-alertes, robots-ia, localisation-ia). Une migration supplémentaire (`0045_agents_kit_lab`) s’applique avec la mise à jour habituelle. Aucune nouvelle variable d’environnement obligatoire.
+
+**Couverture mondiale** — 230 pays et territoires (États-Unis compris) et 93 langues pour les relevés IA, les positions et la demande. Le sélecteur indique, pays par pays, si chaque fournisseur localise vraiment les réponses. Cuba, l’Iran et la Corée du Nord n’ont pas de ciblage Google Ads et restent hors liste.
+
+**Kit GEO** (en tête du menu) — plus de 70 recommandations sourcées, déclenchées par les données réelles de la marque, chacune avec ses fichiers prêts (données structurées, FAQ, pages, llms.txt, Wikidata, Google Business Profile, pack annuaires, communiqué, modèles de demande d’avis), un plan 30/60/90 jours, une checklist, la mesure de l’effet de chaque action et un ZIP avec guide par plateforme (WordPress, Wix, Shopify, Webflow, site sur mesure). Aucun appel IA pour l’analyse ; seule « Rédiger la page complète » consomme le quota de rédactions.
+
+**Application automatique** (menu « Appliqué sur votre site ») — extension WordPress 1.3 :
+1. Dans Mentazia : la marque doit avoir vérifié son site (Référencement → Connexions). Un administrateur génère un code de connexion WordPress.
+2. Dans WordPress : Réglages → Mentazia GEO, coller le code, cocher « Accepter les modifications de Mentazia » (désactivé par défaut) et, seulement si souhaité, « Autoriser la publication » (sinon tout reste en brouillon).
+3. Chaque changement est montré avant, vérifié après, journalisé et annulable (depuis Mentazia ou WordPress). Les demandes sont signées (HMAC, horodatage, usage unique).
+Sites non WordPress : fichiers hébergés par Mentazia (llms.txt, flux, JSON-LD) et guide pas à pas par plateforme.
+
+**Prêt pour les agents IA** (Audit technique → onglets « Prêt pour les agents IA », « Flux produits », « Brand MCP ») — score de préparation aux agents (ChatGPT agent, Google-Agent…), flux produits au format OpenAI et Google Merchant (import Shopify, WooCommerce, pages du site ou CSV, rafraîchi chaque nuit à 04:17 UTC), serveur MCP et point NLWeb propres à la marque (désactivés par défaut, lecture seule, uniquement des informations vérifiées), simulation du parcours d’achat d’un agent.
+
+**Laboratoire** (menu « Laboratoire ») — test d’une page avant publication face aux sources que les IA citent déjà (simulation, quota mensuel selon l’offre), suivi par profils et en conversations à plusieurs tours (fournisseurs par API uniquement), prévisions à 30 jours et anomalies sur le tableau de bord, alertes par e-mail, Slack, Teams ou webhook signé, et veille des communautés citées par les IA. Slack : application « Incoming Webhooks » ; Teams : Workflows → « Envoyer des alertes webhook à un canal ».
+
+**Robots IA** — catalogue de 40 robots et agents, vérification par signature (Web Bot Auth), plages d’IP et DNS, nouveaux modes d’installation (Cloudflare Worker et Logpush, Next.js/Vercel, Netlify, Express, PHP, Python), fraîcheur de lecture des pages, alertes (robot bloqué, chute de passages, pic d’erreurs) avec la correction exacte à appliquer.
+
+**Menu** — regroupé en sections : Tableau de bord, Mesurer, Agir, Site et trafic, Rapports.
