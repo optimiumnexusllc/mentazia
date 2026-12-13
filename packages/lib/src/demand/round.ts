@@ -81,3 +81,12 @@ export async function demandRound(now = new Date()): Promise<DemandRoundResult> 
 	}
 	return result;
 }
+
+/** The worker queue: no brand means the scheduled round, a brand means a refresh asked by hand. */
+export const DEMAND_QUEUE = "demand-refresh";
+
+export interface DemandJobData {
+	brandId?: string;
+	topics?: boolean;
+	discovery?: boolean;
+}

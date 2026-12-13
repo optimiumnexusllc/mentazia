@@ -18,6 +18,7 @@ import { AGENT_FEEDS_CRON, AGENT_FEEDS_QUEUE } from "./jobs/agent-feeds";
 import { AI_BOTS_CRON, AI_BOTS_QUEUE } from "./jobs/ai-bots";
 import { clientReportsEnabled } from "./jobs/client-reports";
 import { CONTENT_DEMAND_CRON, CONTENT_DEMAND_QUEUE } from "./jobs/content-demand";
+import { DEMAND_CRON, DEMAND_QUEUE } from "./jobs/demand";
 import { DERIVE_RUNS_QUEUE, DERIVE_RUNS_QUEUE_OPTIONS, reprocessDays, requestUnjudgedRuns } from "./jobs/derive-runs";
 import { DERIVE_SHOPPING_CRON, DERIVE_SHOPPING_QUEUE } from "./jobs/derive-shopping";
 import { LAB_ALERTS_CRON, LAB_ALERTS_QUEUE, LAB_SIMULATION_QUEUE } from "./jobs/lab";
@@ -153,6 +154,8 @@ async function main() {
 			retryDelay: 3600,
 			expireInSeconds: 60 * 60 * 2,
 		});
+		// A retry an hour later only redoes brands still due; paid answers are cached.
+		await createOrUpdateQueue(boss, DEMAND_QUEUE, { retryLimit: 1, retryDelay: 3600, expireInSeconds: 60 * 60 * 4 });
 	}
 	// No retries: a failed test gives its allowance back and says so; the client reruns it.
 	await createOrUpdateQueue(boss, LAB_SIMULATION_QUEUE, { retryLimit: 0, expireInSeconds: 60 * 20 });
@@ -189,6 +192,8 @@ async function main() {
 		console.log("Scheduled AI traffic purge and GA4 sync (nightly 03:41 UTC)");
 		await boss.schedule(CONTENT_DEMAND_QUEUE, CONTENT_DEMAND_CRON, { source: "scheduled" }, { tz: "UTC" });
 		console.log("Scheduled prompt demand refresh (daily 04:41 UTC, monthly per brand)");
+		await boss.schedule(DEMAND_QUEUE, DEMAND_CRON, {}, { tz: "UTC" });
+		console.log("Scheduled AI demand (daily 05:13 UTC: topics monthly, discovery weekly per brand)");
 	}
 
 	await boss.schedule(LAB_ALERTS_QUEUE, LAB_ALERTS_CRON, { source: "scheduled" }, { tz: "UTC" });
