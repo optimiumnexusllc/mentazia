@@ -192,6 +192,13 @@ export const ENV_REGISTRY: EnvVarSpec[] = [
 		description: "Cloro API key.",
 	},
 	{
+		name: "CLORO_CHATGPT_SHOPPING",
+		scope: "server",
+		requiredBy: "optional",
+		description:
+			"Set to 1 to ask Cloro for ChatGPT's shopping cards (a paid Cloro add-on), so the AI shopping page reads products with their prices and merchants instead of guessing them from the answer text.",
+	},
+	{
 		name: "OPENROUTER_API_KEY",
 		scope: "server",
 		requiredBy: "dynamic-scrape-targets",

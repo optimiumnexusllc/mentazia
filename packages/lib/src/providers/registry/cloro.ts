@@ -124,6 +124,11 @@ async function runAsyncTask(taskType: string, payload: Record<string, any>): Pro
 	return settled?.response ?? {};
 }
 
+/** ChatGPT's shopping cards are a paid add-on, so they are asked for only when the operator opts in. */
+function chatgptShopping(): boolean {
+	return process.env.CLORO_CHATGPT_SHOPPING === "1";
+}
+
 const CLORO_QUERY_KEYS = ["searchQueries", "mapSearchQueries"] as const;
 
 export const cloro: Provider = {
@@ -154,7 +159,7 @@ export const cloro: Provider = {
 		const payload: Record<string, any> = {
 			[task.field]: prompt,
 			country: CLORO_COUNTRY,
-			include: task.include,
+			include: { ...task.include, ...(model === "chatgpt" && chatgptShopping() ? { shopping: true } : {}) },
 			...task.params,
 		};
 
