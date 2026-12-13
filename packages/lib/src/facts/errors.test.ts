@@ -17,6 +17,7 @@ function tracked(overrides: Partial<TrackedError> = {}): TrackedError {
 		status: "new",
 		lastSeenAt: at("2026-12-01T09:00:00Z"),
 		models: ["chatgpt"],
+		seenIn: ["p1|chatgpt"],
 		cleanDays: 0,
 		lastCleanDay: null,
 		occurrences: 1,
@@ -50,22 +51,34 @@ describe("error lifecycle", () => {
 		const patch = applySighting(tracked({ cleanDays: 2, lastCleanDay: "2026-12-03" }), {
 			at: at("2026-12-04T08:00:00Z"),
 			model: "gemini",
+			promptId: "p2",
 		});
-		expect(patch).toMatchObject({ occurrences: 2, models: ["chatgpt", "gemini"], cleanDays: 0, lastCleanDay: null });
+		expect(patch).toMatchObject({
+			occurrences: 2,
+			models: ["chatgpt", "gemini"],
+			seenIn: ["p1|chatgpt", "p2|gemini"],
+			cleanDays: 0,
+			lastCleanDay: null,
+		});
 		expect(patch.status).toBeUndefined();
 	});
 
 	it("reopens a fixed error that comes back", () => {
-		const patch = applySighting(tracked({ status: "fixed" }), { at: at("2026-12-09T08:00:00Z"), model: "chatgpt" });
+		const patch = applySighting(tracked({ status: "fixed" }), {
+			at: at("2026-12-09T08:00:00Z"),
+			model: "chatgpt",
+			promptId: "p1",
+		});
 		expect(patch.status).toBe("new");
 	});
 
 	it("leaves an ignored or false-positive error as the customer set it", () => {
-		expect(applySighting(tracked({ status: "ignored" }), { at: at("2026-12-09"), model: "chatgpt" }).status).toBe(
-			undefined,
-		);
 		expect(
-			applySighting(tracked({ status: "false_positive" }), { at: at("2026-12-09"), model: "chatgpt" }).status,
+			applySighting(tracked({ status: "ignored" }), { at: at("2026-12-09"), model: "chatgpt", promptId: "p1" }).status,
+		).toBe(undefined);
+		expect(
+			applySighting(tracked({ status: "false_positive" }), { at: at("2026-12-09"), model: "chatgpt", promptId: "p1" })
+				.status,
 		).toBe(undefined);
 	});
 
@@ -73,19 +86,24 @@ describe("error lifecycle", () => {
 		let error = tracked();
 		const days = ["2026-12-02T07:00:00Z", "2026-12-03T07:00:00Z", "2026-12-04T07:00:00Z"];
 		const statuses = days.map((day) => {
-			const patch = applyCleanCheck(error, { at: at(day), model: "chatgpt" });
+			const patch = applyCleanCheck(error, { at: at(day), model: "chatgpt", promptId: "p1" });
 			error = { ...error, ...patch };
 			return error.status;
 		});
 		expect(statuses).toEqual(["new", "new", "fixed"]);
 	});
 
-	it("counts a day once, only after the last sighting, and only from a model that made the error", () => {
+	it("counts a day once, only after the last sighting, and only from the question and model where it was seen", () => {
 		const error = tracked({ lastCleanDay: "2026-12-02", cleanDays: 1 });
-		expect(applyCleanCheck(error, { at: at("2026-12-02T20:00:00Z"), model: "chatgpt" })).toBeNull();
-		expect(applyCleanCheck(tracked(), { at: at("2026-12-01T20:00:00Z"), model: "chatgpt" })).toBeNull();
-		expect(applyCleanCheck(tracked(), { at: at("2026-12-05T07:00:00Z"), model: "perplexity" })).toBeNull();
-		expect(applyCleanCheck(tracked({ status: "ignored" }), { at: at("2026-12-05"), model: "chatgpt" })).toBeNull();
+		expect(applyCleanCheck(error, { at: at("2026-12-02T20:00:00Z"), model: "chatgpt", promptId: "p1" })).toBeNull();
+		expect(applyCleanCheck(tracked(), { at: at("2026-12-01T20:00:00Z"), model: "chatgpt", promptId: "p1" })).toBeNull();
+		expect(
+			applyCleanCheck(tracked(), { at: at("2026-12-05T07:00:00Z"), model: "perplexity", promptId: "p1" }),
+		).toBeNull();
+		expect(applyCleanCheck(tracked(), { at: at("2026-12-05T07:00:00Z"), model: "chatgpt", promptId: "p2" })).toBeNull();
+		expect(
+			applyCleanCheck(tracked({ status: "ignored" }), { at: at("2026-12-05"), model: "chatgpt", promptId: "p1" }),
+		).toBeNull();
 	});
 
 	it("lets a person move an error to any other status, and reopening clears the count", () => {

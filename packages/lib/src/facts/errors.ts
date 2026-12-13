@@ -37,12 +37,22 @@ export interface TrackedError {
 	status: string;
 	lastSeenAt: Date;
 	models: string[];
+	seenIn: string[];
 	cleanDays: number;
 	lastCleanDay: string | null;
 	occurrences: number;
 }
 
-export type ErrorPatch = Partial<Omit<TrackedError, "models">> & { models?: string[]; statusChangedAt?: Date };
+export type ErrorPatch = Partial<TrackedError> & { statusChangedAt?: Date };
+
+/** The question and model an answer came from. */
+export interface AnswerSource {
+	at: Date;
+	model: string;
+	promptId: string;
+}
+
+export const seenInKey = (answer: { promptId: string; model: string }) => `${answer.promptId}|${answer.model}`;
 
 const ISO_DAY_LENGTH = "YYYY-MM-DD".length;
 
@@ -55,11 +65,13 @@ export function isOpenStatus(status: string): boolean {
 }
 
 /** The error seen again: the count of clean days starts over, and a fixed error reopens. */
-export function applySighting(error: TrackedError, sighting: { at: Date; model: string }): ErrorPatch {
+export function applySighting(error: TrackedError, sighting: AnswerSource): ErrorPatch {
+	const key = seenInKey(sighting);
 	const patch: ErrorPatch = {
 		occurrences: error.occurrences + 1,
 		lastSeenAt: new Date(Math.max(sighting.at.getTime(), error.lastSeenAt.getTime())),
 		models: error.models.includes(sighting.model) ? error.models : [...error.models, sighting.model],
+		seenIn: error.seenIn.includes(key) ? error.seenIn : [...error.seenIn, key],
 		cleanDays: 0,
 		lastCleanDay: null,
 	};
@@ -68,15 +80,16 @@ export function applySighting(error: TrackedError, sighting: { at: Date; model: 
 }
 
 /**
- * A checked answer that did not repeat the error. It counts once per UTC day, only from a
- * model that made the error, and only after the day it was last seen. Null: nothing changes.
+ * A checked answer that did not repeat the error. It counts once per UTC day, only when the
+ * same model answered the same question where the error was seen (an answer about something
+ * else proves nothing), and only after the day it was last seen. Null: nothing changes.
  */
 export function applyCleanCheck(
 	error: TrackedError,
-	check: { at: Date; model: string },
+	check: AnswerSource,
 	threshold = FIXED_AFTER_CLEAN_DAYS,
 ): ErrorPatch | null {
-	if (!isOpenStatus(error.status) || !error.models.includes(check.model)) return null;
+	if (!isOpenStatus(error.status) || !error.seenIn.includes(seenInKey(check))) return null;
 	const day = utcDay(check.at);
 	if (day <= utcDay(error.lastSeenAt) || day === error.lastCleanDay) return null;
 	const cleanDays = error.cleanDays + 1;

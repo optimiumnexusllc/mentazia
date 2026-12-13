@@ -4,7 +4,7 @@
  * mentions the brand, only while recent, and within a daily budget per brand.
  */
 
-import { and, count, eq, gte, inArray, isNull } from "drizzle-orm";
+import { and, arrayContains, count, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "../db/db";
 import type { DbConnection } from "../db/db-connection";
 import { brands, citations, promptRuns, prompts, runExtractions, runMentions } from "../db/schema";
@@ -13,11 +13,12 @@ import {
 	accuracyErrors,
 	brandFacts,
 	type CheckedClaim,
+	factCheckBudget,
 	factChecks,
 } from "../db/schema-facts";
 import { DAILY_CHECK_LIMIT, OPEN_ERROR_STATUSES, RECENT_RUN_DAYS } from "./catalog";
 import { createFactChecker, type FactChecker, type ReferenceFact } from "./checker";
-import { applyCleanCheck, applySighting, errorFingerprint, utcDay } from "./errors";
+import { applyCleanCheck, applySighting, errorFingerprint, seenInKey, utcDay } from "./errors";
 
 const DAY_MS = 86_400_000;
 const MAX_SOURCES = 10;
@@ -79,6 +80,7 @@ export interface VerifyResult {
 
 interface LoadedRun {
 	id: string;
+	promptId: string;
 	model: string;
 	createdAt: Date;
 	question: string;
@@ -91,6 +93,7 @@ async function loadRuns(conn: DbConnection, brandId: string, runIds: string[]): 
 	const rows = await conn
 		.select({
 			id: promptRuns.id,
+			promptId: promptRuns.promptId,
 			model: promptRuns.model,
 			createdAt: promptRuns.createdAt,
 			question: prompts.value,
@@ -117,6 +120,39 @@ async function checkedSince(conn: DbConnection, brandId: string, since: Date): P
 		.from(factChecks)
 		.where(and(eq(factChecks.brandId, brandId), gte(factChecks.checkedAt, since)));
 	return row?.n ?? 0;
+}
+
+type CheckPlan = ReturnType<typeof planChecks>;
+
+/**
+ * Plans under a per-brand lock and books the checks it grants before releasing it, so two
+ * jobs for the same brand can't both spend what is left of the day's budget.
+ */
+async function reserveChecks(
+	conn: DbConnection,
+	brandId: string,
+	now: Date,
+	plan: (checkedToday: number) => CheckPlan,
+): Promise<CheckPlan> {
+	const day = utcDay(now);
+	return conn.transaction(async (tx) => {
+		await tx.execute(sql`select pg_advisory_xact_lock(hashtext('elmo-fact-budget'), hashtext(${brandId}))`);
+		const [booked] = await tx
+			.select({ reserved: factCheckBudget.reserved })
+			.from(factCheckBudget)
+			.where(and(eq(factCheckBudget.brandId, brandId), eq(factCheckBudget.day, day)));
+		const checked = await checkedSince(tx, brandId, new Date(`${day}T00:00:00Z`));
+		const used = Math.max(booked?.reserved ?? 0, checked);
+		const planned = plan(used);
+		if (planned.check.length > 0) {
+			const reserved = used + planned.check.length;
+			await tx
+				.insert(factCheckBudget)
+				.values({ brandId, day, reserved })
+				.onConflictDoUpdate({ target: [factCheckBudget.brandId, factCheckBudget.day], set: { reserved } });
+		}
+		return planned;
+	});
 }
 
 export async function loadReferenceFacts(conn: DbConnection, brandId: string): Promise<ReferenceFact[]> {
@@ -159,7 +195,10 @@ async function fileSighting(tx: DbConnection, sighting: Sighting): Promise<strin
 		errorId = existing.id;
 		await tx
 			.update(accuracyErrors)
-			.set({ ...applySighting(existing, { at: run.createdAt, model: run.model }), expected: claim.expected })
+			.set({
+				...applySighting(existing, { at: run.createdAt, model: run.model, promptId: run.promptId }),
+				expected: claim.expected,
+			})
 			.where(eq(accuracyErrors.id, existing.id));
 	} else {
 		const [created] = await tx
@@ -177,6 +216,7 @@ async function fileSighting(tx: DbConnection, sighting: Sighting): Promise<strin
 				lastSeenAt: run.createdAt,
 				occurrences: 1,
 				models: [run.model],
+				seenIn: [seenInKey(run)],
 				statusChangedAt: run.createdAt,
 			})
 			.returning({ id: accuracyErrors.id });
@@ -197,15 +237,21 @@ async function fileSighting(tx: DbConnection, sighting: Sighting): Promise<strin
 	return errorId;
 }
 
-/** Every open error this answer did not repeat moves a day closer to "fixed". */
+/** Every open error seen on this question and model, and not repeated, moves a day closer to "fixed". */
 async function countCleanCheck(tx: DbConnection, brandId: string, run: LoadedRun, repeated: Set<string>) {
 	const open = await tx
 		.select()
 		.from(accuracyErrors)
-		.where(and(eq(accuracyErrors.brandId, brandId), inArray(accuracyErrors.status, [...OPEN_ERROR_STATUSES])));
+		.where(
+			and(
+				eq(accuracyErrors.brandId, brandId),
+				inArray(accuracyErrors.status, [...OPEN_ERROR_STATUSES]),
+				arrayContains(accuracyErrors.seenIn, [seenInKey(run)]),
+			),
+		);
 	for (const error of open) {
 		if (repeated.has(error.id)) continue;
-		const patch = applyCleanCheck(error, { at: run.createdAt, model: run.model });
+		const patch = applyCleanCheck(error, { at: run.createdAt, model: run.model, promptId: run.promptId });
 		if (patch) await tx.update(accuracyErrors).set(patch).where(eq(accuracyErrors.id, error.id));
 	}
 }
@@ -269,12 +315,10 @@ export async function verifyRuns(
 		.from(brandFacts)
 		.where(eq(brandFacts.brandId, brandId));
 	const runs = await loadRuns(conn, brandId, runIds);
-	const checkedToday =
-		factRows.length === 0 ? 0 : await checkedSince(conn, brandId, new Date(`${utcDay(now)}T00:00:00Z`));
-	const plan = planChecks(
-		runs.map((run) => ({ ...run, hasText: Boolean(run.text?.trim()) })),
-		{ factCount: factRows.length, checkedToday, now, limit: options.limit },
-	);
+	const candidates = runs.map((run) => ({ ...run, hasText: Boolean(run.text?.trim()) }));
+	const planFor = (checkedToday: number) =>
+		planChecks(candidates, { factCount: factRows.length, checkedToday, now, limit: options.limit });
+	const plan = factRows.length === 0 ? planFor(0) : await reserveChecks(conn, brandId, now, planFor);
 	result.skipped = plan.skipped;
 	if (plan.check.length === 0) return result;
 
