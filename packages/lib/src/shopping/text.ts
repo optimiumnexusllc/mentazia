@@ -52,7 +52,9 @@ function firstUrl(text: string): string | null {
 /** "… 349 € chez Fnac", "… 599 € sur Amazon", "… $99 at Best Buy": a capitalized name after the price. */
 function merchantAfter(text: string, price: ParsedPrice): string | null {
 	const after = stripMarkdown(text.slice(text.indexOf(price.text) + price.text.length));
-	const match = after.match(/^[^.;]{0,30}?\b(?:chez|sur|at|on|from|via)\s+([A-Z0-9][\w&'’.-]*(?:\s[A-Z0-9][\w&'’.-]*){0,2})/u);
+	const match = after.match(
+		/^[^.;]{0,30}?\b(?:chez|sur|at|on|from|via)\s+([A-Z0-9][\w&'’.-]*(?:\s[A-Z0-9][\w&'’.-]*){0,2})/u,
+	);
 	return match?.[1]?.replace(/[.,]+$/, "") ?? null;
 }
 
@@ -91,7 +93,10 @@ function fromTable(rows: string[]): Candidate[] {
 	const header = cells(headerRow);
 	const nameColumn = Math.max(0, columnOf(header, /produit|product|mod[eè]le|model|nom|name|article/i));
 	const priceColumn = columnOf(header, /prix|price|tarif|co[uû]t|cost/i);
-	const merchantColumn = columnOf(header, /marchand|merchant|store|boutique|magasin|vendeur|retailer|o[uù] acheter|where to buy/i);
+	const merchantColumn = columnOf(
+		header,
+		/marchand|merchant|store|boutique|magasin|vendeur|retailer|o[uù] acheter|where to buy/i,
+	);
 	return data.flatMap((row) => {
 		const values = cells(row);
 		const price = parsePrice(priceColumn >= 0 ? values[priceColumn] : values.join(" "));
@@ -108,7 +113,13 @@ function fromHeading(title: string, following: string[]): Candidate | null {
 	const priceLine = following.find((line) => parsePrice(line));
 	const price = priceLine ? parsePrice(priceLine) : null;
 	if (!name || !price || !priceLine) return null;
-	return { name, price, merchant: merchantAfter(priceLine, price), url: firstUrl(title), confidence: CONFIDENCE.heading };
+	return {
+		name,
+		price,
+		merchant: merchantAfter(priceLine, price),
+		url: firstUrl(title),
+		confidence: CONFIDENCE.heading,
+	};
 }
 
 function tableAt(lines: string[], start: number): string[] {

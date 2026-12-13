@@ -98,7 +98,9 @@ const GEMINI = {
 };
 
 const AI_OVERVIEW = {
-	shoppingCards: [{ title: "Search Result Card", position: 1, price: { value: 1, currency: "$", raw: "$1" }, store: "X" }],
+	shoppingCards: [
+		{ title: "Search Result Card", position: 1, price: { value: 1, currency: "$", raw: "$1" }, store: "X" },
+	],
 	aioverview: {
 		text: "Protein shakes…",
 		inlineProducts: [

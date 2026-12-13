@@ -22,7 +22,7 @@ const CURRENCIES: Record<string, string> = {
 	euros: "EUR",
 	"£": "GBP",
 	gbp: "GBP",
-	"ca$": "CAD",
+	ca$: "CAD",
 	cad: "CAD",
 	chf: "CHF",
 	"₦": "NGN",

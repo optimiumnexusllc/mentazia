@@ -60,7 +60,9 @@ function product(fields: Partial<Draft> & { name: string }): Draft {
 function chatgptProduct(item: Json): Draft | null {
 	const name = str(item.title);
 	if (!name) return null;
-	const offers = asArray(item.offers).map(asObject).filter((offer): offer is Json => offer !== null);
+	const offers = asArray(item.offers)
+		.map(asObject)
+		.filter((offer): offer is Json => offer !== null);
 	const priceText = str(item.price) ?? str(offers[0]?.price);
 	const price = parsePrice(priceText);
 	return product({

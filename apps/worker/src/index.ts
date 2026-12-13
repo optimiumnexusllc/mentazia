@@ -14,13 +14,13 @@ import { startBackfills } from "./backfills";
 import { getBoss } from "./boss";
 import { registerHandlers } from "./handlers";
 import { DERIVE_RUNS_QUEUE, DERIVE_RUNS_QUEUE_OPTIONS, reprocessDays, requestUnjudgedRuns } from "./jobs/derive-runs";
+import { DERIVE_SHOPPING_CRON, DERIVE_SHOPPING_QUEUE } from "./jobs/derive-shopping";
 import {
 	adoptCurrentStamps,
 	REPROCESS_QUEUE,
 	REQUEST_REPROCESSES_QUEUE,
 	requestStaleReprocesses,
 } from "./jobs/reprocess";
-import { DERIVE_SHOPPING_CRON, DERIVE_SHOPPING_QUEUE } from "./jobs/derive-shopping";
 import { MAINTENANCE_CRON } from "./jobs/schedule-maintenance";
 import { SEARCH_ENGINES_CRON, SEARCH_ENGINES_QUEUE, searchEnginesEnabled } from "./jobs/search-engines";
 import { weeklyDigestEnabled } from "./jobs/weekly-digest";

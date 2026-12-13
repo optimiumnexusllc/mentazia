@@ -128,9 +128,9 @@ describe("attribution", () => {
 	});
 
 	it("then the address, and never the merchant", () => {
-		expect(attributeProduct({ ...base, name: "Evidence One", url: "https://shop.krups.fr/evidence" }, CONFIG).owner).toBe(
-			"brand",
-		);
+		expect(
+			attributeProduct({ ...base, name: "Evidence One", url: "https://shop.krups.fr/evidence" }, CONFIG).owner,
+		).toBe("brand");
 		expect(attributeProduct({ ...base, name: "Nespresso Vertuo", merchant: "Darty" }, CONFIG).owner).toBe("other");
 		expect(merchantOwner("Darty", CONFIG)).toEqual({ owner: "competitor", name: "Darty" });
 	});
@@ -138,9 +138,7 @@ describe("attribution", () => {
 	it("changes its stamp when the competitors change", () => {
 		const fewer = { ...CONFIG, competitors: CONFIG.competitors.slice(1) };
 		expect(shoppingStamp(CONFIG)).not.toBe(shoppingStamp(fewer));
-		expect(shoppingStamp(CONFIG)).toBe(
-			shoppingStamp({ ...CONFIG, competitors: [...CONFIG.competitors].reverse() }),
-		);
+		expect(shoppingStamp(CONFIG)).toBe(shoppingStamp({ ...CONFIG, competitors: [...CONFIG.competitors].reverse() }));
 	});
 });
 

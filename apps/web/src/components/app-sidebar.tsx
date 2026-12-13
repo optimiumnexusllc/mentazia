@@ -20,6 +20,7 @@ import {
 	IconPlugConnected,
 	IconRobot,
 	IconSchool,
+	IconShoppingCart,
 	IconSitemap,
 	IconSpeakerphone,
 	IconStethoscope,
@@ -118,6 +119,7 @@ function brandGroups(organization: OrganizationSummary, brand: Brand): NavGroup[
 				icon: IconSitemap,
 			},
 			{ title: "Citations", link: { to: "/app/org/$org/brand/$brand/citations", params }, icon: IconLink },
+			{ title: "Achats IA", link: { to: "/app/org/$org/brand/$brand/shopping", params }, icon: IconShoppingCart },
 			{ title: "Opportunités", link: { to: "/app/org/$org/brand/$brand/opportunities", params }, icon: IconTarget },
 			{
 				title: "Audit technique",

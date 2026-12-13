@@ -18,12 +18,7 @@ export interface RunShoppingResult {
 }
 
 const nameKey = (name: string) =>
-	name
-		.toLowerCase()
-		.normalize("NFD")
-		.replace(/\p{M}/gu, "")
-		.replace(/\s+/g, " ")
-		.trim();
+	name.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/\s+/g, " ").trim();
 
 /**
  * The products one answer recommended: the provider's product cards when it returned any,

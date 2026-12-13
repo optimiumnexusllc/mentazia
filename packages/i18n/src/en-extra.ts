@@ -248,4 +248,10 @@ export const EN_EXTRA: Record<string, string> = {
 		"The SEO foundation of GEO: are your pages indexed, at what position, and who links to you?",
 	"Indexation de tout le site, positions sur vos mots-clés, liens entrants, IndexNow, Search Console et Bing.":
 		"Indexing of the whole site, positions on your keywords, inbound links, IndexNow, Search Console and Bing.",
+	// AI shopping
+	"Achats IA": "AI shopping",
+	"Les produits que les IA recommandent : les vôtres, ceux de vos concurrents, les marchands et les prix.":
+		"The products AI assistants recommend: yours, your competitors’, the merchants and the prices.",
+	// Markdown version check (site audit)
+	"Version Markdown pour les IA": "Markdown version for AI",
 };

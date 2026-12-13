@@ -27,7 +27,9 @@ function subjects(config: MentionConfig): Subject[] {
 	const toSubject = (owner: ProductOwner, subject: MentionConfig["brand"]): Subject => ({
 		owner,
 		name: subject.name,
-		terms: [subject.name, ...subject.aliases].map((term) => fold(term.trim())).filter((term) => term.length >= MIN_TERM_LENGTH),
+		terms: [subject.name, ...subject.aliases]
+			.map((term) => fold(term.trim()))
+			.filter((term) => term.length >= MIN_TERM_LENGTH),
 		domains: subject.domains.map(normalizeDomain).filter(Boolean),
 	});
 	return [
@@ -39,9 +41,7 @@ function subjects(config: MentionConfig): Subject[] {
 /** Where a subject's name or alias first appears in a text, or -1. */
 function firstIndex(subject: Subject, text: string): number {
 	const folded = fold(text);
-	const found = subject.terms
-		.map((term) => folded.search(wholeWordPattern(term)))
-		.filter((index) => index >= 0);
+	const found = subject.terms.map((term) => folded.search(wholeWordPattern(term))).filter((index) => index >= 0);
 	return found.length > 0 ? Math.min(...found) : -1;
 }
 
@@ -65,7 +65,9 @@ function hostOf(url: string | null): string | null {
 function byDomain(all: Subject[], url: string | null): Subject | null {
 	const host = hostOf(url);
 	if (!host) return null;
-	return all.find((subject) => subject.domains.some((domain) => host === domain || host.endsWith(`.${domain}`))) ?? null;
+	return (
+		all.find((subject) => subject.domains.some((domain) => host === domain || host.endsWith(`.${domain}`))) ?? null
+	);
 }
 
 export function attributeProduct(product: ExtractedProduct, config: MentionConfig): AttributedProduct {

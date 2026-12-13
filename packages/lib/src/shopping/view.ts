@@ -110,12 +110,7 @@ export interface ShoppingView {
 }
 
 const nameKey = (name: string) =>
-	name
-		.toLowerCase()
-		.normalize("NFD")
-		.replace(/\p{M}/gu, "")
-		.replace(/\s+/g, " ")
-		.trim();
+	name.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/\s+/g, " ").trim();
 
 function ownerOf(value: string): ProductOwner {
 	return value === "brand" || value === "competitor" ? value : "other";
@@ -136,7 +131,8 @@ function mostCommon<T>(values: T[]): T | null {
 function ownerShares(products: ShoppingProductRow[], config: MentionConfig): OwnerShare[] {
 	const total = products.length;
 	const count = (owner: ProductOwner, name?: string) =>
-		products.filter((row) => ownerOf(row.owner) === owner && (name === undefined || row.competitorName === name)).length;
+		products.filter((row) => ownerOf(row.owner) === owner && (name === undefined || row.competitorName === name))
+			.length;
 	const rows: OwnerShare[] = [
 		{ owner: "brand", name: config.brand.name, count: count("brand"), share: 0 },
 		...config.competitors.map((competitor) => ({
@@ -171,7 +167,10 @@ function topProducts(products: ShoppingProductRow[]): TopProduct[] {
 				minPrice: prices.length > 0 ? Math.min(...prices) : null,
 				maxPrice: prices.length > 0 ? Math.max(...prices) : null,
 				currency: prices.length > 0 ? currency : null,
-				merchants: [...new Set(rows.flatMap((row) => (row.merchant ? [row.merchant] : [])))].slice(0, MERCHANTS_PER_PRODUCT),
+				merchants: [...new Set(rows.flatMap((row) => (row.merchant ? [row.merchant] : [])))].slice(
+					0,
+					MERCHANTS_PER_PRODUCT,
+				),
 				url: rows.find((row) => row.url)?.url ?? null,
 				lastSeen: latest.runAt.toISOString(),
 				fromText: rows.every((row) => row.source === "text"),
