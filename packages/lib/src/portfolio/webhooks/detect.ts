@@ -28,6 +28,11 @@ const DAY_MS = 86_400_000;
 export const VISIBILITY_DROP_POINTS = 10;
 /** A cursor older than this restarts here: a long outage should not replay weeks of events. */
 const MAX_LOOKBACK_MS = 172_800_000;
+/**
+ * Each scan reads this far behind the last one: a row stamped before the last
+ * scan but committed after it is still found, and its dedupe key drops a repeat.
+ */
+const OVERLAP_MS = 600_000;
 const DAYS_PER_WEEK = 7;
 /** ISO weeks belong to the year of their Thursday. */
 const THURSDAY = 4;
@@ -241,7 +246,12 @@ async function promptPresence(ids: string[], now: Date): Promise<PromptPresence[
 		.map((row) => ({ brandId: row.brandId, promptId: row.promptId, prompt: row.prompt, mentioned: row.mentioned > 0 }));
 }
 
-async function dailyEvents(ids: string[], now: Date): Promise<DetectedEvent[]> {
+interface DailyFindings {
+	events: DetectedEvent[];
+	presence: PromptPresence[];
+}
+
+async function dailyEvents(ids: string[], now: Date): Promise<DailyFindings> {
 	const from = new Date(Date.parse(trendDays(now)[0]));
 	const [daily, presence, states] = await Promise.all([
 		loadDailyBrandRuns(ids, from),
@@ -263,16 +273,19 @@ async function dailyEvents(ids: string[], now: Date): Promise<DetectedEvent[]> {
 		return event ? [event] : [];
 	});
 	const changes = promptChangeEvents(presence, new Map(states.map((row) => [row.promptId, row.mentioned])), now);
-	if (presence.length > 0) {
-		await db
-			.insert(webhookPromptStates)
-			.values(presence.map(({ brandId, promptId, mentioned }) => ({ brandId, promptId, mentioned, updatedAt: now })))
-			.onConflictDoUpdate({
-				target: [webhookPromptStates.brandId, webhookPromptStates.promptId],
-				set: { mentioned: sql`excluded.mentioned`, updatedAt: now },
-			});
-	}
-	return [...drops, ...changes];
+	return { events: [...drops, ...changes], presence };
+}
+
+/** Written only once the events they gave rise to are stored, so a failed scan finds the same changes again. */
+async function savePromptStates(presence: readonly PromptPresence[], now: Date): Promise<void> {
+	if (presence.length === 0) return;
+	await db
+		.insert(webhookPromptStates)
+		.values(presence.map(({ brandId, promptId, mentioned }) => ({ brandId, promptId, mentioned, updatedAt: now })))
+		.onConflictDoUpdate({
+			target: [webhookPromptStates.brandId, webhookPromptStates.promptId],
+			set: { mentioned: sql`excluded.mentioned`, updatedAt: now },
+		});
 }
 
 /** Stores new events and queues one delivery per subscribed endpoint; returns how many events were new. */
@@ -294,7 +307,16 @@ async function record(organizationId: string, events: readonly DetectedEvent[], 
 	return inserted.length;
 }
 
-export async function scanOrganization(organizationId: string, now = new Date()): Promise<number> {
+/** The database's clock, which stamped most of the rows read: an app server's may run ahead or behind. */
+async function databaseNow(): Promise<Date> {
+	const result = await db.execute<{ now: string | Date }>(sql`select now() as now`);
+	return new Date(result.rows[0]?.now ?? Date.now());
+}
+
+const NO_DAILY: DailyFindings = { events: [], presence: [] };
+
+export async function scanOrganization(organizationId: string, at?: Date): Promise<number> {
+	const now = at ?? (await databaseNow());
 	const [cursor] = await db
 		.select()
 		.from(webhookCursors)
@@ -306,24 +328,25 @@ export async function scanOrganization(organizationId: string, now = new Date())
 	}
 	const brandRows = await db.select({ id: brands.id }).from(brands).where(eq(brands.organizationId, organizationId));
 	const ids = brandRows.map((row) => row.id);
-	const from = new Date(Math.max(cursor.scannedUntil.getTime(), now.getTime() - MAX_LOOKBACK_MS));
+	const from = new Date(Math.max(cursor.scannedUntil.getTime() - OVERLAP_MS, now.getTime() - MAX_LOOKBACK_MS));
 	const today = isoDay(now);
 	const runDaily = cursor.dailyDoneFor !== today;
 	const window = { ids, from, to: now };
-	const found =
+	const [found, daily] =
 		ids.length === 0
-			? []
-			: (
-					await Promise.all([
+			? [[], NO_DAILY]
+			: await Promise.all([
+					Promise.all([
 						robotAlerts(window),
 						accuracyAlerts(window),
 						labAlerts(window),
 						reportsSent(window),
 						kitApplied(window),
-						runDaily ? dailyEvents(ids, now) : Promise.resolve([]),
-					])
-				).flat();
-	const added = await record(organizationId, found, now);
+					]).then((lists) => lists.flat()),
+					runDaily ? dailyEvents(ids, now) : Promise.resolve(NO_DAILY),
+				]);
+	const added = await record(organizationId, [...found, ...daily.events], now);
+	await savePromptStates(daily.presence, now);
 	await db
 		.update(webhookCursors)
 		.set({ scannedUntil: now, ...(runDaily ? { dailyDoneFor: today } : {}) })

@@ -2,7 +2,7 @@
  * Sending events: signed like the robots webhook (`X-Mentazia-Signature:
  * t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<body>">`), on a connection
  * pinned to a checked public address, retried with growing delays, and the
- * endpoint switched off after too many failures in a row.
+ * endpoint switched off once it has failed repeatedly and not succeeded for a day.
  */
 
 import { randomUUID } from "node:crypto";
@@ -20,17 +20,27 @@ const RETRY_DELAY_MINUTES = [1, 5, 30, 120, 360, 720];
 /** The wait after each failed attempt (1 min to 12 h); one more failure after the last ends the delivery. */
 export const RETRY_DELAYS_MS: readonly number[] = RETRY_DELAY_MINUTES.map((minutes) => minutes * MINUTE_MS);
 export const MAX_ATTEMPTS = RETRY_DELAYS_MS.length + 1;
-/** About three events failing every retry: the address is gone or broken, not briefly down. */
+/**
+ * Failed passes in a row (a pass stops at an endpoint's first failure, so a
+ * burst of events counts once) before the endpoint can be switched off.
+ */
 export const DISABLE_AFTER_FAILURES = 20;
-/** Held while one worker sends, so another doesn't send the same delivery. */
-const LEASE_MS = 120_000;
+/** And only once it has gone this long without a single success: down for a day, not for a minute. */
+export const DISABLE_AFTER_SILENCE_MS = 86_400_000;
 const TIMEOUT_MS = 10_000;
+/** The address check and the request, at worst. */
+const ATTEMPT_WORST_MS = 15_000;
+const BATCH = 25;
+/**
+ * Held while one worker sends, so another doesn't send the same delivery: longer
+ * than a whole batch can take, and shorter than the queue's ten-minute expiry.
+ */
+const LEASE_MS = BATCH * ATTEMPT_WORST_MS + MINUTE_MS;
 const MAX_ANSWER_BYTES = 4_096;
 const ERROR_CHARS = 300;
 const HTTP_OK_MIN = 200;
 const HTTP_OK_MAX = 300;
 const MS_PER_S = 1_000;
-const BATCH = 100;
 
 export interface DeliverDeps {
 	send?: (url: URL, init: HopRequest) => Promise<HopResponse>;
@@ -114,8 +124,14 @@ async function recordEndpointOutcome(endpoint: WebhookEndpoint, ok: boolean, now
 		.update(webhookEndpoints)
 		.set({ consecutiveFailures: sql`${webhookEndpoints.consecutiveFailures} + 1`, lastFailureAt: now })
 		.where(eq(webhookEndpoints.id, endpoint.id))
-		.returning({ failures: webhookEndpoints.consecutiveFailures });
+		.returning({
+			failures: webhookEndpoints.consecutiveFailures,
+			lastSuccessAt: webhookEndpoints.lastSuccessAt,
+			createdAt: webhookEndpoints.createdAt,
+		});
 	if (!row || row.failures < DISABLE_AFTER_FAILURES) return;
+	const workedAt = row.lastSuccessAt ?? row.createdAt;
+	if (now.getTime() - workedAt.getTime() < DISABLE_AFTER_SILENCE_MS) return;
 	await db
 		.update(webhookEndpoints)
 		.set({ enabled: false, disabledAt: now, disabledReason: "too-many-failures" })
@@ -163,20 +179,29 @@ interface DueDelivery {
 	eventId: string;
 }
 
-/** Claims due deliveries by pushing their next attempt past the lease, so a second worker skips them. */
+/**
+ * Claims due deliveries by pushing their next attempt past the lease. Rows
+ * another worker is claiming are skipped, and the conditions are checked again
+ * on the rows themselves, so two passes never claim the same delivery.
+ */
 async function claimDue(now: Date, limit: number): Promise<DueDelivery[]> {
+	const due = and(eq(webhookDeliveries.status, "pending"), lte(webhookDeliveries.nextAttemptAt, now));
 	const rows = await db
 		.update(webhookDeliveries)
 		.set({ nextAttemptAt: new Date(now.getTime() + LEASE_MS) })
 		.where(
-			inArray(
-				webhookDeliveries.id,
-				db
-					.select({ id: webhookDeliveries.id })
-					.from(webhookDeliveries)
-					.where(and(eq(webhookDeliveries.status, "pending"), lte(webhookDeliveries.nextAttemptAt, now)))
-					.orderBy(webhookDeliveries.nextAttemptAt)
-					.limit(limit),
+			and(
+				due,
+				inArray(
+					webhookDeliveries.id,
+					db
+						.select({ id: webhookDeliveries.id })
+						.from(webhookDeliveries)
+						.where(due)
+						.orderBy(webhookDeliveries.nextAttemptAt)
+						.limit(limit)
+						.for("update", { skipLocked: true }),
+				),
 			),
 		)
 		.returning({
@@ -242,12 +267,34 @@ async function attempt(delivery: DueDelivery, deps: DeliverDeps): Promise<boolea
 	return result.ok;
 }
 
-/** One pass over what is due; returns how many were sent and how many failed. */
+/** Hands a claimed delivery back untried, due again at once, for the next pass. */
+async function release(delivery: DueDelivery, now: Date): Promise<void> {
+	await db
+		.update(webhookDeliveries)
+		.set({ nextAttemptAt: now })
+		.where(and(eq(webhookDeliveries.id, delivery.id), eq(webhookDeliveries.status, "pending")));
+}
+
+/**
+ * One pass over what is due; returns how many were sent and how many failed.
+ * An endpoint that fails is left alone for the rest of the pass, so a burst of
+ * events during a short outage costs one failure, not one per event.
+ */
 export async function deliverDue(deps: DeliverDeps = {}, limit = BATCH): Promise<{ sent: number; failed: number }> {
 	const now = deps.now?.() ?? new Date();
 	const due = await claimDue(now, limit);
+	const down = new Set<string>();
 	const outcomes = await due.reduce(
-		async (previous, delivery) => [...(await previous), await attempt(delivery, deps)],
+		async (previous, delivery) => {
+			const done = await previous;
+			if (down.has(delivery.endpointId)) {
+				await release(delivery, now);
+				return done;
+			}
+			const ok = await attempt(delivery, deps);
+			if (!ok) down.add(delivery.endpointId);
+			return [...done, ok];
+		},
 		Promise.resolve([] as boolean[]),
 	);
 	return { sent: outcomes.filter(Boolean).length, failed: outcomes.filter((ok) => !ok).length };
