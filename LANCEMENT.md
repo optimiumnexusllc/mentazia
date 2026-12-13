@@ -369,3 +369,33 @@ La page **Référencement** a quatre onglets : **Indexation**, **Positions**, **
 **Accompagnement GEO** : le plan proposé reprend désormais les pages non indexées, les pages citées par les IA qui nomment les concurrents mais pas la marque, les mentions sans lien, et les sites qui font un lien vers les concurrents.
 
 **Ce qui reste hors de portée** : Google ne publie aucune API de liens entrants ; les positions sont celles d’une recherche anonyme dans le pays choisi (les résultats personnalisés d’un internaute peuvent différer).
+
+## Fonctionnalités avancées (décembre 2026)
+
+Le détail technique de chacune est dans `docs/features/`. Une seule migration (`0042_growth_features`) les installe toutes : elle s’applique avec la mise à jour habituelle.
+
+**Relevés IA dans le pays de la marque**
+- Chaque marque a un pays et une langue de relevé (Paramètres de la marque → « Pays et langue des relevés IA »), déduits du domaine (.ci, .sn…) sinon France. Les fournisseurs reçoivent ce pays (paramètre natif quand il existe, sinon une consigne neutre) ; chaque réponse garde le pays dans lequel elle a été relevée.
+- Attention : les marques existantes passent des États-Unis au pays déduit dès le prochain relevé. Une marque anglophone en .com qui doit rester relevée aux États-Unis : choisir « États-Unis · English ».
+- Copilot n’a pas de marché Afrique francophone chez Bing : il reste relevé sans localisation dans ces pays (signalé dans l’interface).
+
+**Exactitude (erreurs des IA)** — menu « Exactitude »
+- Le client remplit sa fiche (« Faits de référence », pré-remplissable depuis son site). Chaque réponse qui cite la marque est comparée à la fiche par le modèle déjà utilisé pour l’onboarding ; les erreurs sont regroupées, avec leurs sources probables, et passent seules à « corrigée » quand elles ne réapparaissent plus. Plafond : 250 vérifications par marque et par jour. Les nouvelles erreurs apparaissent dans le bilan du lundi et dans le plan de l’Accompagnement GEO.
+
+**Trafic IA en continu** — menu « Trafic IA », onglet Installation
+- Le client crée une clé de collecte, puis au choix : l’extension WordPress 1.2 (case « Trafic IA »), le script `<script src="https://app.mentazia.com/t.js">` sur un autre site, ou l’envoi de ses journaux (exemple cron fourni). Les robots sont vérifiés grâce aux plages d’adresses officielles d’OpenAI, Anthropic, Perplexity, Google, Bing et Common Crawl ; aucune adresse IP n’est conservée ; les événements bruts sont effacés après 30 jours.
+- GA4 (facultatif) : activer l’API « Google Analytics Data » sur le projet du compte de service de Search Console ; le client ajoute l’e-mail du compte de service comme lecteur de sa propriété GA4.
+
+**Outils agence et offres**
+- Par marque, menu « Partage et rapports » : tableau de bord partagé en lecture seule (`/partage/…`), envoi automatique du rapport PDF (mensuel ou hebdomadaire, avec désinscription par destinataire), flux CSV/JSON pour Google Sheets et Looker Studio. Réservé aux offres Pro, Business et Agency.
+- Nouvelle offre **Agency** (999 $/mois, 25 marques, 750 questions) : relancer `sudo ./deploy/mentazia.sh stripe-setup` pour créer ses prix. Nouvelle offre **Free** (1 marque, 10 questions, ChatGPT, un relevé par semaine) activée sans carte depuis le choix de l’offre ; une par personne.
+- Les rapports partent via Resend (`RESEND_API_KEY`, `RESEND_FROM_EMAIL`), au nom de l’agence. `CLIENT_REPORTS=off` coupe les envois.
+
+**Contenus et demande réelle** — menu « Contenus »
+- Demande estimée par question suivie (DataForSEO : volumes Google et volumes « IA » ; environ 0,13 $ par mois pour 100 questions), suggestions de nouvelles questions, et un agent qui rédige pages, FAQ et comparatifs sans inventer de chiffres. Le brouillon peut partir en brouillon sur WordPress (mot de passe d’application, HTTPS uniquement) ou être confié à l’équipe de l’Accompagnement GEO. Quota mensuel de rédactions selon l’offre (Free 2, Starter 5, Basic 15, Pro 40, Business 100, Agency 300).
+- Pour activer les volumes « IA », activer le produit « AI Optimization » sur le compte DataForSEO.
+
+**Achats IA** — menu « Achats IA »
+- Les produits recommandés par ChatGPT, Gemini, AI Mode et AI Overviews sont extraits de chaque réponse (cartes produits quand le fournisseur les renvoie, sinon lecture prudente du texte), attribués à la marque, à un concurrent ou à une autre marque. Les cartes produits de ChatGPT chez Cloro sont une option payante : `CLORO_CHATGPT_SHOPPING=1` pour les demander.
+
+**Extension WordPress 1.2** (à re-télécharger depuis l’audit) : version Markdown de chaque page pour les assistants IA (`/page.md`, annoncée dans la page et dans llms.txt, `llms-full.txt` en option), option désactivée par défaut pour la servir directement aux robots de réponse (jamais à Googlebot ni Bingbot), mesure du poids économisé, et suivi du trafic IA. Un nouveau contrôle de l’audit vérifie la présence d’une version Markdown.

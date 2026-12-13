@@ -9,14 +9,14 @@ import {
 	IconTargetArrow,
 } from "@tabler/icons-react";
 import { planPrice } from "@workspace/config/currency";
-import { PLAN_KEYS, PLANS } from "@workspace/config/plans";
+import { AGENCY_TOOLS_PLANS, PLAN_KEYS, PLANS } from "@workspace/config/plans";
 import { buttonVariants } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
 import { CurrencyPicker, money, usePreferredCurrency } from "@/components/currency";
 import type { PreferredCurrency } from "@/server/currency-fn";
 import { type Faq, FEATURES, HOME_FAQ, INDUSTRIES } from "./content";
 import { CtaBand, l, MarketingShell, quote } from "./layout";
-import { APP_URL, industryPath, PAGES } from "./paths";
+import { APP_URL, industryPath, type Localized, PAGES } from "./paths";
 
 const ENGINES = [
 	"ChatGPT",
@@ -341,10 +341,24 @@ function planFeatures(key: (typeof PLAN_KEYS)[number]): string[] {
 			),
 		);
 	}
-	lines.push(t("Audit technique, opportunités, bilan du lundi", "Site audit, opportunities, Monday report"));
-	if (key === "pro" || key === "business") lines.push(t("Rapports PDF en marque blanche", "White-label PDF reports"));
+	lines.push(
+		t("Audit technique, référencement, exactitude, bilan du lundi", "Site audit, search, accuracy, Monday report"),
+	);
+	if (AGENCY_TOOLS_PLANS.has(key)) {
+		lines.push(
+			t(
+				"Marque blanche : rapports PDF automatiques, tableau de bord client partagé, flux Google Sheets",
+				"White label: automatic PDF reports, shared client dashboard, Google Sheets feed",
+			),
+		);
+	}
 	return lines;
 }
+
+const PLAN_BADGES: Partial<Record<(typeof PLAN_KEYS)[number], Localized>> = {
+	pro: { fr: "Recommandé", en: "Recommended" },
+	agency: { fr: "Pour les agences", en: "For agencies" },
+};
 
 export function PricingPage({ initialCurrency }: { initialCurrency?: PreferredCurrency }) {
 	const { currency, choose } = usePreferredCurrency(initialCurrency);
@@ -370,11 +384,12 @@ export function PricingPage({ initialCurrency }: { initialCurrency?: PreferredCu
 					</p>
 				</div>
 			</section>
-			<section className="mx-auto grid max-w-6xl gap-5 px-6 pb-12 md:grid-cols-2 lg:grid-cols-4">
+			<section className="mx-auto grid max-w-7xl gap-5 px-6 pb-8 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
 				{PLAN_KEYS.map((key) => {
 					const plan = PLANS[key];
 					const price = planPrice(key, currency);
 					const featured = key === "pro";
+					const badge = PLAN_BADGES[key];
 					return (
 						<div
 							key={key}
@@ -383,9 +398,14 @@ export function PricingPage({ initialCurrency }: { initialCurrency?: PreferredCu
 								featured && "border-primary shadow-lg ring-1 ring-primary",
 							)}
 						>
-							{featured && (
-								<p className="mb-2 w-fit rounded-full bg-primary px-2.5 py-0.5 text-xs font-medium text-primary-foreground">
-									{l({ fr: "Idéal pour les agences", en: "Best for agencies" })}
+							{badge && (
+								<p
+									className={cn(
+										"mb-2 w-fit rounded-full px-2.5 py-0.5 text-xs font-medium",
+										featured ? "bg-primary text-primary-foreground" : "bg-muted text-foreground",
+									)}
+								>
+									{l(badge)}
 								</p>
 							)}
 							<h2 className="text-xl font-bold">{plan.name}</h2>
@@ -423,6 +443,22 @@ export function PricingPage({ initialCurrency }: { initialCurrency?: PreferredCu
 						</div>
 					);
 				})}
+			</section>
+			<section className="mx-auto max-w-7xl px-6 pb-12">
+				<div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-dashed p-6 sm:flex-row sm:items-center">
+					<div>
+						<h2 className="text-lg font-bold">{l({ fr: "Commencer gratuitement", en: "Start for free" })}</h2>
+						<p className="mt-1 text-sm text-muted-foreground">
+							{l({
+								fr: `1 marque, ${PLANS.free.maxPrompts} questions suivies sur ChatGPT, un relevé par semaine. Sans carte bancaire.`,
+								en: `1 brand, ${PLANS.free.maxPrompts} questions tracked on ChatGPT, one reading a week. No credit card.`,
+							})}
+						</p>
+					</div>
+					<a href={`${APP_URL}/auth/register`} className={cn(buttonVariants({ variant: "outline" }), "shrink-0")}>
+						{l({ fr: "Créer un compte gratuit", en: "Create a free account" })}
+					</a>
+				</div>
 			</section>
 			<p className="mx-auto max-w-3xl px-6 text-center text-sm text-muted-foreground">
 				{l({

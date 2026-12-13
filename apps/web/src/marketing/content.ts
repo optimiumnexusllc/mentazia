@@ -552,10 +552,10 @@ export interface Feature {
 export const FEATURES: Feature[] = [
 	{
 		id: "tracking",
-		title: { fr: "Suivi quotidien sur 12 IA", en: "Daily tracking on 12 AIs" },
+		title: { fr: "Suivi quotidien, depuis votre pays", en: "Daily tracking, from your country" },
 		text: {
-			fr: "Vos questions clés posées chaque jour à ChatGPT, Gemini, Claude, Perplexity, Google AI, Copilot et d’autres, plusieurs fois, pour une mesure fiable.",
-			en: "Your key questions asked every day to ChatGPT, Gemini, Claude, Perplexity, Google AI, Copilot and more, several times over, for a reliable measure.",
+			fr: "Vos questions clés posées chaque jour à ChatGPT, Gemini, Claude, Perplexity, Google AI, Copilot et d’autres, comme un internaute d’Abidjan, de Dakar ou de Paris, dans sa langue, avec la demande réelle estimée derrière chaque question.",
+			en: "Your key questions asked every day to ChatGPT, Gemini, Claude, Perplexity, Google AI, Copilot and more, as a user in Abidjan, Dakar or Paris would, in their language, with the real demand estimated behind each question.",
 		},
 	},
 	{
@@ -568,10 +568,10 @@ export const FEATURES: Feature[] = [
 	},
 	{
 		id: "sentiment",
-		title: { fr: "Sentiment et exactitude", en: "Sentiment and accuracy" },
+		title: { fr: "Erreurs des IA détectées", en: "AI mistakes caught" },
 		text: {
-			fr: "Le ton employé sur votre marque et les extraits exacts des réponses, pour repérer les critiques et les informations fausses.",
-			en: "The tone used about your brand and the exact answer excerpts, to spot criticism and false claims.",
+			fr: "Chaque réponse qui vous cite est comparée à votre fiche officielle : mauvais prix, ancienne adresse, dirigeant parti. Mentazia montre d’où vient l’erreur et vérifie qu’elle disparaît. Le ton employé sur votre marque est suivi aussi.",
+			en: "Every answer that mentions you is checked against your official fact sheet: wrong price, old address, former CEO. Mentazia shows where the mistake comes from and confirms when it’s gone. The tone used about your brand is tracked too.",
 		},
 	},
 	{
@@ -602,8 +602,8 @@ export const FEATURES: Feature[] = [
 		id: "wordpress",
 		title: { fr: "Extension WordPress", en: "WordPress plugin" },
 		text: {
-			fr: "Robots.txt ouvert aux IA, llms.txt et données structurées appliqués en un clic, puis synchronisés chaque jour avec votre audit Mentazia.",
-			en: "AI-ready robots.txt, llms.txt and structured data applied in one click, then synced every day with your Mentazia audit.",
+			fr: "Robots.txt ouvert aux IA, llms.txt, données structurées, IndexNow et une version Markdown de chaque page, plus légère pour les assistants IA, appliqués en un clic puis synchronisés avec votre audit.",
+			en: "AI-ready robots.txt, llms.txt, structured data, IndexNow and a Markdown version of every page, lighter for AI assistants, applied in one click then synced with your audit.",
 		},
 	},
 	{
@@ -616,10 +616,26 @@ export const FEATURES: Feature[] = [
 	},
 	{
 		id: "traffic",
-		title: { fr: "Trafic IA", en: "AI traffic" },
+		title: { fr: "Trafic IA et ventes attribuées", en: "AI traffic and attributed sales" },
 		text: {
-			fr: "Les robots IA qui lisent votre site et les visiteurs envoyés par ChatGPT ou Perplexity, à partir de vos journaux, analysés dans votre navigateur.",
-			en: "The AI crawlers reading your site and the visitors ChatGPT or Perplexity send you, from your logs, analyzed in your browser.",
+			fr: "En continu : les robots IA qui lisent votre site (vrais ou imitateurs), les pages en erreur pour eux, et les visiteurs envoyés par les assistants IA reliés à vos ventes. Extension WordPress, script sans cookie ou GA4.",
+			en: "Continuously: the AI crawlers reading your site (real or impostors), the pages that fail for them, and visitors sent by AI assistants tied to your sales. WordPress plugin, cookie-free script or GA4.",
+		},
+	},
+	{
+		id: "content",
+		title: { fr: "Agent de contenus", en: "Content agent" },
+		text: {
+			fr: "Les pages, FAQ et comparatifs qui vous manquent pour être cité, rédigés avec vous sans inventer un chiffre, puis envoyés en brouillon sur votre WordPress.",
+			en: "The pages, FAQs and comparisons you’re missing to get cited, drafted with you without inventing a figure, then sent as drafts to your WordPress.",
+		},
+	},
+	{
+		id: "shopping",
+		title: { fr: "Achats IA", en: "AI shopping" },
+		text: {
+			fr: "Les produits que ChatGPT, Gemini et Google recommandent à vos clients : les vôtres ou ceux de vos concurrents, chez quels marchands et à quel prix.",
+			en: "The products ChatGPT, Gemini and Google recommend to your customers: yours or your competitors’, at which merchants and at what price.",
 		},
 	},
 	{
@@ -632,10 +648,10 @@ export const FEATURES: Feature[] = [
 	},
 	{
 		id: "reports",
-		title: { fr: "Rapports en marque blanche", en: "White-label reports" },
+		title: { fr: "Outils pour les agences", en: "Agency tools" },
 		text: {
-			fr: "Un PDF de 4 pages à votre nom, prêt à envoyer à un client ou à votre direction.",
-			en: "A 4-page PDF under your name, ready to send to a client or your leadership.",
+			fr: "Rapport PDF à votre nom envoyé chaque mois automatiquement, tableau de bord partagé avec vos clients sans compte à créer, et vos chiffres dans Google Sheets ou Looker Studio.",
+			en: "A PDF report under your name sent automatically every month, a dashboard shared with your clients without an account, and your figures in Google Sheets or Looker Studio.",
 		},
 	},
 	{
