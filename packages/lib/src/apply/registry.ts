@@ -69,7 +69,7 @@ export interface ChannelDriver {
 
 const drivers = new Map<string, ChannelDriver>();
 
-export const BUILTIN_CHANNELS = ["wordpress", "hosted", "manual"] as const;
+export const BUILTIN_CHANNELS = ["wordpress", "edge", "hosted", "manual"] as const;
 
 export function registerChannel(driver: ChannelDriver): void {
 	if ((BUILTIN_CHANNELS as readonly string[]).includes(driver.id)) throw new Error(`reserved channel ${driver.id}`);

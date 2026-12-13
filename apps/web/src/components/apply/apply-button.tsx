@@ -114,6 +114,7 @@ function ModeChoice({
 			</p>
 		);
 	}
+	if (preview.channel === "edge") return <EdgePublishConfirm confirmed={confirmed} setConfirmed={setConfirmed} />;
 	return (
 		<div className="space-y-2">
 			<ChoiceGroup
@@ -163,6 +164,36 @@ function ModeChoice({
 					</Label>
 				</div>
 			)}
+		</div>
+	);
+}
+
+/** Mentazia Edge has no drafts: what it adds is on the page for everyone as soon as it is applied. */
+function EdgePublishConfirm({
+	confirmed,
+	setConfirmed,
+}: {
+	confirmed: boolean;
+	setConfirmed: (value: boolean) => void;
+}) {
+	const confirmId = useId();
+	return (
+		<div className="space-y-2">
+			<p className="text-sm text-muted-foreground">
+				{tl(
+					"Avec Mentazia Edge, il n’y a pas de brouillon : ce contenu s’affiche à tous les visiteurs dès l’application, et disparaît à l’annulation.",
+					"With Mentazia Edge there is no draft: this content shows to every visitor as soon as it is applied, and goes away on undo.",
+				)}
+			</p>
+			<div className="flex items-start gap-2">
+				<Checkbox id={confirmId} checked={confirmed} onCheckedChange={(value) => setConfirmed(value === true)} />
+				<Label htmlFor={confirmId} className="text-sm font-normal leading-snug">
+					{tl(
+						"Je confirme la publication : ce contenu sera visible de tous les visiteurs du site.",
+						"I confirm publishing: this content will be visible to every visitor of the site.",
+					)}
+				</Label>
+			</div>
 		</div>
 	);
 }
@@ -285,12 +316,13 @@ function ApplyDialog({ props, onClose }: { props: ApplyAssetButtonProps; onClose
 		};
 	}, [props.brandId, props.assetId, mode, channel]);
 
+	const effectiveMode: Mode = preview?.channel === "edge" && preview.contentChange ? "publish" : mode;
 	const blocked =
 		!preview ||
 		busy ||
 		(preview.contentChange &&
 			preview.channel !== "manual" &&
-			mode === "publish" &&
+			effectiveMode === "publish" &&
 			(!preview.publishAllowed || !confirmed));
 
 	const run = async () => {
@@ -303,7 +335,7 @@ function ApplyDialog({ props, onClose }: { props: ApplyAssetButtonProps; onClose
 					data: {
 						brandId: props.brandId,
 						assetId: props.assetId,
-						mode,
+						mode: effectiveMode,
 						channel: preview.channel,
 						confirmPublish: confirmed,
 					},
@@ -356,7 +388,7 @@ function ApplyDialog({ props, onClose }: { props: ApplyAssetButtonProps; onClose
 					</Button>
 					{!result && (
 						<Button disabled={blocked} onClick={run}>
-							{applyLabel(preview, mode)}
+							{applyLabel(preview, effectiveMode)}
 						</Button>
 					)}
 				</DialogFooter>

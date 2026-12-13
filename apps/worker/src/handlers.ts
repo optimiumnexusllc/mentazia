@@ -15,6 +15,7 @@ import { CONTENT_DEMAND_QUEUE, type ContentDemandData, contentDemandJob } from "
 import { DEMAND_QUEUE, demandJob } from "./jobs/demand";
 import { DERIVE_RUNS_QUEUE, type DeriveRunsData, deriveRunsJob } from "./jobs/derive-runs";
 import { DERIVE_SHOPPING_QUEUE, type DeriveShoppingData, deriveShoppingJob } from "./jobs/derive-shopping";
+import { EDGE_REFRESH_QUEUE, type EdgeRefreshData, edgeRefreshJob } from "./jobs/edge-refresh";
 import { type GenerateReportData, generateReportJob } from "./jobs/generate-report";
 import {
 	LAB_ALERTS_QUEUE,
@@ -232,6 +233,12 @@ export async function registerHandlers(boss: PgBoss): Promise<void> {
 		withSentry(AGENT_FEEDS_QUEUE, agentFeedsJob, { sampleRate: JOB_TRACE_RATE.rare }),
 	);
 	console.log(`Registered handler: ${AGENT_FEEDS_QUEUE}`);
+	await boss.work<EdgeRefreshData>(
+		EDGE_REFRESH_QUEUE,
+		{ localConcurrency: 1 },
+		withSentry(EDGE_REFRESH_QUEUE, edgeRefreshJob, { sampleRate: JOB_TRACE_RATE.rare }),
+	);
+	console.log(`Registered handler: ${EDGE_REFRESH_QUEUE}`);
 	if (clientReportsEnabled()) {
 		await boss.work<ClientReportsData>(
 			CLIENT_REPORTS_QUEUE,

@@ -11,6 +11,9 @@ import { db } from "../db/db";
 import { brands, member } from "../db/schema";
 import { type ApplyEvent, applyEvents, type WordPressCapabilities } from "../db/schema-apply";
 import { geoKitAssets } from "../db/schema-kit";
+import { edgeSupports } from "../edge/manifest";
+import { EDGE_FEATURE_OF, edgeChangeLines } from "../edge/preview";
+import { type EdgeChannel, edgeChannel, touchEdge } from "../edge/state";
 import { verifiedDomain } from "../search-engines/site-ownership";
 import { siteDomain } from "../search-engines/site-verification";
 import { normalizeAuditUrl } from "../site-audit/safe-fetch";
@@ -72,6 +75,7 @@ export interface ChannelInfo {
 		readonly codeHint: string | null;
 		readonly lastError: string | null;
 	};
+	readonly edge: EdgeChannel;
 	readonly hosted: { readonly snippet: string; readonly llmsUrl: string };
 	readonly manual: true;
 	/** Registered channels the brand has set up (Shopify, Webflow, Ghost, GitHub, webhook…). */
@@ -226,11 +230,12 @@ async function driverStates(brandId: string): Promise<DriverState[]> {
 }
 
 export async function channelFor(brandId: string): Promise<ChannelInfo> {
-	const [site, link, token, drivers] = await Promise.all([
+	const [site, link, token, drivers, edge] = await Promise.all([
 		brandSite(brandId),
 		wordPressLink(brandId),
 		hostedToken(brandId),
 		driverStates(brandId),
+		edgeChannel(brandId),
 	]);
 	return {
 		verified: site.verified,
@@ -242,6 +247,7 @@ export async function channelFor(brandId: string): Promise<ChannelInfo> {
 			codeHint: link?.secretHint ?? null,
 			lastError: link?.lastError ?? null,
 		},
+		edge,
 		hosted: { snippet: schemaSnippet(token), llmsUrl: hostedUrl(token, LLMS_PATH) },
 		manual: true,
 		drivers: site.verified ? drivers : drivers.map((state) => ({ ...state, ready: false })),
@@ -252,6 +258,13 @@ function readyDriver(info: ChannelInfo, id: string, asset: ValidAsset): DriverSt
 	const state = info.drivers.find((item) => item.id === id && item.ready);
 	const driver = channelDriver(id);
 	return state && driver?.supports(asset, state) ? state : null;
+}
+
+/** The installed interceptor can place this element: its kind, and the feature on the brand's platform. */
+function edgeReady(asset: ValidAsset, info: ChannelInfo): boolean {
+	const feature = EDGE_FEATURE_OF[asset.kind];
+	if (info.edge.state !== "installed" || !info.verified || !feature || !edgeSupports(asset)) return false;
+	return Boolean(info.edge.features?.[feature]);
 }
 
 function wooReady(kind: ValidAsset["kind"], capabilities: WordPressCapabilities | null): boolean {
@@ -267,6 +280,7 @@ export function channelsFor(asset: ValidAsset, info: ChannelInfo): ApplyChannel[
 	return [
 		...(wordpress ? (["wordpress"] as const) : []),
 		...drivers,
+		...(edgeReady(asset, info) ? (["edge"] as const) : []),
 		...(hostedSupports(asset) ? (["hosted"] as const) : []),
 		"manual" as const,
 	];
@@ -281,6 +295,7 @@ function pickChannel(asset: ValidAsset, info: ChannelInfo, requested?: ApplyChan
 	const available = channelsFor(asset, info);
 	if (requested && !available.includes(requested)) {
 		const wordpress = WORDPRESS_REFUSAL[info.wordpress.state] ?? "not-paired";
+		if (requested === "edge") throw new ApplyError(info.verified ? "edge-unavailable" : "unverified");
 		if (requested === "wordpress") throw new ApplyError(wordpress);
 		if (!info.verified) throw new ApplyError("unverified");
 		const connected = info.drivers.some((state) => state.id === requested && state.ready);
@@ -320,6 +335,7 @@ function requireConsent(
 	channel: ApplyChannel,
 ): ApplyMode | null {
 	if (!isContentChange(asset)) return null;
+	if (channel === "edge" && options.mode !== "publish") throw new ApplyError("edge-publish-only");
 	if (options.mode !== "publish") return "draft";
 	if (!options.confirmPublish) throw new ApplyError("consent-required");
 	if (!publishAllowedOn(info, channel)) throw new ApplyError("publish-not-allowed");
@@ -389,6 +405,8 @@ export async function previewAsset(
 		return { ...preview, changes: (await driver.preview(asset, ctx)).map(clipLine) };
 	}
 	if (channel === "hosted") return { ...preview, changes: await hostedBefore(brandId, asset, assetId) };
+	if (channel === "edge")
+		return { ...preview, changes: edgeChangeLines(asset).map((line) => ({ ...line, after: clip(line.after) })) };
 	if (channel === "manual") {
 		return {
 			...preview,
@@ -459,6 +477,18 @@ async function execute(
 	deps: ServiceDeps,
 ): Promise<Executed> {
 	if (channel === "hosted") return executeHosted(brandId, asset, assetId);
+	if (channel === "edge") {
+		return {
+			before: null,
+			after: edgeChangeLines(asset),
+			// The interceptor serves this exact version; an edit to the asset waits for the next apply.
+			answer: { channel: "edge", payload: asset.payload },
+			hostedPath: null,
+			previousBody: null,
+			previousType: null,
+			previousAssetId: null,
+		};
+	}
 	const driver = driverOf(channel);
 	if (driver) return executeDriver(driver, asset, driverContext(brandId, assetId, mode, null, deps));
 	if (channel === "manual") {
@@ -592,6 +622,7 @@ export async function applyAsset(
 			.update(geoKitAssets)
 			.set({ status: "applied", appliedVia: channel, appliedAt: now, revertData, error: null, updatedAt: now })
 			.where(eq(geoKitAssets.id, assetId));
+		if (channel === "edge" || previous?.channel === "edge") await touchEdge(brandId);
 		return {
 			outcome: "applied",
 			channel,
@@ -695,6 +726,7 @@ export async function revertAsset(
 			.update(geoKitAssets)
 			.set({ status: "reverted", revertData: null, error: null, updatedAt: new Date() })
 			.where(eq(geoKitAssets.id, assetId));
+		if (data.channel === "edge") await touchEdge(brandId);
 		return { eventId, channel: data.channel };
 	});
 }

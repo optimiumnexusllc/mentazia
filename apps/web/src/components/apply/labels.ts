@@ -26,6 +26,7 @@ export function kindLabel(kind: string): string {
 
 const CHANNEL_LABELS: Readonly<Record<string, () => string>> = {
 	wordpress: () => tl("Extension WordPress", "WordPress plugin"),
+	edge: () => tl("Mentazia Edge (CDN ou serveur)", "Mentazia Edge (CDN or server)"),
 	hosted: () => tl("Hébergé par Mentazia", "Hosted by Mentazia"),
 	manual: () => tl("À la main", "By hand"),
 	shopify: () => "Shopify",

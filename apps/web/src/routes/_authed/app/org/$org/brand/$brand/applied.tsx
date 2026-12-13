@@ -12,6 +12,7 @@ import { Skeleton } from "@workspace/ui/components/skeleton";
 import { ApplyHistory } from "@/components/apply/apply-history";
 import { HostedChannelCard, WordPressChannelCard } from "@/components/apply/channel-cards";
 import { SiteConnections } from "@/components/connectors/site-connections";
+import { EdgeChannelCard } from "@/components/edge/channel-card";
 import { PageHeader } from "@/components/page-header";
 import { useBrandId } from "@/hooks/use-brand-id";
 import { pageHead } from "@/lib/route-head";
@@ -65,6 +66,7 @@ function AppliedPage() {
 				{data && (
 					<div className="grid gap-6 xl:grid-cols-2">
 						<WordPressChannelCard brandId={brandId} channels={data} />
+						<EdgeChannelCard channels={data} org={org} brand={brand} />
 						<HostedChannelCard channels={data} />
 					</div>
 				)}

@@ -101,6 +101,7 @@ import { Route as ApiCollectV1EventsRouteImport } from './routes/api/collect/v1/
 import { Route as ApiCollectV1LogsRouteImport } from './routes/api/collect/v1/logs'
 import { Route as ApiConnectorsShopifyCallbackRouteImport } from './routes/api/connectors/shopify/callback'
 import { Route as ApiConnectorsShopifyWebhooksRouteImport } from './routes/api/connectors/shopify/webhooks'
+import { Route as ApiEdgeV1SplatRouteImport } from './routes/api/edge/v1/$'
 import { Route as ApiFeedsTokenFileRouteImport } from './routes/api/feeds/$token/$file'
 import { Route as ApiHostedTokenSplatRouteImport } from './routes/api/hosted/$token/$'
 import { Route as ApiPlausibleEventIndexRouteImport } from './routes/api/plausible/event/index'
@@ -154,6 +155,7 @@ import { Route as AuthedAppOrgOrgBrandBrandCitationsRouteImport } from './routes
 import { Route as AuthedAppOrgOrgBrandBrandClientReportRouteImport } from './routes/_authed/app/org/$org/brand/$brand/client-report'
 import { Route as AuthedAppOrgOrgBrandBrandContentRouteImport } from './routes/_authed/app/org/$org/brand/$brand/content'
 import { Route as AuthedAppOrgOrgBrandBrandDemandRouteImport } from './routes/_authed/app/org/$org/brand/$brand/demand'
+import { Route as AuthedAppOrgOrgBrandBrandEdgeRouteImport } from './routes/_authed/app/org/$org/brand/$brand/edge'
 import { Route as AuthedAppOrgOrgBrandBrandGeoServicesRouteImport } from './routes/_authed/app/org/$org/brand/$brand/geo-services'
 import { Route as AuthedAppOrgOrgBrandBrandKitRouteImport } from './routes/_authed/app/org/$org/brand/$brand/kit'
 import { Route as AuthedAppOrgOrgBrandBrandLabRouteImport } from './routes/_authed/app/org/$org/brand/$brand/lab'
@@ -646,6 +648,11 @@ const ApiConnectorsShopifyWebhooksRoute =
     path: '/api/connectors/shopify/webhooks',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiEdgeV1SplatRoute = ApiEdgeV1SplatRouteImport.update({
+  id: '/api/edge/v1/$',
+  path: '/api/edge/v1/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiFeedsTokenFileRoute = ApiFeedsTokenFileRouteImport.update({
   id: '/api/feeds/$token/$file',
   path: '/api/feeds/$token/$file',
@@ -948,6 +955,12 @@ const AuthedAppOrgOrgBrandBrandDemandRoute =
     path: '/demand',
     getParentRoute: () => AuthedAppOrgOrgBrandBrandRoute,
   } as any)
+const AuthedAppOrgOrgBrandBrandEdgeRoute =
+  AuthedAppOrgOrgBrandBrandEdgeRouteImport.update({
+    id: '/edge',
+    path: '/edge',
+    getParentRoute: () => AuthedAppOrgOrgBrandBrandRoute,
+  } as any)
 const AuthedAppOrgOrgBrandBrandGeoServicesRoute =
   AuthedAppOrgOrgBrandBrandGeoServicesRouteImport.update({
     id: '/geo-services',
@@ -1172,6 +1185,7 @@ export interface FileRoutesByFullPath {
   '/api/collect/v1/logs': typeof ApiCollectV1LogsRoute
   '/api/connectors/shopify/callback': typeof ApiConnectorsShopifyCallbackRoute
   '/api/connectors/shopify/webhooks': typeof ApiConnectorsShopifyWebhooksRoute
+  '/api/edge/v1/$': typeof ApiEdgeV1SplatRoute
   '/api/feeds/$token/$file': typeof ApiFeedsTokenFileRoute
   '/api/hosted/$token/$': typeof ApiHostedTokenSplatRoute
   '/api/v1/brands/$brandId': typeof ApiV1BrandsBrandIdRouteWithChildren
@@ -1225,6 +1239,7 @@ export interface FileRoutesByFullPath {
   '/app/org/$org/brand/$brand/client-report': typeof AuthedAppOrgOrgBrandBrandClientReportRoute
   '/app/org/$org/brand/$brand/content': typeof AuthedAppOrgOrgBrandBrandContentRoute
   '/app/org/$org/brand/$brand/demand': typeof AuthedAppOrgOrgBrandBrandDemandRoute
+  '/app/org/$org/brand/$brand/edge': typeof AuthedAppOrgOrgBrandBrandEdgeRoute
   '/app/org/$org/brand/$brand/geo-services': typeof AuthedAppOrgOrgBrandBrandGeoServicesRoute
   '/app/org/$org/brand/$brand/kit': typeof AuthedAppOrgOrgBrandBrandKitRoute
   '/app/org/$org/brand/$brand/lab': typeof AuthedAppOrgOrgBrandBrandLabRoute
@@ -1336,6 +1351,7 @@ export interface FileRoutesByTo {
   '/api/collect/v1/logs': typeof ApiCollectV1LogsRoute
   '/api/connectors/shopify/callback': typeof ApiConnectorsShopifyCallbackRoute
   '/api/connectors/shopify/webhooks': typeof ApiConnectorsShopifyWebhooksRoute
+  '/api/edge/v1/$': typeof ApiEdgeV1SplatRoute
   '/api/feeds/$token/$file': typeof ApiFeedsTokenFileRoute
   '/api/hosted/$token/$': typeof ApiHostedTokenSplatRoute
   '/api/v1/brands/$brandId': typeof ApiV1BrandsBrandIdRouteWithChildren
@@ -1387,6 +1403,7 @@ export interface FileRoutesByTo {
   '/app/org/$org/brand/$brand/client-report': typeof AuthedAppOrgOrgBrandBrandClientReportRoute
   '/app/org/$org/brand/$brand/content': typeof AuthedAppOrgOrgBrandBrandContentRoute
   '/app/org/$org/brand/$brand/demand': typeof AuthedAppOrgOrgBrandBrandDemandRoute
+  '/app/org/$org/brand/$brand/edge': typeof AuthedAppOrgOrgBrandBrandEdgeRoute
   '/app/org/$org/brand/$brand/geo-services': typeof AuthedAppOrgOrgBrandBrandGeoServicesRoute
   '/app/org/$org/brand/$brand/kit': typeof AuthedAppOrgOrgBrandBrandKitRoute
   '/app/org/$org/brand/$brand/lab': typeof AuthedAppOrgOrgBrandBrandLabRoute
@@ -1504,6 +1521,7 @@ export interface FileRoutesById {
   '/api/collect/v1/logs': typeof ApiCollectV1LogsRoute
   '/api/connectors/shopify/callback': typeof ApiConnectorsShopifyCallbackRoute
   '/api/connectors/shopify/webhooks': typeof ApiConnectorsShopifyWebhooksRoute
+  '/api/edge/v1/$': typeof ApiEdgeV1SplatRoute
   '/api/feeds/$token/$file': typeof ApiFeedsTokenFileRoute
   '/api/hosted/$token/$': typeof ApiHostedTokenSplatRoute
   '/api/v1/brands/$brandId': typeof ApiV1BrandsBrandIdRouteWithChildren
@@ -1557,6 +1575,7 @@ export interface FileRoutesById {
   '/_authed/app/org/$org/brand/$brand/client-report': typeof AuthedAppOrgOrgBrandBrandClientReportRoute
   '/_authed/app/org/$org/brand/$brand/content': typeof AuthedAppOrgOrgBrandBrandContentRoute
   '/_authed/app/org/$org/brand/$brand/demand': typeof AuthedAppOrgOrgBrandBrandDemandRoute
+  '/_authed/app/org/$org/brand/$brand/edge': typeof AuthedAppOrgOrgBrandBrandEdgeRoute
   '/_authed/app/org/$org/brand/$brand/geo-services': typeof AuthedAppOrgOrgBrandBrandGeoServicesRoute
   '/_authed/app/org/$org/brand/$brand/kit': typeof AuthedAppOrgOrgBrandBrandKitRoute
   '/_authed/app/org/$org/brand/$brand/lab': typeof AuthedAppOrgOrgBrandBrandLabRoute
@@ -1674,6 +1693,7 @@ export interface FileRouteTypes {
     | '/api/collect/v1/logs'
     | '/api/connectors/shopify/callback'
     | '/api/connectors/shopify/webhooks'
+    | '/api/edge/v1/$'
     | '/api/feeds/$token/$file'
     | '/api/hosted/$token/$'
     | '/api/v1/brands/$brandId'
@@ -1727,6 +1747,7 @@ export interface FileRouteTypes {
     | '/app/org/$org/brand/$brand/client-report'
     | '/app/org/$org/brand/$brand/content'
     | '/app/org/$org/brand/$brand/demand'
+    | '/app/org/$org/brand/$brand/edge'
     | '/app/org/$org/brand/$brand/geo-services'
     | '/app/org/$org/brand/$brand/kit'
     | '/app/org/$org/brand/$brand/lab'
@@ -1838,6 +1859,7 @@ export interface FileRouteTypes {
     | '/api/collect/v1/logs'
     | '/api/connectors/shopify/callback'
     | '/api/connectors/shopify/webhooks'
+    | '/api/edge/v1/$'
     | '/api/feeds/$token/$file'
     | '/api/hosted/$token/$'
     | '/api/v1/brands/$brandId'
@@ -1889,6 +1911,7 @@ export interface FileRouteTypes {
     | '/app/org/$org/brand/$brand/client-report'
     | '/app/org/$org/brand/$brand/content'
     | '/app/org/$org/brand/$brand/demand'
+    | '/app/org/$org/brand/$brand/edge'
     | '/app/org/$org/brand/$brand/geo-services'
     | '/app/org/$org/brand/$brand/kit'
     | '/app/org/$org/brand/$brand/lab'
@@ -2005,6 +2028,7 @@ export interface FileRouteTypes {
     | '/api/collect/v1/logs'
     | '/api/connectors/shopify/callback'
     | '/api/connectors/shopify/webhooks'
+    | '/api/edge/v1/$'
     | '/api/feeds/$token/$file'
     | '/api/hosted/$token/$'
     | '/api/v1/brands/$brandId'
@@ -2058,6 +2082,7 @@ export interface FileRouteTypes {
     | '/_authed/app/org/$org/brand/$brand/client-report'
     | '/_authed/app/org/$org/brand/$brand/content'
     | '/_authed/app/org/$org/brand/$brand/demand'
+    | '/_authed/app/org/$org/brand/$brand/edge'
     | '/_authed/app/org/$org/brand/$brand/geo-services'
     | '/_authed/app/org/$org/brand/$brand/kit'
     | '/_authed/app/org/$org/brand/$brand/lab'
@@ -2157,6 +2182,7 @@ export interface RootRouteChildren {
   ApiCollectV1LogsRoute: typeof ApiCollectV1LogsRoute
   ApiConnectorsShopifyCallbackRoute: typeof ApiConnectorsShopifyCallbackRoute
   ApiConnectorsShopifyWebhooksRoute: typeof ApiConnectorsShopifyWebhooksRoute
+  ApiEdgeV1SplatRoute: typeof ApiEdgeV1SplatRoute
   ApiFeedsTokenFileRoute: typeof ApiFeedsTokenFileRoute
   ApiHostedTokenSplatRoute: typeof ApiHostedTokenSplatRoute
   ApiV1BrandsBrandIdRoute: typeof ApiV1BrandsBrandIdRouteWithChildren
@@ -2821,6 +2847,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiConnectorsShopifyWebhooksRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/edge/v1/$': {
+      id: '/api/edge/v1/$'
+      path: '/api/edge/v1/$'
+      fullPath: '/api/edge/v1/$'
+      preLoaderRoute: typeof ApiEdgeV1SplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/feeds/$token/$file': {
       id: '/api/feeds/$token/$file'
       path: '/api/feeds/$token/$file'
@@ -3192,6 +3225,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedAppOrgOrgBrandBrandDemandRouteImport
       parentRoute: typeof AuthedAppOrgOrgBrandBrandRoute
     }
+    '/_authed/app/org/$org/brand/$brand/edge': {
+      id: '/_authed/app/org/$org/brand/$brand/edge'
+      path: '/edge'
+      fullPath: '/app/org/$org/brand/$brand/edge'
+      preLoaderRoute: typeof AuthedAppOrgOrgBrandBrandEdgeRouteImport
+      parentRoute: typeof AuthedAppOrgOrgBrandBrandRoute
+    }
     '/_authed/app/org/$org/brand/$brand/geo-services': {
       id: '/_authed/app/org/$org/brand/$brand/geo-services'
       path: '/geo-services'
@@ -3418,6 +3458,7 @@ interface AuthedAppOrgOrgBrandBrandRouteChildren {
   AuthedAppOrgOrgBrandBrandClientReportRoute: typeof AuthedAppOrgOrgBrandBrandClientReportRoute
   AuthedAppOrgOrgBrandBrandContentRoute: typeof AuthedAppOrgOrgBrandBrandContentRoute
   AuthedAppOrgOrgBrandBrandDemandRoute: typeof AuthedAppOrgOrgBrandBrandDemandRoute
+  AuthedAppOrgOrgBrandBrandEdgeRoute: typeof AuthedAppOrgOrgBrandBrandEdgeRoute
   AuthedAppOrgOrgBrandBrandGeoServicesRoute: typeof AuthedAppOrgOrgBrandBrandGeoServicesRoute
   AuthedAppOrgOrgBrandBrandKitRoute: typeof AuthedAppOrgOrgBrandBrandKitRoute
   AuthedAppOrgOrgBrandBrandLabRoute: typeof AuthedAppOrgOrgBrandBrandLabRoute
@@ -3459,6 +3500,7 @@ const AuthedAppOrgOrgBrandBrandRouteChildren: AuthedAppOrgOrgBrandBrandRouteChil
     AuthedAppOrgOrgBrandBrandContentRoute:
       AuthedAppOrgOrgBrandBrandContentRoute,
     AuthedAppOrgOrgBrandBrandDemandRoute: AuthedAppOrgOrgBrandBrandDemandRoute,
+    AuthedAppOrgOrgBrandBrandEdgeRoute: AuthedAppOrgOrgBrandBrandEdgeRoute,
     AuthedAppOrgOrgBrandBrandGeoServicesRoute:
       AuthedAppOrgOrgBrandBrandGeoServicesRoute,
     AuthedAppOrgOrgBrandBrandKitRoute: AuthedAppOrgOrgBrandBrandKitRoute,
@@ -3718,6 +3760,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCollectV1LogsRoute: ApiCollectV1LogsRoute,
   ApiConnectorsShopifyCallbackRoute: ApiConnectorsShopifyCallbackRoute,
   ApiConnectorsShopifyWebhooksRoute: ApiConnectorsShopifyWebhooksRoute,
+  ApiEdgeV1SplatRoute: ApiEdgeV1SplatRoute,
   ApiFeedsTokenFileRoute: ApiFeedsTokenFileRoute,
   ApiHostedTokenSplatRoute: ApiHostedTokenSplatRoute,
   ApiV1BrandsBrandIdRoute: ApiV1BrandsBrandIdRouteWithChildren,
