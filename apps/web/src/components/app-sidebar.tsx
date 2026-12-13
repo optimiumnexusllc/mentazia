@@ -33,6 +33,7 @@ import {
 	IconUsers,
 	IconWand,
 	IconWorldSearch,
+	IconZoomQuestion,
 } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
 import type { DeploymentMode, FeaturesConfig } from "@workspace/config/types";
@@ -132,6 +133,7 @@ function brandGroups(organization: OrganizationSummary, brand: Brand): NavGroup[
 					},
 					{ title: "Citations", link: { to: "/app/org/$org/brand/$brand/citations", params }, icon: IconLink },
 					{ title: "Achats IA", link: { to: "/app/org/$org/brand/$brand/shopping", params }, icon: IconShoppingCart },
+					{ title: "Demande IA", link: { to: "/app/org/$org/brand/$brand/demand", params }, icon: IconZoomQuestion },
 				],
 			},
 			{

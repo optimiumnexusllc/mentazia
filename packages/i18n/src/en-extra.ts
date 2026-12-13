@@ -286,4 +286,10 @@ export const EN_EXTRA: Record<string, string> = {
 	Agir: "Act",
 	"Site et trafic": "Site and Traffic",
 	Rapports: "Reports",
+	// AI demand
+	"Demande IA": "AI Demand",
+	"Ce que votre marché demande aux IA, en quel volume estimé, et où vos concurrents prennent la place.":
+		"What your market asks AI assistants, in what estimated volume, and where your competitors take the spot.",
+	"Ce que votre marché demande aux IA : sujets, volumes estimés, part de voix, prompts à suivre et AI Overviews.":
+		"What your market asks AI assistants: topics, estimated volumes, share of voice, prompts to track and AI Overviews.",
 };
