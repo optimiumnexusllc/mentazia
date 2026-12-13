@@ -255,9 +255,13 @@ const signatures: IntegrationCheck = {
 		await mapLimited(agents, LIST_CONCURRENCY, async (agent) => {
 			try {
 				const keys = await readSignatureDirectory(agent, context.fetch);
+				if (keys.length === 0) {
+					// One directory without usable keys is that agent's warning, not a malformed answer failing the check.
+					failures.push(`${agent} : aucune clé Ed25519 utilisable`);
+					return;
+				}
 				const body = recordedBody(context, `${agent}/.well-known/http-message-signatures-directory`);
 				shapes.push({ name: agent, schema: signatureDirectoryShape, value: body });
-				if (keys.length === 0) failures.push(`${agent} : aucune clé Ed25519 utilisable`);
 			} catch (error) {
 				failures.push(`${agent} : ${describeError(error)}`);
 			}

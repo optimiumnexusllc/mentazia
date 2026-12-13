@@ -5,7 +5,7 @@
  */
 
 import { resolve } from "node:path";
-import { describeError } from "@workspace/lib/proof";
+import { describeError, redact } from "@workspace/lib/proof";
 import { allIntegrationChecks } from "../src/integration-checks";
 import { runSmoke } from "../src/smoke/cli";
 
@@ -15,7 +15,7 @@ async function loadStoredCredentials(): Promise<void> {
 		const { refreshCredentialOverlay } = await import("@workspace/lib/secrets");
 		await refreshCredentialOverlay();
 	} catch (error) {
-		console.error(`Identifiants enregistrés en base non lus : ${describeError(error)}`);
+		console.error(redact(`Identifiants enregistrés en base non lus : ${describeError(error)}`));
 	}
 }
 
@@ -53,6 +53,6 @@ async function main(): Promise<number> {
 main()
 	.then((code) => process.exit(code))
 	.catch((error) => {
-		console.error(error instanceof Error ? error.message : error);
+		console.error(redact(error instanceof Error ? error.message : String(error)));
 		process.exit(1);
 	});

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type IntegrationCheck, runCheck, runChecks, selectChecks } from "./checks";
-import { providerChecks } from "./integrations";
+import { libChecks, providerChecks } from "./integrations";
 import { redact, secretValues } from "./redact";
 import { buildReport, exitCode } from "./report";
 
@@ -66,6 +66,21 @@ describe("integration checks", () => {
 		expect(exitCode(report)).toBe(0);
 		const failed = await runChecks([check({ run: async () => Promise.reject(new Error("boom")) })]);
 		expect(exitCode(buildReport(failed, new Date(), new Date()))).toBe(1);
+	});
+
+	it("warns about one bot directory without keys instead of failing every directory", async () => {
+		const signatures = libChecks().find((c) => c.id === "bots:signatures") as IntegrationCheck;
+		const key = { kty: "OKP", crv: "Ed25519", x: "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo" };
+		let first = true;
+		const fetcher = (async () => {
+			const keys = first ? [] : [key];
+			first = false;
+			return Response.json({ keys });
+		}) as unknown as typeof fetch;
+		const result = await runCheck(signatures, { fetch: fetcher, secrets: [] });
+		expect(result.status).toBe("warn");
+		expect(result.shape).toBe("valid");
+		expect(result.message).toMatch(/aucune clé Ed25519 utilisable/);
 	});
 
 	it("asks each tracked provider one question through the app's own extraction", async () => {
