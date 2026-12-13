@@ -93,6 +93,8 @@ const REFUSED =
 
 const TAG_CHARS = 8;
 const POST_FUNCTIONS_AT_LEAST = 150;
+/** Every server module is loaded, which takes a while when the suite runs in parallel. */
+const LOADING_MS = 60_000;
 const tag = randomUUID().slice(0, TAG_CHARS);
 const ORG = `org-cw-${tag}`;
 const BRAND = `brand-cw-${tag}`;
@@ -164,18 +166,22 @@ afterAll(async () => {
 });
 
 describe("a client of the agency", () => {
-	it("is refused by every POST server function, even when it sends a GET", async () => {
-		const functions = await postFunctions();
-		expect(functions.length).toBeGreaterThan(POST_FUNCTIONS_AT_LEAST);
-		request.method = "GET";
-		const outcomes = await Promise.all(
-			functions
-				.filter(({ name }) => !NOT_BRAND_WRITES.has(name))
-				.map(async ({ name, fn }) => ({ name, outcome: await outcomeOf(fn) })),
-		);
-		const accepted = outcomes
-			.filter(({ outcome }) => !REFUSED.test(outcome))
-			.map(({ name, outcome }) => `${name} → ${outcome}`);
-		expect(accepted).toEqual([]);
-	});
+	it(
+		"is refused by every POST server function, even when it sends a GET",
+		async () => {
+			const functions = await postFunctions();
+			expect(functions.length).toBeGreaterThan(POST_FUNCTIONS_AT_LEAST);
+			request.method = "GET";
+			const outcomes = await Promise.all(
+				functions
+					.filter(({ name }) => !NOT_BRAND_WRITES.has(name))
+					.map(async ({ name, fn }) => ({ name, outcome: await outcomeOf(fn) })),
+			);
+			const accepted = outcomes
+				.filter(({ outcome }) => !REFUSED.test(outcome))
+				.map(({ name, outcome }) => `${name} → ${outcome}`);
+			expect(accepted).toEqual([]);
+		},
+		LOADING_MS,
+	);
 });

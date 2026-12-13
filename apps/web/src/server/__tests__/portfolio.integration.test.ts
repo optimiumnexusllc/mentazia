@@ -528,25 +528,38 @@ describe("organization webhooks", () => {
 	const HOUR_MS = 3_600_000;
 	const accepting = { checkUrl: async () => undefined };
 
-	async function newErrors(prefix: string, count: number, seenAt: Date) {
-		await db.insert(accuracyErrors).values(
-			Array.from({ length: count }, (_, i) => ({
-				brandId: A1,
-				fingerprint: `${prefix}-${i}-${tag}`,
-				factLabel: `Fact ${i}`,
-				category: "other",
-				expected: "x",
-				stated: "y",
-				firstSeenAt: seenAt,
-				lastSeenAt: seenAt,
-			})),
-		);
+	async function newErrors(prefix: string, count: number, seenAt: Date): Promise<string[]> {
+		const rows = await db
+			.insert(accuracyErrors)
+			.values(
+				Array.from({ length: count }, (_, i) => ({
+					brandId: A1,
+					fingerprint: `${prefix}-${i}-${tag}`,
+					factLabel: `Fact ${i}`,
+					category: "other",
+					expected: "x",
+					stated: "y",
+					firstSeenAt: seenAt,
+					lastSeenAt: seenAt,
+				})),
+			)
+			.returning({ id: accuracyErrors.id });
+		return rows.map((row) => `accuracy:${row.id}`);
+	}
+
+	async function announced(keys: string[]): Promise<string[]> {
+		const rows = await db
+			.select({ key: webhookEvents.dedupeKey })
+			.from(webhookEvents)
+			.where(and(eq(webhookEvents.organizationId, ORG_A), inArray(webhookEvents.dedupeKey, keys)));
+		return rows.map((row) => row.key).sort();
 	}
 
 	it("counts a burst of events failing during a short outage once, and keeps the endpoint on", async () => {
 		const t = new Date(NOW.getTime() + HOUR_MS);
-		await newErrors("burst", 5, new Date(t.getTime() - 1_000));
-		expect(await webhooks.scanOrganization(ORG_A, t)).toBe(5);
+		const burst = await newErrors("burst", 5, new Date(t.getTime() - 1_000));
+		await webhooks.scanOrganization(ORG_A, t);
+		expect(await announced(burst)).toEqual([...burst].sort());
 		let calls = 0;
 		const down = {
 			...accepting,
@@ -596,8 +609,9 @@ describe("organization webhooks", () => {
 	it("finds an event stamped just before the last scan but saved after it", async () => {
 		const scanAt = new Date(NOW.getTime() + 4 * HOUR_MS);
 		await webhooks.scanOrganization(ORG_A, scanAt);
-		await newErrors("late", 1, new Date(scanAt.getTime() - 30_000));
-		expect(await webhooks.scanOrganization(ORG_A, new Date(scanAt.getTime() + 60_000))).toBe(1);
+		const late = await newErrors("late", 1, new Date(scanAt.getTime() - 30_000));
+		await webhooks.scanOrganization(ORG_A, new Date(scanAt.getTime() + 60_000));
+		expect(await announced(late)).toEqual(late);
 		expect(await webhooks.scanOrganization(ORG_A, new Date(scanAt.getTime() + 120_000))).toBe(0);
 	});
 
