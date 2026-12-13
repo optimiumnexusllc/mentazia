@@ -12,6 +12,10 @@ describe("before/after diff", () => {
 	});
 
 	it("shows everything as added when there was nothing before", () => {
-		expect(lineDiff("", "a\nb").filter((op) => op.kind === "added").map((op) => op.text)).toEqual(["a", "b"]);
+		expect(
+			lineDiff("", "a\nb")
+				.filter((op) => op.kind === "added")
+				.map((op) => op.text),
+		).toEqual(["a", "b"]);
 	});
 });
