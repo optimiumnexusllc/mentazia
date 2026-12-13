@@ -98,13 +98,15 @@ const lastCall = new Map<string, number>();
 /**
  * Spaces calls sharing a key (one per token) so a platform's per-minute limit
  * is never reached by us alone. In memory: one server process paces itself.
+ * A call whose turn is too far off is refused rather than sent early.
  */
 export async function pace(key: string, perMinute: number, options: HttpOptions = {}): Promise<void> {
 	const now = options.now ?? Date.now;
 	const gap = Math.ceil((SECONDS_PER_MINUTE * MS_PER_SECOND) / perMinute);
 	const wait = (lastCall.get(key) ?? 0) + gap - now();
+	if (wait > MAX_WAIT_MS) throw new ApplyError("connector-throttled");
 	lastCall.set(key, now() + Math.max(0, wait));
-	if (wait > 0) await (options.sleep ?? realSleep)(Math.min(wait, MAX_WAIT_MS));
+	if (wait > 0) await (options.sleep ?? realSleep)(wait);
 }
 
 export function errorDetail(json: unknown): string | undefined {

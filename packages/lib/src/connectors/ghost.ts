@@ -419,6 +419,7 @@ const SUPPORTED: { readonly [K in ValidAsset["kind"]]?: (asset: AssetOf<K>) => b
 
 export const ghostConnector: ConnectorDefinition<GhostSettings, GhostCredentials> = {
 	platform: "ghost",
+	endpointSettings: ["adminUrl"],
 	settingsSchema,
 	credentialsSchema,
 	publishable: true,

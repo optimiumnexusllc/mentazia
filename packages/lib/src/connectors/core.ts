@@ -7,7 +7,14 @@
 import { and, eq } from "drizzle-orm";
 import type { z } from "zod";
 import { ApplyError } from "../apply/errors";
-import type { ChangeLine, ChannelDriver, DriverApplied, DriverContext, DriverState } from "../apply/registry";
+import type {
+	ChangeLine,
+	ChannelDriver,
+	DriverApplied,
+	DriverContext,
+	DriverState,
+	DriverUndone,
+} from "../apply/registry";
 import type { ValidAsset } from "../apply/validate";
 import type { Verification } from "../apply/verify";
 import { db } from "../db/db";
@@ -30,14 +37,27 @@ export interface ConnectorSession<S, C> {
 	readonly accessExpiresAt: Date | null;
 	readonly http: HttpOptions;
 	readonly now: () => number;
-	/** Keeps a refreshed access token (Shopify's expire): sealed again, never logged. */
-	saveCredentials(next: C, accessExpiresAt: Date | null): Promise<void>;
+	/**
+	 * Refreshes an expiring access token one caller at a time per connector: the
+	 * work sees the credentials as last stored (another request may have just
+	 * refreshed them) and what it returns is sealed and kept, pair and expiry together.
+	 */
+	refreshCredentials(
+		work: (latest: StoredCredentials<C>) => Promise<StoredCredentials<C>>,
+	): Promise<StoredCredentials<C>>;
+}
+
+export interface StoredCredentials<C> {
+	readonly credentials: C;
+	readonly accessExpiresAt: Date | null;
 }
 
 export interface ConnectorDefinition<S, C> {
 	readonly platform: ConnectorPlatform;
 	readonly settingsSchema: z.ZodType<S>;
 	readonly credentialsSchema: z.ZodType<C>;
+	/** Settings that decide where the credentials are sent: changing one needs the credentials again. */
+	readonly endpointSettings?: readonly string[];
 	/** Whether content can go live through it (false for GitHub, where the pull request is the review). */
 	readonly publishable: boolean;
 	/** What the customer sees to recognize the credentials, never enough to use them. */
@@ -51,7 +71,8 @@ export interface ConnectorDefinition<S, C> {
 		session: ConnectorSession<S, C>,
 		undo: Record<string, unknown>,
 		ctx: DriverContext,
-	): Promise<readonly ChangeLine[]>;
+	): Promise<readonly ChangeLine[] | DriverUndone>;
+	supersede?(session: ConnectorSession<S, C>, undo: Record<string, unknown>, ctx: DriverContext): Promise<void>;
 	verify?(
 		session: ConnectorSession<S, C>,
 		asset: ValidAsset,
@@ -93,6 +114,44 @@ export function readSettings<S>(definition: ConnectorDefinition<S, unknown>, val
 	return parsed.data;
 }
 
+const refreshing = new Map<string, Promise<unknown>>();
+
+/** One refresh at a time per key in this process; the row lock does the same across processes. */
+async function oneAtATime<T>(key: string, work: () => Promise<T>): Promise<T> {
+	const previous = refreshing.get(key) ?? Promise.resolve();
+	const run = previous.catch(() => undefined).then(work);
+	refreshing.set(key, run);
+	try {
+		return await run;
+	} finally {
+		if (refreshing.get(key) === run) refreshing.delete(key);
+	}
+}
+
+async function refreshStored<S, C>(
+	definition: ConnectorDefinition<S, C>,
+	brandId: string,
+	work: (latest: StoredCredentials<C>) => Promise<StoredCredentials<C>>,
+): Promise<StoredCredentials<C>> {
+	return db.transaction(async (tx) => {
+		const where = and(eq(brandConnectors.brandId, brandId), eq(brandConnectors.platform, definition.platform));
+		const [row] = await tx.select().from(brandConnectors).where(where).limit(1).for("update");
+		if (!row) throw new ApplyError("not-connected");
+		const latest = {
+			credentials: openCredentials(definition as ConnectorDefinition<unknown, C>, row.credentialsSealed),
+			accessExpiresAt: row.accessExpiresAt,
+		};
+		const next = await work(latest);
+		if (next !== latest) {
+			await tx
+				.update(brandConnectors)
+				.set({ credentialsSealed: sealCredentials(next.credentials), accessExpiresAt: next.accessExpiresAt })
+				.where(where);
+		}
+		return next;
+	});
+}
+
 export function makeSession<S, C>(
 	definition: ConnectorDefinition<S, C>,
 	input: {
@@ -118,14 +177,15 @@ export function makeSession<S, C>(
 		},
 		http: input.http,
 		now: input.http.now ?? Date.now,
-		async saveCredentials(next, accessExpiresAt) {
-			holder.credentials = next;
-			holder.accessExpiresAt = accessExpiresAt;
-			if (!input.persist) return;
-			await db
-				.update(brandConnectors)
-				.set({ credentialsSealed: sealCredentials(next), accessExpiresAt })
-				.where(and(eq(brandConnectors.brandId, input.brandId), eq(brandConnectors.platform, definition.platform)));
+		refreshCredentials(work) {
+			return oneAtATime(`${input.brandId}:${definition.platform}`, async () => {
+				const next = input.persist
+					? await refreshStored(definition, input.brandId, work)
+					: await work({ credentials: holder.credentials, accessExpiresAt: holder.accessExpiresAt });
+				holder.credentials = next.credentials;
+				holder.accessExpiresAt = next.accessExpiresAt;
+				return next;
+			});
 		},
 	};
 }
@@ -159,6 +219,40 @@ export async function openSession<S, C>(
 	});
 }
 
+async function undoneInTurn<O>(ops: readonly O[], undoOne: (op: O) => Promise<unknown>): Promise<O[]> {
+	const last = ops.at(-1);
+	if (last === undefined) return [];
+	try {
+		await undoOne(last);
+	} catch {
+		return [...ops];
+	}
+	return undoneInTurn(ops.slice(0, -1), undoOne);
+}
+
+/**
+ * A multi-step apply failed midway: takes back the steps already made, last
+ * first. What cannot be taken back rides on the error, for the service to keep.
+ */
+export async function rolledBack<O>(
+	error: unknown,
+	ops: readonly O[],
+	undoOne: (op: O) => Promise<unknown>,
+): Promise<unknown> {
+	const left = await undoneInTurn(ops, undoOne);
+	if (!left.length) return error;
+	const failure = error instanceof ApplyError ? error : new ApplyError("connector-unreachable", { cause: error });
+	return new ApplyError(failure.code, {
+		cause: failure,
+		detail: `${failure.detail ?? failure.code}; partial`,
+		leftover: { ops: left },
+	});
+}
+
+function isUndone(value: readonly ChangeLine[] | DriverUndone): value is DriverUndone {
+	return !Array.isArray(value);
+}
+
 function httpOf(ctx: Pick<DriverContext, "transport" | "sleep" | "now">): HttpOptions {
 	return { transport: ctx.transport, sleep: ctx.sleep, now: ctx.now };
 }
@@ -185,7 +279,13 @@ export function driverFor<S, C>(definition: ConnectorDefinition<S, C>, label: ()
 		supports: (asset, state) => definition.supports(asset, state.settings as S),
 		preview: async (asset, ctx) => definition.preview(await session(ctx), asset, ctx),
 		apply: async (asset, ctx) => definition.apply(await session(ctx), asset, ctx),
-		undo: async (undo, ctx) => definition.undo(await session(ctx), undo, ctx),
+		undo: async (undo, ctx) => {
+			const done = await definition.undo(await session(ctx), undo, ctx);
+			return isUndone(done) ? done : { changes: done };
+		},
+		supersede: definition.supersede
+			? async (undo, ctx) => definition.supersede?.(await session(ctx), undo, ctx)
+			: undefined,
 		verify: async (asset, undo, ctx) =>
 			definition.verify ? definition.verify(await session(ctx), asset, undo, ctx) : null,
 		gone: async (applied, ctx) =>

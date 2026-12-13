@@ -378,12 +378,16 @@ export async function rotateConnector(
 	credentials: Record<string, unknown>,
 	actorUserId: string,
 	http: HttpOptions = {},
+	endpoint: Record<string, unknown> = {},
 ): Promise<ConnectResult> {
 	await assertApplyAdmin(actorUserId, brandId);
 	const row = await existing(brandId, platform);
 	const definition = CONNECTORS[platform];
+	const allowed = definition.endpointSettings ?? [];
+	if (Object.keys(endpoint).some((key) => !allowed.includes(key)))
+		throw new ApplyError("invalid", { detail: "settings" });
 	const secret = platform === "webhook" ? newWebhookSecret() : null;
-	const parsed = parseInput(definition, row.settings, secret ? { secret } : credentials);
+	const parsed = parseInput(definition, { ...row.settings, ...endpoint }, secret ? { secret } : credentials);
 	try {
 		const tried = secret
 			? {
@@ -417,7 +421,11 @@ export async function rotateConnector(
 	}
 }
 
-/** Changes what is not secret (folders, collection, direct publishing), then tests again. */
+/**
+ * Changes what is not secret (folders, collection, direct publishing), then
+ * tests again. Where the credentials are sent (store, Ghost or webhook address)
+ * changes only with the credentials typed again, through rotateConnector.
+ */
 export async function updateConnectorSettings(
 	brandId: string,
 	platform: ConnectorPlatform,
@@ -428,6 +436,8 @@ export async function updateConnectorSettings(
 	await assertApplyAdmin(actorUserId, brandId);
 	const row = await existing(brandId, platform);
 	const definition = CONNECTORS[platform];
+	const moved = (definition.endpointSettings ?? []).some((key) => key in patch && patch[key] !== row.settings[key]);
+	if (moved) throw new ApplyError("connector-reauth");
 	const settings = readSettings(definition, { ...row.settings, ...patch });
 	await db
 		.update(brandConnectors)

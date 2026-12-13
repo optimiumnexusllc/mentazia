@@ -17,7 +17,7 @@ import type { ConnectorCapabilities } from "../db/schema-cms";
 import { hostInDomain } from "../search-engines/site-verification";
 import { maskSecret } from "../secret-box";
 import { faqHtml, faqTitle, pageHtml, pathOf, slugify } from "./content";
-import type { ConnectorDefinition, ConnectorSession } from "./core";
+import { type ConnectorDefinition, type ConnectorSession, rolledBack } from "./core";
 import {
 	HTTP,
 	isOk,
@@ -165,7 +165,8 @@ interface Plan {
 	readonly changes: ChangeLine[];
 	readonly status: DriverApplied["status"];
 	readonly note?: string;
-	run(): Promise<{ undo: UndoOp; link: string | null }>;
+	/** Each write is tracked as soon as Webflow made it, so a failure midway can take back the ones before. */
+	run(track: (op: UndoOp) => void): Promise<{ link: string | null }>;
 }
 
 interface NewItem {
@@ -194,19 +195,17 @@ async function itemPlan(session: Session, item: NewItem, ctx: DriverContext): Pr
 			},
 		],
 		status: publish ? "live" : "draft",
-		run: async () => {
+		run: async (track) => {
 			const created = await webflowCall(session, "POST", `/collections/${collectionId}/items`, {
 				isArchived: false,
 				isDraft: !publish,
 				fieldData,
 			});
 			const id = text(created.id);
+			track({ op: "item", collectionId, id, published: publish });
 			if (publish) await webflowCall(session, "POST", `/collections/${collectionId}/items/publish`, { itemIds: [id] });
 			const host = publish ? ownedHost((await siteDomains(session)).hosts, session.domain) : null;
-			return {
-				undo: { op: "item", collectionId, id, published: publish },
-				link: host ? `https://${host}/${target.slug}/${item.slug}` : null,
-			};
+			return { link: host ? `https://${host}/${target.slug}/${item.slug}` : null };
 		},
 	};
 }
@@ -258,9 +257,10 @@ async function seoPlan(session: Session, url: string, title?: string, descriptio
 		],
 		status: "pending",
 		note: PUBLISH_NOTE(),
-		run: async () => {
+		run: async (track) => {
 			await webflowCall(session, "PUT", `/pages/${text(page.id)}`, { seo: after });
-			return { undo: { op: "seo", pageId: text(page.id), before, after }, link: null };
+			track({ op: "seo", pageId: text(page.id), before, after });
+			return { link: null };
 		},
 	};
 }
@@ -411,16 +411,17 @@ export const webflowConnector: ConnectorDefinition<WebflowSettings, WebflowCrede
 	preview: async (session, asset, ctx) => (await plan(session, asset, ctx)).changes,
 	apply: async (session, asset, ctx) => {
 		const planned = await plan(session, asset, ctx);
-		const done = await planned.run();
-		return {
-			status: planned.status,
-			link: done.link,
-			changes: planned.changes,
-			note: planned.note,
-			undo: { ops: [done.undo] },
-		};
+		const ops: UndoOp[] = [];
+		try {
+			const done = await planned.run((op) => {
+				ops.push(op);
+			});
+			return { status: planned.status, link: done.link, changes: planned.changes, note: planned.note, undo: { ops } };
+		} catch (error) {
+			throw await rolledBack(error, ops, (op) => undoOp(session, op));
+		}
 	},
-	undo: (session, undo) => series(undoOps(undo.ops), (op) => undoOp(session, op)),
+	undo: (session, undo) => series(undoOps(undo.ops).reverse(), (op) => undoOp(session, op)),
 	gone: async (session, applied) => {
 		const items = applied.flatMap(({ assetId, undo }) =>
 			undoOps(undo.ops)

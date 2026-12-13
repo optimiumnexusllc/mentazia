@@ -113,12 +113,23 @@ export const testConnectorFn = createServerFn({ method: "POST" })
 		return { connector, undoneOnSite: gone.length };
 	});
 
+/** Where the credentials go may change only here, with the credentials typed again. */
 export const rotateConnectorFn = createServerFn({ method: "POST" })
-	.validator(platformInput.extend({ credentials: record }))
+	.validator(platformInput.extend({ credentials: record, settings: record.optional() }))
 	.handler(async ({ data }) => {
 		const session = await requireBrandAdmin(data.brandId);
 		takeManualSlot(`connector-connect:${data.brandId}:${data.platform}`, CONNECT_GAP_MS);
-		return rotateConnector(data.brandId, data.platform, data.credentials, session.user.id);
+		const endpoint = data.settings ?? {};
+		const shop =
+			data.platform === "shopify" && endpoint.shop !== undefined ? normalizeShop(String(endpoint.shop)) : null;
+		return rotateConnector(
+			data.brandId,
+			data.platform,
+			data.credentials,
+			session.user.id,
+			{},
+			shop === null ? endpoint : { ...endpoint, shop },
+		);
 	});
 
 export const updateConnectorSettingsFn = createServerFn({ method: "POST" })
