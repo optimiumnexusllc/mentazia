@@ -4,7 +4,7 @@ Tags: ai, geo, chatgpt, llms.txt, schema
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -18,6 +18,7 @@ AI assistants answer your customers' questions by reading the web. If they canno
 * **llms.txt**: publishes at /llms.txt a summary of your site (name, tagline, main pages and latest articles) in the llmstxt.org format. It updates itself when you publish.
 * **IndexNow**: tells Bing (and Yandex, Seznam, Naver) the moment a page is published, updated or removed. ChatGPT and Copilot rely heavily on Bing, so new pages can show up in their answers much sooner. The key and its file are created for you.
 * **Canonical address** on a homepage that lists your latest posts (WordPress only adds one to single posts and pages), unless an SEO plugin handles it.
+* **Markdown for AI**: each published post and page also exists in Markdown, at its address followed by .md (or ?format=md, or with the header Accept: text/markdown): title, standfirst, content, tables, FAQ, author, update date and canonical address, without menus, scripts, ads or widgets. It is announced with <link rel="alternate" type="text/markdown"> and listed in llms.txt; /llms-full.txt is optional and limited in size. Private, password-protected and noindex content is never served. The settings page measures the weight saved (bytes and estimated tokens).
 * **Structured data**: adds Organization JSON-LD (name, logo, official profiles) to the homepage. Skipped automatically when Yoast SEO, Rank Math, All in One SEO, SEOPress or The SEO Framework already does it.
 
 Works without an account. Connect it to Mentazia (https://www.mentazia.com) to see your AI visibility score in WordPress and apply the robots.txt rules of your latest audit, refreshed daily.
@@ -40,7 +41,19 @@ When IndexNow is on (the default), the plugin sends the addresses of the pages y
 
 When you enter an API key, the plugin calls the Mentazia API (https://app.mentazia.com, or the address you set) once a day and when you click "Synchronize now", to read your brand's latest site audit. It sends your API key and brand ID, nothing about your visitors. Terms: https://app.mentazia.com/legal/terms — Privacy: https://app.mentazia.com/legal/privacy
 
+== Frequently Asked Questions ==
+
+= Is serving Markdown to AI crawlers cloaking? =
+
+The Markdown version is the same page in a lighter format: same text, same facts, same date, with a Link: rel="canonical" header pointing to the HTML page. Serving it directly to AI answer crawlers at the page's own address is an option, off by default. Keep it a faithful copy of the page: content shown only to crawlers is cloaking under Google's spam policies. Googlebot, Bingbot and the other search engine crawlers always receive the normal page. Responses carry Vary: Accept (and User-Agent when the option is on) and are marked private, so shared caches do not keep them, and the plugin tells page cache plugins not to store them.
+
 == Changelog ==
+
+= 1.2.0 =
+* Markdown version of every published post and page, for AI assistants: .md address, ?format=md, Accept: text/markdown, <link rel="alternate">, links in llms.txt.
+* Optional /llms-full.txt, limited in size.
+* Optional: serve the Markdown version to AI answer crawlers (off by default; never to search engines).
+* Measurement of the weight saved (HTML against Markdown) in the settings.
 
 = 1.1.0 =
 * IndexNow: instant notification of new, updated and removed pages.

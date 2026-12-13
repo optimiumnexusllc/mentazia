@@ -1,4 +1,5 @@
 import { decodeEntities } from "./html";
+import { markdownVersionCheck } from "./markdown-check";
 import { isAllowed, parseRobots, type Robots } from "./robots";
 import { type FetchedPage, normalizeAuditUrl, safeFetch } from "./safe-fetch";
 import {
@@ -35,6 +36,7 @@ export type CheckId =
 	| "robots-txt"
 	| "sitemap"
 	| "llms-txt"
+	| "markdown-version"
 	| "server-rendered"
 	| "structured-data"
 	| "meta"
@@ -75,6 +77,7 @@ const WEIGHTS: Record<CheckId, number> = {
 	"robots-txt": 3,
 	sitemap: 8,
 	"llms-txt": 4,
+	"markdown-version": 2,
 	"server-rendered": 15,
 	"structured-data": 10,
 	meta: 6,
@@ -272,6 +275,11 @@ async function findSitemap(origin: string, robots: Robots | null): Promise<strin
 	return fallback?.status === 200 && /<(urlset|sitemapindex)/i.test(fallback.body) ? fallback.url : undefined;
 }
 
+function markdownCheck(home: FetchedPage | null, origin: string, llms: FetchedPage | null): AuditCheck {
+	const llmsTxt = isTextFile(llms) ? llms.body : null;
+	return fromSeo("markdown-version", markdownVersionCheck(home?.body ?? null, home?.url ?? origin, llmsTxt));
+}
+
 const HOMEPAGE_CHECKS = [
 	"server-rendered",
 	"structured-data",
@@ -325,6 +333,7 @@ export async function auditSite(input: string, options: AuditOptions = {}): Prom
 		check("robots-txt", robots ? "pass" : "warn", { found: Boolean(robots) }),
 		check("sitemap", sitemapUrl ? "pass" : "fail", { url: sitemapUrl ?? "" }),
 		check("llms-txt", isTextFile(llmsPage) ? "pass" : "warn", { found: isTextFile(llmsPage) }),
+		markdownCheck(live, origin, llmsPage),
 		...(live ? analyzeHomepage(live) : HOMEPAGE_CHECKS.map((id) => check(id, "fail"))),
 		...extra,
 	];

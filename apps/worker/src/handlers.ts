@@ -8,6 +8,7 @@ import { REFRESH_ROLLUPS_QUEUE, ROLLUP_CATCH_UP_QUEUE } from "@workspace/lib/rol
 import type { Job, PgBoss } from "pg-boss";
 import { type AnalyzeBrandData, analyzeBrandJob } from "./jobs/analyze-brand";
 import { DERIVE_RUNS_QUEUE, type DeriveRunsData, deriveRunsJob } from "./jobs/derive-runs";
+import { DERIVE_SHOPPING_QUEUE, type DeriveShoppingData, deriveShoppingJob } from "./jobs/derive-shopping";
 import { type GenerateReportData, generateReportJob } from "./jobs/generate-report";
 import { type ProcessPromptData, processPromptJob } from "./jobs/process-prompt";
 import { type RefreshRollupsData, refreshRollupsJob } from "./jobs/refresh-rollups";
@@ -191,6 +192,13 @@ export async function registerHandlers(boss: PgBoss): Promise<void> {
 		);
 		console.log(`Registered handler: ${WEEKLY_DIGEST_QUEUE}`);
 	}
+
+	await boss.work<DeriveShoppingData>(
+		DERIVE_SHOPPING_QUEUE,
+		{ localConcurrency: 1 },
+		withSentry(DERIVE_SHOPPING_QUEUE, deriveShoppingJob, { sampleRate: JOB_TRACE_RATE.rare }),
+	);
+	console.log(`Registered handler: ${DERIVE_SHOPPING_QUEUE}`);
 
 	if (searchEnginesEnabled()) {
 		await boss.work<SearchEnginesData>(

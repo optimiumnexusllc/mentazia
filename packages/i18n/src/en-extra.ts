@@ -251,4 +251,10 @@ export const EN_EXTRA: Record<string, string> = {
 	Exactitude: "Accuracy",
 	"Repérez les informations fausses que les IA donnent sur votre marque et suivez leur correction.":
 		"Spot the false information AI gives about your brand and follow its correction.",
+	// AI shopping
+	"Achats IA": "AI shopping",
+	"Les produits que les IA recommandent : les vôtres, ceux de vos concurrents, les marchands et les prix.":
+		"The products AI assistants recommend: yours, your competitors’, the merchants and the prices.",
+	// Markdown version check (site audit)
+	"Version Markdown pour les IA": "Markdown version for AI",
 };

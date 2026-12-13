@@ -146,6 +146,7 @@ import { Route as AuthedAppOrgOrgBrandBrandResponsesRouteImport } from './routes
 import { Route as AuthedAppOrgOrgBrandBrandSearchEnginesRouteImport } from './routes/_authed/app/org/$org/brand/$brand/search-engines'
 import { Route as AuthedAppOrgOrgBrandBrandSentimentRouteImport } from './routes/_authed/app/org/$org/brand/$brand/sentiment'
 import { Route as AuthedAppOrgOrgBrandBrandShareOfVoiceRouteImport } from './routes/_authed/app/org/$org/brand/$brand/share-of-voice'
+import { Route as AuthedAppOrgOrgBrandBrandShoppingRouteImport } from './routes/_authed/app/org/$org/brand/$brand/shopping'
 import { Route as AuthedAppOrgOrgBrandBrandSiteAuditRouteImport } from './routes/_authed/app/org/$org/brand/$brand/site-audit'
 import { Route as AuthedAppOrgOrgBrandBrandVisibilityRouteImport } from './routes/_authed/app/org/$org/brand/$brand/visibility'
 import { Route as AuthedAppOrgOrgBrandBrandPromptsIndexRouteImport } from './routes/_authed/app/org/$org/brand/$brand/prompts/index'
@@ -890,6 +891,12 @@ const AuthedAppOrgOrgBrandBrandShareOfVoiceRoute =
     path: '/share-of-voice',
     getParentRoute: () => AuthedAppOrgOrgBrandBrandRoute,
   } as any)
+const AuthedAppOrgOrgBrandBrandShoppingRoute =
+  AuthedAppOrgOrgBrandBrandShoppingRouteImport.update({
+    id: '/shopping',
+    path: '/shopping',
+    getParentRoute: () => AuthedAppOrgOrgBrandBrandRoute,
+  } as any)
 const AuthedAppOrgOrgBrandBrandSiteAuditRoute =
   AuthedAppOrgOrgBrandBrandSiteAuditRouteImport.update({
     id: '/site-audit',
@@ -1093,6 +1100,7 @@ export interface FileRoutesByFullPath {
   '/app/org/$org/brand/$brand/search-engines': typeof AuthedAppOrgOrgBrandBrandSearchEnginesRoute
   '/app/org/$org/brand/$brand/sentiment': typeof AuthedAppOrgOrgBrandBrandSentimentRoute
   '/app/org/$org/brand/$brand/share-of-voice': typeof AuthedAppOrgOrgBrandBrandShareOfVoiceRoute
+  '/app/org/$org/brand/$brand/shopping': typeof AuthedAppOrgOrgBrandBrandShoppingRoute
   '/app/org/$org/brand/$brand/site-audit': typeof AuthedAppOrgOrgBrandBrandSiteAuditRoute
   '/app/org/$org/brand/$brand/visibility': typeof AuthedAppOrgOrgBrandBrandVisibilityRoute
   '/app/org/$org/brand/$brand/': typeof AuthedAppOrgOrgBrandBrandIndexRoute
@@ -1236,6 +1244,7 @@ export interface FileRoutesByTo {
   '/app/org/$org/brand/$brand/search-engines': typeof AuthedAppOrgOrgBrandBrandSearchEnginesRoute
   '/app/org/$org/brand/$brand/sentiment': typeof AuthedAppOrgOrgBrandBrandSentimentRoute
   '/app/org/$org/brand/$brand/share-of-voice': typeof AuthedAppOrgOrgBrandBrandShareOfVoiceRoute
+  '/app/org/$org/brand/$brand/shopping': typeof AuthedAppOrgOrgBrandBrandShoppingRoute
   '/app/org/$org/brand/$brand/site-audit': typeof AuthedAppOrgOrgBrandBrandSiteAuditRoute
   '/app/org/$org/brand/$brand/visibility': typeof AuthedAppOrgOrgBrandBrandVisibilityRoute
   '/app/org/$org/brand/$brand': typeof AuthedAppOrgOrgBrandBrandIndexRoute
@@ -1387,6 +1396,7 @@ export interface FileRoutesById {
   '/_authed/app/org/$org/brand/$brand/search-engines': typeof AuthedAppOrgOrgBrandBrandSearchEnginesRoute
   '/_authed/app/org/$org/brand/$brand/sentiment': typeof AuthedAppOrgOrgBrandBrandSentimentRoute
   '/_authed/app/org/$org/brand/$brand/share-of-voice': typeof AuthedAppOrgOrgBrandBrandShareOfVoiceRoute
+  '/_authed/app/org/$org/brand/$brand/shopping': typeof AuthedAppOrgOrgBrandBrandShoppingRoute
   '/_authed/app/org/$org/brand/$brand/site-audit': typeof AuthedAppOrgOrgBrandBrandSiteAuditRoute
   '/_authed/app/org/$org/brand/$brand/visibility': typeof AuthedAppOrgOrgBrandBrandVisibilityRoute
   '/_authed/app/org/$org/brand/$brand/': typeof AuthedAppOrgOrgBrandBrandIndexRoute
@@ -1538,6 +1548,7 @@ export interface FileRouteTypes {
     | '/app/org/$org/brand/$brand/search-engines'
     | '/app/org/$org/brand/$brand/sentiment'
     | '/app/org/$org/brand/$brand/share-of-voice'
+    | '/app/org/$org/brand/$brand/shopping'
     | '/app/org/$org/brand/$brand/site-audit'
     | '/app/org/$org/brand/$brand/visibility'
     | '/app/org/$org/brand/$brand/'
@@ -1681,6 +1692,7 @@ export interface FileRouteTypes {
     | '/app/org/$org/brand/$brand/search-engines'
     | '/app/org/$org/brand/$brand/sentiment'
     | '/app/org/$org/brand/$brand/share-of-voice'
+    | '/app/org/$org/brand/$brand/shopping'
     | '/app/org/$org/brand/$brand/site-audit'
     | '/app/org/$org/brand/$brand/visibility'
     | '/app/org/$org/brand/$brand'
@@ -1831,6 +1843,7 @@ export interface FileRouteTypes {
     | '/_authed/app/org/$org/brand/$brand/search-engines'
     | '/_authed/app/org/$org/brand/$brand/sentiment'
     | '/_authed/app/org/$org/brand/$brand/share-of-voice'
+    | '/_authed/app/org/$org/brand/$brand/shopping'
     | '/_authed/app/org/$org/brand/$brand/site-audit'
     | '/_authed/app/org/$org/brand/$brand/visibility'
     | '/_authed/app/org/$org/brand/$brand/'
@@ -2887,6 +2900,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedAppOrgOrgBrandBrandShareOfVoiceRouteImport
       parentRoute: typeof AuthedAppOrgOrgBrandBrandRoute
     }
+    '/_authed/app/org/$org/brand/$brand/shopping': {
+      id: '/_authed/app/org/$org/brand/$brand/shopping'
+      path: '/shopping'
+      fullPath: '/app/org/$org/brand/$brand/shopping'
+      preLoaderRoute: typeof AuthedAppOrgOrgBrandBrandShoppingRouteImport
+      parentRoute: typeof AuthedAppOrgOrgBrandBrandRoute
+    }
     '/_authed/app/org/$org/brand/$brand/site-audit': {
       id: '/_authed/app/org/$org/brand/$brand/site-audit'
       path: '/site-audit'
@@ -3040,6 +3060,7 @@ interface AuthedAppOrgOrgBrandBrandRouteChildren {
   AuthedAppOrgOrgBrandBrandSearchEnginesRoute: typeof AuthedAppOrgOrgBrandBrandSearchEnginesRoute
   AuthedAppOrgOrgBrandBrandSentimentRoute: typeof AuthedAppOrgOrgBrandBrandSentimentRoute
   AuthedAppOrgOrgBrandBrandShareOfVoiceRoute: typeof AuthedAppOrgOrgBrandBrandShareOfVoiceRoute
+  AuthedAppOrgOrgBrandBrandShoppingRoute: typeof AuthedAppOrgOrgBrandBrandShoppingRoute
   AuthedAppOrgOrgBrandBrandSiteAuditRoute: typeof AuthedAppOrgOrgBrandBrandSiteAuditRoute
   AuthedAppOrgOrgBrandBrandVisibilityRoute: typeof AuthedAppOrgOrgBrandBrandVisibilityRoute
   AuthedAppOrgOrgBrandBrandIndexRoute: typeof AuthedAppOrgOrgBrandBrandIndexRoute
@@ -3079,6 +3100,8 @@ const AuthedAppOrgOrgBrandBrandRouteChildren: AuthedAppOrgOrgBrandBrandRouteChil
       AuthedAppOrgOrgBrandBrandSentimentRoute,
     AuthedAppOrgOrgBrandBrandShareOfVoiceRoute:
       AuthedAppOrgOrgBrandBrandShareOfVoiceRoute,
+    AuthedAppOrgOrgBrandBrandShoppingRoute:
+      AuthedAppOrgOrgBrandBrandShoppingRoute,
     AuthedAppOrgOrgBrandBrandSiteAuditRoute:
       AuthedAppOrgOrgBrandBrandSiteAuditRoute,
     AuthedAppOrgOrgBrandBrandVisibilityRoute:
