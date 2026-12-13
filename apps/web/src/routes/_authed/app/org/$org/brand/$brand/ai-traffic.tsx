@@ -72,8 +72,8 @@ function AiTrafficPage() {
 			title="Trafic IA"
 			subtitle="Les robots IA qui lisent votre site et les visiteurs envoyés par les assistants IA."
 			infoContent={tl(
-				"Suivi continu de plus de 40 robots et agents IA (ChatGPT, Claude, Perplexity, Gemini, Copilot, Meta AI, Mistral…), vérifiés par leur signature, leurs adresses IP publiées ou leur DNS, des pages en erreur ou bloquées pour eux, et des visites et conversions venues des assistants IA.",
-				"Continuous tracking of more than 40 AI crawlers and agents (ChatGPT, Claude, Perplexity, Gemini, Copilot, Meta AI, Mistral…), verified by their signature, published IP addresses or DNS, of pages failing or blocked for them, and of visits and conversions coming from AI assistants.",
+				"Suivi continu de 40 robots et agents IA (ChatGPT, Claude, Perplexity, Gemini, Copilot, Meta AI, Mistral…), vérifiés par leur signature, leurs adresses IP publiées ou leur DNS, des pages en erreur ou bloquées pour eux, et des visites et conversions venues des assistants IA.",
+				"Continuous tracking of 40 AI crawlers and agents (ChatGPT, Claude, Perplexity, Gemini, Copilot, Meta AI, Mistral…), verified by their signature, published IP addresses or DNS, of pages failing or blocked for them, and of visits and conversions coming from AI assistants.",
 			)}
 		>
 			<Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="gap-4">
