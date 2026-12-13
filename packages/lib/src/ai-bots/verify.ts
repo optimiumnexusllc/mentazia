@@ -109,6 +109,16 @@ export function blockListFromText(text: string): BlockList | null {
 	}
 }
 
+/** The addresses and ranges a published list holds, read as the verifier reads it. */
+export function ipRangesIn(text: string): string[] {
+	try {
+		return collectRanges(JSON.parse(text));
+	} catch {
+		const unescaped = text.replaceAll("&quot;", '"').replaceAll("&#34;", '"');
+		return collectRanges([...unescaped.matchAll(EMBEDDED_PREFIX)].map((match) => match[1]));
+	}
+}
+
 async function download(url: string, fetcher: typeof fetch): Promise<BlockList | null> {
 	try {
 		const response = await fetcher(url, {

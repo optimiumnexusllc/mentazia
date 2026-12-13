@@ -210,6 +210,16 @@ function keysFrom(json: unknown): Directory["keys"] {
 	return keys;
 }
 
+/** Reads an agent's key directory afresh, bypassing the cache: the Ed25519 key ids it publishes. */
+export async function readSignatureDirectory(agentUrl: string, fetcher: typeof fetch = fetch): Promise<string[]> {
+	const response = await fetcher(`${agentUrl}${DIRECTORY_PATH}`, {
+		headers: { accept: "application/http-message-signatures-directory+json, application/json" },
+		signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+	});
+	if (!response.ok) throw new Error(`HTTP ${response.status}`);
+	return [...keysFrom(await response.json()).keys()];
+}
+
 async function directoryFor(
 	agentUrl: string,
 	fetcher: typeof fetch,

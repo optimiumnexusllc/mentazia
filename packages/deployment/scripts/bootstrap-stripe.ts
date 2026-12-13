@@ -26,6 +26,7 @@ import {
 	stripePlanLookupKey,
 } from "@workspace/config/plans";
 import Stripe from "stripe";
+import { pricesByLookupKey } from "../src/billing/catalog";
 
 interface DesiredPrice {
 	lookupKey: string;
@@ -97,12 +98,12 @@ async function main() {
 	const stripe = new Stripe(key);
 	const catalog = desiredCatalog();
 
-	const existingPrices = await stripe.prices.list({
-		lookup_keys: catalog.map((p) => p.lookupKey),
-		limit: 100,
-		expand: ["data.currency_options"],
-	});
-	const existingByLookupKey = new Map(existingPrices.data.map((p) => [p.lookup_key, p]));
+	const existingPrices = await pricesByLookupKey(
+		stripe,
+		catalog.map((p) => p.lookupKey),
+		["data.currency_options"],
+	);
+	const existingByLookupKey = new Map(existingPrices.map((p) => [p.lookup_key, p]));
 
 	const products = await stripe.products.list({ limit: 100, active: true });
 	const productByKey = new Map(

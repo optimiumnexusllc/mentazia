@@ -9,6 +9,8 @@ import { getCredential } from "../secrets";
 
 const API = "https://api.dataforseo.com/v3";
 const OK = 20000;
+/** "No search results": an empty page, not a failure. */
+const NO_RESULTS = 40102;
 
 export class DataForSeoError extends Error {
 	constructor(
@@ -45,16 +47,29 @@ export async function dfsPostResults<T>(
 	task: Record<string, unknown>,
 	fetcher: typeof fetch = fetch,
 ): Promise<T[]> {
+	return dfsCall<T>(path, { method: "POST", body: JSON.stringify([task]) }, fetcher);
+}
+
+/** A GET endpoint, such as the account's own data (appendix/user_data), which DataForSEO does not bill. */
+export async function dfsGet<T>(path: string, fetcher: typeof fetch = fetch): Promise<T[]> {
+	return dfsCall<T>(path, { method: "GET" }, fetcher);
+}
+
+function authorization(): string {
 	const login = getCredential("DATAFORSEO_LOGIN");
 	const password = getCredential("DATAFORSEO_PASSWORD");
 	if (!login || !password) throw new DataForSeoError(0, "not-configured");
+	return `Basic ${Buffer.from(`${login}:${password}`).toString("base64")}`;
+}
+
+async function dfsCall<T>(
+	path: string,
+	init: { method: "GET" | "POST"; body?: string },
+	fetcher: typeof fetch,
+): Promise<T[]> {
 	const response = await fetcher(`${API}${path}`, {
-		method: "POST",
-		headers: {
-			Authorization: `Basic ${Buffer.from(`${login}:${password}`).toString("base64")}`,
-			"Content-Type": "application/json",
-		},
-		body: JSON.stringify([task]),
+		...init,
+		headers: { Authorization: authorization(), "Content-Type": "application/json" },
 		signal: AbortSignal.timeout(120_000),
 	});
 	const json = (await response.json().catch(() => null)) as DfsEnvelope | null;
@@ -62,17 +77,27 @@ export async function dfsPostResults<T>(
 	if (json.status_code !== OK) throw new DataForSeoError(json.status_code ?? 0, json.status_message ?? "error");
 	const first = json.tasks?.[0];
 	if (!first) throw new DataForSeoError(0, "no task");
+	if (first.status_code === NO_RESULTS) return [];
 	if (first.status_code !== OK) throw new DataForSeoError(first.status_code ?? 0, first.status_message ?? "error");
 	return (first.result ?? []) as T[];
 }
 
-/** Short codes the app explains. 40100/40101 = credentials, 40204 = product not activated, other 402xx = balance, 40501 = bad location or language. */
+// https://docs.dataforseo.com/v3/appendix/errors/
+const CREDENTIAL_CODES = new Set([401, 40100]);
+const ACCESS_CODES = new Set([40104, 40201, 40204, 40207, 40208]);
+const BALANCE_CODES = new Set([402, 40200, 40210]);
+
+/**
+ * Short codes the app explains: credentials, access (product not activated, account paused or unverified,
+ * IP not allowed), balance, invalid (a field such as the location or language), api (anything worth retrying:
+ * rate limits, the daily cost limit, an engine failure), network.
+ */
 export function dataForSeoErrorCode(error: unknown): string {
 	if (!(error instanceof DataForSeoError)) return "network";
 	if (error.message === "not-configured") return "not-configured";
-	if (error.code === 40204) return "access";
-	if (error.code === 401 || (error.code >= 40100 && error.code < 40200)) return "credentials";
-	if (error.code === 402 || (error.code >= 40200 && error.code < 40300)) return "balance";
+	if (CREDENTIAL_CODES.has(error.code)) return "credentials";
+	if (ACCESS_CODES.has(error.code)) return "access";
+	if (BALANCE_CODES.has(error.code)) return "balance";
 	if (error.code >= 40500 && error.code < 40600) return "invalid";
 	return "api";
 }

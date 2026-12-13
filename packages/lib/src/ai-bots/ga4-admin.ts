@@ -55,3 +55,36 @@ export async function ga4WebStreamHosts(
 	};
 	return collect(undefined, MAX_PAGES);
 }
+
+export interface Ga4PropertySummary {
+	property: string;
+	displayName: string;
+}
+
+interface AccountSummariesPage {
+	accountSummaries?: Array<{ propertySummaries?: Array<{ property?: string; displayName?: string }> }>;
+	nextPageToken?: string;
+	error?: { message?: string };
+}
+
+export function propertySummaries(page: AccountSummariesPage): Ga4PropertySummary[] {
+	return (page.accountSummaries ?? []).flatMap((account) =>
+		(account.propertySummaries ?? [])
+			.filter((summary) => typeof summary.property === "string")
+			.map((summary) => ({ property: summary.property as string, displayName: summary.displayName ?? "" })),
+	);
+}
+
+/** The GA4 properties the service account can read (first page of accountSummaries.list). */
+export async function ga4Properties(account: ServiceAccount, fetcher: typeof fetch = fetch): Promise<Ga4PropertySummary[]> {
+	const token = await accessToken(account, fetcher, SCOPE);
+	const url = new URL(`${ADMIN_API}/accountSummaries`);
+	url.searchParams.set("pageSize", String(PAGE_SIZE));
+	const response = await fetcher(url, {
+		headers: { authorization: `Bearer ${token}` },
+		signal: AbortSignal.timeout(TIMEOUT_MS),
+	});
+	const json = (await response.json().catch(() => ({}))) as AccountSummariesPage;
+	if (!response.ok) throw new GoogleError(response.status, json.error?.message ?? `HTTP ${response.status}`);
+	return propertySummaries(json);
+}
