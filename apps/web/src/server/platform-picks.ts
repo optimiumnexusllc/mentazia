@@ -25,6 +25,7 @@ import {
 	canEditPlatformPicks,
 	requireAuthSession,
 	requireBrandSession,
+	requireBrandWrite,
 	requireOrgAccess,
 	requirePlatformPicksEditable,
 } from "@/lib/auth/helpers";
@@ -235,7 +236,7 @@ export const updateEnabledModelsFn = createServerFn({ method: "POST" })
 		}),
 	)
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 
 		requirePlatformPicksEditable();
 

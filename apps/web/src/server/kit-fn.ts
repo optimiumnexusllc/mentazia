@@ -25,7 +25,7 @@ import {
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { canManageBrand } from "@/lib/auth/brand-admin";
-import { requireBrandAdmin, requireBrandSession } from "@/lib/auth/helpers";
+import { requireBrandAdmin, requireBrandSession, requireBrandWrite } from "@/lib/auth/helpers";
 import { takeManualSlot } from "@/lib/manual-slot";
 import {
 	assetChangeNeedsAdmin,
@@ -136,7 +136,7 @@ export const getKitFn = createServerFn({ method: "GET" })
 export const refreshKitFn = createServerFn({ method: "POST" })
 	.validator(brandInput)
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		takeManualSlot(`kit-refresh:${data.brandId}`, GAPS.refresh);
 		try {
 			const created = await refreshKit(data.brandId);
@@ -158,7 +158,7 @@ const keyInput = brandInput.extend({ key: z.string().min(1).max(KEY_CHARS) });
 export const setKitItemStatusFn = createServerFn({ method: "POST" })
 	.validator(keyInput.extend({ status: z.enum(ITEM_STATUSES) }))
 	.handler(async ({ data }) => {
-		const session = await requireBrandSession(data.brandId);
+		const session = await requireBrandWrite(data.brandId);
 		await setItemStatus(data.brandId, data.key, data.status, session.user.id);
 		return { ok: true as const };
 	});
@@ -166,7 +166,7 @@ export const setKitItemStatusFn = createServerFn({ method: "POST" })
 export const regenerateKitItemFn = createServerFn({ method: "POST" })
 	.validator(keyInput)
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		takeManualSlot(`kit-regenerate:${data.brandId}`, GAPS.regenerate);
 		const created = await regenerateRecommendation(data.brandId, data.key).catch((error: unknown) => {
 			if (error instanceof KitError) return null;
@@ -180,7 +180,7 @@ export const regenerateKitItemFn = createServerFn({ method: "POST" })
 export const saveKitProfileFn = createServerFn({ method: "POST" })
 	.validator(brandInput.extend({ profile: kitProfileSchema }))
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		await saveKitProfile(data.brandId, cleanProfile(data.profile));
 		return { ok: true as const };
 	});
@@ -188,7 +188,7 @@ export const saveKitProfileFn = createServerFn({ method: "POST" })
 const assetInput = brandInput.extend({ id: z.string().uuid() });
 
 async function requireAssetChange(brandId: string, id: string, payload?: unknown) {
-	const session = await requireBrandSession(brandId);
+	const session = await requireBrandWrite(brandId);
 	if (await assetChangeNeedsAdmin(brandId, id, payload)) await requireBrandAdmin(brandId);
 	return session;
 }
@@ -256,7 +256,7 @@ export const draftKitPageFn = createServerFn({ method: "POST" })
 export const delegateKitItemFn = createServerFn({ method: "POST" })
 	.validator(keyInput)
 	.handler(async ({ data }) => {
-		const session = await requireBrandSession(data.brandId);
+		const session = await requireBrandWrite(data.brandId);
 		const actor = { id: session.user.id, name: session.user.name || session.user.email, email: session.user.email };
 		const outcome = await delegateItem(actor, data.brandId, data.key);
 		return outcome.ok

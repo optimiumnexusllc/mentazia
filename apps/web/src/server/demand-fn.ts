@@ -9,7 +9,7 @@ import { tl } from "@workspace/i18n";
 import { addDemandPrompt, DEMAND_QUEUE, DemandPromptError, dismissDemandPrompts } from "@workspace/lib/demand";
 import { WriteDeniedError } from "@workspace/lib/entitlements";
 import { z } from "zod";
-import { requireBrandSession } from "@/lib/auth/helpers";
+import { requireBrandSession, requireBrandWrite } from "@/lib/auth/helpers";
 import { getBoss } from "@/lib/boss-client";
 import { createMultiplePromptJobSchedulers } from "@/lib/job-scheduler";
 import { takeManualSlot } from "@/lib/manual-slot";
@@ -32,7 +32,7 @@ export const getDemandFn = createServerFn({ method: "GET" })
 export const refreshDemandFn = createServerFn({ method: "POST" })
 	.validator(z.object({ brandId: z.string(), topics: z.boolean(), discovery: z.boolean() }))
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		takeManualSlot(`ai-demand:${data.brandId}`, REFRESH_GAP);
 		const boss = await getBoss();
 		await boss.send(
@@ -62,7 +62,7 @@ export const addDemandPromptFn = createServerFn({ method: "POST" })
 		z.object({ brandId: z.string(), id: z.string().uuid(), prompt: z.string().max(MAX_PROMPT_CHARS).optional() }),
 	)
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		try {
 			const { promptId } = await addDemandPrompt(data.brandId, data.id, data.prompt);
 			void schedulePrompt(promptId);
@@ -79,6 +79,6 @@ export const addDemandPromptFn = createServerFn({ method: "POST" })
 export const dismissDemandPromptsFn = createServerFn({ method: "POST" })
 	.validator(z.object({ brandId: z.string(), ids: z.array(z.string().uuid()).min(1).max(MAX_DISMISS) }))
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		return { dismissed: await dismissDemandPrompts(data.brandId, data.ids) };
 	});

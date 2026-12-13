@@ -29,7 +29,7 @@ import { fxSource } from "@workspace/lib/revenue/nightly";
 import { googleServiceAccount } from "@workspace/lib/search-engines/sync";
 import { z } from "zod";
 import { canManageBrand } from "@/lib/auth/brand-admin";
-import { requireBrandAdmin, requireBrandSession } from "@/lib/auth/helpers";
+import { requireBrandAdmin, requireBrandSession, requireBrandWrite } from "@/lib/auth/helpers";
 import { takeManualSlot } from "@/lib/manual-slot";
 import { REVENUE_WINDOWS } from "@/lib/revenue-windows";
 
@@ -216,7 +216,7 @@ export const saveRevenueReportFn = createServerFn({ method: "POST" })
 export const syncGa4RevenueFn = createServerFn({ method: "POST" })
 	.validator(brandInput)
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		takeManualSlot(`ga4-revenue:${data.brandId}`);
 		return syncGa4Revenue(data.brandId, googleServiceAccount());
 	});

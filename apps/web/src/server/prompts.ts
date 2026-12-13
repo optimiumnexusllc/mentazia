@@ -9,7 +9,7 @@ import { computeSystemTags, effectiveTags } from "@workspace/lib/tag-utils";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { requireAuthSession, requireBrandAccess, requireBrandSession } from "@/lib/auth/helpers";
+import { requireAuthSession, requireBrandAccess, requireBrandSession, requireBrandWrite } from "@/lib/auth/helpers";
 import { expeditePromptRuns } from "@/lib/expedite-prompts";
 import { buildGoogleModule } from "@/lib/google-module";
 import { createMultiplePromptJobSchedulers } from "@/lib/job-scheduler";
@@ -429,7 +429,7 @@ export const updatePromptsFn = createServerFn({ method: "POST" })
 		}),
 	)
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 
 		const brand = await db.query.brands.findFirst({
 			where: eq(brands.id, data.brandId),

@@ -31,7 +31,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { AI_TRAFFIC_WINDOWS, DEFAULT_AI_TRAFFIC_DAYS } from "@/lib/ai-traffic-windows";
 import { canManageBrand } from "@/lib/auth/brand-admin";
-import { requireBrandAdmin, requireBrandSession } from "@/lib/auth/helpers";
+import { requireBrandAdmin, requireBrandSession, requireBrandWrite } from "@/lib/auth/helpers";
 import { takeManualSlot } from "@/lib/manual-slot";
 
 const brandInput = z.object({ brandId: z.string() });
@@ -205,7 +205,7 @@ export const connectGa4Fn = createServerFn({ method: "POST" })
 export const syncGa4Fn = createServerFn({ method: "POST" })
 	.validator(brandInput)
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		takeManualSlot(`ga4:${data.brandId}`);
 		return syncGa4(data.brandId, googleServiceAccount());
 	});

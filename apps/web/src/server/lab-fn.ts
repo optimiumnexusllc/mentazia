@@ -53,7 +53,7 @@ import {
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { canManageBrand } from "@/lib/auth/brand-admin";
-import { requireBrandAdmin, requireBrandSession } from "@/lib/auth/helpers";
+import { requireBrandAdmin, requireBrandSession, requireBrandWrite } from "@/lib/auth/helpers";
 import { getBoss } from "@/lib/boss-client";
 import { takeManualSlot } from "@/lib/manual-slot";
 
@@ -179,7 +179,7 @@ export const createLabTestFn = createServerFn({ method: "POST" })
 		}),
 	)
 	.handler(async ({ data }) => {
-		const session = await requireBrandSession(data.brandId);
+		const session = await requireBrandWrite(data.brandId);
 		takeManualSlot(`lab-test:${data.brandId}`, GAPS.test);
 		const page = data.draftId ? ((await draftAsPage(data.brandId, data.draftId)) ?? data.page) : data.page;
 		const id = await createLabTest(data.brandId, session.user.id, { ...data, page }).catch(labError);
@@ -196,7 +196,7 @@ export const createLabTestFn = createServerFn({ method: "POST" })
 export const loadLivePageFn = createServerFn({ method: "POST" })
 	.validator(z.object({ brandId: z.string(), url: z.string().url().max(LIMITS.url) }))
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		takeManualSlot(`lab-live:${data.brandId}`, GAPS.alertTest);
 		const page = await livePage(data.brandId, data.url).catch(labError);
 		if (!page) throw new Error(tl("Page injoignable.", "The page could not be reached."));
@@ -220,7 +220,7 @@ export const getLabTestFn = createServerFn({ method: "GET" })
 export const deleteLabTestFn = createServerFn({ method: "POST" })
 	.validator(z.object({ brandId: z.string(), id: z.string().uuid() }))
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		await deleteLabTest(data.brandId, data.id);
 		return { ok: true };
 	});
@@ -264,14 +264,14 @@ export const savePersonaFn = createServerFn({ method: "POST" })
 		}),
 	)
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		return { id: await savePersona(data.brandId, data) };
 	});
 
 export const deletePersonaFn = createServerFn({ method: "POST" })
 	.validator(z.object({ brandId: z.string(), id: z.string().uuid() }))
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		await deletePersona(data.brandId, data.id);
 		return { ok: true };
 	});
@@ -286,7 +286,7 @@ export const savePromptConversationFn = createServerFn({ method: "POST" })
 		}),
 	)
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		await savePromptConversation(data.brandId, data);
 		return { ok: true };
 	});
@@ -310,7 +310,7 @@ export const getCommunitiesFn = createServerFn({ method: "GET" })
 export const refreshCommunitiesFn = createServerFn({ method: "POST" })
 	.validator(brandInput)
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		takeManualSlot(`communities:${data.brandId}`, GAPS.communities);
 		return syncCommunities(data.brandId);
 	});

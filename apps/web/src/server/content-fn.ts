@@ -44,7 +44,7 @@ import { dataForSeoConfigured } from "@workspace/lib/search-engines";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { canManageBrand } from "@/lib/auth/brand-admin";
-import { requireBrandAdmin, requireBrandSession } from "@/lib/auth/helpers";
+import { requireBrandAdmin, requireBrandSession, requireBrandWrite } from "@/lib/auth/helpers";
 import { createMultiplePromptJobSchedulers } from "@/lib/job-scheduler";
 import { takeManualSlot } from "@/lib/manual-slot";
 
@@ -128,7 +128,7 @@ export const saveContentContextFn = createServerFn({ method: "POST" })
 		}),
 	)
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		await saveContentSettings(data.brandId, { description: data.description.trim(), tone: data.tone.trim() });
 		return { ok: true };
 	});
@@ -145,7 +145,7 @@ export const getPromptDemandFn = createServerFn({ method: "GET" })
 export const refreshPromptDemandFn = createServerFn({ method: "POST" })
 	.validator(brandInput)
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		takeManualSlot(`demand:${data.brandId}`, GAPS.demand);
 		return refreshPromptDemand(data.brandId);
 	});
@@ -163,7 +163,7 @@ export const getPromptIdeasFn = createServerFn({ method: "GET" })
 export const researchPromptIdeasFn = createServerFn({ method: "POST" })
 	.validator(brandInput)
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		takeManualSlot(`ideas:${data.brandId}`, GAPS.ideas);
 		return researchPromptIdeas(data.brandId);
 	});
@@ -187,7 +187,7 @@ export const addPromptIdeaFn = createServerFn({ method: "POST" })
 		z.object({ brandId: z.string(), ideaId: z.string().uuid(), prompt: z.string().max(LIMITS.prompt).optional() }),
 	)
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		try {
 			const { promptId } = await addIdeaAsPrompt(data.brandId, data.ideaId, data.prompt);
 			void scheduleIdeaPrompt(promptId);
@@ -204,7 +204,7 @@ export const addPromptIdeaFn = createServerFn({ method: "POST" })
 export const dismissPromptIdeaFn = createServerFn({ method: "POST" })
 	.validator(z.object({ brandId: z.string(), ideaId: z.string().uuid() }))
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		await dismissIdea(data.brandId, data.ideaId);
 		return { ok: true };
 	});
@@ -259,7 +259,7 @@ export const generateContentDraftFn = createServerFn({ method: "POST" })
 		}),
 	)
 	.handler(async ({ data }) => {
-		const session = await requireBrandSession(data.brandId);
+		const session = await requireBrandWrite(data.brandId);
 		takeManualSlot(`content-draft:${data.brandId}`, GAPS.draft);
 		const suggestion = data.custom
 			? {
@@ -327,7 +327,7 @@ export const updateContentDraftFn = createServerFn({ method: "POST" })
 		}),
 	)
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		const { brandId, id, ...patch } = data;
 		await updateDraft(brandId, id, patch);
 		return { ok: true };
@@ -336,7 +336,7 @@ export const updateContentDraftFn = createServerFn({ method: "POST" })
 export const deleteContentDraftFn = createServerFn({ method: "POST" })
 	.validator(draftInput)
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		await deleteDraft(data.brandId, data.id);
 		return { ok: true };
 	});
@@ -386,7 +386,7 @@ export const saveWordPressFn = createServerFn({ method: "POST" })
 export const testWordPressFn = createServerFn({ method: "POST" })
 	.validator(brandInput)
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		takeManualSlot(`wordpress:${data.brandId}`, GAPS.wordpress);
 		return testWordPress(data.brandId);
 	});
@@ -402,7 +402,7 @@ export const removeWordPressFn = createServerFn({ method: "POST" })
 export const pushContentDraftFn = createServerFn({ method: "POST" })
 	.validator(draftInput)
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		takeManualSlot(`wordpress-push:${data.brandId}`, GAPS.wordpress);
 		return pushDraft(data.brandId, data.id);
 	});
@@ -419,7 +419,7 @@ export const getAttachableDeliverablesFn = createServerFn({ method: "GET" })
 export const attachContentDraftFn = createServerFn({ method: "POST" })
 	.validator(draftInput.extend({ deliverableId: z.string().uuid() }))
 	.handler(async ({ data }) => {
-		const session = await requireBrandSession(data.brandId);
+		const session = await requireBrandWrite(data.brandId);
 		try {
 			await attachDraftToDeliverable(data.brandId, data.id, data.deliverableId, {
 				id: session.user.id,

@@ -10,7 +10,7 @@ import {
 	enqueueAnalyzeBrand,
 	getAnalyzeBrandStatus,
 } from "@/lib/analyze-brand-job";
-import { requireBrandSession } from "@/lib/auth/helpers";
+import { requireBrandWrite } from "@/lib/auth/helpers";
 import { aiMarketSchema, saveWizardOnboarding, wizardOnboardingInputSchema } from "@/server/onboarding-core";
 
 /**
@@ -27,7 +27,7 @@ export const startAnalyzeBrandFn = createServerFn({ method: "POST" })
 		}),
 	)
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		await enqueueAnalyzeBrand(data);
 		return { ok: true };
 	});
@@ -36,14 +36,14 @@ export const startAnalyzeBrandFn = createServerFn({ method: "POST" })
 export const getAnalyzeBrandStatusFn = createServerFn({ method: "POST" })
 	.validator(z.object({ brandId: z.string().min(1) }))
 	.handler(async ({ data }): Promise<AnalyzeBrandStatus> => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		return getAnalyzeBrandStatus(data.brandId);
 	});
 
 export const cancelAnalyzeBrandFn = createServerFn({ method: "POST" })
 	.validator(z.object({ brandId: z.string().min(1) }))
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		await cancelAnalyzeBrand(data.brandId);
 		return { ok: true };
 	});
@@ -51,6 +51,6 @@ export const cancelAnalyzeBrandFn = createServerFn({ method: "POST" })
 export const updateOnboardedBrandFn = createServerFn({ method: "POST" })
 	.validator(wizardOnboardingInputSchema)
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		return saveWizardOnboarding(data);
 	});

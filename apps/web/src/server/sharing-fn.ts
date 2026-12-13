@@ -13,7 +13,7 @@ import { verifyEmailToken } from "@workspace/lib/digest/token";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { canManageBrand } from "@/lib/auth/brand-admin";
-import { requireBrandAdmin, requireBrandSession } from "@/lib/auth/helpers";
+import { requireBrandAdmin, requireBrandSession, requireBrandWrite } from "@/lib/auth/helpers";
 import { MAX_PUBLIC_TOKEN_LENGTH, sharePeriodSchema } from "@/lib/share-periods";
 import {
 	createShareLink,
@@ -81,7 +81,7 @@ export const saveReportScheduleFn = createServerFn({ method: "POST" })
 export const sendTestReportFn = createServerFn({ method: "POST" })
 	.validator(brandInput.extend({ frequency: z.enum(["monthly", "weekly"]), locale: z.enum(["fr", "en"]) }))
 	.handler(async ({ data }): Promise<{ sentTo: string }> => {
-		const session = await requireBrandSession(data.brandId);
+		const session = await requireBrandWrite(data.brandId);
 		await sendTestReport(data.brandId, session.user.email, data);
 		return { sentTo: session.user.email };
 	});

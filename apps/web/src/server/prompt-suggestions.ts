@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { MAX_PROMPTS } from "@workspace/lib/constants";
 import { z } from "zod";
-import { requireBrandSession } from "@/lib/auth/helpers";
+import { requireBrandWrite } from "@/lib/auth/helpers";
 import {
 	cancelPromptSuggestions,
 	enqueuePromptSuggestions,
@@ -20,21 +20,21 @@ export const startPromptSuggestionsFn = createServerFn({ method: "POST" })
 		}),
 	)
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		return enqueuePromptSuggestions(data);
 	});
 
 export const getPromptSuggestionsStatusFn = createServerFn({ method: "POST" })
 	.validator(z.object({ brandId: z.string().min(1) }))
 	.handler(async ({ data }): Promise<PromptSuggestionsStatus> => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		return getPromptSuggestionsStatus(data.brandId);
 	});
 
 export const cancelPromptSuggestionsFn = createServerFn({ method: "POST" })
 	.validator(z.object({ brandId: z.string().min(1) }))
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireBrandWrite(data.brandId);
 		await cancelPromptSuggestions(data.brandId);
 		return { ok: true };
 	});
