@@ -9,6 +9,7 @@ import {
 	IconCpu,
 	IconCreditCard,
 	IconDashboard,
+	IconFileText,
 	IconFileTypePdf,
 	IconKey,
 	IconLifebuoy,
@@ -119,6 +120,7 @@ function brandGroups(organization: OrganizationSummary, brand: Brand): NavGroup[
 			},
 			{ title: "Citations", link: { to: "/app/org/$org/brand/$brand/citations", params }, icon: IconLink },
 			{ title: "Opportunités", link: { to: "/app/org/$org/brand/$brand/opportunities", params }, icon: IconTarget },
+			{ title: "Contenus", link: { to: "/app/org/$org/brand/$brand/content", params }, icon: IconFileText },
 			{
 				title: "Audit technique",
 				link: { to: "/app/org/$org/brand/$brand/site-audit", params },

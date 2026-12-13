@@ -11,6 +11,8 @@ export const PROMPT_ORDER_OPTIONS = [
 	{ value: "brand-asc", label: "Visibilité de la marque ↑" },
 	{ value: "competitor-desc", label: "Visibilité des concurrents ↓" },
 	{ value: "competitor-asc", label: "Visibilité des concurrents ↑" },
+	{ value: "volume-desc", label: "Demande estimée ↓" },
+	{ value: "volume-asc", label: "Demande estimée ↑" },
 	{ value: "prompt-asc", label: "Prompt A–Z" },
 	{ value: "prompt-desc", label: "Prompt Z–A" },
 ] as const;
@@ -32,6 +34,8 @@ export interface OrderablePrompt {
 	brandMentionPct: number;
 	competitorMentionPct: number;
 	averageWeightedMentions: number;
+	/** Estimated monthly demand (Contenus page); unmeasured prompts sort last either way. */
+	searchVolume?: number | null;
 }
 
 /** Re-order a list of prompt summaries. `default` returns the input untouched
@@ -63,6 +67,15 @@ export function orderPrompts<T extends OrderablePrompt>(prompts: T[], order: Pro
 			break;
 		case "competitor-asc":
 			sorted.sort((a, b) => a.competitorMentionPct - b.competitorMentionPct || byValue(a, b));
+			break;
+		case "volume-desc":
+			sorted.sort((a, b) => (b.searchVolume ?? -1) - (a.searchVolume ?? -1) || byValue(a, b));
+			break;
+		case "volume-asc":
+			sorted.sort(
+				(a, b) =>
+					(a.searchVolume ?? Number.POSITIVE_INFINITY) - (b.searchVolume ?? Number.POSITIVE_INFINITY) || byValue(a, b),
+			);
 			break;
 		case "prompt-asc":
 			sorted.sort(byValue);

@@ -248,4 +248,11 @@ export const EN_EXTRA: Record<string, string> = {
 		"The SEO foundation of GEO: are your pages indexed, at what position, and who links to you?",
 	"Indexation de tout le site, positions sur vos mots-clés, liens entrants, IndexNow, Search Console et Bing.":
 		"Indexing of the whole site, positions on your keywords, inbound links, IndexNow, Search Console and Bing.",
+	Contenus: "Content",
+	"Les pages à écrire pour être cité par les IA, rédigées avec vous, et la demande réelle derrière vos prompts.":
+		"The pages to write to get cited by AI, drafted with you, and the real demand behind your prompts.",
+	"Contenus à créer pour être cité par les IA, brouillons, demande réelle derrière vos prompts.":
+		"Content to create to get cited by AI, drafts, and the real demand behind your prompts.",
+	"Demande estimée ↓": "Estimated Demand ↓",
+	"Demande estimée ↑": "Estimated Demand ↑",
 };

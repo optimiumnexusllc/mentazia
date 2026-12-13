@@ -8,6 +8,7 @@ import { cn } from "@workspace/ui/lib/utils";
 import { Inbox } from "lucide-react";
 import { useMemo } from "react";
 import { PromptChartSkeleton } from "@/components/cached-prompt-chart";
+import { PromptDemandProvider, usePromptDemand } from "@/components/content/prompt-demand";
 import { ALL_MODELS_VALUE } from "@/components/filter-bar";
 import { FilteredListShell } from "@/components/filtered-list-shell";
 import { PageHeader } from "@/components/page-header";
@@ -90,7 +91,15 @@ function PromptsContent({ brandId }: { brandId: string | undefined }) {
 			(prompt) => matchesTagFilter(prompt.tags, tags) && (!needle || prompt.value.toLowerCase().includes(needle)),
 		);
 	}, [promptsSummary, tags, search]);
-	const sortedPrompts = useMemo(() => orderPrompts(matchingPrompts, order), [matchingPrompts, order]);
+	const demand = usePromptDemand(brandId);
+	const sortedPrompts = useMemo(
+		() =>
+			orderPrompts(
+				matchingPrompts.map((prompt) => ({ ...prompt, searchVolume: demand.get(prompt.id)?.volume ?? null })),
+				order,
+			),
+		[matchingPrompts, order, demand],
+	);
 
 	const visibility = useMemo(() => {
 		if (!batchChartData) return undefined;
@@ -151,16 +160,18 @@ function PromptsContent({ brandId }: { brandId: string | undefined }) {
 				</div>
 			}
 		>
-			<ChartSection
-				brandId={brandId}
-				lookback={lookback}
-				selectedModel={model}
-				batchChartData={batchChartData}
-				isLoadingChartData={isLoadingChartData}
-				searchQuery={search}
-				sortedPrompts={sortedPrompts}
-				availableIndividualModels={availableIndividualModels}
-			/>
+			<PromptDemandProvider value={demand}>
+				<ChartSection
+					brandId={brandId}
+					lookback={lookback}
+					selectedModel={model}
+					batchChartData={batchChartData}
+					isLoadingChartData={isLoadingChartData}
+					searchQuery={search}
+					sortedPrompts={sortedPrompts}
+					availableIndividualModels={availableIndividualModels}
+				/>
+			</PromptDemandProvider>
 		</FilteredListShell>
 	);
 }

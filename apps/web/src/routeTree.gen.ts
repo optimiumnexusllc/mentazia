@@ -137,6 +137,7 @@ import { Route as AuthedAppOrgOrgBrandBrandSplatRouteImport } from './routes/_au
 import { Route as AuthedAppOrgOrgBrandBrandAiTrafficRouteImport } from './routes/_authed/app/org/$org/brand/$brand/ai-traffic'
 import { Route as AuthedAppOrgOrgBrandBrandCitationsRouteImport } from './routes/_authed/app/org/$org/brand/$brand/citations'
 import { Route as AuthedAppOrgOrgBrandBrandClientReportRouteImport } from './routes/_authed/app/org/$org/brand/$brand/client-report'
+import { Route as AuthedAppOrgOrgBrandBrandContentRouteImport } from './routes/_authed/app/org/$org/brand/$brand/content'
 import { Route as AuthedAppOrgOrgBrandBrandGeoServicesRouteImport } from './routes/_authed/app/org/$org/brand/$brand/geo-services'
 import { Route as AuthedAppOrgOrgBrandBrandOpportunitiesRouteImport } from './routes/_authed/app/org/$org/brand/$brand/opportunities'
 import { Route as AuthedAppOrgOrgBrandBrandQueryFanOutRouteImport } from './routes/_authed/app/org/$org/brand/$brand/query-fan-out'
@@ -834,6 +835,12 @@ const AuthedAppOrgOrgBrandBrandClientReportRoute =
     path: '/client-report',
     getParentRoute: () => AuthedAppOrgOrgBrandBrandRoute,
   } as any)
+const AuthedAppOrgOrgBrandBrandContentRoute =
+  AuthedAppOrgOrgBrandBrandContentRouteImport.update({
+    id: '/content',
+    path: '/content',
+    getParentRoute: () => AuthedAppOrgOrgBrandBrandRoute,
+  } as any)
 const AuthedAppOrgOrgBrandBrandGeoServicesRoute =
   AuthedAppOrgOrgBrandBrandGeoServicesRouteImport.update({
     id: '/geo-services',
@@ -1070,6 +1077,7 @@ export interface FileRoutesByFullPath {
   '/app/org/$org/brand/$brand/ai-traffic': typeof AuthedAppOrgOrgBrandBrandAiTrafficRoute
   '/app/org/$org/brand/$brand/citations': typeof AuthedAppOrgOrgBrandBrandCitationsRoute
   '/app/org/$org/brand/$brand/client-report': typeof AuthedAppOrgOrgBrandBrandClientReportRoute
+  '/app/org/$org/brand/$brand/content': typeof AuthedAppOrgOrgBrandBrandContentRoute
   '/app/org/$org/brand/$brand/geo-services': typeof AuthedAppOrgOrgBrandBrandGeoServicesRoute
   '/app/org/$org/brand/$brand/opportunities': typeof AuthedAppOrgOrgBrandBrandOpportunitiesRoute
   '/app/org/$org/brand/$brand/query-fan-out': typeof AuthedAppOrgOrgBrandBrandQueryFanOutRoute
@@ -1211,6 +1219,7 @@ export interface FileRoutesByTo {
   '/app/org/$org/brand/$brand/ai-traffic': typeof AuthedAppOrgOrgBrandBrandAiTrafficRoute
   '/app/org/$org/brand/$brand/citations': typeof AuthedAppOrgOrgBrandBrandCitationsRoute
   '/app/org/$org/brand/$brand/client-report': typeof AuthedAppOrgOrgBrandBrandClientReportRoute
+  '/app/org/$org/brand/$brand/content': typeof AuthedAppOrgOrgBrandBrandContentRoute
   '/app/org/$org/brand/$brand/geo-services': typeof AuthedAppOrgOrgBrandBrandGeoServicesRoute
   '/app/org/$org/brand/$brand/opportunities': typeof AuthedAppOrgOrgBrandBrandOpportunitiesRoute
   '/app/org/$org/brand/$brand/query-fan-out': typeof AuthedAppOrgOrgBrandBrandQueryFanOutRoute
@@ -1360,6 +1369,7 @@ export interface FileRoutesById {
   '/_authed/app/org/$org/brand/$brand/ai-traffic': typeof AuthedAppOrgOrgBrandBrandAiTrafficRoute
   '/_authed/app/org/$org/brand/$brand/citations': typeof AuthedAppOrgOrgBrandBrandCitationsRoute
   '/_authed/app/org/$org/brand/$brand/client-report': typeof AuthedAppOrgOrgBrandBrandClientReportRoute
+  '/_authed/app/org/$org/brand/$brand/content': typeof AuthedAppOrgOrgBrandBrandContentRoute
   '/_authed/app/org/$org/brand/$brand/geo-services': typeof AuthedAppOrgOrgBrandBrandGeoServicesRoute
   '/_authed/app/org/$org/brand/$brand/opportunities': typeof AuthedAppOrgOrgBrandBrandOpportunitiesRoute
   '/_authed/app/org/$org/brand/$brand/query-fan-out': typeof AuthedAppOrgOrgBrandBrandQueryFanOutRoute
@@ -1509,6 +1519,7 @@ export interface FileRouteTypes {
     | '/app/org/$org/brand/$brand/ai-traffic'
     | '/app/org/$org/brand/$brand/citations'
     | '/app/org/$org/brand/$brand/client-report'
+    | '/app/org/$org/brand/$brand/content'
     | '/app/org/$org/brand/$brand/geo-services'
     | '/app/org/$org/brand/$brand/opportunities'
     | '/app/org/$org/brand/$brand/query-fan-out'
@@ -1650,6 +1661,7 @@ export interface FileRouteTypes {
     | '/app/org/$org/brand/$brand/ai-traffic'
     | '/app/org/$org/brand/$brand/citations'
     | '/app/org/$org/brand/$brand/client-report'
+    | '/app/org/$org/brand/$brand/content'
     | '/app/org/$org/brand/$brand/geo-services'
     | '/app/org/$org/brand/$brand/opportunities'
     | '/app/org/$org/brand/$brand/query-fan-out'
@@ -1798,6 +1810,7 @@ export interface FileRouteTypes {
     | '/_authed/app/org/$org/brand/$brand/ai-traffic'
     | '/_authed/app/org/$org/brand/$brand/citations'
     | '/_authed/app/org/$org/brand/$brand/client-report'
+    | '/_authed/app/org/$org/brand/$brand/content'
     | '/_authed/app/org/$org/brand/$brand/geo-services'
     | '/_authed/app/org/$org/brand/$brand/opportunities'
     | '/_authed/app/org/$org/brand/$brand/query-fan-out'
@@ -2798,6 +2811,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedAppOrgOrgBrandBrandClientReportRouteImport
       parentRoute: typeof AuthedAppOrgOrgBrandBrandRoute
     }
+    '/_authed/app/org/$org/brand/$brand/content': {
+      id: '/_authed/app/org/$org/brand/$brand/content'
+      path: '/content'
+      fullPath: '/app/org/$org/brand/$brand/content'
+      preLoaderRoute: typeof AuthedAppOrgOrgBrandBrandContentRouteImport
+      parentRoute: typeof AuthedAppOrgOrgBrandBrandRoute
+    }
     '/_authed/app/org/$org/brand/$brand/geo-services': {
       id: '/_authed/app/org/$org/brand/$brand/geo-services'
       path: '/geo-services'
@@ -2992,6 +3012,7 @@ interface AuthedAppOrgOrgBrandBrandRouteChildren {
   AuthedAppOrgOrgBrandBrandAiTrafficRoute: typeof AuthedAppOrgOrgBrandBrandAiTrafficRoute
   AuthedAppOrgOrgBrandBrandCitationsRoute: typeof AuthedAppOrgOrgBrandBrandCitationsRoute
   AuthedAppOrgOrgBrandBrandClientReportRoute: typeof AuthedAppOrgOrgBrandBrandClientReportRoute
+  AuthedAppOrgOrgBrandBrandContentRoute: typeof AuthedAppOrgOrgBrandBrandContentRoute
   AuthedAppOrgOrgBrandBrandGeoServicesRoute: typeof AuthedAppOrgOrgBrandBrandGeoServicesRoute
   AuthedAppOrgOrgBrandBrandOpportunitiesRoute: typeof AuthedAppOrgOrgBrandBrandOpportunitiesRoute
   AuthedAppOrgOrgBrandBrandQueryFanOutRoute: typeof AuthedAppOrgOrgBrandBrandQueryFanOutRoute
@@ -3022,6 +3043,8 @@ const AuthedAppOrgOrgBrandBrandRouteChildren: AuthedAppOrgOrgBrandBrandRouteChil
       AuthedAppOrgOrgBrandBrandCitationsRoute,
     AuthedAppOrgOrgBrandBrandClientReportRoute:
       AuthedAppOrgOrgBrandBrandClientReportRoute,
+    AuthedAppOrgOrgBrandBrandContentRoute:
+      AuthedAppOrgOrgBrandBrandContentRoute,
     AuthedAppOrgOrgBrandBrandGeoServicesRoute:
       AuthedAppOrgOrgBrandBrandGeoServicesRoute,
     AuthedAppOrgOrgBrandBrandOpportunitiesRoute:
