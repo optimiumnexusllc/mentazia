@@ -12,12 +12,13 @@ type T = (fr: string, en: string) => string;
 const MONTH_LENGTH = 7;
 const DAY_MS = 86_400_000;
 
-/** The calendar month before `now`, as "YYYY-MM", with its bounds. */
-export function previousMonth(now: Date): { month: string; from: Date; to: Date; days: number } {
+/** The calendar month before `now`, as "YYYY-MM", with its bounds and the start of the month before it. */
+export function previousMonth(now: Date): { month: string; from: Date; to: Date; days: number; previousFrom: Date } {
 	const to = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
 	const from = new Date(Date.UTC(to.getUTCFullYear(), to.getUTCMonth() - 1, 1));
+	const previousFrom = new Date(Date.UTC(to.getUTCFullYear(), to.getUTCMonth() - 2, 1));
 	const days = Math.round((to.getTime() - from.getTime()) / DAY_MS);
-	return { month: from.toISOString().slice(0, MONTH_LENGTH), from, to, days };
+	return { month: from.toISOString().slice(0, MONTH_LENGTH), from, to, days, previousFrom };
 }
 
 export interface RevenueReportOptions {
@@ -35,7 +36,7 @@ export async function buildRevenueReport(
 	const period = previousMonth(options.now ?? generatedAt);
 	const brand = await loadReportBrand(brandId);
 	const [view, branding, { comparison }] = await Promise.all([
-		revenueView(brandId, { days: period.days, now: period.to }),
+		revenueView(brandId, { days: period.days, now: period.to, previousFrom: period.previousFrom }),
 		reportBranding(brand.organizationId),
 		brandComparison(brand, period.days, period.to),
 	]);

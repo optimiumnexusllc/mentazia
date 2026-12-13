@@ -8,6 +8,7 @@
  * purchaseRevenue is already net of refunds. The amounts are in the currency GA4 reports (metadata.currencyCode).
  */
 
+import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { AI_SOURCE_PATTERN, GA4_SCOPE, ga4ErrorCode } from "../ai-bots/ga4";
 import { ga4WebStreamHosts } from "../ai-bots/ga4-admin";
@@ -18,12 +19,12 @@ import { accessToken, GoogleError, type ServiceAccount } from "../search-engines
 import { ga4Refusal } from "../search-engines/site-ownership";
 import { UNMATCHABLE_PREFIX } from "./dedupe";
 import { isCurrencyCode } from "./fx";
-import { type OrderRecord, orderHash, touchFrom } from "./orders";
+import { normalizeOrderId, type OrderRecord, orderHash, touchFrom } from "./orders";
 import { replaceGa4Orders, updateRevenueSettings } from "./store";
 
 const API = "https://analyticsdata.googleapis.com/v1beta";
-/** Sixteen weeks: enough for the influence estimate's weekly series. */
-export const GA4_REVENUE_LOOKBACK_DAYS = 112;
+/** Seventeen weeks: the influence estimate's sixteen full weeks, whatever day of the week the sync runs. */
+export const GA4_REVENUE_LOOKBACK_DAYS = 119;
 const ROW_LIMIT = 100_000;
 const TIMEOUT_MS = 30_000;
 const DAY_MS = 86_400_000;
@@ -32,6 +33,7 @@ const GA4_DATE_LENGTH = 8;
 const YEAR_END = 4;
 const MONTH_END = 6;
 const NOT_SET = "(not set)";
+const KEY_CHARS = 32;
 export const INFLUENCE_CHANNELS: Record<string, "direct" | "organic"> = {
 	Direct: "direct",
 	"Organic Search": "organic",
@@ -118,6 +120,8 @@ const cells = (row: ReportRow): Cells => ({
 });
 
 const realId = (id: string) => (id && id !== NOT_SET ? id : null);
+/** Transaction ids are matched as the store's are ("#1001" and "1001" alike); two that only differ so are one sale. */
+const saleKey = (id: string) => normalizeOrderId(id);
 const noon = (day: string) => new Date(`${day}T12:00:00Z`);
 
 export interface Ga4Sale {
@@ -143,9 +147,9 @@ function lastClickSales(report: Ga4Report): { byId: Map<string, Ga4Sale>; aggreg
 			const landingPath = landing && landing !== NOT_SET ? landing : null;
 			const id = realId(txId);
 			if (id) {
-				const existing = byId.get(id);
-				byId.set(id, {
-					id,
+				const existing = byId.get(saleKey(id));
+				byId.set(saleKey(id), {
+					id: existing?.id ?? id,
 					day,
 					amount: (existing?.amount ?? 0) + revenue,
 					last: assistant,
@@ -183,9 +187,9 @@ export function ga4Sales(lastClick: Ga4Report, firstTouch: Ga4Report): Ga4Sale[]
 			const id = realId(txId);
 			const assistant = sourceAssistant(source);
 			if (!day || !id || !assistant) return;
-			const existing = byId.get(id);
+			const existing = byId.get(saleKey(id));
 			byId.set(
-				id,
+				saleKey(id),
 				existing
 					? { ...existing, first: assistant }
 					: { id, day, amount: revenue, last: null, first: assistant, landing: null, aggregate: false },
@@ -194,8 +198,13 @@ export function ga4Sales(lastClick: Ga4Report, firstTouch: Ga4Report): Ga4Sale[]
 	return [...byId.values(), ...aggregates];
 }
 
+/** A row without a transaction id is keyed by its exact dimensions: "ChatGPT.com" and "chatgpt.com" stay two rows. */
+function aggregateKey(brandId: string, id: string): string {
+	return `${UNMATCHABLE_PREFIX}${createHash("sha256").update(`${brandId}:ga4-row:${id}`).digest("base64url").slice(0, KEY_CHARS)}`;
+}
+
 export function saleRecord(brandId: string, sale: Ga4Sale, currency: string): OrderRecord {
-	const key = sale.aggregate ? `${UNMATCHABLE_PREFIX}${orderHash(brandId, sale.id)}` : orderHash(brandId, sale.id);
+	const key = sale.aggregate ? aggregateKey(brandId, sale.id) : orderHash(brandId, sale.id);
 	return {
 		source: "ga4",
 		orderKey: key,

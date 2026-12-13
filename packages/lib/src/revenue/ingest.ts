@@ -5,15 +5,16 @@ import { type OrderDraft, orderHash, withKeys, wooOrderDraft } from "./orders";
 import { parseShopifyDelivery, shopDomain, verifyShopifyHmac } from "./shopify";
 import {
 	openShopifySecret,
+	type RevenueSettings,
 	recordRefunds,
 	revenueSettingsFor,
-	settingsForToken,
 	updateRevenueSettings,
 	upsertOrder,
 } from "./store";
 
 export interface ShopifyRequest {
-	token: string;
+	/** The brand the address belongs to (`settingsForToken`). */
+	settings: RevenueSettings;
 	topic: string | null;
 	hmac: string | null;
 	shop: string | null;
@@ -21,7 +22,7 @@ export interface ShopifyRequest {
 	now?: Date;
 }
 
-export type ShopifyError = "unknown_address" | "no_secret" | "invalid_signature" | "other_store" | "invalid_json";
+export type ShopifyError = "no_secret" | "invalid_signature" | "other_store" | "invalid_json";
 
 export type ShopifyOutcome = { ok: true; result: "stored" | "refund" | "ignored" } | { ok: false; error: ShopifyError };
 
@@ -29,18 +30,32 @@ async function storeDraft(brandId: string, draft: OrderDraft): Promise<void> {
 	await upsertOrder(brandId, withKeys(brandId, draft));
 }
 
+/** Signed deliveries this recent show the key is right: an unsigned request then is someone else's, not news. */
+export const SIGNATURE_ERROR_QUIET_MS = 60 * 60 * 1_000;
+
+/**
+ * Anyone who knows the address can post a bad signature: it is reported on the page only when no valid
+ * delivery came in the last hour (a key pasted wrong), and written once, not on every request.
+ */
+function reportsBadSignature(settings: RevenueSettings, now: Date): boolean {
+	if (settings.shopifyError === "signature") return false;
+	const last = settings.shopifyLastAt?.getTime();
+	return last === undefined || now.getTime() - last > SIGNATURE_ERROR_QUIET_MS;
+}
+
 /**
  * Checks and stores one Shopify webhook delivery. A delivery is accepted only with a valid signature from the
  * secret the brand saved, and only from the store that sent the first valid one.
  */
 export async function receiveShopify(request: ShopifyRequest): Promise<ShopifyOutcome> {
-	const settings = await settingsForToken(request.token);
-	if (!settings) return { ok: false, error: "unknown_address" };
+	const { settings } = request;
 	const secret = openShopifySecret(settings);
 	if (!secret) return { ok: false, error: "no_secret" };
 	const now = request.now ?? new Date();
 	if (!verifyShopifyHmac(request.rawBody, request.hmac, secret)) {
-		await updateRevenueSettings(settings.brandId, { shopifyError: "signature" });
+		if (reportsBadSignature(settings, now)) {
+			await updateRevenueSettings(settings.brandId, { shopifyError: "signature" });
+		}
 		return { ok: false, error: "invalid_signature" };
 	}
 	const shop = shopDomain(request.shop);

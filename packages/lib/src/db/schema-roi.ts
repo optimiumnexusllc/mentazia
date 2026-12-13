@@ -26,6 +26,9 @@ export const revenueSettings = pgTable(
 			.notNull()
 			.references(() => brands.id, { onDelete: "cascade" }),
 		webhookToken: text("webhook_token").notNull(),
+		/** The address before the key was last replaced, still accepted until `previousTokenUntil` (signed with the new key). */
+		previousWebhookToken: text("previous_webhook_token"),
+		previousTokenUntil: timestamp("previous_token_until", { withTimezone: true }),
 		shopifySecret: text("shopify_secret"),
 		shopifySecretHint: text("shopify_secret_hint"),
 		/** The *.myshopify.com domain of the first valid delivery; deliveries from another store are refused. */
@@ -50,7 +53,10 @@ export const revenueSettings = pgTable(
 			.$onUpdate(() => new Date())
 			.notNull(),
 	},
-	(table) => [uniqueIndex("revenue_settings_webhook_token_idx").on(table.webhookToken)],
+	(table) => [
+		uniqueIndex("revenue_settings_webhook_token_idx").on(table.webhookToken),
+		index("revenue_settings_previous_token_idx").on(table.previousWebhookToken),
+	],
 ).enableRLS();
 
 /**

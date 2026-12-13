@@ -1,5 +1,6 @@
 {
 	"two": 2,
+	"dayLength": 10,
 	"day": "2026-12-01",
 	"dayBeforeRates": "2026-11-19",
 	"dayLongAfter": "2026-12-20",
@@ -84,10 +85,72 @@
 		"trend": 30,
 		"long": 16,
 		"short": 8,
-		"periodVisibility": 0.2
+		"periodVisibility": 0.2,
+		"firstMonday": "2026-08-03",
+		"missingWeeks": [3, 9],
+		"coverageFirst": "2026-08-05",
+		"coverageLast": "2026-08-22"
+	},
+	"edge": {
+		"previousFrom": "2026-10-17T12:00:00Z",
+		"from": "2026-11-16T12:00:00Z",
+		"to": "2026-12-16T12:00:00Z",
+		"storeBefore": "2026-10-17T08:00:00Z",
+		"ga4Inside": "2026-10-17T12:00:00Z",
+		"storeInside": "2026-11-20T10:00:00Z",
+		"previousInside": "2026-10-20T10:00:00Z",
+		"rateFrom": "2026-09-23",
+		"reportNow": "2026-04-02T08:00:00Z",
+		"reportMonth": "2026-03",
+		"reportPreviousFrom": "2026-02-01T00:00:00.000Z"
 	},
 	"ga4": {
 		"aggregateRevenue": 300,
+		"caseRows": {
+			"rows": [
+				{
+					"dimensionValues": [
+						{ "value": "20261201" },
+						{ "value": "(not set)" },
+						{ "value": "ChatGPT.com" },
+						{ "value": "/Offre" }
+					],
+					"metricValues": [{ "value": "50" }, { "value": "1" }]
+				},
+				{
+					"dimensionValues": [
+						{ "value": "20261201" },
+						{ "value": "(not set)" },
+						{ "value": "chatgpt.com" },
+						{ "value": "/offre" }
+					],
+					"metricValues": [{ "value": "70" }, { "value": "1" }]
+				}
+			]
+		},
+		"caseIds": {
+			"rows": [
+				{
+					"dimensionValues": [
+						{ "value": "20261201" },
+						{ "value": "AB-12" },
+						{ "value": "chatgpt.com" },
+						{ "value": "/offre" }
+					],
+					"metricValues": [{ "value": "50" }, { "value": "1" }]
+				},
+				{
+					"dimensionValues": [
+						{ "value": "20261201" },
+						{ "value": "ab-12" },
+						{ "value": "chatgpt.com" },
+						{ "value": "/offre" }
+					],
+					"metricValues": [{ "value": "70" }, { "value": "1" }]
+				}
+			]
+		},
+		"caseIdsTotal": 120,
 		"lastClick": {
 			"metadata": { "currencyCode": "EUR" },
 			"rows": [

@@ -20,12 +20,39 @@ const T_975_TABLE =
 		.map(Number);
 const T_TABLE_FIRST_DF = 9;
 const AXES = Array.from({ length: PARAMS }, (_, i) => i);
+const DAY_MS = 86_400_000;
+const WEEK_DAYS = 7;
+const DAY_LENGTH = 10;
+
+const dayTime = (day: string) => Date.parse(`${day}T00:00:00Z`);
+
+/** Weeks since `first`, so a week missing from the series leaves a gap in the trend instead of closing it. */
+export function weekOffset(week: string, first: string): number {
+	return Math.round((dayTime(week) - dayTime(first)) / (WEEK_DAYS * DAY_MS));
+}
+
+/**
+ * The weeks (keyed by their Monday, "YYYY-MM-DD") whose seven days all lie within the days the channel data
+ * covers: a week cut by the start or the end of the data would look like a drop in revenue.
+ */
+export function fullWeeks<T extends { week: string }>(
+	rows: readonly T[],
+	coverage: { first: string | null; last: string | null },
+): T[] {
+	const { first, last } = coverage;
+	if (!first || !last) return [];
+	return rows.filter((row) => {
+		const end = new Date(dayTime(row.week) + (WEEK_DAYS - 1) * DAY_MS).toISOString().slice(0, DAY_LENGTH);
+		return row.week >= first && end <= last;
+	});
+}
 
 export function tCritical(df: number): number {
 	return T_975_TABLE[df - T_TABLE_FIRST_DF] ?? NORMAL_975;
 }
 
 export interface WeekPoint {
+	/** The week's Monday, "YYYY-MM-DD". */
 	week: string;
 	/** Share of tracked answers mentioning the brand, 0..1. */
 	visibility: number;
@@ -89,7 +116,9 @@ export function estimateInfluence(
 	if (Math.max(...visibilities) === Math.min(...visibilities)) {
 		return { status: "insufficient", reason: "no-variation", weeks };
 	}
-	const fit = ols(points.map((p, k) => ({ y: p.revenue, x1: p.visibility * PERCENT, x2: k })));
+	const fit = ols(
+		points.map((p) => ({ y: p.revenue, x1: p.visibility * PERCENT, x2: weekOffset(p.week, points[0].week) })),
+	);
 	if (!fit || !(fit.variance >= 0)) return { status: "insufficient", reason: "no-variation", weeks };
 	const slope = fit.beta[1];
 	const margin = tCritical(fit.df) * Math.sqrt(fit.variance * fit.inverse[1][1]);

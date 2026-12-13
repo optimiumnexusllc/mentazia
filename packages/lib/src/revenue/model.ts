@@ -41,6 +41,8 @@ export interface PeriodRevenue {
 	assisted: Bucket;
 	/** Every store order (Shopify, WooCommerce), for the share AI makes up; null without a store source. */
 	store: Bucket | null;
+	/** The part of the store's converted revenue whose last click came from an assistant; GA4-only sales left out. */
+	storeShare: number | null;
 	refunds: Money;
 	byAssistant: AssistantRevenue[];
 	byLanding: LandingRevenue[];
@@ -176,6 +178,10 @@ function refundsOf(rows: { order: DedupedOrder }[], currency: string, book: Rate
 		}, emptyMoney());
 }
 
+function shareOf(part: Bucket, whole: Bucket): number | null {
+	return whole.revenue.amount > 0 ? part.revenue.amount / whole.revenue.amount : null;
+}
+
 export function periodRevenue(orders: readonly DedupedOrder[], currency: string, book: RateBook): PeriodRevenue {
 	const rows = orders
 		.filter((order) => order.status === "paid")
@@ -191,6 +197,7 @@ export function periodRevenue(orders: readonly DedupedOrder[], currency: string,
 		firstTouch: sum(first),
 		assisted: sum(first.filter((row) => !row.order.lastAssistant)),
 		store: store.length > 0 ? sum(store) : null,
+		storeShare: shareOf(sum(store.filter((row) => row.order.lastAssistant)), sum(store)),
 		refunds: refundsOf(
 			refundable.map((order) => ({ order })),
 			currency,

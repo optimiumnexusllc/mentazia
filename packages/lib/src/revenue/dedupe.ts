@@ -26,6 +26,8 @@ export interface StoredOrder {
 export interface DedupedOrder extends StoredOrder {
 	/** The other sources that reported this sale. */
 	alsoIn: OrderSource[];
+	/** How many other records of this sale were merged into it. */
+	copies: number;
 }
 
 export interface DedupeResult {
@@ -50,6 +52,7 @@ function merged(kept: DedupedOrder, other: StoredOrder): DedupedOrder {
 		firstAssistant: kept.firstAssistant ?? other.firstAssistant,
 		landingPath: kept.landingPath ?? other.landingPath,
 		alsoIn: [...new Set([...kept.alsoIn, other.source])],
+		copies: kept.copies + 1,
 	};
 }
 
@@ -72,7 +75,7 @@ export function dedupeOrders(orders: readonly StoredOrder[], options: { storeCon
 			duplicates += 1;
 			return;
 		}
-		kept.push({ ...order, alsoIn: [] });
+		kept.push({ ...order, alsoIn: [], copies: 0 });
 		order.matchKeys.forEach((key) => {
 			byKey.set(key, kept.length - 1);
 		});

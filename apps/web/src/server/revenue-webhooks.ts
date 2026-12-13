@@ -5,7 +5,14 @@
  */
 
 import { RateLimiter } from "@workspace/lib/ai-bots";
-import { MAX_ORDERS_PER_BATCH, receiveShopify, receiveWooOrders, type ShopifyError } from "@workspace/lib/revenue";
+import {
+	MAX_ORDERS_PER_BATCH,
+	type RevenueSettings,
+	receiveShopify,
+	receiveWooOrders,
+	type ShopifyError,
+	settingsForToken,
+} from "@workspace/lib/revenue";
 import { authenticate, json } from "./ai-collect";
 import { clientAddress } from "./client-address";
 import { BodyTooLarge, readCapped } from "./read-capped";
@@ -23,9 +30,21 @@ const TOKEN_BURST = 600;
 const TOKEN_PER_SECOND = 5;
 const BAD_SIGNATURE_BURST = 20;
 const BAD_SIGNATURE_PER_SECOND = 0.1;
+/** WooCommerce batches, by sender. */
 const byAddress = new RateLimiter({ capacity: ADDRESS_BURST, perSecond: ADDRESS_PER_SECOND });
-const byToken = new RateLimiter({ capacity: TOKEN_BURST, perSecond: TOKEN_PER_SECOND });
-const badSignatures = new RateLimiter({ capacity: BAD_SIGNATURE_BURST, perSecond: BAD_SIGNATURE_PER_SECOND });
+/**
+ * Shopify posts every store's webhooks from the same pool of addresses, so nothing here is counted by sender
+ * alone: one store's traffic or failures must never hold back another's. Unknown webhook addresses are limited
+ * by sender (they belong to no store); signed deliveries by webhook address; unsigned ones by address and sender.
+ */
+const unknownBySender = new RateLimiter({ capacity: ADDRESS_BURST, perSecond: ADDRESS_PER_SECOND });
+const signedByToken = new RateLimiter({ capacity: TOKEN_BURST, perSecond: TOKEN_PER_SECOND });
+const unsignedByTokenAndSender = new RateLimiter({
+	capacity: BAD_SIGNATURE_BURST,
+	perSecond: BAD_SIGNATURE_PER_SECOND,
+});
+/** Outcomes that prove the sender holds the brand's secret. */
+const SIGNED: ReadonlySet<ShopifyError> = new Set(["other_store", "invalid_json"]);
 
 const OK = 200;
 const ACCEPTED = 202;
@@ -37,7 +56,6 @@ const TOO_LARGE = 413;
 const TOO_MANY = 429;
 
 const ERROR_STATUS: Record<ShopifyError, number> = {
-	unknown_address: NOT_FOUND,
 	no_secret: UNAUTHORIZED,
 	invalid_signature: UNAUTHORIZED,
 	other_store: CONFLICT,
@@ -71,13 +89,40 @@ export async function readBytes(request: Request, max: number): Promise<Uint8Arr
 	return next(0);
 }
 
+const TOKEN_HINT_CHARS = 4;
+
+/**
+ * The brand's webhook address as the page shows it. Whoever has it can make the brand's server work and fill
+ * its error state, so only administrators get it whole; other members see its last characters, to check which
+ * address Shopify uses. Administrators also learn until when the address before the last key change still works.
+ */
+export function shopifyAddress(
+	settings: Pick<RevenueSettings, "webhookToken" | "previousTokenUntil">,
+	canManage: boolean,
+	base: string,
+	now = new Date(),
+): { webhookUrl: string | null; webhookHint: string; previousAddressUntil: string | null } {
+	const path = `${base}/api/revenue/shopify/`;
+	const until = settings.previousTokenUntil;
+	return {
+		webhookUrl: canManage ? `${path}${settings.webhookToken}` : null,
+		webhookHint: `${path}mzr_…${settings.webhookToken.slice(-TOKEN_HINT_CHARS)}`,
+		previousAddressUntil: canManage && until && until > now ? until.toISOString() : null,
+	};
+}
+
+const rateLimited = () => plain({ error: "rate_limited" }, TOO_MANY, { "Retry-After": "60" });
+
 /** POST /api/revenue/shopify/$token */
 export async function handleShopifyWebhook(request: Request, token: string): Promise<Response> {
-	const address = clientAddress(request.headers);
-	if (!byAddress.take(address) || !badSignatures.has(address)) {
-		return plain({ error: "rate_limited" }, TOO_MANY, { "Retry-After": "60" });
+	const sender = clientAddress(request.headers);
+	const unsignedKey = `${token}|${sender}`;
+	if (!signedByToken.has(token) || !unsignedByTokenAndSender.has(unsignedKey)) return rateLimited();
+	const settings = await settingsForToken(token);
+	if (!settings) {
+		if (!unknownBySender.take(sender)) return rateLimited();
+		return plain({ error: "unknown_address" }, NOT_FOUND);
 	}
-	if (!byToken.take(token)) return plain({ error: "rate_limited" }, TOO_MANY, { "Retry-After": "60" });
 	let rawBody: Uint8Array;
 	try {
 		rawBody = await readBytes(request, MAX_WEBHOOK_BYTES);
@@ -86,14 +131,15 @@ export async function handleShopifyWebhook(request: Request, token: string): Pro
 		return plain({ error: "unreadable_body" }, BAD_REQUEST);
 	}
 	const outcome = await receiveShopify({
-		token,
+		settings,
 		topic: request.headers.get("x-shopify-topic"),
 		hmac: request.headers.get("x-shopify-hmac-sha256"),
 		shop: request.headers.get("x-shopify-shop-domain"),
 		rawBody,
 	});
+	if (outcome.ok || SIGNED.has(outcome.error)) signedByToken.take(token);
+	else unsignedByTokenAndSender.take(unsignedKey);
 	if (outcome.ok) return plain({ ok: true, result: outcome.result }, OK);
-	if (outcome.error === "invalid_signature" || outcome.error === "unknown_address") badSignatures.take(address);
 	return plain({ error: outcome.error }, ERROR_STATUS[outcome.error]);
 }
 

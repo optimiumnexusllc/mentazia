@@ -78,9 +78,7 @@ function Tiles({ view }: { view: RevenueView }) {
 			/>
 			<Tile
 				label={tl("Part des ventes en ligne", "Share of Online Sales")}
-				value={
-					store && store.revenue.amount > 0 ? percent(current.lastClick.revenue.amount / store.revenue.amount) : "—"
-				}
+				value={current.storeShare === null ? "—" : percent(current.storeShare)}
 				hint={
 					store
 						? tl("commandes de la boutique", "store orders")
