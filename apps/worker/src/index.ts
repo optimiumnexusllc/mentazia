@@ -12,8 +12,8 @@ import { startCredentialRefresh } from "@workspace/lib/secrets";
 import type { PgBoss } from "pg-boss";
 import { startBackfills } from "./backfills";
 import { getBoss } from "./boss";
-import { AI_BOTS_CRON, AI_BOTS_QUEUE } from "./jobs/ai-bots";
 import { registerHandlers } from "./handlers";
+import { AI_BOTS_CRON, AI_BOTS_QUEUE } from "./jobs/ai-bots";
 import { DERIVE_RUNS_QUEUE, DERIVE_RUNS_QUEUE_OPTIONS, reprocessDays, requestUnjudgedRuns } from "./jobs/derive-runs";
 import {
 	adoptCurrentStamps,
