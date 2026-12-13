@@ -192,6 +192,25 @@ export function buildBrandResult(row: typeof brands.$inferSelect): BrandResult {
 	};
 }
 
+export class LanguageNotOfferedError extends Error {
+	constructor(language: string, country: string) {
+		super(`aiLanguage: "${language}" is not offered for ${country}`);
+		this.name = "LanguageNotOfferedError";
+	}
+}
+
+/** The language checked against the country the brand will have: the one sent, else the stored or deduced one. */
+function checkLanguageOffered(
+	existing: { website: string; aiCountry: string | null },
+	input: Pick<UpdateBrandInput, "aiCountry" | "aiLanguage">,
+	website: string,
+): void {
+	if (!input.aiLanguage) return;
+	const country = input.aiCountry !== undefined ? input.aiCountry : existing.aiCountry;
+	const { market } = resolveAiLocale({ website, aiCountry: country });
+	if (!isLanguageFor(market, input.aiLanguage)) throw new LanguageNotOfferedError(input.aiLanguage, market.code);
+}
+
 export class InvalidDomainsError extends Error {
 	constructor(message = "domains: at least one valid domain is required") {
 		super(message);
@@ -420,6 +439,7 @@ export async function updateBrand(input: UpdateBrandInput): Promise<BrandResult>
 	if (input.enabled !== undefined) patch.enabled = input.enabled;
 	if (input.aiCountry !== undefined) patch.aiCountry = input.aiCountry;
 	if (input.aiLanguage !== undefined) patch.aiLanguage = input.aiLanguage;
+	checkLanguageOffered(existing, input, formattedWebsite ?? existing.website);
 
 	await db.update(brands).set(patch).where(eq(brands.id, input.brandId));
 	const refreshed = await db.query.brands.findFirst({ where: eq(brands.id, input.brandId) });
