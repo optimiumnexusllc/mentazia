@@ -47,6 +47,7 @@ const config: StorybookConfig = {
 					{ find: /^@\/lib\/config\/client(\.ts)?$/, replacement: path.resolve(mocksDir, "config-client.ts") },
 					{ find: /^@\/server\/onboarding(\.ts)?$/, replacement: path.resolve(mocksDir, "server-onboarding.ts") },
 					{ find: /^@\/server\/brands(\.ts)?$/, replacement: path.resolve(mocksDir, "server-brands.ts") },
+					{ find: /^@\/server\/ai-market-fn(\.ts)?$/, replacement: path.resolve(mocksDir, "server-ai-market.ts") },
 					{
 						find: /^@\/server\/platform-picks(\.ts)?$/,
 						replacement: path.resolve(mocksDir, "server-platform-picks.ts"),
