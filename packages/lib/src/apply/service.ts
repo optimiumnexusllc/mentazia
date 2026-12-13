@@ -6,6 +6,7 @@
 
 import "../connectors/register";
 import { isOrgAdminRole } from "@workspace/config/roles";
+import { tl } from "@workspace/i18n";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { db } from "../db/db";
 import { brands, member } from "../db/schema";
@@ -38,6 +39,7 @@ import {
 	channelDrivers,
 	type DriverContext,
 	type DriverState,
+	type DriverUndone,
 	type Transport,
 } from "./registry";
 import {
@@ -133,6 +135,8 @@ interface RevertData {
 	readonly previousAssetId?: string | null;
 	/** What a registered driver needs to undo its change. */
 	readonly driverUndo?: Record<string, unknown> | null;
+	/** An undo that waits for someone else (a revert pull request to merge): the change is still there. */
+	readonly undoPending?: { readonly link: string | null; readonly note: string } | null;
 	readonly [key: string]: unknown;
 }
 
@@ -389,7 +393,8 @@ export async function previewAsset(
 	const channel = pickChannel(asset, info, options.channel);
 	const guide = manualGuide(asset, await hostedToken(brandId));
 	const previous = revertDataOf(row);
-	const alreadyApplied = row.status === "applied" && previous?.payloadHash === payloadHash(row.kind, row.payload);
+	const alreadyApplied =
+		row.status === "applied" && previous?.payloadHash === payloadHash(row.kind, row.payload) && !previous.undoPending;
 	const base = {
 		channel,
 		channels: channelsFor(asset, info),
@@ -534,19 +539,101 @@ function linkOf(answer: Record<string, unknown> | null): string | null {
 	return typeof link === "string" ? link : null;
 }
 
+interface FailedApply {
+	readonly channel: ApplyChannel;
+	readonly mode: ApplyMode | null;
+	readonly payloadHash: string;
+	/** The version that was on the site was taken off before this apply failed. */
+	readonly previousGone: boolean;
+}
+
+/**
+ * Logs a failed apply. Steps a channel made and could not take back stay
+ * tracked, so they can be undone; a previous version already taken off is no
+ * longer claimed as applied.
+ */
 async function recordFailure(
 	row: AssetRow,
 	base: Omit<typeof applyEvents.$inferInsert, "outcome">,
 	error: unknown,
+	failed: FailedApply,
 ): Promise<void> {
 	const code = error instanceof ApplyError ? error.code : "network";
 	const detail = error instanceof ApplyError && error.detail ? `${code}: ${error.detail}` : code;
 	await logEvent({ ...base, outcome: "failed", detail });
-	const keepApplied = row.status === "applied";
+	const now = new Date();
+	const leftover = error instanceof ApplyError ? error.leftover : undefined;
+	if (leftover) {
+		const revertData: RevertData = {
+			channel: failed.channel,
+			mode: failed.mode,
+			payloadHash: failed.payloadHash,
+			answer: { status: "partial" },
+			hostedPath: null,
+			previousBody: null,
+			previousType: null,
+			driverUndo: leftover,
+		};
+		await db
+			.update(geoKitAssets)
+			.set({ status: "applied", appliedVia: failed.channel, appliedAt: now, revertData, error: detail, updatedAt: now })
+			.where(eq(geoKitAssets.id, row.id));
+		return;
+	}
+	const keepApplied = row.status === "applied" && !failed.previousGone;
 	await db
 		.update(geoKitAssets)
-		.set({ ...(keepApplied ? {} : { status: "failed" as const }), error: detail, updatedAt: new Date() })
+		.set({
+			...(keepApplied ? {} : { status: "failed" as const }),
+			...(failed.previousGone ? { revertData: null } : {}),
+			error: detail,
+			updatedAt: now,
+		})
 		.where(eq(geoKitAssets.id, row.id));
+}
+
+const PREVIOUS_PENDING_NOTE = (link: string | null): string =>
+	tl(
+		`La version précédente sera retirée une fois sa demande d’annulation fusionnée${link ? ` : ${link}` : "."}`,
+		`The previous version goes away once its undo pull request is merged${link ? `: ${link}` : "."}`,
+	);
+
+/**
+ * Takes the version on the site off before another one goes up, through the
+ * channel that put it there, whichever channel the new one uses. The WordPress
+ * extension replaces its own change; GitHub supersedes its pull request.
+ */
+async function makeWay(
+	brandId: string,
+	assetId: string,
+	previous: RevertData,
+	channel: ApplyChannel,
+	deps: ServiceDeps,
+): Promise<{ gone: boolean; note: string | null }> {
+	if (previous.channel === "wordpress" && channel === "wordpress") return { gone: false, note: null };
+	const driver = driverOf(previous.channel);
+	if (previous.channel === channel && driver?.supersede && previous.driverUndo) {
+		await driver.supersede(previous.driverUndo, driverContext(brandId, assetId, previous.mode, null, deps));
+		return { gone: true, note: null };
+	}
+	const done = await undo(brandId, assetId, previous, deps);
+	return { gone: true, note: done.pending ? PREVIOUS_PENDING_NOTE(done.pending.link) : null };
+}
+
+function joinNotes(...notes: (string | null)[]): string | null {
+	const kept = notes.filter((note): note is string => Boolean(note));
+	return kept.length ? kept.join(" ") : null;
+}
+
+function sameVersion(
+	previous: RevertData | null,
+	channel: ApplyChannel,
+	hash: string,
+	mode: ApplyMode | null,
+): previous is RevertData {
+	return (
+		previous?.channel === channel && previous.payloadHash === hash && previous.mode === mode && !previous.undoPending
+	);
 }
 
 export async function applyAsset(
@@ -578,12 +665,7 @@ export async function applyAsset(
 			actorUserId: options.actorUserId,
 			payloadHash: hash,
 		};
-		if (
-			row.status === "applied" &&
-			previous?.channel === channel &&
-			previous.payloadHash === hash &&
-			previous.mode === mode
-		) {
+		if (row.status === "applied" && sameVersion(previous, channel, hash, mode)) {
 			const eventId = await logEvent({ ...base, outcome: "unchanged" });
 			return {
 				outcome: "unchanged",
@@ -597,13 +679,12 @@ export async function applyAsset(
 		}
 		takeApplySlot(brandId);
 		let done: Executed;
+		let made = { gone: false, note: null as string | null };
 		try {
-			if (row.status === "applied" && previous?.channel === channel && channel !== "wordpress") {
-				await undo(brandId, assetId, previous, deps);
-			}
+			if (row.status === "applied" && previous) made = await makeWay(brandId, assetId, previous, channel, deps);
 			done = await execute(brandId, asset, assetId, channel, mode, deps);
 		} catch (error) {
-			await recordFailure(row, base, error);
+			await recordFailure(row, base, error, { channel, mode, payloadHash: hash, previousGone: made.gone });
 			throw error;
 		}
 		const eventId = await logEvent({ ...base, outcome: "ok", before: done.before, after: done.after });
@@ -631,7 +712,7 @@ export async function applyAsset(
 			eventId,
 			liveStatus: liveStatusOf(done.answer),
 			link: linkOf(done.answer),
-			note: noteOf(done.answer),
+			note: joinNotes(noteOf(done.answer), made.note),
 		};
 	});
 }
@@ -677,17 +758,32 @@ async function undoHosted(brandId: string, assetId: string, data: RevertData): P
 	return data.previousBody;
 }
 
-async function undo(brandId: string, assetId: string, data: RevertData, deps: ServiceDeps): Promise<unknown> {
+interface Undone {
+	readonly after: unknown;
+	readonly pending: DriverUndone["pending"] | null;
+}
+
+async function undo(brandId: string, assetId: string, data: RevertData, deps: ServiceDeps): Promise<Undone> {
 	if (data.channel === "wordpress") {
 		const answer = await callWordPress(brandId, "revert", { change_id: assetId }, deps.wordpress);
-		return answer.changes ?? null;
+		return { after: answer.changes ?? null, pending: null };
 	}
-	if (data.channel === "hosted") return undoHosted(brandId, assetId, data);
+	if (data.channel === "hosted") return { after: await undoHosted(brandId, assetId, data), pending: null };
 	const driver = driverOf(data.channel);
 	if (driver && data.driverUndo) {
-		return driver.undo(data.driverUndo, driverContext(brandId, assetId, data.mode, null, deps));
+		const done = await driver.undo(data.driverUndo, driverContext(brandId, assetId, data.mode, null, deps));
+		return { after: done.changes, pending: done.pending ?? null };
 	}
-	return null;
+	return { after: null, pending: null };
+}
+
+export interface RevertResult {
+	readonly eventId: string;
+	readonly channel: ApplyChannel;
+	/** The undo waits for someone else (a revert pull request to merge): the change is still on the site. */
+	readonly pending: boolean;
+	readonly link: string | null;
+	readonly note: string | null;
 }
 
 export async function revertAsset(
@@ -695,7 +791,7 @@ export async function revertAsset(
 	assetId: string,
 	options: { readonly actorUserId: string },
 	deps: ServiceDeps = {},
-): Promise<{ eventId: string; channel: ApplyChannel }> {
+): Promise<RevertResult> {
 	await assertApplyAdmin(options.actorUserId, brandId);
 	return withLock(assetId, async () => {
 		const row = await loadAsset(brandId, assetId);
@@ -714,21 +810,40 @@ export async function revertAsset(
 			actorUserId: options.actorUserId,
 			payloadHash: data.payloadHash,
 		};
-		let after: unknown;
+		let done: Undone;
 		try {
-			after = await undo(brandId, assetId, data, deps);
+			done = await undo(brandId, assetId, data, deps);
 		} catch (error) {
 			const code = error instanceof ApplyError ? error.code : "network";
 			await logEvent({ ...base, outcome: "failed", detail: code });
 			throw error;
 		}
-		const eventId = await logEvent({ ...base, outcome: "ok", before: data.answer, after });
+		const { pending } = done;
+		const eventId = await logEvent({
+			...base,
+			outcome: "ok",
+			before: data.answer,
+			after: done.after,
+			detail: pending ? "pending" : null,
+		});
+		if (pending) {
+			const waiting: RevertData = {
+				...data,
+				driverUndo: pending.undo,
+				undoPending: { link: pending.link, note: pending.note },
+			};
+			await db
+				.update(geoKitAssets)
+				.set({ revertData: waiting, updatedAt: new Date() })
+				.where(eq(geoKitAssets.id, assetId));
+			return { eventId, channel: data.channel, pending: true, link: pending.link, note: pending.note };
+		}
 		await db
 			.update(geoKitAssets)
 			.set({ status: "reverted", revertData: null, error: null, updatedAt: new Date() })
 			.where(eq(geoKitAssets.id, assetId));
 		if (data.channel === "edge") await touchEdge(brandId);
-		return { eventId, channel: data.channel };
+		return { eventId, channel: data.channel, pending: false, link: null, note: null };
 	});
 }
 

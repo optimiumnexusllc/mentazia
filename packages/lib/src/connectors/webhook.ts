@@ -10,7 +10,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { tl } from "@workspace/i18n";
 import { z } from "zod";
 import { ApplyError } from "../apply/errors";
-import type { ChangeLine, DriverContext } from "../apply/registry";
+import type { ChangeLine } from "../apply/registry";
 import { payloadHash, type ValidAsset } from "../apply/validate";
 import { markdownToHtml } from "../content/markdown";
 import type { ConnectorCapabilities } from "../db/schema-cms";
@@ -155,11 +155,19 @@ function answerLines(answer: Record<string, unknown>): ChangeLine[] {
 		}));
 }
 
-function idempotency(action: string, assetId: string, asset: ValidAsset | null, mode: DriverContext["mode"]): string {
-	const version = asset ? payloadHash(asset.kind, asset.payload) : "";
-	return createHash("sha256")
-		.update(`${action}:${assetId}:${version}:${mode ?? ""}`)
-		.digest("hex");
+/**
+ * One key per apply, kept in the undo state; its undo's key derives from it, so
+ * a retried undo repeats its key while the next apply and undo get new ones.
+ */
+function revertKey(applyKey: string): string {
+	return createHash("sha256").update(`revert:${applyKey}`).digest("hex");
+}
+
+/** Only a web address the receiver gives back is shown as a link. */
+function webLink(value: unknown): string | null {
+	if (typeof value !== "string" || !URL.canParse(value)) return null;
+	const protocol = new URL(value).protocol;
+	return protocol === "https:" || protocol === "http:" ? value : null;
 }
 
 async function testWebhook(session: Session): Promise<ConnectorCapabilities> {
@@ -183,6 +191,7 @@ async function testWebhook(session: Session): Promise<ConnectorCapabilities> {
 
 export const webhookConnector: ConnectorDefinition<WebhookSettings, WebhookCredentials> = {
 	platform: "webhook",
+	endpointSettings: ["url"],
 	settingsSchema,
 	credentialsSchema,
 	publishable: true,
@@ -197,23 +206,24 @@ export const webhookConnector: ConnectorDefinition<WebhookSettings, WebhookCrede
 		},
 	],
 	apply: async (session, asset, ctx) => {
-		const { answer } = await deliver(session, "asset.apply", idempotency("apply", ctx.assetId, asset, ctx.mode), {
+		const applyKey = randomUUID();
+		const { answer } = await deliver(session, "asset.apply", applyKey, {
 			mode: ctx.mode,
 			asset: assetPayload(asset, ctx.assetId),
 		});
 		const fallback = ctx.mode === "draft" ? "draft" : "live";
 		const status = answer.status === "draft" || answer.status === "live" ? answer.status : fallback;
-		const link = typeof answer.link === "string" && URL.canParse(answer.link) ? answer.link : null;
 		const changes = answerLines(answer);
 		return {
 			status,
-			link,
+			link: webLink(answer.link),
 			changes: changes.length ? changes : [{ label: tl("Envoyé", "Sent"), before: null, after: asset.kind }],
-			undo: { kind: asset.kind, receipt: record(answer.receipt) },
+			undo: { kind: asset.kind, receipt: record(answer.receipt), applyKey },
 		};
 	},
 	undo: async (session, undo, ctx) => {
-		const { answer } = await deliver(session, "asset.revert", idempotency("revert", ctx.assetId, null, null), {
+		const applyKey = text(undo.applyKey);
+		const { answer } = await deliver(session, "asset.revert", applyKey ? revertKey(applyKey) : randomUUID(), {
 			asset: { id: ctx.assetId, kind: text(undo.kind) },
 			receipt: record(undo.receipt),
 		});

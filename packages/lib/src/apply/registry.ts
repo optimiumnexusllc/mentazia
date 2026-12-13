@@ -50,6 +50,17 @@ export interface DriverApplied {
 	readonly undo: Record<string, unknown>;
 }
 
+/** What an undo did; `pending` when it waits for someone else (a revert pull request to merge). */
+export interface DriverUndone {
+	readonly changes: readonly ChangeLine[];
+	readonly pending?: {
+		/** The undo state from now on: it follows what still has to happen. */
+		readonly undo: Record<string, unknown>;
+		readonly link: string | null;
+		readonly note: string;
+	};
+}
+
 export interface ChannelDriver {
 	readonly id: string;
 	/** The brand's setup for this channel, or null when it has none. */
@@ -57,7 +68,12 @@ export interface ChannelDriver {
 	supports(asset: ValidAsset, state: DriverState): boolean;
 	preview(asset: ValidAsset, ctx: DriverContext): Promise<readonly ChangeLine[]>;
 	apply(asset: ValidAsset, ctx: DriverContext): Promise<DriverApplied>;
-	undo(undo: Record<string, unknown>, ctx: DriverContext): Promise<readonly ChangeLine[]>;
+	undo(undo: Record<string, unknown>, ctx: DriverContext): Promise<DriverUndone>;
+	/**
+	 * Makes way for a new version applied through the same channel; without it the
+	 * previous version is undone. GitHub keeps a merged pull request, which the new one follows.
+	 */
+	supersede?(undo: Record<string, unknown>, ctx: DriverContext): Promise<void>;
 	/** A check of its own (a pull request's state); null to read the public page as usual. */
 	verify?(asset: ValidAsset, undo: Record<string, unknown>, ctx: DriverContext): Promise<Verification | null>;
 	/** Of the given changes, those no longer on the site (closed pull request, deleted page). */

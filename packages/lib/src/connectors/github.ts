@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 import { tl } from "@workspace/i18n";
 import { z } from "zod";
 import { ApplyError } from "../apply/errors";
-import type { ChangeLine, DriverContext } from "../apply/registry";
+import type { ChangeLine, DriverContext, DriverUndone } from "../apply/registry";
 import type { ValidAsset } from "../apply/validate";
 import type { Verification } from "../apply/verify";
 import { faqJsonLd } from "../content/markdown";
@@ -20,9 +20,11 @@ import { maskSecret } from "../secret-box";
 import { faqTitle, slugify } from "./content";
 import type { ConnectorDefinition, ConnectorSession } from "./core";
 import {
+	errorDetail,
 	HTTP,
 	isOk,
 	JSON_INDENT,
+	type JsonReply,
 	list,
 	MAX_WAIT_MS,
 	realSleep,
@@ -37,7 +39,11 @@ import {
 const API = "https://api.github.com";
 const API_VERSION = "2022-11-28";
 const SHORT = 8;
-const RETRY_DEFAULT_MS = 1_000;
+const SECONDARY_WAIT_MS = 60_000;
+const MS_PER_SECOND = 1000;
+// GitHub's wording for its secondary rate limit. Matches "You have exceeded a secondary rate limit"; rejects "Resource not accessible".
+// https://regex101.com/?flavor=javascript&regex=secondary%20rate%20limit&flags=i&testString=You%20have%20exceeded%20a%20secondary%20rate%20limit%0AResource%20not%20accessible
+const SECONDARY_LIMIT = /secondary rate limit/i;
 const FILE_MODE = "100644";
 const SHA_CHARS = 40;
 const ZERO_SHA = "0".repeat(SHA_CHARS);
@@ -96,6 +102,26 @@ function replyOf(call: Call) {
 	return { status: call.status, headers: call.headers, text: "", json: call.json };
 }
 
+/**
+ * How long GitHub asks us to wait, or null when the answer is not a rate limit.
+ * Primary limit: 403/429 with x-ratelimit-remaining 0, until x-ratelimit-reset.
+ * Secondary limit: 403/429 with retry-after, or its message alone, then at least
+ * a minute, as GitHub's REST documentation says.
+ */
+export function rateLimitWait(reply: JsonReply, now: number): number | null {
+	const remaining = reply.headers.get("x-ratelimit-remaining");
+	const retryAfter = reply.headers.get("retry-after");
+	const secondary = SECONDARY_LIMIT.test(errorDetail(reply.json) ?? "");
+	const limited =
+		reply.status === HTTP.tooMany ||
+		(reply.status === HTTP.forbidden && (remaining === "0" || retryAfter !== null || secondary));
+	if (!limited) return null;
+	if (retryAfter !== null) return retryAfterMs(reply.headers, SECONDARY_WAIT_MS, now);
+	const reset = Number(reply.headers.get("x-ratelimit-reset"));
+	if (remaining === "0" && Number.isFinite(reset) && reset > 0) return Math.max(0, reset * MS_PER_SECOND - now);
+	return SECONDARY_WAIT_MS;
+}
+
 /** A call that returns the refusal instead of throwing, for the permission probes and expected 404/422. */
 async function githubRaw(
 	session: Session,
@@ -118,11 +144,8 @@ async function githubRaw(
 		},
 		session.http,
 	);
-	const limited =
-		reply.status === HTTP.tooMany ||
-		(reply.status === HTTP.forbidden && reply.headers.get("x-ratelimit-remaining") === "0");
-	if (limited) {
-		const wait = retryAfterMs(reply.headers, RETRY_DEFAULT_MS, session.now());
+	const wait = rateLimitWait(reply, session.now());
+	if (wait !== null) {
 		if (retried || wait > MAX_WAIT_MS) throw new ApplyError("connector-throttled");
 		await (session.http.sleep ?? realSleep)(wait);
 		return githubRaw(session, method, path, body, true);
@@ -374,6 +397,14 @@ interface UndoState {
 	readonly number: number;
 	readonly url: string;
 	readonly files: readonly FileBefore[];
+	/** The pull request that puts the files back, once the change was merged and then undone. */
+	readonly revert: PullRequest | null;
+}
+
+function pullOf(value: unknown): PullRequest | null {
+	const pull = record(value);
+	const number = Number(pull.number);
+	return Number.isInteger(number) && number > 0 ? { number, url: text(pull.url), branch: text(pull.branch) } : null;
 }
 
 function undoState(value: Record<string, unknown>): UndoState {
@@ -382,6 +413,7 @@ function undoState(value: Record<string, unknown>): UndoState {
 		branch: text(value.branch),
 		number: Number(value.number),
 		url: text(value.url),
+		revert: pullOf(value.revert),
 		files: list(value.files).map((file) => ({
 			path: text(file.path),
 			previousSha: typeof file.previousSha === "string" ? file.previousSha : null,
@@ -448,6 +480,66 @@ function pullVerification(state: PullState, undo: UndoState, kind: string, now: 
 		),
 		checkedAt,
 	};
+}
+
+function revertVerification(state: PullState, revert: PullRequest, now: Date): Verification {
+	const label = tl(`Demande d’annulation #${revert.number}`, `Undo pull request #${revert.number}`);
+	const merged = state === "merged";
+	return {
+		status: merged ? "missing" : "skipped",
+		url: revert.url,
+		checks: [{ label, ok: merged }],
+		note: merged
+			? tl("Annulation fusionnée : la modification est retirée.", "Undo merged: the change is taken off.")
+			: UNDO_PENDING_NOTE(),
+		checkedAt: now.toISOString(),
+	};
+}
+
+const UNDO_PENDING_NOTE = (): string =>
+	tl(
+		"Annulation en attente de fusion : la modification reste sur le site tant que la demande d’annulation n’est pas fusionnée.",
+		"Undo waiting to be merged: the change stays on the site until the undo pull request is merged.",
+	);
+
+async function closePull(session: Session, pull: PullRequest): Promise<ChangeLine> {
+	await github(session, "PATCH", `${repoPath(session)}/pulls/${pull.number}`, { state: "closed" });
+	await githubRaw(session, "DELETE", `${repoPath(session)}/git/refs/heads/${encodePath(pull.branch)}`);
+	return {
+		label: tl(`Demande #${pull.number}`, `Pull request #${pull.number}`),
+		before: tl("Ouverte", "Open"),
+		after: tl("Fermée", "Closed"),
+	};
+}
+
+/**
+ * Undoes a change: an open pull request is closed; a merged one gets a pull
+ * request that puts the files back, and the undo waits until it is merged.
+ */
+async function undoGitHub(session: Session, value: Record<string, unknown>, assetId: string): Promise<DriverUndone> {
+	const state = undoState(value);
+	if (state.revert) {
+		const revertState = await pullState(session, state.revert.number);
+		if (revertState === "merged") return { changes: [] };
+		if (revertState === "open") {
+			return { changes: [], pending: { undo: value, link: state.revert.url, note: UNDO_PENDING_NOTE() } };
+		}
+	}
+	const current = await pullState(session, state.number);
+	if (current === "open") return { changes: [await closePull(session, state)] };
+	if (current === "closed") return { changes: [] };
+	const revert = await revertPull(session, state, assetId);
+	return {
+		changes: [{ label: tl("Demande d’annulation", "Undo pull request"), before: state.url, after: revert.url }],
+		pending: { undo: { ...value, revert }, link: revert.url, note: UNDO_PENDING_NOTE() },
+	};
+}
+
+/** Whether the change is off the site: closed without merging, or its undo merged. */
+async function goneFromSite(session: Session, value: Record<string, unknown>): Promise<boolean> {
+	const state = undoState(value);
+	if (state.revert && (await pullState(session, state.revert.number)) === "merged") return true;
+	return (await pullState(session, state.number)) === "closed";
 }
 
 /* ---------- Test ---------- */
@@ -531,38 +623,29 @@ export const githubConnector: ConnectorDefinition<GitHubSettings, GitHubCredenti
 			undo: { base, branch: pull.branch, number: pull.number, url: pull.url, files: was },
 		};
 	},
-	undo: async (session, undo, ctx) => {
+	undo: (session, undo, ctx) => undoGitHub(session, undo, ctx.assetId),
+	// A new version opens its own pull request: an open one it replaces is closed, a merged one stays as the base.
+	supersede: async (session, undo) => {
 		const state = undoState(undo);
-		const current = await pullState(session, state.number);
-		if (current === "open") {
-			await github(session, "PATCH", `${repoPath(session)}/pulls/${state.number}`, { state: "closed" });
-			await githubRaw(session, "DELETE", `${repoPath(session)}/git/refs/heads/${encodePath(state.branch)}`);
-			return [
-				{
-					label: tl(`Demande #${state.number}`, `Pull request #${state.number}`),
-					before: tl("Ouverte", "Open"),
-					after: tl("Fermée", "Closed"),
-				},
-			];
-		}
-		if (current === "closed") return [];
-		const revert = await revertPull(session, state, ctx.assetId);
-		return [{ label: tl("Demande d’annulation", "Undo pull request"), before: state.url, after: revert.url }];
+		const pending = [state.revert, state].filter((pull): pull is PullRequest => pull !== null);
+		await series(pending, async (pull) => {
+			if ((await pullState(session, pull.number)) === "open") await closePull(session, pull);
+		});
 	},
 	verify: async (session, asset, undo, ctx) => {
 		const state = undoState(undo);
-		return pullVerification(
-			await pullState(session, state.number),
-			state,
-			asset.kind,
-			new Date((ctx.now ?? Date.now)()),
-		);
+		const now = new Date((ctx.now ?? Date.now)());
+		if (state.revert) {
+			const revertState = await pullState(session, state.revert.number);
+			if (revertState !== "closed") return revertVerification(revertState, state.revert, now);
+		}
+		return pullVerification(await pullState(session, state.number), state, asset.kind, now);
 	},
 	gone: async (session, applied) => {
 		const states = await series(applied, async ({ assetId, undo }) => ({
 			assetId,
-			state: await pullState(session, undoState(undo).number),
+			gone: await goneFromSite(session, undo),
 		}));
-		return states.filter((item) => item.state === "closed").map((item) => item.assetId);
+		return states.filter((item) => item.gone).map((item) => item.assetId);
 	},
 };

@@ -31,7 +31,7 @@ import {
 	withBlock,
 	withoutBlock,
 } from "./content";
-import type { ConnectorDefinition, ConnectorSession } from "./core";
+import { type ConnectorDefinition, type ConnectorSession, rolledBack } from "./core";
 import {
 	BACKOFF_BASE,
 	HTTP,
@@ -160,21 +160,40 @@ function refreshForm(credentials: ShopifyCredentials): Record<string, string> | 
 	return null;
 }
 
-/** The access token, refreshed a minute before it expires (Dev Dashboard tokens last 24 h, OAuth ones an hour). */
-async function accessToken(session: Session, force = false): Promise<string> {
+function usable(token: string | undefined, expiresAt: Date | null, now: number): token is string {
+	const expiry = expiresAt?.getTime();
+	return Boolean(token) && (expiry === undefined || expiry - REFRESH_MARGIN_MS > now);
+}
+
+/**
+ * The access token, refreshed a minute before it expires (Dev Dashboard tokens
+ * last 24 h, OAuth ones an hour) or once Shopify refused it. Shopify rotates the
+ * refresh token on every refresh and asks apps to refresh one at a time per
+ * store and keep each new pair at once: a request that waited behind another's
+ * refresh takes the token that one got instead of refreshing again.
+ */
+async function accessToken(session: Session, rejected: string | null): Promise<string> {
 	const { credentials } = session;
-	const expiry = session.accessExpiresAt?.getTime();
-	const fresh = expiry === undefined || expiry - REFRESH_MARGIN_MS > session.now();
-	if (credentials.accessToken && fresh && !force) return credentials.accessToken;
-	const form = refreshForm(credentials);
-	if (!form) throw new ApplyError("connector-auth");
-	const answer = await tokenRequest(session.settings.shop, form, session.http);
-	const expiresAt = answer.expiresIn ? new Date(session.now() + answer.expiresIn * MS_PER_SECOND) : null;
-	await session.saveCredentials(
-		{ ...credentials, accessToken: answer.accessToken, refreshToken: answer.refreshToken ?? credentials.refreshToken },
-		expiresAt,
-	);
-	return answer.accessToken;
+	if (!rejected && usable(credentials.accessToken, session.accessExpiresAt, session.now())) {
+		return credentials.accessToken;
+	}
+	const next = await session.refreshCredentials(async (latest) => {
+		const current = latest.credentials.accessToken;
+		if (current !== rejected && usable(current, latest.accessExpiresAt, session.now())) return latest;
+		const form = refreshForm(latest.credentials);
+		if (!form) throw new ApplyError("connector-auth");
+		const answer = await tokenRequest(session.settings.shop, form, session.http);
+		return {
+			credentials: {
+				...latest.credentials,
+				accessToken: answer.accessToken,
+				refreshToken: answer.refreshToken ?? latest.credentials.refreshToken,
+			},
+			accessExpiresAt: answer.expiresIn ? new Date(session.now() + answer.expiresIn * MS_PER_SECOND) : null,
+		};
+	});
+	if (!next.credentials.accessToken) throw new ApplyError("connector-auth");
+	return next.credentials.accessToken;
 }
 
 /* ---------- GraphQL ---------- */
@@ -195,9 +214,18 @@ function errorCodes(errors: Record<string, unknown>[]): string[] {
 
 type Step = { done: Record<string, unknown> } | { waitMs: number } | { refresh: true };
 
-function readReply(reply: Awaited<ReturnType<typeof request>>, attempt: number, now: number): Step {
+export interface GraphqlOptions {
+	/**
+	 * For a create (page, article, redirect): Shopify gives these no idempotency
+	 * key, and a 5xx may come after the write was made, so it is not sent twice.
+	 */
+	readonly once?: boolean;
+}
+
+function readReply(reply: Awaited<ReturnType<typeof request>>, attempt: number, now: number, once: boolean): Step {
 	if (reply.status === HTTP.unauthorized && attempt === 0) return { refresh: true };
-	if (reply.status === HTTP.tooMany || reply.status >= HTTP.serverError) {
+	const serverError = reply.status >= HTTP.serverError;
+	if (reply.status === HTTP.tooMany || (serverError && !once)) {
 		return { waitMs: retryAfterMs(reply.headers, MS_PER_SECOND * BACKOFF_BASE ** attempt, now) };
 	}
 	if (!isOk(reply)) throw refusal(reply);
@@ -221,19 +249,26 @@ export function shopifyGraphql(
 	session: Session,
 	query: string,
 	variables: Record<string, unknown> = {},
+	options: GraphqlOptions = {},
 ): Promise<Record<string, unknown>> {
-	return graphqlAttempt(session, JSON.stringify({ query, variables }), 0, false);
+	return graphqlAttempt(session, JSON.stringify({ query, variables }), {
+		attempt: 0,
+		rejected: null,
+		once: options.once ?? false,
+	});
 }
 
-async function graphqlAttempt(
-	session: Session,
-	body: string,
-	attempt: number,
-	force: boolean,
-): Promise<Record<string, unknown>> {
-	if (attempt >= MAX_ATTEMPTS) throw new ApplyError("connector-throttled");
+interface Attempt {
+	readonly attempt: number;
+	/** The token Shopify just refused, to be replaced. */
+	readonly rejected: string | null;
+	readonly once: boolean;
+}
+
+async function graphqlAttempt(session: Session, body: string, state: Attempt): Promise<Record<string, unknown>> {
+	if (state.attempt >= MAX_ATTEMPTS) throw new ApplyError("connector-throttled");
 	const url = new URL(`https://${session.settings.shop}/admin/api/${SHOPIFY_API_VERSION}/graphql.json`);
-	const token = await accessToken(session, force);
+	const token = await accessToken(session, state.rejected);
 	const reply = await request(
 		url,
 		{
@@ -243,15 +278,16 @@ async function graphqlAttempt(
 		},
 		session.http,
 	);
-	const step = readReply(reply, attempt, session.now());
+	const step = readReply(reply, state.attempt, session.now(), state.once);
 	if ("done" in step) return step.done;
+	const next = { ...state, attempt: state.attempt + 1, rejected: null };
 	if ("refresh" in step) {
 		if (session.credentials.kind === "token") throw new ApplyError("connector-auth");
-		return graphqlAttempt(session, body, attempt + 1, true);
+		return graphqlAttempt(session, body, { ...next, rejected: token });
 	}
 	if (step.waitMs > MAX_WAIT_MS) throw new ApplyError("connector-throttled");
 	await (session.http.sleep ?? realSleep)(step.waitMs);
-	return graphqlAttempt(session, body, attempt + 1, false);
+	return graphqlAttempt(session, body, next);
 }
 
 const CONFLICT_CODES = new Set(["TAKEN", "ALREADY_EXISTS"]);
@@ -262,8 +298,9 @@ async function mutate(
 	query: string,
 	variables: Record<string, unknown>,
 	field: string,
+	options: GraphqlOptions = {},
 ): Promise<Record<string, unknown>> {
-	const payload = record((await shopifyGraphql(session, query, variables))[field]);
+	const payload = record((await shopifyGraphql(session, query, variables, options))[field]);
 	const errors = list(payload.userErrors);
 	if (errors.length) {
 		const detail = errors.map((error) => text(error.message)).join("; ");
@@ -310,12 +347,20 @@ const TYPE_OF_SEGMENT: Readonly<Record<string, ResourceType>> = {
 	pages: "page",
 };
 
+function decoded(value: string): string | null {
+	try {
+		return decodeURIComponent(value);
+	} catch {
+		return null;
+	}
+}
+
 /** The product, collection, page or article a storefront URL is about, or null (home page, search…). */
 export function resourceRef(url: string): ResourceRef | null {
 	const match = RESOURCE_PATH.exec(pathOf(url));
 	const segment = match?.[1]?.toLowerCase() ?? "";
-	const handle = decodeURIComponent(match?.[2] ?? "");
-	if (!match || !SAFE_HANDLE.test(handle) || handle.length > MAX_HANDLE_CHARS) return null;
+	const handle = decoded(match?.[2] ?? "");
+	if (!match || handle === null || !SAFE_HANDLE.test(handle) || handle.length > MAX_HANDLE_CHARS) return null;
 	if (segment.startsWith("blogs/")) return { type: "article", handle, blog: segment.slice("blogs/".length) };
 	const type = TYPE_OF_SEGMENT[segment];
 	return type ? { type, handle, blog: null } : null;
@@ -350,11 +395,17 @@ function jsonLdEntries(value: unknown): JsonLdEntry[] {
 }
 
 async function findResource(session: Session, ref: ResourceRef): Promise<Resource> {
+	const found = await lookUp(session, ref);
+	if (!found) throw new ApplyError("not-found", { detail: `${ref.type} ${ref.handle}` });
+	return found;
+}
+
+async function lookUp(session: Session, ref: ResourceRef): Promise<Resource | null> {
 	const data = await shopifyGraphql(session, RESOURCE_QUERIES[ref.type], { q: `handle:${ref.handle}` });
 	const node = list(record(data.items).nodes).find(
 		(item) => item.handle === ref.handle && (!ref.blog || record(item.blog).handle === ref.blog),
 	);
-	if (!node) throw new ApplyError("not-found", { detail: `${ref.type} ${ref.handle}` });
+	if (!node) return null;
 	return {
 		type: ref.type,
 		id: text(node.id),
@@ -478,11 +529,14 @@ type UndoOp =
 
 type SeoKey = "title_tag" | "description_tag";
 
+/** Each write is tracked as soon as Shopify made it, so a failure midway can take back the ones before. */
+type Track = (op: UndoOp) => void;
+
 interface Plan {
 	readonly changes: ChangeLine[];
 	readonly status: DriverApplied["status"];
 	readonly note?: string;
-	run(): Promise<{ undo: UndoOp[]; link: string | null }>;
+	run(track: Track): Promise<{ link: string | null }>;
 }
 
 const jsonLdLabel = (): string => tl("Données structurées (JSON-LD)", "Structured data (JSON-LD)");
@@ -527,19 +581,20 @@ function seoPlans(
 	session: Session,
 	resource: Resource,
 	fields: Partial<Record<SeoKey, string | undefined>>,
-): { changes: ChangeLine[]; run: () => Promise<UndoOp[]> } {
+): { changes: ChangeLine[]; run: (track: Track) => Promise<void> } {
 	const entries = (Object.entries(fields) as [SeoKey, string | undefined][]).filter(
 		(entry): entry is [SeoKey, string] => Boolean(entry[1]?.trim()),
 	);
 	const current = (key: SeoKey) => (key === "title_tag" ? resource.titleTag : resource.descriptionTag);
 	return {
 		changes: entries.map(([key, value]) => ({ label: SEO_LABELS[key](), before: current(key).value, after: value })),
-		run: () =>
-			series(entries, async ([key, value]): Promise<UndoOp> => {
+		run: async (track) => {
+			await series(entries, async ([key, value]) => {
 				const type = current(key).type ?? SEO_TYPES[key];
 				await setMetafield(session, { ownerId: resource.id, namespace: "global", key, type, value });
-				return { op: "seo", ownerId: resource.id, key, before: current(key).value, after: value, type };
-			}),
+				track({ op: "seo", ownerId: resource.id, key, before: current(key).value, after: value, type });
+			});
+		},
 	};
 }
 
@@ -599,7 +654,10 @@ async function jsonLdAssetPlan(
 		changes: [plan.change],
 		status: "live",
 		note: SNIPPET_NOTE(),
-		run: async () => ({ undo: [await plan.run()], link: null }),
+		run: async (track) => {
+			track(await plan.run());
+			return { link: null };
+		},
 	};
 }
 
@@ -629,7 +687,11 @@ async function existingFaqPlan(
 	return {
 		changes: [section.change, ...(schema ? [schema.change] : [])],
 		status: ctx.mode === "publish" ? "live" : "draft",
-		run: async () => ({ undo: [await section.run(), ...(schema ? [await schema.run()] : [])], link: url }),
+		run: async (track) => {
+			track(await section.run());
+			if (schema) track(await schema.run());
+			return { link: url };
+		},
 	};
 }
 
@@ -653,40 +715,82 @@ async function blogFor(session: Session): Promise<{ id: string; handle: string }
 	return { id: text(chosen.id), handle: text(chosen.handle) };
 }
 
+/**
+ * Sends a create once. Shopify has no idempotency key for it, and a 5xx or a
+ * lost answer may come after the write was made: what was asked for is then
+ * looked up, and taken as ours only because it was not there before.
+ */
+async function createOnce<T>(send: () => Promise<T>, find: () => Promise<T | null>): Promise<T> {
+	try {
+		return await send();
+	} catch (error) {
+		if (!(error instanceof ApplyError && error.code === "connector-unreachable")) throw error;
+		const found = await find().catch(() => null);
+		if (found) return found;
+		throw error;
+	}
+}
+
+async function refuseTaken(session: Session, ref: ResourceRef): Promise<void> {
+	if (await lookUp(session, ref)) throw new ApplyError("connector-conflict", { detail: `${ref.type} ${ref.handle}` });
+}
+
 async function createContent(
 	session: Session,
 	content: NewContent,
 	publish: boolean,
 ): Promise<{ id: string; path: string }> {
 	if (content.kind === "page") {
-		const payload = await mutate(
-			session,
-			CREATE_PAGE,
-			{ page: { title: content.title, handle: content.handle, body: content.html, isPublished: publish } },
-			"pageCreate",
+		const ref: ResourceRef = { type: "page", handle: content.handle, blog: null };
+		await refuseTaken(session, ref);
+		const created = await createOnce(
+			async () => {
+				const payload = await mutate(
+					session,
+					CREATE_PAGE,
+					{ page: { title: content.title, handle: content.handle, body: content.html, isPublished: publish } },
+					"pageCreate",
+					{ once: true },
+				);
+				return { id: text(record(payload.page).id), handle: text(record(payload.page).handle) };
+			},
+			async () => {
+				const found = await lookUp(session, ref);
+				return found ? { id: found.id, handle: found.handle } : null;
+			},
 		);
-		const page = record(payload.page);
-		return { id: text(page.id), path: `/pages/${text(page.handle)}` };
+		return { id: created.id, path: `/pages/${created.handle}` };
 	}
 	const blog = await blogFor(session);
+	const ref: ResourceRef = { type: "article", handle: content.handle, blog: blog.handle };
+	await refuseTaken(session, ref);
 	const shop = await shopInfo(session);
-	const payload = await mutate(
-		session,
-		CREATE_ARTICLE,
-		{
-			article: {
-				blogId: blog.id,
-				title: content.title,
-				handle: content.handle,
-				body: content.html,
-				isPublished: publish,
-				author: { name: shop.name || "Mentazia" },
-			},
+	const created = await createOnce(
+		async () => {
+			const payload = await mutate(
+				session,
+				CREATE_ARTICLE,
+				{
+					article: {
+						blogId: blog.id,
+						title: content.title,
+						handle: content.handle,
+						body: content.html,
+						isPublished: publish,
+						author: { name: shop.name || "Mentazia" },
+					},
+				},
+				"articleCreate",
+				{ once: true },
+			);
+			return { id: text(record(payload.article).id), handle: text(record(payload.article).handle) };
 		},
-		"articleCreate",
+		async () => {
+			const found = await lookUp(session, ref);
+			return found ? { id: found.id, handle: found.handle } : null;
+		},
 	);
-	const article = record(payload.article);
-	return { id: text(article.id), path: `/blogs/${blog.handle}/${text(article.handle)}` };
+	return { id: created.id, path: `/blogs/${blog.handle}/${created.handle}` };
 }
 
 function newContentPlan(session: Session, content: NewContent, ctx: DriverContext): Plan {
@@ -705,9 +809,9 @@ function newContentPlan(session: Session, content: NewContent, ctx: DriverContex
 			})),
 		],
 		status: publish ? "live" : "draft",
-		run: async () => {
+		run: async (track) => {
 			const created = await createContent(session, content, publish);
-			const undo: UndoOp[] = [{ op: "delete", type: content.kind, id: created.id }];
+			track({ op: "delete", type: content.kind, id: created.id });
 			if (content.description) {
 				await setMetafield(session, {
 					ownerId: created.id,
@@ -725,7 +829,7 @@ function newContentPlan(session: Session, content: NewContent, ctx: DriverContex
 				await writeJsonLd(session, created.id, entries, null);
 			}
 			const shop = publish ? await shopInfo(session) : null;
-			return { undo, link: shop?.url ? `${shop.url}${created.path}` : null };
+			return { link: shop?.url ? `${shop.url}${created.path}` : null };
 		},
 	};
 }
@@ -744,38 +848,74 @@ async function updatePlan(
 	return {
 		changes: [...seo.changes, ...(section ? [section.change] : [])],
 		status: section && ctx.mode !== "publish" ? "draft" : "live",
-		run: async () => ({ undo: [...(await seo.run()), ...(section ? [await section.run()] : [])], link: url }),
+		run: async (track) => {
+			await seo.run(track);
+			if (section) track(await section.run());
+			return { link: url };
+		},
 	};
 }
 
+const PROBE_ORIGIN = "https://mentazia.invalid";
+
+/**
+ * A redirect target Shopify may send visitors to: a path of the store itself,
+ * or an address on the brand's domain. Validation checked it already; this is
+ * the last guard before the store sends people there.
+ */
+export function safeRedirectTarget(target: string, domain: string): boolean {
+	if (target.startsWith("//") || target.includes("\\")) return false;
+	if (target.startsWith("/"))
+		return URL.canParse(target, PROBE_ORIGIN) && new URL(target, PROBE_ORIGIN).origin === PROBE_ORIGIN;
+	if (!URL.canParse(target)) return false;
+	const url = new URL(target);
+	return (url.protocol === "https:" || url.protocol === "http:") && hostInDomain(url.hostname, domain);
+}
+
+const REDIRECTS_BY_PATH = `query($q: String!) { urlRedirects(first: 5, query: $q) { nodes { id path target } } }`;
+
+async function redirectAt(session: Session, path: string): Promise<Record<string, unknown> | null> {
+	const data = await shopifyGraphql(session, REDIRECTS_BY_PATH, { q: `path:${path}` });
+	return list(record(data.urlRedirects).nodes).find((node) => node.path === path) ?? null;
+}
+
 async function redirectPlan(session: Session, asset: AssetOf<"redirect">): Promise<Plan> {
-	const data = await shopifyGraphql(
-		session,
-		`query($q: String!) { urlRedirects(first: 5, query: $q) { nodes { id path target } } }`,
-		{ q: `path:${asset.payload.from}` },
-	);
-	const existing = list(record(data.urlRedirects).nodes).find((node) => node.path === asset.payload.from);
+	const { from, to } = asset.payload;
+	if (!safeRedirectTarget(to, session.domain)) throw new ApplyError("domain-mismatch", { detail: to });
+	const existing = await redirectAt(session, from);
 	const before = existing ? text(existing.target) : null;
 	return {
-		changes: [{ label: `${tl("Redirection", "Redirect")} ${asset.payload.from}`, before, after: asset.payload.to }],
+		changes: [{ label: `${tl("Redirection", "Redirect")} ${from}`, before, after: to }],
 		status: "live",
-		run: async () => {
+		run: async (track) => {
 			if (existing) {
 				await mutate(
 					session,
 					`mutation($id: ID!, $urlRedirect: UrlRedirectInput!) { urlRedirectUpdate(id: $id, urlRedirect: $urlRedirect) { urlRedirect { id } userErrors { field message code } } }`,
-					{ id: text(existing.id), urlRedirect: { path: asset.payload.from, target: asset.payload.to } },
+					{ id: text(existing.id), urlRedirect: { path: from, target: to } },
 					"urlRedirectUpdate",
 				);
-				return { undo: [{ op: "redirect", id: text(existing.id), before }], link: null };
+				track({ op: "redirect", id: text(existing.id), before });
+				return { link: null };
 			}
-			const payload = await mutate(
-				session,
-				`mutation($urlRedirect: UrlRedirectInput!) { urlRedirectCreate(urlRedirect: $urlRedirect) { urlRedirect { id } userErrors { field message code } } }`,
-				{ urlRedirect: { path: asset.payload.from, target: asset.payload.to } },
-				"urlRedirectCreate",
+			const id = await createOnce(
+				async () => {
+					const payload = await mutate(
+						session,
+						`mutation($urlRedirect: UrlRedirectInput!) { urlRedirectCreate(urlRedirect: $urlRedirect) { urlRedirect { id } userErrors { field message code } } }`,
+						{ urlRedirect: { path: from, target: to } },
+						"urlRedirectCreate",
+						{ once: true },
+					);
+					return text(record(payload.urlRedirect).id);
+				},
+				async () => {
+					const found = await redirectAt(session, from);
+					return found && text(found.target) === to ? text(found.id) : null;
+				},
 			);
-			return { undo: [{ op: "redirect", id: text(record(payload.urlRedirect).id), before: null }], link: null };
+			track({ op: "redirect", id, before: null });
+			return { link: null };
 		},
 	};
 }
@@ -950,6 +1090,10 @@ const UNDOERS: { readonly [O in UndoOp["op"]]: Undoer<O> } = {
 	},
 };
 
+function undoOne(session: Session, op: UndoOp, assetId: string): Promise<ChangeLine> {
+	return (UNDOERS[op.op] as Undoer<UndoOp["op"]>)(session, op, assetId);
+}
+
 function undoOps(value: unknown): UndoOp[] {
 	return Array.isArray(value) ? (value.filter((op) => op && typeof op === "object" && "op" in op) as UndoOp[]) : [];
 }
@@ -1030,6 +1174,7 @@ function supportsShopify(asset: ValidAsset): boolean {
 
 export const shopifyConnector: ConnectorDefinition<ShopifySettings, ShopifyCredentials> = {
 	platform: "shopify",
+	endpointSettings: ["shop"],
 	settingsSchema,
 	credentialsSchema,
 	publishable: true,
@@ -1042,17 +1187,17 @@ export const shopifyConnector: ConnectorDefinition<ShopifySettings, ShopifyCrede
 	preview: async (session, asset, ctx) => (await plan(session, asset, ctx)).changes,
 	apply: async (session, asset, ctx) => {
 		const planned = await plan(session, asset, ctx);
-		const done = await planned.run();
-		return {
-			status: planned.status,
-			link: done.link,
-			changes: planned.changes,
-			note: planned.note,
-			undo: { ops: done.undo },
-		};
+		const ops: UndoOp[] = [];
+		try {
+			const done = await planned.run((op) => {
+				ops.push(op);
+			});
+			return { status: planned.status, link: done.link, changes: planned.changes, note: planned.note, undo: { ops } };
+		} catch (error) {
+			throw await rolledBack(error, ops, (op) => undoOne(session, op, ctx.assetId));
+		}
 	},
-	undo: (session, undo, ctx) =>
-		series(undoOps(undo.ops).reverse(), (op) => (UNDOERS[op.op] as Undoer<UndoOp["op"]>)(session, op, ctx.assetId)),
+	undo: (session, undo, ctx) => series(undoOps(undo.ops).reverse(), (op) => undoOne(session, op, ctx.assetId)),
 	gone: async (session, applied) => {
 		const created = applied.flatMap(({ assetId, undo }) =>
 			undoOps(undo.ops)

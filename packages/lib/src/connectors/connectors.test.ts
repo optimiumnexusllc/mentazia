@@ -8,8 +8,15 @@ import type { HopRequest } from "../site-audit/safe-fetch";
 import { slugify, withBlock, withoutBlock } from "./content";
 import { type ConnectorDefinition, makeSession } from "./core";
 import { ghostApiBase, ghostConnector, ghostToken } from "./ghost";
-import { githubConnector } from "./github";
-import { normalizeShop, resourceRef, shopifyConnector, shopifyGraphql, throttleWaitMs } from "./shopify";
+import { githubConnector, rateLimitWait } from "./github";
+import {
+	normalizeShop,
+	resourceRef,
+	safeRedirectTarget,
+	shopifyConnector,
+	shopifyGraphql,
+	throttleWaitMs,
+} from "./shopify";
 import { missingScopes, shopifyHmacMessage, verifyShopifyHmac } from "./shopify-oauth";
 import { webflowCall, webflowConnector } from "./webflow";
 import { webhookBody, webhookConnector } from "./webhook";
@@ -171,6 +178,23 @@ function fakeShopify() {
 		],
 		["products(first", () => gql({ items: { nodes: [product()] } })],
 		[
+			"pages(first",
+			(vars) => {
+				const handle = String(vars.q).replace("handle:", "");
+				const nodes = [...state.pages.entries()]
+					.filter(([, page]) => page.handle === handle)
+					.map(([id, page]) => ({
+						id,
+						handle: page.handle,
+						body: "",
+						titleTag: null,
+						descriptionTag: null,
+						jsonld: null,
+					}));
+				return gql({ items: { nodes } });
+			},
+		],
+		[
 			"metafieldsSet",
 			(vars) => {
 				const fields = vars.metafields as Record<string, unknown>[];
@@ -247,6 +271,32 @@ function fakeShopify() {
 	return { state, transport, sent };
 }
 
+type Twist = (query: string) => "answer-then-fail" | Reply | null;
+
+/** Puts a failure in front of a fake API: an answer of its own, or a 503 after the API did the work. */
+function twisted(base: Transport, twist: Twist): Transport {
+	return async (url, init) => {
+		const query = init.body?.startsWith("{") ? String((JSON.parse(init.body) as { query?: unknown }).query) : "";
+		const how = twist(query);
+		if (how === "answer-then-fail") {
+			await base(url, init);
+			return { status: HTTP_UNAVAILABLE, body: "{}", headers: new Headers() };
+		}
+		if (how) return { status: how[0], body: JSON.stringify(how[1]), headers: new Headers(how[2] ?? {}) };
+		return base(url, init);
+	};
+}
+
+const pageAsset = () =>
+	validateAsset(
+		"page",
+		{ title: "Livraison", slug: "livraison", markdown: "# Livraison\n\nPartout.", metaDescription: "Délais" },
+		DOMAIN,
+	);
+
+const countOf = (sent: readonly Sent[], needle: string) =>
+	sent.filter((call) => String(call.json?.query ?? "").includes(needle)).length;
+
 describe("Shopify", () => {
 	it("accepts only *.myshopify.com stores", () => {
 		expect(normalizeShop("Acme")).toBe("acme.myshopify.com");
@@ -260,6 +310,90 @@ describe("Shopify", () => {
 		expect(resourceRef(`${SITE}/blogs/news/lancement`)).toEqual({ type: "article", handle: "lancement", blog: "news" });
 		expect(resourceRef(`${SITE}/`)).toBeNull();
 		expect(resourceRef(`${SITE}/products/a%20b`)).toBeNull();
+		expect(resourceRef(`${SITE}/products/%E0%A4%A`)).toBeNull();
+	});
+
+	it("never redirects visitors off the store or the brand's domain", async () => {
+		for (const target of ["//evil.example/x", "/\\evil.example", "/\t/evil.example", "https://evil.example/x"]) {
+			expect(safeRedirectTarget(target, DOMAIN)).toBe(false);
+		}
+		expect(safeRedirectTarget("/nouvelle", DOMAIN)).toBe(true);
+		expect(safeRedirectTarget(`${SITE}/nouvelle`, DOMAIN)).toBe(true);
+
+		const store = fakeShopify();
+		const session = sessionFor(shopifyConnector, shopifySettings, tokenCredentials, store.transport);
+		const asset = { kind: "redirect", payload: { from: "/ancienne", to: "//evil.example/x", status: 301 } } as never;
+		await expect(shopifyConnector.apply(session, asset, ctx())).rejects.toMatchObject({ code: "domain-mismatch" });
+		expect(store.sent).toHaveLength(0);
+	});
+
+	it("sends a page create once: after a 503 it finds the page it made instead of making another", async () => {
+		const store = fakeShopify();
+		const transport = twisted(store.transport, (query) => (query.includes("pageCreate") ? "answer-then-fail" : null));
+		const session = sessionFor(shopifyConnector, shopifySettings, tokenCredentials, transport);
+		const done = await shopifyConnector.apply(session, pageAsset(), ctx("draft"));
+		expect(countOf(store.sent, "pageCreate")).toBe(1);
+		expect(store.state.pages.size).toBe(1);
+		await shopifyConnector.undo(session, done.undo, ctx("draft"));
+		expect(store.state.pages.size).toBe(0);
+
+		const lost = fakeShopify();
+		const down = twisted(lost.transport, (query) => (query.includes("pageCreate") ? [HTTP_UNAVAILABLE, {}] : null));
+		const failing = sessionFor(shopifyConnector, shopifySettings, tokenCredentials, down);
+		await expect(shopifyConnector.apply(failing, pageAsset(), ctx("draft"))).rejects.toMatchObject({
+			code: "connector-unreachable",
+		});
+		expect(lost.state.pages.size).toBe(0);
+	});
+
+	it("takes back a page it created when a later step fails, or hands back what it could not", async () => {
+		const refused = gql({
+			metafieldsSet: { metafields: [], userErrors: [{ field: ["value"], message: "Too long", code: "INVALID" }] },
+		});
+		const store = fakeShopify();
+		const transport = twisted(store.transport, (query) => (query.includes("metafieldsSet") ? refused : null));
+		const session = sessionFor(shopifyConnector, shopifySettings, tokenCredentials, transport);
+		await expect(shopifyConnector.apply(session, pageAsset(), ctx("draft"))).rejects.toMatchObject({
+			code: "connector-refused",
+			leftover: undefined,
+		});
+		expect(store.state.pages.size).toBe(0);
+
+		const stuck = fakeShopify();
+		const blocked = twisted(stuck.transport, (query) => {
+			if (query.includes("metafieldsSet")) return refused;
+			return query.includes("pageDelete") ? [HTTP_UNAVAILABLE, {}] : null;
+		});
+		const stuckSession = sessionFor(shopifyConnector, shopifySettings, tokenCredentials, blocked);
+		const failure = await shopifyConnector.apply(stuckSession, pageAsset(), ctx("draft")).catch((error) => error);
+		expect(failure).toBeInstanceOf(ApplyError);
+		expect(failure.leftover).toEqual({ ops: [{ op: "delete", type: "page", id: "gid://shopify/Page/7" }] });
+	});
+
+	it("refreshes an expiring token once for calls made together, and keeps the new refresh token", async () => {
+		vi.stubEnv("SHOPIFY_API_KEY", "app-key");
+		vi.stubEnv("SHOPIFY_API_SECRET", "app-secret");
+		let refreshes = 0;
+		const { transport, sent } = fakeTransport(({ url }) => {
+			if (url.pathname !== "/admin/oauth/access_token") return gql({ shop: { name: "Acme" } });
+			refreshes += 1;
+			return [
+				HTTP_OK,
+				{ access_token: `access-${refreshes}`, refresh_token: `refresh-${refreshes}`, expires_in: 3600 },
+			];
+		});
+		const session = sessionFor(
+			shopifyConnector,
+			shopifySettings,
+			{ kind: "oauth" as const, accessToken: "expired", refreshToken: "refresh-0" },
+			transport,
+			{ accessExpiresAt: new Date(NOW - ONE_SECOND) },
+		);
+		await Promise.all([shopifyGraphql(session, "{ a }"), shopifyGraphql(session, "{ b }")]);
+		expect(refreshes).toBe(1);
+		expect(new URLSearchParams(sent[0]?.init.body).get("refresh_token")).toBe("refresh-0");
+		expect(session.credentials).toMatchObject({ accessToken: "access-1", refreshToken: "refresh-1" });
+		expect(sent.filter((call) => call.init.headers["x-shopify-access-token"] === "access-1")).toHaveLength(2);
 	});
 
 	it("waits for the cost bucket when throttled, then retries", async () => {
@@ -302,7 +436,6 @@ describe("Shopify", () => {
 		await shopifyConnector.apply(shop, asset, ctx("draft"));
 		await expect(shopifyConnector.apply(shop, asset, ctx("draft"))).rejects.toMatchObject({
 			code: "connector-conflict",
-			detail: "Handle has already been taken",
 		});
 	});
 
@@ -584,6 +717,38 @@ describe("Webflow", () => {
 		).toBe(true);
 	});
 
+	it("refuses a call whose turn is more than ten seconds away instead of sending it early", async () => {
+		const sleep = vi.fn(async () => undefined);
+		const { transport, sent } = fakeTransport(() => [HTTP_OK, {}]);
+		const session = sessionFor(webflowConnector, webflowSettings, { token: "wf-crowd-0123456789" }, transport, {
+			sleep,
+		});
+		const calls = 12;
+		const results = await Promise.allSettled(
+			Array.from({ length: calls }, (_, index) => webflowCall(session, "GET", `/n${index}`)),
+		);
+		const refused = results.filter((result) => result.status === "rejected");
+		expect(refused).toHaveLength(1);
+		expect((refused[0] as PromiseRejectedResult).reason).toMatchObject({ code: "connector-throttled" });
+		expect(sent).toHaveLength(calls - 1);
+		expect(Math.max(...sleep.mock.calls.map((call) => Number((call as unknown[])[0])))).toBeLessThanOrEqual(10_000);
+	});
+
+	it("deletes the item it created when publishing it fails", async () => {
+		const site = fakeWebflow();
+		const transport = twisted(site.transport, () => null);
+		const failing: Transport = async (url, init) =>
+			url.pathname.endsWith("/items/publish") && init.method === "POST"
+				? { status: HTTP_BAD_REQUEST, body: JSON.stringify({ message: "Plan limit" }), headers: new Headers() }
+				: transport(url, init);
+		const session = sessionFor(webflowConnector, webflowSettings, { token: "wf-publish-0123456789" }, failing);
+		const asset = validateAsset("page", { title: "Livraison", slug: "livraison", markdown: "Partout." }, DOMAIN);
+		await expect(webflowConnector.apply(session, asset, ctx("publish"))).rejects.toMatchObject({
+			code: "connector-refused",
+		});
+		expect(site.items.size).toBe(0);
+	});
+
 	it("does not offer JSON-LD: site tokens cannot use custom code", () => {
 		const asset = validateAsset("jsonld", { scope: "site", json: { "@type": "Organization", name: "Acme" } }, DOMAIN);
 		expect(webflowConnector.supports(asset, webflowConnector.settingsSchema.parse(webflowSettings))).toBe(false);
@@ -699,6 +864,80 @@ describe("GitHub", () => {
 		expect(merged.trees[1]).toEqual([{ path: "public/llms.txt", mode: "100644", type: "blob", sha: null }]);
 	});
 
+	it("waits for an undo pull request to be merged before calling the change undone", async () => {
+		const repo = fakeGitHub({ merged: true });
+		const session = sessionFor(githubConnector, githubSettings, githubToken, repo.transport);
+		const applied = await githubConnector.apply(session, llms, ctx());
+		const first = await githubConnector.undo(session, applied.undo, ctx());
+		expect(first).toMatchObject({ pending: { link: "https://github.com/acme/site/pull/2" } });
+		const revert = repo.pulls.get(TWO_PULLS);
+		if (!revert) throw new Error("revert");
+		revert.merged = false;
+		const waiting = (first as { pending: { undo: Record<string, unknown> } }).pending.undo;
+		expect(await githubConnector.undo(session, waiting, ctx())).toMatchObject({ pending: expect.anything() });
+		expect(repo.pulls.size).toBe(TWO_PULLS);
+		expect(await githubConnector.gone?.(session, [{ assetId: ASSET_ID, undo: waiting }])).toEqual([]);
+		expect((await githubConnector.verify?.(session, llms, waiting, ctx()))?.status).toBe("skipped");
+
+		revert.merged = true;
+		expect(await githubConnector.gone?.(session, [{ assetId: ASSET_ID, undo: waiting }])).toEqual([ASSET_ID]);
+		expect((await githubConnector.verify?.(session, llms, waiting, ctx()))?.status).toBe("missing");
+	});
+
+	it("keeps a merged pull request when a new version replaces it, and closes an open one", async () => {
+		const merged = fakeGitHub({ merged: true });
+		const mergedSession = sessionFor(githubConnector, githubSettings, githubToken, merged.transport);
+		const applied = await githubConnector.apply(mergedSession, llms, ctx());
+		await githubConnector.supersede?.(mergedSession, applied.undo, ctx());
+		expect(merged.pulls.size).toBe(1);
+		expect(merged.sent.some((call) => call.init.method === "PATCH")).toBe(false);
+
+		const open = fakeGitHub();
+		const openSession = sessionFor(githubConnector, githubSettings, githubToken, open.transport);
+		const pending = await githubConnector.apply(openSession, llms, ctx());
+		await githubConnector.supersede?.(openSession, pending.undo, ctx());
+		expect(open.pulls.get(1)?.state).toBe("closed");
+	});
+
+	it("waits out GitHub's secondary rate limit instead of calling it a missing permission", async () => {
+		const sleep = vi.fn(async () => undefined);
+		const repo = fakeGitHub();
+		let first = true;
+		const transport: Transport = async (url, init) => {
+			if (!first) return repo.transport(url, init);
+			first = false;
+			return {
+				status: HTTP_FORBIDDEN,
+				body: JSON.stringify({ message: "You have exceeded a secondary rate limit" }),
+				headers: new Headers({ "retry-after": "2" }),
+			};
+		};
+		const capabilities = await githubConnector.test(
+			sessionFor(githubConnector, githubSettings, githubToken, transport, { sleep }),
+		);
+		expect(capabilities.name).toBe("acme/site");
+		expect(sleep).toHaveBeenCalledWith(TWO_SECONDS);
+
+		const reply = (status: number, json: unknown, headers: Record<string, string>) => ({
+			status,
+			json,
+			text: "",
+			headers: new Headers(headers),
+		});
+		const secondary = reply(HTTP_FORBIDDEN, { message: "You have exceeded a secondary rate limit" }, {});
+		expect(rateLimitWait(secondary, NOW)).toBeGreaterThan(10_000);
+		const primary = reply(
+			HTTP_FORBIDDEN,
+			{},
+			{
+				"x-ratelimit-remaining": "0",
+				"x-ratelimit-reset": String(NOW / ONE_SECOND + 5),
+			},
+		);
+		expect(rateLimitWait(primary, NOW)).toBe(5 * ONE_SECOND);
+		expect(rateLimitWait(reply(HTTP_FORBIDDEN, { message: "Resource not accessible" }, {}), NOW)).toBeNull();
+	});
+
 	it("checks write permissions without writing anything", async () => {
 		const allowed = await githubConnector.test(
 			sessionFor(githubConnector, githubSettings, githubToken, fakeGitHub().transport),
@@ -760,6 +999,22 @@ describe("Webhook", () => {
 		const asset = validateAsset("llms-txt", { content: "x" }, DOMAIN);
 		await expect(webhookConnector.apply(session, asset, ctx())).rejects.toBeInstanceOf(ApplyError);
 		expect(sent).toHaveLength(1);
+	});
+
+	it("gives each apply and each undo its own idempotency key, the same again for a retried undo", async () => {
+		const { transport, sent } = fakeTransport(() => [HTTP_OK, { link: "javascript:alert(1)" }]);
+		const session = sessionFor(webhookConnector, settings, secret, transport);
+		const asset = validateAsset("llms-txt", { content: "# Acme" }, DOMAIN);
+		const first = await webhookConnector.apply(session, asset, ctx());
+		expect(first.link).toBeNull();
+		await webhookConnector.undo(session, first.undo, ctx());
+		await webhookConnector.undo(session, first.undo, ctx());
+		const second = await webhookConnector.apply(session, asset, ctx());
+		await webhookConnector.undo(session, second.undo, ctx());
+		const keys = sent.map((call) => call.init.headers["idempotency-key"]);
+		const [apply1, revert1, revert1Again, apply2, revert2] = keys;
+		expect(revert1Again).toBe(revert1);
+		expect(new Set([apply1, revert1, apply2, revert2]).size).toBe(4);
 	});
 
 	it("documents a stable envelope", () => {

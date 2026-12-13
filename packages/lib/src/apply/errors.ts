@@ -32,6 +32,7 @@ export const APPLY_ERROR_CODES = [
 	"connector-conflict",
 	"connector-throttled",
 	"connector-changed",
+	"connector-reauth",
 	"edge-unavailable",
 	"edge-publish-only",
 ] as const;
@@ -41,12 +42,15 @@ export type ApplyErrorCode = (typeof APPLY_ERROR_CODES)[number];
 /** Why an apply, undo or check was refused or failed; `message` is for the customer. */
 export class ApplyError extends Error {
 	readonly detail: string | undefined;
+	/** A channel's undo state for the steps a failed apply made and could not take back. */
+	readonly leftover: Record<string, unknown> | undefined;
 	constructor(
 		public readonly code: ApplyErrorCode,
-		options: { cause?: unknown; detail?: string } = {},
+		options: { cause?: unknown; detail?: string; leftover?: Record<string, unknown> } = {},
 	) {
 		super(applyErrorMessage(code), { cause: options.cause });
 		this.detail = options.detail;
+		this.leftover = options.leftover;
 	}
 }
 
@@ -152,6 +156,11 @@ const MESSAGES: { readonly [K in ApplyErrorCode]: () => string } = {
 		tl(
 			"Le contenu a été modifié sur le site depuis l’application : il a été laissé tel quel.",
 			"The content was edited on the site since it was applied: it was left as is.",
+		),
+	"connector-reauth": () =>
+		tl(
+			"Changer cette adresse demande de saisir de nouveau les identifiants : utilisez « Remplacer les identifiants ».",
+			"Changing this address needs the credentials again: use “Replace the Credentials”.",
 		),
 	"edge-unavailable": () =>
 		tl(
