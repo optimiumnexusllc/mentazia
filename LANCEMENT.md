@@ -421,3 +421,23 @@ Sites non WordPress : fichiers hébergés par Mentazia (llms.txt, flux, JSON-LD)
 **Robots IA** — catalogue de 40 robots et agents, vérification par signature (Web Bot Auth), plages d’IP et DNS, nouveaux modes d’installation (Cloudflare Worker et Logpush, Next.js/Vercel, Netlify, Express, PHP, Python), fraîcheur de lecture des pages, alertes (robot bloqué, chute de passages, pic d’erreurs) avec la correction exacte à appliquer.
 
 **Menu** — regroupé en sections : Tableau de bord, Mesurer, Agir, Site et trafic, Rapports.
+
+## Troisième vague : Edge IA, connecteurs CMS, demande IA, revenus IA, agences, preuve (décembre 2026)
+
+Détails techniques dans `docs/features/` (edge-ia, connecteurs-cms, demande-ia, revenus-ia, portefeuille-agences, preuve-et-fiabilite). Deux migrations (`0047_third_wave`, `0048_review_fixes`) s’appliquent avec la mise à jour habituelle. Nouvelles variables, toutes facultatives : voir la fin de `.env.mentazia.example`.
+
+**Avant d’ouvrir aux clients : lancer le banc d’essai** — `deploy/mentazia.sh smoke` teste chaque intégration configurée avec les vraies clés (fournisseurs IA, DataForSEO, Google, Bing, Cloro, Resend, Stripe, annuaires des robots), en lecture seule et à coût minimal, et dit ce qui marche, ce qui manque et ce qui a changé de format. Corriger chaque « KO » avant le lancement. Ensuite, une vérification gratuite tourne chaque jour et alerte l’opérateur (`OPERATOR_ALERT_EMAIL`). Ce banc a déjà trouvé et corrigé une erreur qui faisait échouer `mentazia.sh stripe-setup` (plus de 10 clés de prix par requête).
+
+**Edge IA** (Site et trafic) — pour tout site, pas seulement WordPress : un intercepteur sur le CDN ou le serveur (Cloudflare Worker, Vercel/Next.js, Netlify, Fastly, nginx, Caddy, Apache) sert aux agents IA une version Markdown validée de chaque page et applique le Kit GEO (données structurées, FAQ, titres, llms.txt, robots.txt, redirections). Il laisse passer la page normale si Mentazia est lent ou indisponible. Rien n’est servi avant validation ; même information pour les humains et les robots (pas de cloaking). Netlify : `npm install --save-exact @worker-tools/html-rewriter@0.1.0-pre.19`.
+
+**Connecteurs CMS** (Appliqué sur votre site) — application automatique native sur Shopify, Webflow, Ghost, GitHub (par demande de fusion, jamais directement sur la branche principale) et webhook signé (Contentful, Sanity, Strapi…). Pour la connexion Shopify en un clic, créer l’application publique et renseigner `SHOPIFY_API_KEY`/`SHOPIFY_API_SECRET` (procédure dans `docs/features/connecteurs-cms.md`).
+
+**Demande IA** (Mesurer) — volumes de prompts estimés par sujet et par marché, avec intervalle et méthode affichés ; découverte de prompts à suivre classés par priorité ; présence et sources des AI Overviews et d’AI Mode. Les appels DataForSEO restent dans un budget mensuel par marque.
+
+**Revenus IA** (Mesurer) — commandes Shopify (webhook signé), WooCommerce (extension 1.4.0) et revenus GA4 attribués aux assistants IA, sans donnée personnelle ; ROI à partir des coûts saisis ; rapport de direction mensuel en PDF. Mettre à jour l’extension WordPress en 1.4.0.
+
+**Agences** — Portefeuille de toutes les marques clientes, audits de prospection en marque blanche (`/pitch/…`, quota mensuel selon l’offre), connecteur Looker Studio (`integrations/looker-studio`, à publier dans Apps Script), webhooks d’organisation pour Zapier et Make, nouveau rôle « client » limité à ses marques et en lecture seule.
+
+**Preuve** — études de cas générées depuis les vraies données d’une marque, publiées seulement avec son accord (nommées ou anonymisées ; tout nom de marque ou de concurrent est refusé dans une étude anonyme) ; page `/methodologie` ; baromètre public par secteur (`BAROMETER_ENABLED=1`, panels dans `/admin/barometer`, désactivé par défaut).
+
+**Revues** — deux revues indépendantes (sécurité, exactitude) ont relu chaque fonctionnalité ; leurs 70 constats environ sont corrigés, chacun avec un test.
