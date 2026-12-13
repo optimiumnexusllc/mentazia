@@ -1,0 +1,276 @@
+import { db } from "@workspace/lib/db/db";
+import { geoKitItems } from "@workspace/lib/db/schema-kit";
+import { caseStudies, caseStudyConsents, integrationCheckRuns } from "@workspace/lib/db/schema-proof";
+import { KIT_CATALOG } from "@workspace/lib/kit";
+import {
+	generateCaseStudy,
+	grantConsent,
+	listCaseStudies,
+	publishCaseStudy,
+	publishedCaseStudies,
+	withdrawConsent,
+} from "@workspace/lib/proof/case-study/store";
+import { eq, inArray } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+	createBrand,
+	createCitation,
+	createCompetitor,
+	createPrompt,
+	createRun,
+	deleteBrand,
+	rebuildRollups,
+} from "@/test/integration/stats-fixtures";
+
+const DAY = 86_400_000;
+const now = new Date();
+const pivot = new Date(now.getTime() - 40 * DAY);
+const admin = { userId: "user-admin", email: "admin@acme.example" };
+
+/** `count` runs spread over a window, `mentioned` of them naming the brand, the rest naming a rival. */
+async function seedRuns(brandId: string, site: string, from: Date, count: number, mentioned: number) {
+	const promptId = await createPrompt(brandId);
+	for (let index = 0; index < count; index++) {
+		const at = new Date(from.getTime() + (index / count) * 26 * DAY + 3_600_000);
+		const named = index < mentioned;
+		const run = await createRun(brandId, promptId, {
+			at: at.toISOString(),
+			brandMentioned: named,
+			competitors: named ? [] : ["Rival"],
+		});
+		if (named) await createCitation(run, `${site}/offre`);
+	}
+}
+
+async function seedBrand(name: string, site: string, before: [number, number], after: [number, number]) {
+	const brandId = await createBrand({ name, website: site });
+	await createCompetitor(brandId, "Rival", ["rival.example"]);
+	await seedRuns(brandId, site, new Date(pivot.getTime() - 28 * DAY), ...before);
+	await seedRuns(brandId, site, new Date(now.getTime() - 28 * DAY), ...after);
+	await rebuildRollups(brandId);
+	await db.insert(geoKitItems).values({
+		brandId,
+		recommendationKey: KIT_CATALOG[0]?.id ?? "x",
+		status: "done",
+		doneAt: pivot,
+	});
+	return brandId;
+}
+
+let acme: string;
+let other: string;
+let thin: string;
+
+beforeAll(async () => {
+	acme = await seedBrand("Acme Banque", "https://acme.example", [80, 16], [80, 40]);
+	other = await seedBrand("Autre Marque", "https://autre.example", [70, 49], [70, 7]);
+	thin = await seedBrand("Petite Marque", "https://petite.example", [10, 1], [80, 40]);
+}, 120_000);
+
+afterAll(async () => {
+	const ids = [acme, other, thin];
+	await db.delete(caseStudies).where(inArray(caseStudies.brandId, ids));
+	await db.delete(caseStudyConsents).where(inArray(caseStudyConsents.brandId, ids));
+	await db.delete(geoKitItems).where(inArray(geoKitItems.brandId, ids));
+	for (const id of ids) await deleteBrand(id);
+});
+
+describe("case studies", () => {
+	it("cannot be generated without the brand's consent", async () => {
+		expect(await generateCaseStudy(acme, {}, "ops")).toEqual({ ok: false, code: "no-consent" });
+	});
+
+	it("builds an anonymized study from the brand's own figures only", async () => {
+		await grantConsent(
+			acme,
+			{ naming: "anonymized", anonymizedLabel: "Une banque d’Afrique de l’Ouest", locale: "fr" },
+			admin,
+		);
+		const result = await generateCaseStudy(acme, {}, "ops");
+		if (!result.ok) throw new Error(result.code);
+		const { data } = result;
+		expect(data.sufficient).toBe(true);
+		expect(data.displayName).toBe("Une banque d’Afrique de l’Ouest");
+		expect(data.periods.pivot).toBe(pivot.toISOString().slice(0, 10));
+		expect(data.metrics.find((m) => m.key === "visibility")).toMatchObject({
+			before: 0.2,
+			after: 0.5,
+			sample: { before: 80, after: 80 },
+		});
+		expect(data.metrics.find((m) => m.key === "share-of-voice")).toMatchObject({ before: 0.2, after: 0.5 });
+		expect(data.metrics.find((m) => m.key === "citations")).toMatchObject({ before: 20, after: 50 });
+		expect(data.actions).toHaveLength(1);
+		const text = JSON.stringify(data);
+		expect(text).not.toContain("Acme");
+		expect(text).not.toContain("acme.example");
+		expect(text).not.toContain("Rival");
+		expect(text).not.toContain("Autre");
+		expect(result.slug).toMatch(/^une-banque-d-afrique-de-l-ouest-[a-z0-9]{6,}$/);
+	});
+
+	it("publishes only consented, sufficient studies, and keeps brands apart", async () => {
+		const [study] = await listCaseStudies(acme);
+		expect(study).toBeDefined();
+		expect(await publishCaseStudy(study?.id ?? "", "ops")).toBeNull();
+
+		await grantConsent(other, { naming: "named", anonymizedLabel: null, locale: "fr" }, admin);
+		const otherStudy = await generateCaseStudy(other, {}, "ops");
+		if (!otherStudy.ok) throw new Error(otherStudy.code);
+
+		const published = await publishedCaseStudies();
+		const ours = published.filter((entry) => [study?.slug, otherStudy.slug].includes(entry.slug));
+		expect(ours.map((entry) => entry.slug)).toEqual([study?.slug]);
+		expect(await publishedCaseStudies(otherStudy.slug)).toEqual([]);
+		expect((await listCaseStudies(acme)).every((entry) => entry.brandId === acme)).toBe(true);
+	});
+
+	it("refuses to publish a study whose data is too thin", async () => {
+		await grantConsent(thin, { naming: "named", anonymizedLabel: null, locale: "en" }, admin);
+		const result = await generateCaseStudy(thin, {}, "ops");
+		if (!result.ok) throw new Error(result.code);
+		expect(result.data.sufficient).toBe(false);
+		expect(result.data.metrics).toEqual([]);
+		expect(await publishCaseStudy(result.id, "ops")).toBe("insufficient");
+	});
+
+	it("takes a study down when the consent changes or is withdrawn", async () => {
+		const [study] = await listCaseStudies(acme);
+		await grantConsent(acme, { naming: "named", anonymizedLabel: null, locale: "fr" }, admin);
+		expect(await publishedCaseStudies(study?.slug)).toEqual([]);
+		expect(await publishCaseStudy(study?.id ?? "", "ops")).toBe("naming-changed");
+
+		const renamed = await generateCaseStudy(acme, {}, "ops");
+		if (!renamed.ok) throw new Error(renamed.code);
+		expect(renamed.data.displayName).toBe("Acme Banque");
+		expect(await publishCaseStudy(renamed.id, "ops")).toBeNull();
+		expect(await publishedCaseStudies(renamed.slug)).toHaveLength(1);
+
+		await withdrawConsent(acme, admin.userId);
+		expect(await publishedCaseStudies(renamed.slug)).toEqual([]);
+		expect(await publishCaseStudy(renamed.id, "ops")).toBe("no-consent");
+		const [row] = await db.select().from(caseStudies).where(eq(caseStudies.id, renamed.id));
+		expect(row?.status).toBe("unpublished");
+	});
+});
+
+describe("daily integration check", () => {
+	afterAll(async () => {
+		await db.delete(integrationCheckRuns).where(eq(integrationCheckRuns.source, "worker"));
+		vi.unstubAllEnvs();
+	});
+
+	it("e-mails the operator once when a free probe breaks, not while it stays broken", async () => {
+		const { dailyIntegrationCheck } = await import("@workspace/deployment/integration-bench");
+		for (const name of [
+			"CLORO_API_KEY",
+			"STRIPE_SECRET_KEY",
+			"RESEND_API_KEY",
+			"GOOGLE_SERVICE_ACCOUNT_JSON",
+			"BING_WEBMASTER_API_KEY",
+		]) {
+			vi.stubEnv(name, "");
+		}
+		vi.stubEnv("DATAFORSEO_LOGIN", "ops");
+		vi.stubEnv("DATAFORSEO_PASSWORD", "secret-password-123");
+		vi.stubEnv("OPERATOR_ALERT_EMAIL", "ops@example.com");
+		let healthy = true;
+		const fetcher = (async (input: RequestInfo | URL) => {
+			const url = String(input instanceof Request ? input.url : input);
+			if (!url.includes("dataforseo")) return new Response("nope", { status: 404 });
+			return healthy
+				? Response.json({
+						status_code: 20000,
+						status_message: "Ok.",
+						tasks: [
+							{
+								status_code: 20000,
+								status_message: "Ok.",
+								result: [{ login: "ops", money: { total: 9, balance: 50 } }],
+							},
+						],
+					})
+				: Response.json({ status_code: 40100, status_message: "You are not authorized (secret-password-123)" });
+		}) as typeof fetch;
+		const sendEmail = vi.fn(async () => undefined);
+
+		const first = await dailyIntegrationCheck({ sendEmail, fetch: fetcher });
+		expect(first.run.results.find((r) => r.id === "dataforseo")?.status).toBe("ok");
+		const bothRuns = first.broken.map((r) => r.id);
+
+		healthy = false;
+		const second = await dailyIntegrationCheck({ sendEmail, fetch: fetcher });
+		expect(second.broken.map((r) => r.id)).toEqual(["dataforseo"]);
+		expect(sendEmail).toHaveBeenLastCalledWith(
+			"ops@example.com",
+			expect.objectContaining({ subject: expect.stringContaining("1 intégration") }),
+		);
+		const content = (sendEmail.mock.calls.at(-1) as unknown as [string, { text: string }])[1];
+		expect(content.text).not.toContain("secret-password-123");
+		expect(second.run.alertedAt).toBeNull();
+		const [stored] = await db.select().from(integrationCheckRuns).where(eq(integrationCheckRuns.id, second.run.id));
+		expect(stored?.alertedAt).not.toBeNull();
+
+		const calls = sendEmail.mock.calls.length;
+		const third = await dailyIntegrationCheck({ sendEmail, fetch: fetcher });
+		expect(third.broken).toEqual([]);
+		expect(sendEmail.mock.calls.length).toBe(calls);
+		expect(bothRuns).not.toContain("dataforseo");
+	});
+});
+
+describe("barometer", () => {
+	it("reads each public question once per engine within the monthly budget, then publishes a sufficient month", async () => {
+		const { savePanel, deletePanel, publicBarometers } = await import("@workspace/lib/proof/barometer/store");
+		const { runBarometer } = await import("@workspace/lib/proof/barometer/run");
+		const slug = `mobile-money-${Date.now()}`;
+		const panelId = await savePanel({
+			slug,
+			sectorFr: "Mobile money",
+			sectorEn: "Mobile money",
+			country: "SN",
+			language: "fr",
+			prompts: Array.from(
+				{ length: 20 },
+				(_, index) => `Quel service de paiement mobile choisir au Sénégal ? (${index})`,
+			),
+			brands: [
+				{ name: "Wave", aliases: [] },
+				{ name: "Orange Money", aliases: ["OM"] },
+			],
+			enabled: true,
+		});
+		try {
+			const env = { BAROMETER_MAX_CALLS_PER_MONTH: "25" };
+			const targets = [
+				{ model: "chatgpt", provider: "cloro", webSearch: true },
+				{ model: "gemini", provider: "cloro", webSearch: true },
+			];
+			const asked: string[] = [];
+			const ask = async (target: { model: string }, prompt: string, locale: { country: string }) => {
+				asked.push(`${target.model} ${locale.country} ${prompt}`);
+				const even = Number(prompt.match(/\((\d+)\)/)?.[1]) % 2 === 0;
+				return { text: even ? "Wave, puis OM." : "Wave.", localization: "native" };
+			};
+			const now = new Date("2031-01-03T05:00:00Z");
+
+			const first = await runBarometer({ now, panelId, ask, targets, env });
+			expect(first).toMatchObject({ calls: 25, skippedForBudget: 15 });
+			expect(asked.every((entry) => entry.includes(" SN "))).toBe(true);
+			expect(await publicBarometers(slug)).toEqual([]);
+
+			const next = await runBarometer({ now, panelId, ask, targets, env: { BAROMETER_MAX_CALLS_PER_MONTH: "100" } });
+			expect(next).toMatchObject({ calls: 15, skippedForBudget: 0 });
+			const again = await runBarometer({ now, panelId, ask, targets, env: { BAROMETER_MAX_CALLS_PER_MONTH: "100" } });
+			expect(again.calls).toBe(0);
+
+			const [published] = await publicBarometers(slug);
+			expect(published?.snapshot).toMatchObject({ month: "2031-01", answers: 40, prompts: 20, sufficient: true });
+			expect(published?.snapshot.brands.map((brand) => [brand.name, brand.mentions])).toEqual([
+				["Wave", 40],
+				["Orange Money", 20],
+			]);
+		} finally {
+			await deletePanel(panelId);
+		}
+	});
+});

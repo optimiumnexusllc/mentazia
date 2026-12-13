@@ -14,7 +14,8 @@ async function rows<T>(query: SQL): Promise<T[]> {
 	return result.rows as T[];
 }
 
-function scope(alias: string, brandId: string, from: Date, to: Date): SQL {
+/** Rollup rows of a brand in [from, to), on its enabled prompts that do not name it. */
+export function rollupScope(alias: string, brandId: string, from: Date, to: Date): SQL {
 	const a = sql.raw(alias);
 	return sql`${a}.brand_id = ${brandId}
 		AND ${a}.bucket >= ${from.toISOString()}::timestamptz
@@ -38,13 +39,13 @@ export async function loadPeriodStats(brandId: string, from: Date, to: Date): Pr
 				sum(r.position_sum)::int AS "positionSum",
 				sum(r.positioned_runs)::int AS "positionedRuns"
 			FROM rollup_prompt_runs r
-			WHERE ${scope("r", brandId, from, to)}
+			WHERE ${rollupScope("r", brandId, from, to)}
 			GROUP BY r.model
 		`),
 		rows<CompetitorRow>(sql`
 			SELECT c.competitor_name AS "name", sum(c.runs)::int AS "runs"
 			FROM rollup_competitor_mentions c
-			WHERE ${scope("c", brandId, from, to)}
+			WHERE ${rollupScope("c", brandId, from, to)}
 			GROUP BY c.competitor_name
 			ORDER BY 2 DESC
 			LIMIT 8
@@ -52,7 +53,7 @@ export async function loadPeriodStats(brandId: string, from: Date, to: Date): Pr
 		rows<DomainRow>(sql`
 			SELECT u.domain, sum(u.citations)::int AS "citations"
 			FROM rollup_citation_urls u
-			WHERE ${scope("u", brandId, from, to)}
+			WHERE ${rollupScope("u", brandId, from, to)}
 			GROUP BY u.domain
 			ORDER BY 2 DESC
 			LIMIT 8
@@ -63,7 +64,7 @@ export async function loadPeriodStats(brandId: string, from: Date, to: Date): Pr
 				sum(r.brand_mentioned_runs)::int AS "mentioned"
 			FROM rollup_prompt_runs r
 			JOIN prompts p ON p.id = r.prompt_id
-			WHERE ${scope("r", brandId, from, to)}
+			WHERE ${rollupScope("r", brandId, from, to)}
 			GROUP BY r.prompt_id, p.value
 		`),
 	]);

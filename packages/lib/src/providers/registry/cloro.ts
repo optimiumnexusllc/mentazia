@@ -183,6 +183,27 @@ async function cloroLocale(
 	};
 }
 
+const CLORO_CREDITS_URL = "https://api.cloro.dev/v1/credits";
+
+export interface CloroCredits {
+	remaining: number;
+	perCycle: number;
+	cycleResetsAt: string | null;
+}
+
+/** The organization's credit balance; Cloro does not bill this call. */
+export async function cloroCredits(fetcher: typeof fetch = fetch): Promise<CloroCredits> {
+	const res = await fetcher(CLORO_CREDITS_URL, { headers: requestHeaders(), signal: AbortSignal.timeout(15_000) });
+	if (!res.ok) throw new Error(`Cloro credits request failed (${await responseError(res)})`);
+	const body = (await res.json()) as { remaining?: unknown; perCycle?: unknown; cycleResetsAt?: unknown };
+	if (typeof body.remaining !== "number") throw new Error("Cloro credits response has no remaining balance");
+	return {
+		remaining: body.remaining,
+		perCycle: typeof body.perCycle === "number" ? body.perCycle : 0,
+		cycleResetsAt: typeof body.cycleResetsAt === "string" ? body.cycleResetsAt : null,
+	};
+}
+
 const CLORO_QUERY_KEYS = ["searchQueries", "mapSearchQueries"] as const;
 
 export const cloro: Provider = {

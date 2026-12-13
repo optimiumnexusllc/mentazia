@@ -13,6 +13,8 @@
 #   sudo ./deploy/mentazia.sh admin <email>  Donne les droits admin à un compte
 #   sudo ./deploy/mentazia.sh stripe-setup   Crée les offres et prix dans Stripe
 #   sudo ./deploy/mentazia.sh check-dns      Vérifie que le domaine pointe sur ce serveur
+#   sudo ./deploy/mentazia.sh smoke [--provider nom] [--json] [--free]
+#                                            Teste chaque intégration externe avec les vraies clés
 #   sudo ./deploy/mentazia.sh indexnow       Envoie les pages du site vitrine à Bing (IndexNow)
 #   sudo ./deploy/mentazia.sh maintenance on ["message"] | off | status
 #                                            Mode maintenance (aussi dans /admin/maintenance)
@@ -535,8 +537,28 @@ cmd_stripe_setup() {
 	ok "Catalogue Stripe à jour"
 }
 
+# Read-only probes of every external service with the production keys; history in /admin/integrations.
+cmd_smoke() {
+	require_root
+	require_repo
+	[[ -f "$ENV_FILE" ]] || die "Pas de .env : lancez d'abord « install »."
+	local json=0 tty=() code=0
+	[[ " $* " == *" --json "* ]] && json=1
+	[[ -t 1 ]] || tty=(-T)
+	((json)) || step "Banc d'essai des intégrations (lecture seule : aucun e-mail envoyé, aucun paiement)"
+	compose --profile tools build tools >/dev/null
+	compose --profile tools run --rm --no-deps "${tty[@]}" tools pnpm --silent -C packages/deployment run smoke "$@" || code=$?
+	if ((!json)); then
+		case "$code" in
+		0) ok "Aucune intégration configurée en échec (historique : https://app.$(get_env DOMAIN)/admin/integrations)" ;;
+		1) warn "Au moins une intégration est en échec : lisez le message de chaque ligne KO, corrigez le .env (« config »), puis relancez « smoke »." ;;
+		esac
+	fi
+	exit "$code"
+}
+
 usage() {
-	sed -n '2,23p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+	sed -n '2,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 main() {
@@ -556,6 +578,7 @@ main() {
 	maintenance) cmd_maintenance "$@" ;;
 	indexnow) cmd_indexnow ;;
 	check-dns) check_dns ;;
+	smoke) cmd_smoke "$@" ;;
 	help | -h | --help) usage ;;
 	*)
 		usage

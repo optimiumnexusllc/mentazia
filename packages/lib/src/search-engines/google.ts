@@ -155,6 +155,24 @@ export async function propertyAccess(
 	return site.permissionLevel ?? "";
 }
 
+export interface SearchConsoleSite {
+	siteUrl: string;
+	permissionLevel: string;
+}
+
+/** Every property the service account was added to (sites.list). */
+export async function listSites(account: ServiceAccount, fetcher: typeof fetch = fetch): Promise<SearchConsoleSite[]> {
+	const json = await call<{ siteEntry?: { siteUrl?: string; permissionLevel?: string }[] }>(
+		account,
+		`${API}/sites`,
+		{},
+		fetcher,
+	);
+	return (json.siteEntry ?? [])
+		.filter((entry) => typeof entry.siteUrl === "string")
+		.map((entry) => ({ siteUrl: entry.siteUrl as string, permissionLevel: entry.permissionLevel ?? "" }));
+}
+
 export interface PerformanceRow {
 	key: string;
 	clicks: number;
