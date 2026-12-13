@@ -1,8 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
+import { isClientRole, isOrgAdminRole } from "@workspace/config/roles";
 import { getDeployment } from "@workspace/deployment";
 import { db } from "@workspace/lib/db/db";
-import { isClientRole, isOrgAdminRole } from "@workspace/config/roles";
 import { brands, invitation, member, organization, user } from "@workspace/lib/db/schema";
 import {
 	applyInvitationBrandScopes,

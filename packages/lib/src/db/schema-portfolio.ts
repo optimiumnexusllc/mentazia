@@ -1,6 +1,17 @@
 /** Tables of the "portfolio" feature. Kept apart from schema.ts so features can be built side by side. */
 
-import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import {
+	boolean,
+	index,
+	integer,
+	jsonb,
+	pgTable,
+	primaryKey,
+	text,
+	timestamp,
+	uniqueIndex,
+	uuid,
+} from "drizzle-orm/pg-core";
 import { brands, invitation, member, organization, prompts } from "./schema";
 
 /**

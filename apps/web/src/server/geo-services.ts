@@ -9,8 +9,8 @@
 
 import { DEFAULT_APP_URL } from "@workspace/config/constants";
 import { getEnv } from "@workspace/config/env";
-import { isClientRole } from "@workspace/config/roles";
 import { deliverableKind, isDeliverableKind, serviceOffer } from "@workspace/config/geo-services";
+import { isClientRole } from "@workspace/config/roles";
 import { sendEmail } from "@workspace/deployment/email";
 import {
 	type ClientUpdate,
@@ -35,7 +35,6 @@ import {
 	user,
 } from "@workspace/lib/db/schema";
 import { listErrors } from "@workspace/lib/facts";
-import { brandAccess } from "@workspace/lib/portfolio/access";
 import {
 	canMoveDeliverable,
 	canMoveRequest,
@@ -45,6 +44,7 @@ import {
 	type SuggestedDeliverable,
 	suggestDeliverables,
 } from "@workspace/lib/geo-services/workflow";
+import { brandAccess } from "@workspace/lib/portfolio/access";
 import type { BacklinksSnapshot } from "@workspace/lib/search-engines/backlinks-sync";
 import type { CitedSourcesSnapshot } from "@workspace/lib/search-engines/cited-sources";
 import { unindexedPages } from "@workspace/lib/search-engines/coverage-sync";

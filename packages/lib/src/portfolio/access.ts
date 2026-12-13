@@ -151,7 +151,10 @@ export async function listBrandScopes(
 			.where(eq(brands.organizationId, organizationId)),
 	]);
 	const group = <T extends { brandId: string }>(rows: T[], key: (row: T) => string) =>
-		rows.reduce((map, row) => map.set(key(row), [...(map.get(key(row)) ?? []), row.brandId]), new Map<string, string[]>());
+		rows.reduce(
+			(map, row) => map.set(key(row), [...(map.get(key(row)) ?? []), row.brandId]),
+			new Map<string, string[]>(),
+		);
 	return {
 		members: group(memberRows, (row) => row.memberId),
 		invitations: group(invitationRows, (row) => row.invitationId),
