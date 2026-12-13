@@ -192,8 +192,8 @@ export interface HopRequest {
 	headers: Record<string, string>;
 	timeoutMs: number;
 	maxBytes: number;
-	/** GET unless set; a body is only sent with POST. */
-	method?: "GET" | "POST";
+	/** GET unless set; a body is sent with any other method. */
+	method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 	body?: string;
 }
 
@@ -355,6 +355,6 @@ export function pinnedRequest(
 			},
 		);
 		req.on("error", reject);
-		req.end(init.method === "POST" ? init.body : undefined);
+		req.end(init.method && init.method !== "GET" ? init.body : undefined);
 	});
 }

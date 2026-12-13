@@ -467,6 +467,19 @@ export const ENV_REGISTRY: EnvVarSpec[] = [
 		description: "Google OAuth client secret.",
 	},
 	{
+		name: "SHOPIFY_API_KEY",
+		scope: "server",
+		requiredBy: "optional",
+		description:
+			"Client ID of Mentazia's public Shopify app, for the one-click store connection (OAuth). Without it, stores connect with their own app's credentials.",
+	},
+	{
+		name: "SHOPIFY_API_SECRET",
+		scope: "server",
+		requiredBy: "optional",
+		description: "Client secret of Mentazia's public Shopify app: signs and verifies the OAuth callback (HMAC).",
+	},
+	{
 		name: "RESEND_FROM_EMAIL",
 		scope: "server",
 		requiredBy: ["cloud"],
