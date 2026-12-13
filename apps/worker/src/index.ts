@@ -20,6 +20,7 @@ import { clientReportsEnabled } from "./jobs/client-reports";
 import { CONTENT_DEMAND_CRON, CONTENT_DEMAND_QUEUE } from "./jobs/content-demand";
 import { DERIVE_RUNS_QUEUE, DERIVE_RUNS_QUEUE_OPTIONS, reprocessDays, requestUnjudgedRuns } from "./jobs/derive-runs";
 import { DERIVE_SHOPPING_CRON, DERIVE_SHOPPING_QUEUE } from "./jobs/derive-shopping";
+import { INTEGRATION_CHECKS_CRON, INTEGRATION_CHECKS_QUEUE, integrationChecksEnabled } from "./jobs/integration-checks";
 import { LAB_ALERTS_CRON, LAB_ALERTS_QUEUE, LAB_SIMULATION_QUEUE } from "./jobs/lab";
 import {
 	adoptCurrentStamps,
@@ -162,6 +163,7 @@ async function main() {
 	await boss.createQueue(DERIVE_SHOPPING_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 30 });
 	// A failed brand keeps yesterday's feed and is retried the next night.
 	await boss.createQueue(AGENT_FEEDS_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 60 * 2 });
+	await boss.createQueue(INTEGRATION_CHECKS_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 10 });
 	console.log("Queues created");
 
 	await boss.schedule("schedule-maintenance", MAINTENANCE_CRON, { source: "scheduled" }, { tz: "UTC" });
@@ -196,6 +198,11 @@ async function main() {
 
 	await boss.schedule(DERIVE_SHOPPING_QUEUE, DERIVE_SHOPPING_CRON, { source: "scheduled" }, { tz: "UTC" });
 	await boss.schedule(AGENT_FEEDS_QUEUE, AGENT_FEEDS_CRON, { source: "scheduled" }, { tz: "UTC" });
+	if (integrationChecksEnabled()) {
+		await boss.schedule(INTEGRATION_CHECKS_QUEUE, INTEGRATION_CHECKS_CRON, { source: "scheduled" }, { tz: "UTC" });
+	} else {
+		await boss.unschedule(INTEGRATION_CHECKS_QUEUE).catch(() => undefined);
+	}
 	console.log("Scheduled product feed refresh (nightly 04:17 UTC)");
 	console.log("Scheduled AI shopping extraction (every 15 minutes)");
 

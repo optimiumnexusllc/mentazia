@@ -16,6 +16,12 @@ import { DERIVE_RUNS_QUEUE, type DeriveRunsData, deriveRunsJob } from "./jobs/de
 import { DERIVE_SHOPPING_QUEUE, type DeriveShoppingData, deriveShoppingJob } from "./jobs/derive-shopping";
 import { type GenerateReportData, generateReportJob } from "./jobs/generate-report";
 import {
+	INTEGRATION_CHECKS_QUEUE,
+	type IntegrationChecksData,
+	integrationChecksEnabled,
+	integrationChecksJob,
+} from "./jobs/integration-checks";
+import {
 	LAB_ALERTS_QUEUE,
 	LAB_SIMULATION_QUEUE,
 	type LabAlertsData,
@@ -231,6 +237,14 @@ export async function registerHandlers(boss: PgBoss): Promise<void> {
 		withSentry(AGENT_FEEDS_QUEUE, agentFeedsJob, { sampleRate: JOB_TRACE_RATE.rare }),
 	);
 	console.log(`Registered handler: ${AGENT_FEEDS_QUEUE}`);
+	if (integrationChecksEnabled()) {
+		await boss.work<IntegrationChecksData>(
+			INTEGRATION_CHECKS_QUEUE,
+			{ localConcurrency: 1 },
+			withSentry(INTEGRATION_CHECKS_QUEUE, integrationChecksJob, { sampleRate: JOB_TRACE_RATE.rare }),
+		);
+		console.log(`Registered handler: ${INTEGRATION_CHECKS_QUEUE}`);
+	}
 	if (clientReportsEnabled()) {
 		await boss.work<ClientReportsData>(
 			CLIENT_REPORTS_QUEUE,
