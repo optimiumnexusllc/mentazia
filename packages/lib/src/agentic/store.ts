@@ -407,19 +407,17 @@ export async function recommendedFeedProducts(
 		listFeedRows(brandId),
 	]);
 	return feed
-		.map((row) => {
-			const matches = rows.filter((answer) => isSameProduct(answer, row.item));
-			return {
-				itemId: row.itemId,
-				title: row.item.title,
-				url: row.item.url,
-				answers: new Set(matches.map((match) => match.runId)).size,
-				models: [...new Set(matches.map((match) => match.model))].sort(),
-				bestPosition: matches.reduce((best, match) => Math.min(best, match.position), Number.POSITIVE_INFINITY),
-				lastSeen: new Date(Math.max(...matches.map((match) => match.runAt.getTime()))).toISOString(),
-			};
-		})
-		.filter((product) => product.answers > 0)
+		.map((row) => ({ row, matches: rows.filter((answer) => isSameProduct(answer, row.item)) }))
+		.filter(({ matches }) => matches.length > 0)
+		.map(({ row, matches }) => ({
+			itemId: row.itemId,
+			title: row.item.title,
+			url: row.item.url,
+			answers: new Set(matches.map((match) => match.runId)).size,
+			models: [...new Set(matches.map((match) => match.model))].sort(),
+			bestPosition: Math.min(...matches.map((match) => match.position)),
+			lastSeen: new Date(Math.max(...matches.map((match) => match.runAt.getTime()))).toISOString(),
+		}))
 		.sort((a, b) => b.answers - a.answers);
 }
 

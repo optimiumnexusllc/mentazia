@@ -102,6 +102,7 @@
 		"./agentic": "./src/agentic/index.ts",
 		"./agentic/store": "./src/agentic/store.ts",
 		"./agentic/copy": "./src/agentic/copy.ts",
+		"./agentic/fake-fetch": "./src/agentic/fake-fetch.ts",
 		"./shopping/derive": "./src/shopping/derive.ts",
 		"./shopping/view": "./src/shopping/view.ts",
 		"./search-engines": "./src/search-engines/index.ts",
