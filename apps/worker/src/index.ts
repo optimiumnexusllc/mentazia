@@ -12,6 +12,7 @@ import { startCredentialRefresh } from "@workspace/lib/secrets";
 import type { PgBoss } from "pg-boss";
 import { startBackfills } from "./backfills";
 import { getBoss } from "./boss";
+import { AI_BOTS_CRON, AI_BOTS_QUEUE } from "./jobs/ai-bots";
 import { registerHandlers } from "./handlers";
 import { DERIVE_RUNS_QUEUE, DERIVE_RUNS_QUEUE_OPTIONS, reprocessDays, requestUnjudgedRuns } from "./jobs/derive-runs";
 import {
@@ -134,6 +135,7 @@ async function main() {
 			// Index coverage inspects up to 500 pages per brand: leave room for many brands.
 			expireInSeconds: 60 * 60 * 6,
 		});
+		await createOrUpdateQueue(boss, AI_BOTS_QUEUE, { retryLimit: 1, retryDelay: 3600, expireInSeconds: 60 * 60 * 2 });
 	}
 	console.log("Queues created");
 
@@ -151,6 +153,8 @@ async function main() {
 	if (searchEnginesEnabled()) {
 		await boss.schedule(SEARCH_ENGINES_QUEUE, SEARCH_ENGINES_CRON, { source: "scheduled" }, { tz: "UTC" });
 		console.log("Scheduled search-engines sync (nightly 02:23 UTC)");
+		await boss.schedule(AI_BOTS_QUEUE, AI_BOTS_CRON, { source: "scheduled" }, { tz: "UTC" });
+		console.log("Scheduled AI traffic purge and GA4 sync (nightly 03:41 UTC)");
 	}
 
 	if (process.env.DEPLOYMENT_MODE === "whitelabel") {
