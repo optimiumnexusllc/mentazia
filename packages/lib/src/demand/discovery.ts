@@ -287,8 +287,20 @@ async function phrase(candidates: readonly MergedCandidate[], language: string):
 	);
 	const byIndex = new Map(toRephrase.map(({ index }, position) => [index, rephrased[position] ?? ""]));
 	return candidates.map((candidate, index) =>
-		(byIndex.get(index) || candidate.prompt || questionFrom(candidate.query, language)).slice(0, MAX_PROMPT_CHARS),
+		(byIndex.get(index) || tidy(candidate.prompt ?? "", language) || questionFrom(candidate.query, language)).slice(
+			0,
+			MAX_PROMPT_CHARS,
+		),
 	);
+}
+
+/** A question as found (often lowercase, without its mark) written as one: capital first, question mark last. */
+export function tidy(text: string, language: string): string {
+	const trimmed = text.trim();
+	if (!trimmed) return "";
+	return looksLikeQuestion(trimmed)
+		? questionFrom(trimmed, language)
+		: trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
 }
 
 interface Scoring {
