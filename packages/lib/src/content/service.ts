@@ -56,13 +56,19 @@ export interface GenerationDeps {
 	now?: Date;
 }
 
-async function aiExcerpts(promptIds: readonly string[]): Promise<string[]> {
+async function aiExcerpts(brandId: string, promptIds: readonly string[]): Promise<string[]> {
 	if (promptIds.length === 0) return [];
 	const rows = await db
 		.select({ text: runExtractions.textContent })
 		.from(promptRuns)
 		.innerJoin(runExtractions, eq(runExtractions.runId, promptRuns.id))
-		.where(and(inArray(promptRuns.promptId, [...promptIds]), isNotNull(runExtractions.textContent)))
+		.where(
+			and(
+				eq(promptRuns.brandId, brandId),
+				inArray(promptRuns.promptId, [...promptIds]),
+				isNotNull(runExtractions.textContent),
+			),
+		)
 		.orderBy(desc(promptRuns.createdAt))
 		.limit(AI_EXCERPTS);
 	return rows.map((row) => (row.text ?? "").slice(0, AI_EXCERPT_CHARS));
@@ -78,7 +84,7 @@ export async function draftContext(
 	const [settings, place, answers, site] = await Promise.all([
 		contentSettings(brandId),
 		brandMarket(brandId),
-		aiExcerpts(suggestion.promptIds),
+		aiExcerpts(brandId, suggestion.promptIds),
 		excerpt(suggestion.targetUrl ?? brand.website).catch(() => ""),
 	]);
 	return {

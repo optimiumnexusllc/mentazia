@@ -42,7 +42,10 @@ export async function promptVisibility(brandId: string, since: Date): Promise<Pr
 			.where(and(eq(rollupCompetitorMentions.brandId, brandId), gte(rollupCompetitorMentions.bucket, since)))
 			.groupBy(rollupCompetitorMentions.promptId, rollupCompetitorMentions.competitorName),
 	]);
-	const byPrompt = Map.groupBy(rivals, (row) => row.promptId);
+	const byPrompt = rivals.reduce((groups, row) => {
+		groups.set(row.promptId, [...(groups.get(row.promptId) ?? []), row]);
+		return groups;
+	}, new Map<string, typeof rivals>());
 	return totals.map((row) => ({
 		...row,
 		competitors: (byPrompt.get(row.promptId) ?? [])

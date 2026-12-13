@@ -8,9 +8,11 @@ import { and, eq, inArray, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db/db";
 import { brands, prompts } from "../db/schema";
-import { promptIdeas } from "../db/schema-content";
+import { promptDemand, promptIdeas } from "../db/schema-content";
+import { assertAllowed, assertCanAddPrompts, decidePromptCap, withQuotaLock } from "../entitlements";
 import { dataForSeoConfigured, dataForSeoErrorCode } from "../search-engines/dataforseo";
 import { type BingSnapshot, type GoogleSnapshot, latestSnapshot } from "../search-engines/sync";
+import { computeSystemTags } from "../tag-utils";
 import { contentWords, dedupe, extractKeywords, keywordSafe, questionFrom, words } from "./keywords";
 import { completeStructured, llmMode } from "./llm";
 import { brandMarket } from "./market";
@@ -198,4 +200,69 @@ export async function listPromptIdeas(brandId: string) {
 /** True when `text` asks what an existing prompt already asks. */
 export function repeatsExisting(text: string, existing: readonly string[]): boolean {
 	return dedupe([text], (value) => value, existing).length === 0;
+}
+
+export class IdeaError extends Error {}
+
+/** Max length of a prompt added from an idea, as the prompt editor allows. */
+const MAX_PROMPT_CHARS = 500;
+
+/**
+ * Adds an idea as a tracked prompt, under the same caps as the prompt editor
+ * (prompts per brand, enabled prompts per plan), inside the org's quota lock.
+ */
+export async function addIdeaAsPrompt(brandId: string, ideaId: string, edited?: string): Promise<{ promptId: string }> {
+	const [brand] = await db.select().from(brands).where(eq(brands.id, brandId)).limit(1);
+	if (!brand) throw new IdeaError("brand");
+	const place = await brandMarket(brandId);
+	return withQuotaLock(brand.organizationId, async (tx) => {
+		const [idea] = await tx
+			.select()
+			.from(promptIdeas)
+			.where(and(eq(promptIdeas.id, ideaId), eq(promptIdeas.brandId, brandId), eq(promptIdeas.status, "new")))
+			.limit(1);
+		if (!idea) throw new IdeaError("idea");
+		const value = (edited?.trim() || idea.prompt).slice(0, MAX_PROMPT_CHARS);
+		const existing = await tx.select({ value: prompts.value }).from(prompts).where(eq(prompts.brandId, brandId));
+		if (
+			repeatsExisting(
+				value,
+				existing.map((row) => row.value),
+			)
+		)
+			throw new IdeaError("duplicate");
+		assertAllowed(decidePromptCap(existing.length, 1));
+		await assertCanAddPrompts(brand.organizationId, 1, tx);
+		const [prompt] = await tx
+			.insert(prompts)
+			.values({
+				brandId,
+				value,
+				enabled: true,
+				tags: [],
+				systemTags: computeSystemTags(value, brand.name, brand.website),
+			})
+			.returning({ id: prompts.id });
+		if (!prompt) throw new IdeaError("insert");
+		await tx.update(promptIdeas).set({ status: "added", promptId: prompt.id }).where(eq(promptIdeas.id, idea.id));
+		await tx.insert(promptDemand).values({
+			promptId: prompt.id,
+			brandId,
+			promptValue: value,
+			keywords: [idea.keyword],
+			locationCode: place.market.location,
+			languageCode: place.language,
+			aiVolume: idea.aiVolume,
+			googleVolume: idea.googleVolume,
+			checkedAt: idea.aiVolume !== null || idea.googleVolume !== null ? idea.createdAt : null,
+		});
+		return { promptId: prompt.id };
+	});
+}
+
+export async function dismissIdea(brandId: string, ideaId: string): Promise<void> {
+	await db
+		.update(promptIdeas)
+		.set({ status: "dismissed" })
+		.where(and(eq(promptIdeas.id, ideaId), eq(promptIdeas.brandId, brandId)));
 }
