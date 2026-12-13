@@ -138,19 +138,23 @@ function SecretOnce({ secret }: { secret: string }) {
 	);
 }
 
+/** Where the credentials are sent: changed only together with them (left empty, it stays as is). */
+const ENDPOINT_SETTINGS: ReadonlySet<string> = new Set(["shop", "adminUrl", "url"]);
+
 function ConnectForm({ brandId, platform, rotate }: { brandId: string; platform: Platform; rotate?: boolean }) {
 	const [mode, setMode] = useState<ShopifyMode>("client-credentials");
 	const [values, setValues] = useState<Record<string, string>>({});
 	const [secret, setSecret] = useState<string | null>(null);
 	const { busy, message, run } = useAction(brandId);
 	const all = platform === "shopify" ? SHOPIFY_FIELDS[mode] : FIELDS[platform];
-	const specs = rotate ? all.filter((spec) => spec.target === "credentials") : all;
+	const specs = rotate ? all.filter((spec) => spec.target === "credentials" || ENDPOINT_SETTINGS.has(spec.key)) : all;
 	const submit = () =>
 		run(async () => {
 			const { settings, credentials } = split(specs, values);
 			const withKind = platform === "shopify" ? { ...credentials, kind: mode } : credentials;
+			const moved = Object.fromEntries(Object.entries(settings).filter((entry) => entry[1] !== ""));
 			const result = rotate
-				? await rotateConnectorFn({ data: { brandId, platform, credentials: withKind } })
+				? await rotateConnectorFn({ data: { brandId, platform, credentials: withKind, settings: moved } })
 				: await connectConnectorFn({ data: { brandId, platform, settings, credentials: withKind } });
 			setSecret(result.secret);
 			setValues({});
@@ -167,6 +171,14 @@ function ConnectForm({ brandId, platform, rotate }: { brandId: string; platform:
 			}}
 		>
 			<p className="max-w-prose text-sm text-muted-foreground">{HOW_TO[platform]()}</p>
+			{rotate && specs.some((spec) => ENDPOINT_SETTINGS.has(spec.key)) && (
+				<p className="max-w-prose text-sm text-muted-foreground">
+					{tl(
+						"Laissez l’adresse vide pour garder l’actuelle ; une nouvelle adresse n’est acceptée qu’avec les identifiants saisis ici.",
+						"Leave the address empty to keep the current one; a new address is accepted only with the credentials typed here.",
+					)}
+				</p>
+			)}
 			{platform === "shopify" && (
 				<ChoiceGroup
 					value={mode}

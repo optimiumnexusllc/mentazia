@@ -25,6 +25,7 @@ import { Skeleton } from "@workspace/ui/components/skeleton";
 import { useEffect, useId, useState } from "react";
 import { ChoiceGroup } from "@/components/choice-group";
 import { type ApplyOutcomeView, applyAssetFn, previewAssetFn, revertAssetFn, verifyAssetFn } from "@/server/apply-fn";
+import { type Mode, effectiveMode as modeSent, withChannel } from "./apply-mode";
 import { ChangeDiff } from "./change-diff";
 import {
 	type ApplyChannelName,
@@ -48,8 +49,6 @@ export interface ApplyAssetButtonProps {
 	/** Called after an apply or an undo, to refresh the kit's list. */
 	readonly onChanged?: () => void | Promise<void>;
 }
-
-type Mode = "draft" | "publish";
 
 const BADGE_VARIANTS: Partial<Record<KitStatus, "destructive" | "default">> = {
 	failed: "destructive",
@@ -293,6 +292,12 @@ function ApplyDialog({ props, onClose }: { props: ApplyAssetButtonProps; onClose
 	const [channel, setChannel] = useState<ApplyChannelName | undefined>(undefined);
 	const [mode, setMode] = useState<Mode>("draft");
 	const [confirmed, setConfirmed] = useState(false);
+	const chooseChannel = (next: ApplyChannelName) => {
+		const reset = withChannel(next);
+		setChannel(reset.channel);
+		setMode(reset.mode);
+		setConfirmed(reset.confirmed);
+	};
 	const [preview, setPreview] = useState<ApplyPreview | null>(null);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -316,7 +321,7 @@ function ApplyDialog({ props, onClose }: { props: ApplyAssetButtonProps; onClose
 		};
 	}, [props.brandId, props.assetId, mode, channel]);
 
-	const effectiveMode: Mode = preview?.channel === "edge" && preview.contentChange ? "publish" : mode;
+	const effectiveMode = modeSent(preview, mode);
 	const blocked =
 		!preview ||
 		busy ||
@@ -365,7 +370,7 @@ function ApplyDialog({ props, onClose }: { props: ApplyAssetButtonProps; onClose
 					<PreviewBody
 						preview={preview}
 						loading={!preview && !error}
-						onChannel={setChannel}
+						onChannel={chooseChannel}
 						mode={mode}
 						setMode={setMode}
 						confirmed={confirmed}
@@ -378,7 +383,7 @@ function ApplyDialog({ props, onClose }: { props: ApplyAssetButtonProps; onClose
 					</p>
 				)}
 				{error && !preview && !result && channel !== "manual" && (
-					<Button variant="outline" className="self-start" onClick={() => setChannel("manual")}>
+					<Button variant="outline" className="self-start" onClick={() => chooseChannel("manual")}>
 						{tl("Voir le guide pour le faire à la main", "See the Guide to Do It by Hand")}
 					</Button>
 				)}
@@ -403,6 +408,7 @@ export function ApplyAssetButton(props: ApplyAssetButtonProps) {
 	const [open, setOpen] = useState(false);
 	const [busy, setBusy] = useState(false);
 	const [message, setMessage] = useState<string | null>(null);
+	const [link, setLink] = useState<string | null>(null);
 	const [verification, setVerification] = useState<Verification | null>(null);
 
 	const changed = async () => {
@@ -413,6 +419,7 @@ export function ApplyAssetButton(props: ApplyAssetButtonProps) {
 	const act = async (work: () => Promise<void>) => {
 		setBusy(true);
 		setMessage(null);
+		setLink(null);
 		try {
 			await work();
 		} catch (failure) {
@@ -425,13 +432,20 @@ export function ApplyAssetButton(props: ApplyAssetButtonProps) {
 	const undo = () =>
 		act(async () => {
 			if (!window.confirm(tl("Annuler cette modification sur le site ?", "Undo this change on the site?"))) return;
-			await revertAssetFn({ data: { brandId: props.brandId, assetId: props.assetId } });
+			const undone = await revertAssetFn({ data: { brandId: props.brandId, assetId: props.assetId } });
 			setVerification(null);
+			setLink(undone.pending ? undone.link : null);
 			setMessage(
-				tl(
-					"Modification annulée : ce qui était là avant est rétabli.",
-					"Change undone: what was there before is back.",
-				),
+				undone.pending
+					? (undone.note ??
+							tl(
+								"Annulation en attente : la modification reste sur le site pour l’instant.",
+								"Undo pending: the change stays on the site for now.",
+							))
+					: tl(
+							"Modification annulée : ce qui était là avant est rétabli.",
+							"Change undone: what was there before is back.",
+						),
 			);
 			await changed();
 		});
@@ -485,6 +499,16 @@ export function ApplyAssetButton(props: ApplyAssetButtonProps) {
 				<p role="status" className="text-sm">
 					{message}
 				</p>
+			)}
+			{link && (
+				<a
+					href={link}
+					target="_blank"
+					rel="noopener noreferrer"
+					className="break-all text-sm underline underline-offset-4"
+				>
+					{link}
+				</a>
 			)}
 			{verification && <VerificationResult verification={verification} />}
 			{open && (

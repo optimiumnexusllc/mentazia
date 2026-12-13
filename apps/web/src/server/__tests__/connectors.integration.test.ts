@@ -2,7 +2,7 @@ import { createHmac, randomUUID } from "node:crypto";
 import type { HopRequest, HopResponse } from "@workspace/lib/apply";
 import { db } from "@workspace/lib/db/db";
 import { member, user } from "@workspace/lib/db/schema";
-import { applyEvents } from "@workspace/lib/db/schema-apply";
+import { applyEvents, brandHostedFiles } from "@workspace/lib/db/schema-apply";
 import { brandConnectors, connectorEvents, connectorOauthStates } from "@workspace/lib/db/schema-cms";
 import { geoKitAssets } from "@workspace/lib/db/schema-kit";
 import { and, eq, inArray } from "drizzle-orm";
@@ -23,6 +23,12 @@ const SHOP = "acme.myshopify.com";
 const TOKEN = "shpat_integration_0123456789";
 const HTTP_OK = 200;
 const HTTP_UNAUTHORIZED = 401;
+const HTTP_UNAVAILABLE = 503;
+const HTTP_CREATED = 201;
+const HTTP_NO_CONTENT = 204;
+const HTTP_NOT_FOUND = 404;
+const HTTP_UNPROCESSABLE = 422;
+const GIT_SHA_CHARS = 40;
 const COST = { requestedQueryCost: 1, throttleStatus: { currentlyAvailable: 1000, restoreRate: 100 } } as const;
 const HOUR_SECONDS = 3600;
 const NOW_SECONDS = () => String(Math.floor(Date.now() / Number("1e3")));
@@ -32,11 +38,22 @@ interface Store {
 	primaryHost: string;
 	pages: Map<string, { handle: string; isPublished: boolean }>;
 	queries: string[];
+	tokenCalls: number;
+	refuseMetafields: boolean;
+	failDeletes: boolean;
 }
 
 /** A Shopify store answering the Admin GraphQL API, and its token endpoint. */
 function fakeShopify(): { store: Store; transport: (url: URL, init: HopRequest) => Promise<HopResponse> } {
-	const store: Store = { titleTag: "Ancien titre", primaryHost: "www.acme.example", pages: new Map(), queries: [] };
+	const store: Store = {
+		titleTag: "Ancien titre",
+		primaryHost: "www.acme.example",
+		pages: new Map(),
+		queries: [],
+		tokenCalls: 0,
+		refuseMetafields: false,
+		failDeletes: false,
+	};
 	const reply = (data: unknown): HopResponse => ({
 		status: HTTP_OK,
 		headers: new Headers(),
@@ -87,8 +104,28 @@ function fakeShopify(): { store: Store; transport: (url: URL, init: HopRequest) 
 				}),
 		],
 		[
+			"pages(first",
+			(vars) => {
+				const handle = String(vars.q).replace("handle:", "");
+				const nodes = [...store.pages.entries()]
+					.filter(([, page]) => page.handle === handle)
+					.map(([id, page]) => ({
+						id,
+						handle: page.handle,
+						body: "",
+						titleTag: null,
+						descriptionTag: null,
+						jsonld: null,
+					}));
+				return reply({ items: { nodes } });
+			},
+		],
+		[
 			"metafieldsSet",
 			(vars) => {
+				if (store.refuseMetafields) {
+					return reply({ metafieldsSet: { metafields: [], userErrors: [{ field: ["value"], message: "Refused" }] } });
+				}
 				const field = (vars.metafields as Record<string, unknown>[])[0] ?? {};
 				if (field.key === "title_tag") store.titleTag = String(field.value);
 				return reply({ metafieldsSet: { metafields: [{ id: "m" }], userErrors: [] } });
@@ -116,6 +153,7 @@ function fakeShopify(): { store: Store; transport: (url: URL, init: HopRequest) 
 		[
 			"pageDelete",
 			(vars) => {
+				if (store.failDeletes) return { status: HTTP_UNAVAILABLE, headers: new Headers(), body: "{}" };
 				store.pages.delete(String(vars.id));
 				return reply({ pageDelete: { deletedPageId: vars.id, userErrors: [] } });
 			},
@@ -124,6 +162,7 @@ function fakeShopify(): { store: Store; transport: (url: URL, init: HopRequest) 
 	const transport = async (url: URL, init: HopRequest): Promise<HopResponse> => {
 		if (url.hostname !== SHOP) throw new Error(`unexpected host ${url.hostname}`);
 		if (url.pathname === "/admin/oauth/access_token") {
+			store.tokenCalls += 1;
 			return {
 				status: HTTP_OK,
 				headers: new Headers(),
@@ -146,13 +185,87 @@ function fakeShopify(): { store: Store; transport: (url: URL, init: HopRequest) 
 	return { store, transport };
 }
 
+interface Pull {
+	state: "open" | "closed";
+	merged: boolean;
+	head: string;
+}
+
+/** A GitHub repository answering the REST calls the connector makes: refs, trees, commits, pull requests. */
+function fakeGitHub() {
+	const repo = { refs: new Set(["heads/main"]), pulls: new Map<number, Pull>(), patches: 0 };
+	const json = (status: number, body: unknown): HopResponse => ({
+		status,
+		headers: new Headers(),
+		body: JSON.stringify(body),
+	});
+	const createRef = (body: Record<string, unknown>) => {
+		const ref = String(body.ref).replace("refs/", "");
+		if (body.sha === "0".repeat(GIT_SHA_CHARS) || repo.refs.has(ref)) return json(HTTP_UNPROCESSABLE, {});
+		repo.refs.add(ref);
+		return json(HTTP_CREATED, { ref: body.ref });
+	};
+	const createPull = (body: Record<string, unknown>) => {
+		if (!repo.refs.has(`heads/${body.head}`)) return json(HTTP_UNPROCESSABLE, {});
+		const number = repo.pulls.size + 1;
+		repo.pulls.set(number, { state: "open", merged: false, head: String(body.head) });
+		return json(HTTP_CREATED, { number, html_url: `https://github.com/acme/site/pull/${number}` });
+	};
+	const pull = (number: number, method: string, body: Record<string, unknown>) => {
+		const found = repo.pulls.get(number);
+		if (!found) return json(HTTP_NOT_FOUND, {});
+		if (method === "PATCH") {
+			repo.patches += 1;
+			found.state = body.state === "closed" ? "closed" : found.state;
+		}
+		return json(HTTP_OK, { state: found.merged ? "closed" : found.state, merged: found.merged });
+	};
+	const routes: [string, RegExp, (body: Record<string, unknown>, match: RegExpExecArray) => HopResponse][] = [
+		[
+			"GET",
+			/^$/,
+			() =>
+				json(HTTP_OK, {
+					full_name: "acme/site",
+					default_branch: "main",
+					html_url: "https://github.com/acme/site",
+					homepage: SITE,
+				}),
+		],
+		["GET", /^\/branches\//, () => json(HTTP_OK, { name: "main" })],
+		["GET", /^\/contents\//, () => json(HTTP_NOT_FOUND, {})],
+		["GET", /^\/git\/ref\/heads\/main$/, () => json(HTTP_OK, { object: { sha: "c0" } })],
+		["GET", /^\/git\/commits\//, () => json(HTTP_OK, { tree: { sha: "t0" } })],
+		["POST", /^\/git\/trees$/, () => json(HTTP_CREATED, { sha: "t1" })],
+		["POST", /^\/git\/commits$/, () => json(HTTP_CREATED, { sha: "c1" })],
+		["POST", /^\/git\/refs$/, (body) => createRef(body)],
+		["DELETE", /^\/git\/refs\//, () => json(HTTP_NO_CONTENT, {})],
+		["POST", /^\/pulls$/, (body) => createPull(body)],
+		["GET", /^\/pulls\/(\d+)$/, (body, match) => pull(Number(match[1]), "GET", body)],
+		["PATCH", /^\/pulls\/(\d+)$/, (body, match) => pull(Number(match[1]), "PATCH", body)],
+	];
+	const transport = async (url: URL, init: HopRequest): Promise<HopResponse> => {
+		const path = url.pathname.replace("/repos/acme/site", "");
+		const body = init.body ? (JSON.parse(init.body) as Record<string, unknown>) : {};
+		for (const [method, pattern, answer] of routes) {
+			const match = pattern.exec(path);
+			if (match && method === (init.method ?? "GET")) return answer(body, match);
+		}
+		throw new Error(`unexpected ${init.method} ${path}`);
+	};
+	return { repo, transport };
+}
+
 let brandId: string;
 let unverifiedBrand: string;
 let admin: string;
 let viewer: string;
 const shop = fakeShopify();
-const http = { transport: shop.transport, sleep: async () => undefined };
-const deps = { transport: shop.transport, sleep: async () => undefined, verify: { fetchPage: async () => null } };
+const git = fakeGitHub();
+const route = (url: URL, init: HopRequest) =>
+	url.hostname === "api.github.com" ? git.transport(url, init) : shop.transport(url, init);
+const http = { transport: route, sleep: async () => undefined };
+const deps = { transport: route, sleep: async () => undefined, verify: { fetchPage: async () => null } };
 
 async function addMember(organizationId: string, role: string): Promise<string> {
 	const id = `user-${randomUUID()}`;
@@ -300,6 +413,123 @@ describe("applying through Shopify", () => {
 	});
 });
 
+async function assetOf(id: string) {
+	const [row] = await db.select().from(geoKitAssets).where(eq(geoKitAssets.id, id));
+	return row;
+}
+
+describe("changing where the credentials go", () => {
+	it("needs the credentials again: a settings change cannot move them to another store", async () => {
+		await expect(
+			connectors.updateConnectorSettings(brandId, "shopify", { shop: "evil.myshopify.com" }, admin, http),
+		).rejects.toMatchObject({ code: "connector-reauth" });
+		expect((await connectorRowOf(brandId))?.settings).toMatchObject({ shop: SHOP });
+		await expect(
+			connectors.rotateConnector(brandId, "shopify", shopifyInput.credentials, admin, http, { publishAllowed: true }),
+		).rejects.toMatchObject({ code: "invalid" });
+		const { connector } = await connectors.rotateConnector(brandId, "shopify", shopifyInput.credentials, admin, http, {
+			shop: SHOP,
+		});
+		expect(connector.status).toBe("connected");
+	});
+});
+
+describe("moving a change from one channel to another", () => {
+	it("takes the hosted file down when the change goes through Shopify instead", async () => {
+		const id = await addAsset(brandId, "jsonld", { scope: "site", json: { "@type": "Organization", name: "Acme" } });
+		await apply.applyAsset(brandId, id, { mode: "draft", channel: "hosted", actorUserId: admin }, deps);
+		const hosted = () => db.select().from(brandHostedFiles).where(eq(brandHostedFiles.brandId, brandId));
+		expect((await hosted()).some((file) => file.assetId === id)).toBe(true);
+		await apply.applyAsset(brandId, id, { mode: "draft", channel: "shopify", actorUserId: admin }, deps);
+		expect((await hosted()).some((file) => file.assetId === id)).toBe(false);
+		expect(await assetOf(id)).toMatchObject({ status: "applied", appliedVia: "shopify" });
+	});
+
+	it("no longer claims the old version once it was taken down and the new one failed", async () => {
+		const id = await addAsset(brandId, "jsonld", { scope: "site", json: { "@type": "Organization", name: "Acme 2" } });
+		await apply.applyAsset(brandId, id, { mode: "draft", channel: "hosted", actorUserId: admin }, deps);
+		shop.store.refuseMetafields = true;
+		await expect(
+			apply.applyAsset(brandId, id, { mode: "draft", channel: "shopify", actorUserId: admin }, deps),
+		).rejects.toMatchObject({ code: "connector-refused" });
+		shop.store.refuseMetafields = false;
+		expect(await assetOf(id)).toMatchObject({ status: "failed", revertData: null });
+	});
+
+	it("keeps track of a page it could not take back after a failed apply, so it can be undone", async () => {
+		const id = await addAsset(brandId, "page", {
+			title: "Retours",
+			slug: "retours",
+			markdown: "Sous 30 jours.",
+			metaDescription: "Retours",
+		});
+		shop.store.refuseMetafields = true;
+		shop.store.failDeletes = true;
+		await expect(apply.applyAsset(brandId, id, { mode: "draft", actorUserId: admin }, deps)).rejects.toMatchObject({
+			code: "connector-refused",
+		});
+		shop.store.refuseMetafields = false;
+		shop.store.failDeletes = false;
+		expect(await assetOf(id)).toMatchObject({ status: "applied", appliedVia: "shopify" });
+		expect(shop.store.pages.size).toBe(1);
+		await apply.revertAsset(brandId, id, { actorUserId: admin }, deps);
+		expect(shop.store.pages.size).toBe(0);
+		expect((await assetOf(id))?.status).toBe("reverted");
+	});
+});
+
+describe("applying through GitHub", () => {
+	const llms = (content: string) => ({ content });
+
+	it("connects to a repository on the brand's domain", async () => {
+		const { connector } = await connectors.connectConnector(
+			brandId,
+			{
+				platform: "github",
+				settings: { owner: "acme", repo: "site" },
+				credentials: { token: "github_pat_0123456789abcdefghij" },
+			},
+			admin,
+			http,
+		);
+		expect(connector.status).toBe("connected");
+	});
+
+	it("follows a merged pull request with a new one, without opening an undo first", async () => {
+		const id = await addAsset(brandId, "llms-txt", llms("# Acme"));
+		await apply.applyAsset(brandId, id, { mode: "draft", channel: "github", actorUserId: admin }, deps);
+		const first = git.repo.pulls.size;
+		const merged = git.repo.pulls.get(first);
+		if (merged) merged.merged = true;
+		await db
+			.update(geoKitAssets)
+			.set({ payload: llms("# Acme\n> Chaussures") })
+			.where(eq(geoKitAssets.id, id));
+		await apply.applyAsset(brandId, id, { mode: "draft", channel: "github", actorUserId: admin }, deps);
+		expect(git.repo.pulls.size).toBe(first + 1);
+		expect([...git.repo.pulls.values()].filter((pull) => pull.head.startsWith("mentazia/revert-"))).toHaveLength(0);
+	});
+
+	it("keeps a merged change as applied until its undo pull request is merged", async () => {
+		const id = await addAsset(brandId, "llms-txt", llms("# Acme undo"));
+		await apply.applyAsset(brandId, id, { mode: "draft", channel: "github", actorUserId: admin }, deps);
+		const applied = git.repo.pulls.get(git.repo.pulls.size);
+		if (applied) applied.merged = true;
+
+		const undo = await apply.revertAsset(brandId, id, { actorUserId: admin }, deps);
+		expect(undo).toMatchObject({ pending: true, link: `https://github.com/acme/site/pull/${git.repo.pulls.size}` });
+		expect((await assetOf(id))?.status).toBe("applied");
+		const again = await apply.revertAsset(brandId, id, { actorUserId: admin }, deps);
+		expect(again.link).toBe(undo.link);
+		expect(await apply.refreshDriver(brandId, "github", deps)).not.toContain(id);
+
+		const revert = git.repo.pulls.get(git.repo.pulls.size);
+		if (revert) revert.merged = true;
+		expect(await apply.refreshDriver(brandId, "github", deps)).toContain(id);
+		expect((await assetOf(id))?.status).toBe("reverted");
+	});
+});
+
 describe("Shopify OAuth", () => {
 	const sign = (params: URLSearchParams) => {
 		params.set("hmac", createHmac("sha256", "app-secret").update(connectors.shopifyHmacMessage(params)).digest("hex"));
@@ -332,6 +562,20 @@ describe("Shopify OAuth", () => {
 		await expect(connectors.finishShopifyInstall(params, admin, http)).rejects.toMatchObject({ reason: "state" });
 		const view = await connectors.saveShopifyGrant(grant, http);
 		expect(view).toMatchObject({ auth: "oauth", status: "connected" });
+	});
+
+	it("refreshes an expired token once when two requests need it together", async () => {
+		await db
+			.update(brandConnectors)
+			.set({ accessExpiresAt: new Date(Date.now() - HOUR_SECONDS * Number("1e3")) })
+			.where(and(eq(brandConnectors.brandId, brandId), eq(brandConnectors.platform, "shopify")));
+		shop.store.tokenCalls = 0;
+		await Promise.all([
+			connectors.testConnector(brandId, "shopify", admin, http),
+			connectors.testConnector(brandId, "shopify", admin, http),
+		]);
+		expect(shop.store.tokenCalls).toBe(1);
+		expect((await connectorRowOf(brandId))?.accessExpiresAt?.getTime()).toBeGreaterThan(Date.now());
 	});
 
 	it("refuses another signed-in person, a forged signature and another shop", async () => {
