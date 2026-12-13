@@ -33,6 +33,7 @@ import {
 	organization,
 	user,
 } from "@workspace/lib/db/schema";
+import { listErrors } from "@workspace/lib/facts";
 import {
 	canMoveDeliverable,
 	canMoveRequest,
@@ -494,13 +495,14 @@ async function commentTitle(requestId: string, deliverableId: string | null): Pr
 
 /** Deliverables proposed from the brand's opportunities, cited sites and site audit. */
 export async function brandSuggestions(brandId: string, locale: Locale): Promise<SuggestedDeliverable[]> {
-	const [opportunities, cited, audit, unindexed, citedPages, backlinks] = await Promise.all([
+	const [opportunities, cited, audit, unindexed, citedPages, backlinks, accuracyErrors] = await Promise.all([
 		publishedOpportunities(brandId).catch(() => null),
 		topCitedDomains(brandId).catch(() => ({ domains: [], ownDomains: [] as string[] })),
 		auditBrandSite(brandId, false).catch(() => null),
 		unindexedPages(brandId).catch(() => []),
 		latestSnapshot<CitedSourcesSnapshot>(brandId, "cited-sources").catch(() => null),
 		latestSnapshot<BacklinksSnapshot>(brandId, "backlinks").catch(() => null),
+		listErrors(brandId).catch(() => []),
 	]);
 	const sources = citedPages?.data.sources ?? [];
 	return suggestDeliverables(
@@ -516,6 +518,7 @@ export async function brandSuggestions(brandId: string, locale: Locale): Promise
 			citedPagesWithoutBrand: sources.filter((page) => page.verdict === "absent" && page.competitors.length > 0),
 			citedMentionsWithoutLink: sources.filter((page) => page.verdict === "mention"),
 			linkGap: backlinks?.data.gap ?? [],
+			accuracyErrors,
 		},
 		locale,
 	);

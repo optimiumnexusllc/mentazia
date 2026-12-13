@@ -133,6 +133,14 @@ export interface SuggestionInput {
 	citedMentionsWithoutLink?: { url: string; domain: string; citations: number }[];
 	/** Sites linking to competitors and not to the brand (link index). */
 	linkGap?: { domain: string; competitors: string[] }[];
+	/** Open errors AI makes about the brand's facts, gravest first, with the domains its wrong answers cite. */
+	accuracyErrors?: {
+		factLabel: string;
+		stated: string;
+		expected: string;
+		occurrences: number;
+		sources: { domain: string; count: number }[];
+	}[];
 }
 
 export interface SuggestedDeliverable {
@@ -294,6 +302,71 @@ function gapSuggestion(site: NonNullable<SuggestionInput["linkGap"]>[number], fr
 	};
 }
 
+type AccuracyError = NonNullable<SuggestionInput["accuracyErrors"]>[number];
+
+const MAX_CORRECTIONS = 3;
+
+/** Where an error most likely comes from: the most cited site in the wrong answers, the brand's own included. */
+function correctionTarget(error: AccuracyError): string {
+	const top = error.sources[0];
+	return top ? bareDomain(top.domain) : "";
+}
+
+function wrongFact(error: AccuracyError, fr: boolean): string {
+	return fr
+		? `« ${error.factLabel} » : les IA disent « ${error.stated} » au lieu de « ${error.expected} » (${error.occurrences} réponse(s))`
+		: `“${error.factLabel}”: AI says “${error.stated}” instead of “${error.expected}” (${error.occurrences} answer(s))`;
+}
+
+function correctionTitle(errors: AccuracyError[], target: string, own: boolean, fr: boolean): string {
+	const what = errors.length === 1 ? (fr ? `« ${errors[0].factLabel} »` : `“${errors[0].factLabel}”`) : null;
+	if (!target) {
+		return fr
+			? `Rétablir ${what ?? `${errors.length} informations`} auprès des IA`
+			: `Set ${what ?? `${errors.length} facts`} straight with AI`;
+	}
+	if (own)
+		return fr ? `Corriger ${what ?? "vos informations"} sur votre site` : `Fix ${what ?? "your facts"} on your site`;
+	return fr
+		? `Faire corriger ${what ?? `${errors.length} informations`} sur ${target}`
+		: `Get ${what ?? `${errors.length} facts`} corrected on ${target}`;
+}
+
+function correctionBrief(errors: AccuracyError[], target: string, own: boolean, fr: boolean): string {
+	const facts = errors.map((error) => wrongFact(error, fr)).join(fr ? " ; " : "; ");
+	if (!target) {
+		return fr
+			? `${facts}. Les réponses ne citent aucune source : publier la bonne valeur sur votre site, vos fiches d’annuaire et vos profils.`
+			: `${facts}. The answers cite no source: publish the right value on your site, directory listings and profiles.`;
+	}
+	if (own) {
+		return fr
+			? `${facts}. Votre propre site est la source la plus citée dans ces réponses : mettre la page à jour.`
+			: `${facts}. Your own site is the source these answers cite most: update the page.`;
+	}
+	return fr
+		? `${facts}. ${target} est la source la plus citée dans ces réponses : demander la correction à ce site.`
+		: `${facts}. ${target} is the source these answers cite most: ask this site for a correction.`;
+}
+
+/** One deliverable per likely source, naming every wrong fact it spreads. */
+function correctionSuggestions(input: SuggestionInput, fr: boolean): SuggestedDeliverable[] {
+	const byTarget = new Map<string, AccuracyError[]>();
+	for (const error of input.accuracyErrors ?? []) {
+		const target = correctionTarget(error);
+		byTarget.set(target, [...(byTarget.get(target) ?? []), error]);
+	}
+	return [...byTarget.entries()].slice(0, MAX_CORRECTIONS).map(([target, errors]) => {
+		const own = target !== "" && sameSite(target, input.ownDomains);
+		return {
+			kind: own ? "page-update" : "correction",
+			title: correctionTitle(errors, target, own, fr),
+			target,
+			brief: correctionBrief(errors, target, own, fr),
+		};
+	});
+}
+
 /** Links still to win: mentions without a link, then sites linking to competitors only. */
 function linkSuggestions(input: SuggestionInput, fr: boolean): SuggestedDeliverable[] {
 	return [
@@ -308,6 +381,8 @@ export function suggestDeliverables(input: SuggestionInput, locale: "fr" | "en")
 	const candidates: SuggestedDeliverable[] = [];
 	if (input.unindexedPages?.length) candidates.push(indexingSuggestion(input.unindexedPages, fr));
 	if (input.failingChecks.length > 0) candidates.push(technicalSuggestion(input.failingChecks, fr));
+	// AI spreading wrong facts about the brand does direct harm: corrections come before new ground.
+	candidates.push(...correctionSuggestions(input, fr));
 	// Pages AI already cites that name competitors and not the brand: the most direct GEO win.
 	for (const page of (input.citedPagesWithoutBrand ?? []).slice(0, 4)) candidates.push(citedPageSuggestion(page, fr));
 	const coveredBySocial = new Set<string>();
