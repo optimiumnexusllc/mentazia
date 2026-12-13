@@ -8,6 +8,7 @@ import { buttonVariants } from "@workspace/ui/components/button";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@workspace/ui/components/tooltip";
 import { type ReactNode, useEffect } from "react";
+import { AiMarketBadge } from "@/components/ai-market/ai-market";
 import { ALL_MODELS_VALUE, FilterBar } from "@/components/filter-bar";
 import { CompetitiveLandscape } from "@/components/overview/competitive-landscape";
 import { HeadlineCard } from "@/components/overview/headline-card";
@@ -309,6 +310,7 @@ function showsOnboarding(isLoading: boolean, brand: { trackingState: BrandTracki
 
 function DashboardPage() {
 	const brandId = useBrandId();
+	const params = useBrandParams();
 	const { data: brand, isLoading: isLoadingBrand } = useBrand();
 	const { model, lookback, tags } = useListFilters();
 	const modelParam = model === ALL_MODELS_VALUE ? undefined : model;
@@ -376,6 +378,9 @@ function DashboardPage() {
 						delayHours={brand?.delayOverrideHours ?? clientConfig?.defaultDelayHours ?? 24}
 						trackedTargets={trackedTargets}
 					/>
+					<div className="mt-2 flex justify-center">
+						<AiMarketBadge brandId={brandId} org={params.org} brand={params.brand} />
+					</div>
 				</section>
 			</div>
 		</div>

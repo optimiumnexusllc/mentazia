@@ -11,7 +11,7 @@ export const RANK_DEPTH = 30;
 /** Keywords a brand can follow. */
 export const RANK_KEYWORD_LIMIT = 100;
 
-export { defaultMarket, type Market, MARKETS, marketFor } from "../markets";
+export { defaultMarket, MARKETS, type Market, marketFor } from "../markets";
 
 export const RANK_LANGUAGES = ["fr", "en"] as const;
 export type RankDevice = "mobile" | "desktop";

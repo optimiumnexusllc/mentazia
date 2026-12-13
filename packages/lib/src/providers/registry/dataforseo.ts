@@ -1,10 +1,10 @@
 import * as client from "dataforseo-client";
+import { marketFor } from "../../markets";
 import {
 	extractCitationsFromDataforseoLlm,
 	extractCitationsFromDataforseoScraper,
 	extractCitationsFromGoogle,
 } from "../../text-extraction";
-import { marketFor } from "../../markets";
 import { reportedWebQueries } from "../config";
 import {
 	type AiLocale,
@@ -275,7 +275,10 @@ async function scraperPlace(
 		dfsLocationCountries(SCRAPER_LOCATIONS[model]),
 	);
 	if (served && !served.has(locale.country)) {
-		return { place: US_PLACE, localization: unlocalized(`DataForSEO's ${model} scraper doesn't serve ${locale.country}`) };
+		return {
+			place: US_PLACE,
+			localization: unlocalized(`DataForSEO's ${model} scraper doesn't serve ${locale.country}`),
+		};
 	}
 	return placed;
 }

@@ -1,7 +1,7 @@
+import { marketFor } from "../../markets";
 import { getCredential } from "../../secrets";
 import { type Citation, extractCitationsFromOxylabs } from "../../text-extraction";
 import { configuredWhen, reportedWebQueries } from "../config";
-import { marketFor } from "../../markets";
 import { type AiLocale, type Localization, NATIVE, unlocalized } from "../localization";
 import type { ModelConfig, Provider, ProviderOptions, ScrapeResult } from "../types";
 import { pollTask, type TaskState } from "./poll-task";

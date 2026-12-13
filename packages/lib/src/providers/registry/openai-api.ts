@@ -64,7 +64,8 @@ export function openaiLocalization(options?: ProviderOptions): {
 } {
 	const locale = options?.locale;
 	if (!locale) return {};
-	if (options?.webSearch) return { userLocation: { type: "approximate", country: locale.country }, localization: NATIVE };
+	if (options?.webSearch)
+		return { userLocation: { type: "approximate", country: locale.country }, localization: NATIVE };
 	return { system: localeInstruction(locale), localization: INSTRUCTED };
 }
 

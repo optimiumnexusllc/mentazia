@@ -15,7 +15,15 @@ export interface Market {
 
 /** French-speaking Africa first. Location codes are Google Ads geotargets. */
 export const MARKETS: Market[] = [
-	{ code: "CI", fr: "Côte d’Ivoire", en: "Côte d’Ivoire", location: 2384, language: "fr", currency: "XOF", city: "Abidjan" },
+	{
+		code: "CI",
+		fr: "Côte d’Ivoire",
+		en: "Côte d’Ivoire",
+		location: 2384,
+		language: "fr",
+		currency: "XOF",
+		city: "Abidjan",
+	},
 	{ code: "SN", fr: "Sénégal", en: "Senegal", location: 2686, language: "fr", currency: "XOF", city: "Dakar" },
 	{ code: "CM", fr: "Cameroun", en: "Cameroon", location: 2120, language: "fr", currency: "XAF", city: "Douala" },
 	{ code: "BJ", fr: "Bénin", en: "Benin", location: 2204, language: "fr", currency: "XOF", city: "Cotonou" },
@@ -80,8 +88,24 @@ export const MARKETS: Market[] = [
 		currency: "ZAR",
 		city: "Johannesburg",
 	},
-	{ code: "GB", fr: "Royaume-Uni", en: "United Kingdom", location: 2826, language: "en", currency: "GBP", city: "London" },
-	{ code: "US", fr: "États-Unis", en: "United States", location: 2840, language: "en", currency: "USD", city: "New York" },
+	{
+		code: "GB",
+		fr: "Royaume-Uni",
+		en: "United Kingdom",
+		location: 2826,
+		language: "en",
+		currency: "GBP",
+		city: "London",
+	},
+	{
+		code: "US",
+		fr: "États-Unis",
+		en: "United States",
+		location: 2840,
+		language: "en",
+		currency: "USD",
+		city: "New York",
+	},
 ];
 
 export const MARKET_LANGUAGES = ["fr", "en"] as const;
@@ -99,7 +123,8 @@ export function isMarketLanguage(value: string | null | undefined): value is Mar
 export function marketFromDomain(website: string): Market | undefined {
 	let tld = "";
 	try {
-		tld = new URL(website.includes("://") ? website : `https://${website}`).hostname.split(".").pop()?.toUpperCase() ?? "";
+		tld =
+			new URL(website.includes("://") ? website : `https://${website}`).hostname.split(".").pop()?.toUpperCase() ?? "";
 	} catch {}
 	return marketFor(tld === "UK" ? "GB" : tld);
 }

@@ -40,7 +40,7 @@ as `Authorization: Bearer elmo_...`. A key can be read-only and narrowed to sele
 | --- | --- |
 | `whoami` | What this connection is and what it can access |
 | `list_models` | The AI models this instance knows about and which it tracks |
-| `list_brands`, `get_brand` | Brands you track and their domains, aliases, models, and cadence |
+| `list_brands`, `get_brand` | Brands you track and their domains, aliases, models, cadence, and the country and language AI answers are read from |
 | `list_competitors` | Competitors tracked for a brand |
 | `list_prompts`, `list_prompt_tags` | Tracked prompts and their tags |
 | `get_analytics` | Visibility, share of voice, sentiment, and position over a time window |

@@ -378,7 +378,9 @@ describe("dataforseo provider", () => {
 });
 
 describe("dataforseo localization", () => {
-	const ok = (result: Record<string, unknown>) => ({ tasks: [{ status_code: 20000, status_message: "Ok.", result: [result] }] });
+	const ok = (result: Record<string, unknown>) => ({
+		tasks: [{ status_code: 20000, status_message: "Ok.", result: [result] }],
+	});
 	const ABIDJAN = { country: "CI", language: "fr" } as const;
 
 	function locationsFetch(countries: string[]) {

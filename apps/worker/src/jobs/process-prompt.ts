@@ -204,7 +204,9 @@ async function runModelIteration({
 			locale,
 		});
 		if (result.localization?.method === "none") {
-			console.warn(`${logPrefix} Read without ${locale.country} localization: ${result.localization.note ?? "unsupported"}`);
+			console.warn(
+				`${logPrefix} Read without ${locale.country} localization: ${result.localization.note ?? "unsupported"}`,
+			);
 		}
 
 		// `webQueries` is stored exactly as the provider reported it — engines do

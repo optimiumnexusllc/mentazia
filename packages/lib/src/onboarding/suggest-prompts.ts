@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { dedupeKey } from "../bulk-prompts";
+import type { AiLocale } from "../markets";
 import {
 	normalizePrompts,
 	type OnboardingPrompt,
@@ -9,7 +10,6 @@ import {
 	TAG_GUIDANCE,
 	websiteExcerptBlock,
 } from "./analyze";
-import type { AiLocale } from "../markets";
 import { marketGuidance, promptLanguage } from "./language";
 import { runStructuredResearchPrompt } from "./llm";
 import { cleanDomain, cleanUrl } from "./utils";

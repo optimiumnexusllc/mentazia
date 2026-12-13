@@ -155,7 +155,9 @@ describe("brightdata localization", () => {
 		vi.useFakeTimers();
 		vi.stubEnv("BRIGHTDATA_API_TOKEN", "test-token");
 		const fetchMock = vi.fn((url: string) =>
-			Promise.resolve(url.includes("/trigger") ? jsonResponse({ snapshot_id: "sd_1" }) : jsonResponse({ status: "failed" })),
+			Promise.resolve(
+				url.includes("/trigger") ? jsonResponse({ snapshot_id: "sd_1" }) : jsonResponse({ status: "failed" }),
+			),
 		);
 		vi.stubGlobal("fetch", fetchMock);
 

@@ -57,7 +57,10 @@ describe("expectedLocalization", () => {
 		expect(expectedLocalization({ model: "chatgpt", provider: "cloro", webSearch: true }, CI)).toBe("varies");
 		expect(expectedLocalization({ model: "bing-ai-mode", provider: "searchapi", webSearch: true }, CI)).toBe("none");
 		expect(
-			expectedLocalization({ model: "claude", provider: "openrouter", webSearch: true, version: "anthropic/claude" }, CI),
+			expectedLocalization(
+				{ model: "claude", provider: "openrouter", webSearch: true, version: "anthropic/claude" },
+				CI,
+			),
 		).toBe("native");
 		expect(
 			expectedLocalization({ model: "deepseek", provider: "openrouter", webSearch: true, version: "deepseek/x" }, CI),

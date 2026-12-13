@@ -8,13 +8,13 @@ import type { DbConnection } from "@workspace/lib/db/db-connection";
 import { ensureOrganization } from "@workspace/lib/db/provisioning";
 import { brands, competitors, prompts } from "@workspace/lib/db/schema";
 import { claimNewBrandSlug, findUnusedBrandSlug } from "@workspace/lib/db/unique-names";
-import { MARKET_LANGUAGES, marketFor, resolveAiLocale } from "@workspace/lib/markets";
 import {
 	assertCanAddPrompts,
 	assertCompetitorCap,
 	getBrandOrganizationId,
 	withQuotaLock,
 } from "@workspace/lib/entitlements";
+import { MARKET_LANGUAGES, type MarketLanguage, marketFor, resolveAiLocale } from "@workspace/lib/markets";
 import { computeSystemTags, sanitizeUserTags } from "@workspace/lib/tag-utils";
 import { count, desc, eq, type SQL } from "drizzle-orm";
 import { z } from "zod";
@@ -136,7 +136,7 @@ export interface BrandResult {
 	delayOverrideHours: number | null;
 	/** Where AI answers are read, deduced from the website until someone chooses. */
 	aiCountry: string;
-	aiLanguage: string;
+	aiLanguage: MarketLanguage;
 	createdAt: Date;
 	updatedAt: Date;
 }

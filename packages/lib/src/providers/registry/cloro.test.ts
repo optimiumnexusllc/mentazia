@@ -422,7 +422,8 @@ describe("cloro localization", () => {
 
 	function submitted(fetchMock: ReturnType<typeof vi.fn>): Record<string, unknown> {
 		const call = fetchMock.mock.calls.find(([url]) => String(url).endsWith("/v1/async/task"));
-		return JSON.parse((call?.[1] as RequestInit).body as string).payload;
+		if (!call) throw new Error("no task submitted");
+		return JSON.parse((call[1] as RequestInit).body as string).payload;
 	}
 
 	beforeEach(() => clearCountryLists());

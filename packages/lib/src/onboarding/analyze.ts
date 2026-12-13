@@ -1,9 +1,9 @@
 /** The model gets a JSON schema derived from the Zod schema, so the prompt carries only context and guidelines. */
 
 import { z } from "zod";
+import type { AiLocale } from "../markets";
 import { wholeWordPattern } from "../mentions";
 import { getWebsiteExcerpt } from "../website-excerpt";
-import type { AiLocale } from "../markets";
 import { marketGuidance, promptLanguage } from "./language";
 import { runStructuredResearchPrompt } from "./llm";
 import {
