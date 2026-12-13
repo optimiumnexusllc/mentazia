@@ -9,8 +9,8 @@ define( 'ABSPATH', __DIR__ . '/' );
 define( 'MINUTE_IN_SECONDS', 60 );
 define( 'HOUR_IN_SECONDS', 3600 );
 define( 'MENTAZIA_GEO_VERSION', 'test' );
-define( 'MENTAZIA_GEO_FILE', dirname( __DIR__ ) . '/mentazia-geo.php' );
-define( 'MENTAZIA_GEO_DIR', dirname( __DIR__ ) . '/' );
+define( 'MENTAZIA_GEO_FILE', dirname( __DIR__, 2 ) . '/mentazia-geo/mentazia-geo.php' );
+define( 'MENTAZIA_GEO_DIR', dirname( __DIR__, 2 ) . '/mentazia-geo/' );
 
 $GLOBALS['mentazia_tests'] = array();
 

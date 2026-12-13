@@ -144,6 +144,15 @@ function wp_is_post_autosave( $post ) {
 function get_permalink( $post ) {
 	return 'https://example.com/' . ( is_object( $post ) ? $post->post_name : $post ) . '/';
 }
+function wp_next_scheduled( $hook ) {
+	return false;
+}
+function wp_schedule_event( $timestamp, $recurrence, $hook ) {
+	return true;
+}
+function wp_clear_scheduled_hook( $hook ) {
+	return 0;
+}
 function wp_json_encode( $data ) {
 	return json_encode( $data );
 }
