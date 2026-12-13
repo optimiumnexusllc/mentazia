@@ -8,6 +8,7 @@ import { tl } from "@workspace/i18n";
 import { listDrafts } from "@workspace/lib/content";
 import { db } from "@workspace/lib/db/db";
 import { brands } from "@workspace/lib/db/schema";
+import type { LabResult } from "@workspace/lib/lab";
 import {
 	AlertChannelError,
 	addChannel,
@@ -48,7 +49,6 @@ import {
 	sendTestAlert,
 	syncCommunities,
 } from "@workspace/lib/lab";
-import type { LabResult } from "@workspace/lib/lab";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { canManageBrand } from "@/lib/auth/brand-admin";
@@ -240,7 +240,11 @@ export const getConversationsOverviewFn = createServerFn({ method: "GET" })
 				lastRunAt: s.lastRunAt?.toISOString() ?? null,
 			})),
 			support: conversationSupport(),
-			limits: { personas: MAX_PERSONAS_PER_PROMPT, followUps: MAX_FOLLOW_UPS, intervalHours: CONVERSATION_INTERVAL_HOURS },
+			limits: {
+				personas: MAX_PERSONAS_PER_PROMPT,
+				followUps: MAX_FOLLOW_UPS,
+				intervalHours: CONVERSATION_INTERVAL_HOURS,
+			},
 		};
 	});
 

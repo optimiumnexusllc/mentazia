@@ -5,7 +5,7 @@ import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { useState } from "react";
-import { NoticeLine, type Notice } from "@/components/search-engines/ui-parts";
+import { type Notice, NoticeLine } from "@/components/search-engines/ui-parts";
 import { getCommunitiesFn, refreshCommunitiesFn } from "@/server/lab-fn";
 
 const KIND_LABEL: Record<string, () => string> = {
@@ -46,9 +46,15 @@ const ACTION_LABEL: Record<string, () => string> = {
 			"Offer the creator a demo: the video features your competitors.",
 		),
 	"ask-reviews": () =>
-		tl("Demander à vos clients satisfaits de laisser un avis sur cette plateforme.", "Ask happy customers to leave a review on this platform."),
+		tl(
+			"Demander à vos clients satisfaits de laisser un avis sur cette plateforme.",
+			"Ask happy customers to leave a review on this platform.",
+		),
 	"answer-reviews": () =>
-		tl("Répondre aux avis négatifs, poliment et avec des faits.", "Reply to negative reviews, politely and with facts."),
+		tl(
+			"Répondre aux avis négatifs, poliment et avec des faits.",
+			"Reply to negative reviews, politely and with facts.",
+		),
 	"keep-up": () => tl("Rien d’urgent : entretenez votre présence.", "Nothing urgent: keep your presence up."),
 };
 
@@ -73,41 +79,41 @@ function SourceList({ snapshot }: { snapshot: Snapshot }) {
 		);
 	}
 	return (
-					<ul className="divide-y rounded-lg border">
-						{snapshot.sources.map((source) => (
-							<li key={source.url} className="space-y-1 p-3 text-sm">
-								<div className="flex flex-wrap items-center gap-2">
-									<Badge variant="outline">{KIND_LABEL[source.kind]?.() ?? source.kind}</Badge>
-									<a
-										href={source.url}
-										target="_blank"
-										rel="noopener noreferrer nofollow"
-										className="font-medium underline-offset-2 hover:underline"
-									>
-										{source.title || source.domain}
-									</a>
-									<span className="text-muted-foreground">
-										{tl(`${source.citations} citations`, `${source.citations} citations`)} · {source.models.join(", ")}
-									</span>
-								</div>
-								<p className="text-muted-foreground">
-									{VERDICT_LABEL[source.verdict]?.() ?? source.verdict}
-									{source.competitors.length > 0
-										? ` · ${tl("concurrents nommés :", "competitors named:")} ${source.competitors.join(", ")}`
-										: ""}
-									{" · "}
-									{tl(
-										`réponses IA qui la citent : ${source.answers.mentioned}/${source.answers.runs} vous nomment (${source.answers.positive} positives, ${source.answers.negative} négatives)`,
-										`AI answers citing it: ${source.answers.mentioned}/${source.answers.runs} name you (${source.answers.positive} positive, ${source.answers.negative} negative)`,
-									)}
-								</p>
-								<p>
-									<span className="font-medium">{tl("Action suggérée : ", "Suggested action: ")}</span>
-									{ACTION_LABEL[source.action]?.() ?? source.action}
-								</p>
-							</li>
-						))}
-					</ul>
+		<ul className="divide-y rounded-lg border">
+			{snapshot.sources.map((source) => (
+				<li key={source.url} className="space-y-1 p-3 text-sm">
+					<div className="flex flex-wrap items-center gap-2">
+						<Badge variant="outline">{KIND_LABEL[source.kind]?.() ?? source.kind}</Badge>
+						<a
+							href={source.url}
+							target="_blank"
+							rel="noopener noreferrer nofollow"
+							className="font-medium underline-offset-2 hover:underline"
+						>
+							{source.title || source.domain}
+						</a>
+						<span className="text-muted-foreground">
+							{tl(`${source.citations} citations`, `${source.citations} citations`)} · {source.models.join(", ")}
+						</span>
+					</div>
+					<p className="text-muted-foreground">
+						{VERDICT_LABEL[source.verdict]?.() ?? source.verdict}
+						{source.competitors.length > 0
+							? ` · ${tl("concurrents nommés :", "competitors named:")} ${source.competitors.join(", ")}`
+							: ""}
+						{" · "}
+						{tl(
+							`réponses IA qui la citent : ${source.answers.mentioned}/${source.answers.runs} vous nomment (${source.answers.positive} positives, ${source.answers.negative} négatives)`,
+							`AI answers citing it: ${source.answers.mentioned}/${source.answers.runs} name you (${source.answers.positive} positive, ${source.answers.negative} negative)`,
+						)}
+					</p>
+					<p>
+						<span className="font-medium">{tl("Action suggérée : ", "Suggested action: ")}</span>
+						{ACTION_LABEL[source.action]?.() ?? source.action}
+					</p>
+				</li>
+			))}
+		</ul>
 	);
 }
 

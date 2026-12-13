@@ -3,13 +3,12 @@ import { tl } from "@workspace/i18n";
 import { Alert, AlertDescription } from "@workspace/ui/components/alert";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card";
-import { Checkbox } from "@workspace/ui/components/checkbox";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Textarea } from "@workspace/ui/components/textarea";
 import { useEffect, useState } from "react";
-import { NoticeLine, type Notice } from "@/components/search-engines/ui-parts";
+import { type Notice, NoticeLine } from "@/components/search-engines/ui-parts";
 import {
 	deletePersonaFn,
 	getConversationResultsFn,
@@ -17,6 +16,7 @@ import {
 	savePersonaFn,
 	savePromptConversationFn,
 } from "@/server/lab-fn";
+import { CheckRow } from "./check-row";
 
 const SELECT_CLASS = "h-9 rounded-md border bg-background px-2 text-sm";
 /** The follow-ups are fixed positions in the conversation, not a list to reorder. */
@@ -136,7 +136,9 @@ function SetupEditor({
 	const save = async () => {
 		setNotice(null);
 		try {
-			await savePromptConversationFn({ data: { brandId, promptId, personaIds, followUps: slots.filter((f) => f.trim()) } });
+			await savePromptConversationFn({
+				data: { brandId, promptId, personaIds, followUps: slots.filter((f) => f.trim()) },
+			});
 			setNotice({
 				ok: true,
 				text: tl(
@@ -153,25 +155,29 @@ function SetupEditor({
 		<div className="space-y-3">
 			<fieldset className="space-y-1.5">
 				<legend className="text-sm font-medium">
-					{tl(`Poser aussi en tant que (jusqu’à ${overview.limits.personas})`, `Also Ask As (Up to ${overview.limits.personas})`)}
+					{tl(
+						`Poser aussi en tant que (jusqu’à ${overview.limits.personas})`,
+						`Also Ask As (Up to ${overview.limits.personas})`,
+					)}
 				</legend>
 				{overview.personas.length === 0 ? (
 					<p className="text-sm text-muted-foreground">{tl("Ajoutez d’abord un persona.", "Add a persona first.")}</p>
 				) : (
 					overview.personas.map((persona) => (
-						<label key={persona.id} className="flex items-center gap-2 text-sm">
-							<Checkbox
-								checked={personaIds.includes(persona.id)}
-								onCheckedChange={() =>
-									setPersonaIds((ids) =>
-										ids.includes(persona.id)
-											? ids.filter((x) => x !== persona.id)
-											: [...ids, persona.id].slice(0, overview.limits.personas),
-									)
-								}
-							/>
+						<CheckRow
+							key={persona.id}
+							id={`persona-${promptId}-${persona.id}`}
+							checked={personaIds.includes(persona.id)}
+							onToggle={() =>
+								setPersonaIds((ids) =>
+									ids.includes(persona.id)
+										? ids.filter((x) => x !== persona.id)
+										: [...ids, persona.id].slice(0, overview.limits.personas),
+								)
+							}
+						>
 							{persona.name}
-						</label>
+						</CheckRow>
 					))
 				)}
 			</fieldset>
@@ -241,7 +247,8 @@ function Results({ brandId, promptId }: { brandId: string; promptId: string }) {
 									</td>
 									<td className="py-1.5 pr-3">{turn.averagePosition ? turn.averagePosition.toFixed(1) : "–"}</td>
 									<td className="py-1.5 text-muted-foreground">
-										{turn.excerpt ?? (turn.competitors.length ? `${tl("Cités :", "Named:")} ${turn.competitors.join(", ")}` : "–")}
+										{turn.excerpt ??
+											(turn.competitors.length ? `${tl("Cités :", "Named:")} ${turn.competitors.join(", ")}` : "–")}
 									</td>
 								</tr>
 							))}
@@ -256,7 +263,10 @@ function Results({ brandId, promptId }: { brandId: string; promptId: string }) {
 export function ConversationsTab({ brandId }: { brandId: string }) {
 	const queryClient = useQueryClient();
 	const queryKey = ["lab-conversations-overview", brandId];
-	const { data, isPending, error } = useQuery({ queryKey, queryFn: () => getConversationsOverviewFn({ data: { brandId } }) });
+	const { data, isPending, error } = useQuery({
+		queryKey,
+		queryFn: () => getConversationsOverviewFn({ data: { brandId } }),
+	});
 	const [promptId, setPromptId] = useState("");
 	const refresh = () => void queryClient.invalidateQueries({ queryKey });
 

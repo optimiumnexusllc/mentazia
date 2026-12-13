@@ -24,6 +24,87 @@ function ItemIcon({ severity, direction }: { severity: string; direction: string
 	return <Icon className="h-4 w-4 text-muted-foreground" />;
 }
 
+type Watch = Awaited<ReturnType<typeof getWatchFn>>;
+
+function ForecastBlock({
+	title,
+	forecast,
+	days,
+}: {
+	title: string;
+	forecast: NonNullable<Watch["visibility"]>;
+	days: number;
+}) {
+	return (
+		<div>
+			<ForecastChart title={title} data={forecast} />
+			<p className="mt-1 text-xs text-muted-foreground">{changeText(forecast.change, days)}</p>
+		</div>
+	);
+}
+
+function Forecasts({ data }: { data: Watch }) {
+	if (!data.visibility && !data.shareOfVoice) {
+		return (
+			<p className="text-sm text-muted-foreground">
+				{tl(
+					"Il faut au moins 14 jours de relevés pour une prévision.",
+					"A forecast needs at least 14 days of readings.",
+				)}
+			</p>
+		);
+	}
+	return (
+		<div className="grid gap-4 md:grid-cols-2">
+			{data.visibility ? (
+				<ForecastBlock title={tl("Visibilité", "Visibility")} forecast={data.visibility} days={data.horizonDays} />
+			) : null}
+			{data.shareOfVoice ? (
+				<ForecastBlock
+					title={tl("Part de voix", "Share of Voice")}
+					forecast={data.shareOfVoice}
+					days={data.horizonDays}
+				/>
+			) : null}
+		</div>
+	);
+}
+
+function WatchItems({ items }: { items: Watch["items"] }) {
+	if (items.length === 0) {
+		return (
+			<p className="text-sm text-muted-foreground">
+				{tl(
+					"Rien d’inhabituel cette semaine : pas de chute, pas de concurrent qui passe devant, pas de nouvelle source notable.",
+					"Nothing unusual this week: no drop, no competitor moving ahead, no notable new source.",
+				)}
+			</p>
+		);
+	}
+	return (
+		<ul className="divide-y rounded-lg border">
+			{items.slice(0, MAX_ITEMS_SHOWN).map((item) => (
+				<li key={item.key} className="flex gap-3 p-3">
+					<span className="mt-0.5 shrink-0" aria-hidden="true">
+						<ItemIcon severity={item.severity} direction={item.direction} />
+					</span>
+					<div className="min-w-0">
+						<p className="text-sm font-medium">
+							{item.severity === "high" ? (
+								<span className="mr-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-900">
+									{tl("Important", "Important")}
+								</span>
+							) : null}
+							{item.title}
+						</p>
+						<p className="text-sm text-muted-foreground">{item.explanation}</p>
+					</div>
+				</li>
+			))}
+		</ul>
+	);
+}
+
 /** "À surveiller": forecasts, unusual moves and what changed this week, each with its reason. */
 export function WatchPanel({ brandId }: { brandId: string }) {
 	const { data, isPending, error } = useQuery({
@@ -62,61 +143,8 @@ export function WatchPanel({ brandId }: { brandId: string }) {
 					<p className="text-sm text-destructive">{error.message}</p>
 				) : (
 					<>
-						<div className="grid gap-4 md:grid-cols-2">
-							{data.visibility ? (
-								<div>
-									<ForecastChart title={tl("Visibilité", "Visibility")} data={data.visibility} />
-									<p className="mt-1 text-xs text-muted-foreground">
-										{changeText(data.visibility.change, data.horizonDays)}
-									</p>
-								</div>
-							) : null}
-							{data.shareOfVoice ? (
-								<div>
-									<ForecastChart title={tl("Part de voix", "Share of Voice")} data={data.shareOfVoice} />
-									<p className="mt-1 text-xs text-muted-foreground">
-										{changeText(data.shareOfVoice.change, data.horizonDays)}
-									</p>
-								</div>
-							) : null}
-							{!data.visibility && !data.shareOfVoice ? (
-								<p className="text-sm text-muted-foreground md:col-span-2">
-									{tl(
-										"Il faut au moins 14 jours de relevés pour une prévision.",
-										"A forecast needs at least 14 days of readings.",
-									)}
-								</p>
-							) : null}
-						</div>
-						{data.items.length === 0 ? (
-							<p className="text-sm text-muted-foreground">
-								{tl(
-									"Rien d’inhabituel cette semaine : pas de chute, pas de concurrent qui passe devant, pas de nouvelle source notable.",
-									"Nothing unusual this week: no drop, no competitor moving ahead, no notable new source.",
-								)}
-							</p>
-						) : (
-							<ul className="divide-y rounded-lg border">
-								{data.items.slice(0, MAX_ITEMS_SHOWN).map((item) => (
-									<li key={item.key} className="flex gap-3 p-3">
-										<span className="mt-0.5 shrink-0" aria-hidden="true">
-											<ItemIcon severity={item.severity} direction={item.direction} />
-										</span>
-										<div className="min-w-0">
-											<p className="text-sm font-medium">
-												{item.severity === "high" ? (
-													<span className="mr-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-900">
-														{tl("Important", "Important")}
-													</span>
-												) : null}
-												{item.title}
-											</p>
-											<p className="text-sm text-muted-foreground">{item.explanation}</p>
-										</div>
-									</li>
-								))}
-							</ul>
-						)}
+						<Forecasts data={data} />
+						<WatchItems items={data.items} />
 					</>
 				)}
 			</CardContent>

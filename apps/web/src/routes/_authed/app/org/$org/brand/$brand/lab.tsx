@@ -23,7 +23,8 @@ export const Route = createFileRoute("/_authed/app/org/$org/brand/$brand/lab")({
 		tab: TABS.includes(search.tab as Tab) ? (search.tab as Tab) : undefined,
 	}),
 	head: pageHead({
-		description: "Testez une page avant de la publier, suivez vos questions par persona, veillez sur les communautés et réglez vos alertes.",
+		description:
+			"Testez une page avant de la publier, suivez vos questions par persona, veillez sur les communautés et réglez vos alertes.",
 	}),
 	component: LabPage,
 });
@@ -40,7 +41,11 @@ function LabPage() {
 				"Look ahead: test content before you publish it, follow your questions by profile, and be told when something moves.",
 			)}
 		>
-			<Tabs value={tab} onValueChange={(value) => navigate({ search: { tab: value as Tab }, replace: true })} className="gap-4">
+			<Tabs
+				value={tab}
+				onValueChange={(value) => navigate({ search: { tab: value as Tab }, replace: true })}
+				className="gap-4"
+			>
 				<TabsList className="max-w-full overflow-x-auto">
 					<TabsTrigger value="test">{tl("Test de contenu", "Content Test")}</TabsTrigger>
 					<TabsTrigger value="personas">{tl("Personas et conversations", "Personas and Conversations")}</TabsTrigger>

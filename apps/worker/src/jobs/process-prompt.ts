@@ -5,6 +5,7 @@ import { getDefaultDelayHours } from "@workspace/lib/constants";
 import { db } from "@workspace/lib/db/db";
 import { type Brand, brands, promptRuns, prompts, usageEvents } from "@workspace/lib/db/schema";
 import { getOrgEntitlements } from "@workspace/lib/entitlements";
+import { runPromptConversations } from "@workspace/lib/lab";
 import { type AiLocale, resolveAiLocale } from "@workspace/lib/markets";
 import { getProvider, type ModelConfig, type Provider, runLocaleColumns } from "@workspace/lib/providers";
 import { PROCESS_PROMPT_QUEUE, PROMPT_JOB_OPTIONS, promptSingletonKey } from "@workspace/lib/queues/prompt-jobs";
@@ -21,7 +22,6 @@ import {
 	slowestIntervalHours,
 	type TargetPlan,
 } from "@workspace/lib/run-policy";
-import { runPromptConversations } from "@workspace/lib/lab";
 import { estimateRunCostUsd } from "@workspace/lib/usage";
 import { and, eq, gt, sql } from "drizzle-orm";
 import type { Job } from "pg-boss";

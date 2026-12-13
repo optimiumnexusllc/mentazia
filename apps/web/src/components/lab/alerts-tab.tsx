@@ -3,14 +3,13 @@ import { tl } from "@workspace/i18n";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card";
-import { Checkbox } from "@workspace/ui/components/checkbox";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Switch } from "@workspace/ui/components/switch";
 import { useState } from "react";
 import { CopyButton } from "@/components/copy-button";
-import { AdminOnlyNote, NoticeLine, type Notice } from "@/components/search-engines/ui-parts";
+import { AdminOnlyNote, type Notice, NoticeLine } from "@/components/search-engines/ui-parts";
 import {
 	addAlertChannelFn,
 	deleteAlertChannelFn,
@@ -19,6 +18,7 @@ import {
 	saveAlertRuleFn,
 	testAlertChannelFn,
 } from "@/server/lab-fn";
+import { CheckRow } from "./check-row";
 
 const SELECT_CLASS = "h-9 rounded-md border bg-background px-2 text-sm";
 const DEFAULT_INTERVAL_HOURS = 24;
@@ -54,7 +54,11 @@ const RULE_KINDS: { kind: RuleKind; label: () => string; help: () => string }[] 
 	{
 		kind: "competitor-ahead",
 		label: () => tl("Concurrent qui passe devant", "Competitor Moving Ahead"),
-		help: () => tl("Un concurrent cité plus souvent que vous cette semaine.", "A competitor named more often than you this week."),
+		help: () =>
+			tl(
+				"Un concurrent cité plus souvent que vous cette semaine.",
+				"A competitor named more often than you this week.",
+			),
 	},
 	{
 		kind: "accuracy-error",
@@ -275,7 +279,9 @@ function RuleEditor({
 					</div>
 				) : null}
 				<div className="grid gap-1.5">
-					<Label htmlFor={`rule-interval-${idBase}`}>{tl("Au plus une fois toutes les (h)", "At Most Once Every (h)")}</Label>
+					<Label htmlFor={`rule-interval-${idBase}`}>
+						{tl("Au plus une fois toutes les (h)", "At Most Once Every (h)")}
+					</Label>
 					<Input
 						id={`rule-interval-${idBase}`}
 						type="number"
@@ -286,24 +292,29 @@ function RuleEditor({
 						onChange={(e) => setIntervalHours(Number(e.target.value))}
 					/>
 				</div>
-				<label className="flex items-center gap-2 text-sm">
-					<Switch checked={enabled} onCheckedChange={setEnabled} />
-					{tl("Active", "Enabled")}
-				</label>
+				<div className="flex items-center gap-2">
+					<Switch id={`rule-enabled-${idBase}`} checked={enabled} onCheckedChange={setEnabled} />
+					<Label htmlFor={`rule-enabled-${idBase}`} className="font-normal">
+						{tl("Active", "Enabled")}
+					</Label>
+				</div>
 			</div>
 			<p className="text-xs text-muted-foreground">{RULE_KINDS.find((r) => r.kind === kind)?.help()}</p>
 			<fieldset className="flex flex-wrap gap-3">
 				<legend className="sr-only">{tl("Canaux", "Channels")}</legend>
 				{settings.channels.map((channel) => (
-					<label key={channel.id} className="flex items-center gap-1.5 text-sm">
-						<Checkbox
-							checked={channelIds.includes(channel.id)}
-							onCheckedChange={() =>
-								setChannelIds((ids) => (ids.includes(channel.id) ? ids.filter((x) => x !== channel.id) : [...ids, channel.id]))
-							}
-						/>
+					<CheckRow
+						key={channel.id}
+						id={`rule-${idBase}-channel-${channel.id}`}
+						checked={channelIds.includes(channel.id)}
+						onToggle={() =>
+							setChannelIds((ids) =>
+								ids.includes(channel.id) ? ids.filter((x) => x !== channel.id) : [...ids, channel.id],
+							)
+						}
+					>
 						{channel.label}
-					</label>
+					</CheckRow>
 				))}
 			</fieldset>
 			<div className="flex gap-2">
@@ -344,7 +355,11 @@ export function AlertsTab({ brandId }: { brandId: string }) {
 	if (isPending) return <Skeleton className="h-96 w-full" />;
 	if (error) return <p className="text-sm text-destructive">{error.message}</p>;
 	if (!data.canManage || !data.settings) {
-		return <AdminOnlyNote>{tl("Les alertes envoient des messages hors de Mentazia.", "Alerts send messages outside Mentazia.")}</AdminOnlyNote>;
+		return (
+			<AdminOnlyNote>
+				{tl("Les alertes envoient des messages hors de Mentazia.", "Alerts send messages outside Mentazia.")}
+			</AdminOnlyNote>
+		);
 	}
 	const settings = data.settings;
 	return (

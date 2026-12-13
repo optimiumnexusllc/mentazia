@@ -6,14 +6,14 @@ import { Alert, AlertDescription, AlertTitle } from "@workspace/ui/components/al
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card";
-import { Checkbox } from "@workspace/ui/components/checkbox";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Textarea } from "@workspace/ui/components/textarea";
 import { useState } from "react";
-import { NoticeLine, type Notice } from "@/components/search-engines/ui-parts";
+import { type Notice, NoticeLine } from "@/components/search-engines/ui-parts";
 import { createLabTestFn, deleteLabTestFn, getLabOverviewFn, getLabTestFn, loadLivePageFn } from "@/server/lab-fn";
+import { CheckRow } from "./check-row";
 
 const SELECT_CLASS = "h-9 rounded-md border bg-background px-2 text-sm";
 const POLL_MS = 4000;
@@ -45,7 +45,15 @@ function plannedCalls(questions: number, models: number, trials: number, baselin
 
 type Overview = Awaited<ReturnType<typeof getLabOverviewFn>>;
 
-function NewTestForm({ brandId, overview, onCreated }: { brandId: string; overview: Overview; onCreated: (id: string) => void }) {
+function NewTestForm({
+	brandId,
+	overview,
+	onCreated,
+}: {
+	brandId: string;
+	overview: Overview;
+	onCreated: (id: string) => void;
+}) {
 	const [draftId, setDraftId] = useState("");
 	const [title, setTitle] = useState("");
 	const [url, setUrl] = useState("");
@@ -67,7 +75,9 @@ function NewTestForm({ brandId, overview, onCreated }: { brandId: string; overvi
 	const hasPage = Boolean(draftId) || Boolean(text.trim());
 
 	const toggle = (id: string) =>
-		setPromptIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id].slice(0, overview.limits.questions)));
+		setPromptIds((ids) =>
+			ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id].slice(0, overview.limits.questions),
+		);
 
 	const loadBaseline = async () => {
 		setNotice(null);
@@ -95,7 +105,13 @@ function NewTestForm({ brandId, overview, onCreated }: { brandId: string; overvi
 					trials,
 				},
 			});
-			setNotice({ ok: true, text: tl("Test lancé : les résultats arrivent dans une minute environ.", "Test started: results arrive in about a minute.") });
+			setNotice({
+				ok: true,
+				text: tl(
+					"Test lancé : les résultats arrivent dans une minute environ.",
+					"Test started: results arrive in about a minute.",
+				),
+			});
 			onCreated(id);
 		} catch (error) {
 			setNotice({ ok: false, text: error instanceof Error ? error.message : String(error) });
@@ -129,16 +145,30 @@ function NewTestForm({ brandId, overview, onCreated }: { brandId: string; overvi
 						</div>
 						<div className="grid gap-2">
 							<Label htmlFor="lab-url">{tl("Adresse prévue (facultatif)", "Planned Address (Optional)")}</Label>
-							<Input id="lab-url" value={url} maxLength={2000} placeholder="https://" onChange={(e) => setUrl(e.target.value)} />
+							<Input
+								id="lab-url"
+								value={url}
+								maxLength={2000}
+								placeholder="https://"
+								onChange={(e) => setUrl(e.target.value)}
+							/>
 						</div>
 						<div className="grid gap-2 md:col-span-2">
 							<Label htmlFor="lab-text">{tl("Texte de la page", "Page Text")}</Label>
-							<Textarea id="lab-text" rows={8} value={text} maxLength={60_000} onChange={(e) => setText(e.target.value)} />
+							<Textarea
+								id="lab-text"
+								rows={8}
+								value={text}
+								maxLength={60_000}
+								onChange={(e) => setText(e.target.value)}
+							/>
 						</div>
 					</div>
 				)}
 				<fieldset className="grid gap-2">
-					<legend className="text-sm font-medium">{tl("Version actuelle, pour comparer (facultatif)", "Current Version, to Compare (Optional)")}</legend>
+					<legend className="text-sm font-medium">
+						{tl("Version actuelle, pour comparer (facultatif)", "Current Version, to Compare (Optional)")}
+					</legend>
 					<div className="flex flex-wrap gap-2">
 						<Input
 							aria-label={tl("Adresse de la page actuelle sur votre site", "Address of the current page on your site")}
@@ -165,10 +195,14 @@ function NewTestForm({ brandId, overview, onCreated }: { brandId: string; overvi
 					</legend>
 					<div className="max-h-48 space-y-1.5 overflow-y-auto rounded-md border p-2">
 						{overview.prompts.map((prompt) => (
-							<label key={prompt.id} className="flex items-start gap-2 text-sm">
-								<Checkbox checked={promptIds.includes(prompt.id)} onCheckedChange={() => toggle(prompt.id)} />
-								<span>{prompt.value}</span>
-							</label>
+							<CheckRow
+								key={prompt.id}
+								id={`lab-q-${prompt.id}`}
+								checked={promptIds.includes(prompt.id)}
+								onToggle={() => toggle(prompt.id)}
+							>
+								{prompt.value}
+							</CheckRow>
 						))}
 					</div>
 					<Input
@@ -182,7 +216,12 @@ function NewTestForm({ brandId, overview, onCreated }: { brandId: string; overvi
 				<div className="flex flex-wrap items-end gap-4">
 					<div className="grid gap-2">
 						<Label htmlFor="lab-trials">{tl("Essais par modèle", "Trials per Model")}</Label>
-						<select id="lab-trials" className={SELECT_CLASS} value={trials} onChange={(e) => setTrials(Number(e.target.value))}>
+						<select
+							id="lab-trials"
+							className={SELECT_CLASS}
+							value={trials}
+							onChange={(e) => setTrials(Number(e.target.value))}
+						>
 							{Array.from({ length: overview.limits.trials }, (_, i) => i + 1).map((n) => (
 								<option key={n} value={n}>
 									{n}
@@ -318,7 +357,10 @@ function TestBody({ test }: { test: Awaited<ReturnType<typeof getLabTestFn>> }) 
 	if (test.status === "failed") {
 		return (
 			<p className="text-sm text-destructive">
-				{tl("Le test a échoué ; les appels réservés vous ont été rendus.", "The test failed; the reserved calls were given back.")}{" "}
+				{tl(
+					"Le test a échoué ; les appels réservés vous ont été rendus.",
+					"The test failed; the reserved calls were given back.",
+				)}{" "}
 				{test.error}
 			</p>
 		);
@@ -326,7 +368,10 @@ function TestBody({ test }: { test: Awaited<ReturnType<typeof getLabTestFn>> }) 
 	if (test.result) return <ResultView result={test.result} />;
 	return (
 		<p className="text-sm text-muted-foreground" role="status">
-			{tl(`Interrogation des modèles (${test.trials} essais par modèle)…`, `Asking the models (${test.trials} trials per model)…`)}
+			{tl(
+				`Interrogation des modèles (${test.trials} essais par modèle)…`,
+				`Asking the models (${test.trials} trials per model)…`,
+			)}
 		</p>
 	);
 }
@@ -335,7 +380,8 @@ function TestDetail({ brandId, id, onDeleted }: { brandId: string; id: string; o
 	const { data, error } = useQuery({
 		queryKey: ["lab-test", brandId, id],
 		queryFn: () => getLabTestFn({ data: { brandId, id } }),
-		refetchInterval: (query) => (query.state.data && ["done", "failed"].includes(query.state.data.status) ? false : POLL_MS),
+		refetchInterval: (query) =>
+			query.state.data && ["done", "failed"].includes(query.state.data.status) ? false : POLL_MS,
 	});
 	if (error) return <p className="text-sm text-destructive">{error.message}</p>;
 	if (!data) return <Skeleton className="h-40 w-full" />;
@@ -411,7 +457,11 @@ export function LabTestTab({ brandId }: { brandId: string }) {
 						<ul className="divide-y">
 							{data.tests.map((test) => (
 								<li key={test.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-									<button type="button" className="text-left underline-offset-2 hover:underline" onClick={() => setSelected(test.id)}>
+									<button
+										type="button"
+										className="text-left underline-offset-2 hover:underline"
+										onClick={() => setSelected(test.id)}
+									>
 										{test.page.title}
 									</button>
 									<span className="text-muted-foreground">

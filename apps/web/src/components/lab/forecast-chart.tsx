@@ -132,7 +132,11 @@ export function ForecastChart({ title, data }: { title: string; data: ForecastDa
 					{tl("Prévision", "Forecast")}
 				</span>
 				<span className="inline-flex items-center gap-1.5">
-					<span aria-hidden="true" className="inline-block h-2.5 w-4 rounded-sm" style={{ background: SERIES_COLOR, opacity: LEGEND_BAND_OPACITY }} />
+					<span
+						aria-hidden="true"
+						className="inline-block h-2.5 w-4 rounded-sm"
+						style={{ background: SERIES_COLOR, opacity: LEGEND_BAND_OPACITY }}
+					/>
 					{tl("Intervalle à 80 %", "80% interval")}
 				</span>
 			</p>
