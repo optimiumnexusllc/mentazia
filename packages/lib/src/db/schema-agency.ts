@@ -23,7 +23,7 @@ export const brandAccessLinks = pgTable(
 		/** The first characters, so a person can tell links apart without the secret. */
 		tokenHint: text("token_hint").notNull(),
 		/**
-		 * The token itself, sealed with ELMO_ENCRYPTION_KEY, only for the link that
+		 * The token itself, sealed by secret-box, only for the link that
 		 * scheduled report e-mails carry: those are written long after it was made.
 		 */
 		tokenSealed: text("token_sealed"),
