@@ -54,6 +54,29 @@ describe("resolveEntitlements: deployment modes", () => {
 	});
 });
 
+describe("resolveEntitlements: free plan", () => {
+	it("tracks one brand on ChatGPT, weekly, without a subscription", () => {
+		const result = resolve({ subscription: null, freePlan: true });
+		expect(result).toMatchObject({
+			planKey: "free",
+			standing: "active",
+			trackingActive: true,
+			maxBrands: 1,
+			platformMenu: ["chatgpt"],
+			premiumPool: 0,
+		});
+		expect(result.standardRunsPerDay).toBeCloseTo(1 / 7);
+	});
+
+	it("gives way to a live subscription", () => {
+		expect(resolve({ subscription: activeSubscription("agency"), freePlan: true }).planKey).toBe("agency");
+	});
+
+	it("is nothing without the opt-in", () => {
+		expect(resolve({ subscription: null }).standing).toBe("none");
+	});
+});
+
 describe("resolveEntitlements: cloud plans", () => {
 	it("maps each plan definition through unchanged", () => {
 		for (const plan of Object.values(PLANS)) {

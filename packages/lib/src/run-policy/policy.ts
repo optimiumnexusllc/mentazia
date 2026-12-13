@@ -39,9 +39,9 @@ export interface ResolveRunPlanInput {
 	withinPromptPool?: boolean;
 }
 
-/** Hours between runs for a daily rate, guarding the zero a paused plan carries. */
+/** Hours between runs for a daily rate (below 1 for weekly plans), guarding the zero a paused plan carries. */
 function intervalForRate(runsPerDay: number): number {
-	return 24 / Math.max(1, runsPerDay);
+	return runsPerDay > 0 ? 24 / runsPerDay : 24;
 }
 
 function unlimitedRunPlan(input: ResolveRunPlanInput): PromptRunPlan {
@@ -206,10 +206,12 @@ export function selectDueTargets(targets: TargetPlan[], lastRunAtByKey: Map<stri
 /** From plan limits rather than usage, with headroom, so it stops runaways without limiting real runs. */
 export function dailyRunCeiling(entitlements: Entitlements): number | null {
 	if (entitlements.unlimited) return null;
+	// A weekly plan still runs its whole sweep on one day, so its rate counts as once a day here.
+	const runsPerDay = entitlements.standardRunsPerDay ?? 0;
 	const standard =
 		(entitlements.maxPrompts ?? 0) *
 		(entitlements.platformPicks ?? 0) *
-		(entitlements.standardRunsPerDay ?? 0) *
+		(runsPerDay > 0 ? Math.max(1, runsPerDay) : 0) *
 		(entitlements.replication ?? 1);
 	const premium = entitlements.premiumPool * entitlements.premiumRunsPerDay;
 	return Math.ceil(1.5 * (standard + premium));

@@ -204,6 +204,24 @@ describe("resolvePromptRunPlan: cloud", () => {
 		expect(plan.rescheduleHours).toBe(6);
 	});
 
+	it("samples the free plan once a week, on ChatGPT only", () => {
+		const plan = resolvePromptRunPlan(
+			cloudInput({
+				brand: { enabledModels: ["chatgpt", "gemini"], delayOverrideHours: null },
+				entitlements: resolveEntitlements({
+					mode: "cloud",
+					subscription: null,
+					premiumAddonQuantity: 0,
+					overrides: null,
+					now: NOW,
+					freePlan: true,
+				}),
+			}),
+		);
+		expect(plan.targets.map((t) => t.config.model)).toEqual(["chatgpt"]);
+		expect(plan.targets[0].intervalHours).toBeCloseTo(24 * 7);
+	});
+
 	it("clamps a stored too-fast override to the plan cadence (downgrade behavior)", () => {
 		const plan = resolvePromptRunPlan(cloudInput({ brand: { enabledModels: ["chatgpt"], delayOverrideHours: 1 } }));
 		expect(plan.targets[0].intervalHours).toBe(6);
@@ -566,5 +584,17 @@ describe("dailyRunCeiling", () => {
 	it("counts a custom premium cadence", () => {
 		const custom = cloudEntitlements("pro", { overrides: { premiumRunsPerDay: 2 } });
 		expect(dailyRunCeiling(custom)).toBe(Math.ceil(1.5 * (150 * 4 * 4 + 20 * 2)));
+	});
+
+	it("lets a weekly plan run its whole sweep in one day", () => {
+		const free = resolveEntitlements({
+			mode: "cloud",
+			subscription: null,
+			premiumAddonQuantity: 0,
+			overrides: null,
+			now: NOW,
+			freePlan: true,
+		});
+		expect(dailyRunCeiling(free)).toBe(Math.ceil(1.5 * 10));
 	});
 });

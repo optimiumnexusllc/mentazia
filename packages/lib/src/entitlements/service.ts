@@ -12,6 +12,7 @@ import { eq, inArray } from "drizzle-orm";
 import { db } from "../db/db";
 import type { DbConnection } from "../db/db-connection";
 import { brands, organizationSettings, subscription } from "../db/schema";
+import { organizationFreePlans } from "../db/schema-agency";
 
 type SubscriptionRow = typeof subscription.$inferSelect;
 type SettingsRow = typeof organizationSettings.$inferSelect;
@@ -44,8 +45,10 @@ function toEntitlements(
 	subscriptionRow: SubscriptionRow | null,
 	settingsRow: SettingsRow | null,
 	now: Date,
+	freePlan: boolean,
 ): Entitlements {
 	return resolveEntitlements({
+		freePlan,
 		mode,
 		subscription: subscriptionRow
 			? {
@@ -107,10 +110,15 @@ export async function getOrgBillingStates(
 	if (orgIds.length === 0) return result;
 	const now = options?.now ?? new Date();
 
-	const [subscriptionRows, settingsRows] = await Promise.all([
+	const [subscriptionRows, settingsRows, freeRows] = await Promise.all([
 		conn.select().from(subscription).where(inArray(subscription.referenceId, orgIds)),
 		conn.select().from(organizationSettings).where(inArray(organizationSettings.organizationId, orgIds)),
+		conn
+			.select({ organizationId: organizationFreePlans.organizationId })
+			.from(organizationFreePlans)
+			.where(inArray(organizationFreePlans.organizationId, orgIds)),
 	]);
+	const freeOrgs = new Set(freeRows.map((row) => row.organizationId));
 
 	const subscriptionsByOrg = new Map<string, SubscriptionRow[]>();
 	for (const row of subscriptionRows) {
@@ -124,7 +132,7 @@ export async function getOrgBillingStates(
 		const subscriptionRow = selectRelevantSubscription(subscriptionsByOrg.get(orgId) ?? []);
 		const settingsRow = settingsByOrg.get(orgId) ?? null;
 		result.set(orgId, {
-			entitlements: toEntitlements(mode, subscriptionRow, settingsRow, now),
+			entitlements: toEntitlements(mode, subscriptionRow, settingsRow, now, freeOrgs.has(orgId)),
 			subscription: subscriptionRow,
 			settings: settingsRow,
 		});
