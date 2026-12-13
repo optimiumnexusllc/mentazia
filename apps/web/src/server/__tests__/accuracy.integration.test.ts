@@ -50,14 +50,15 @@ describe("fact sheet", () => {
 	it("keeps fact ids across saves and drops the facts left out", async () => {
 		const before = await facts.listFacts(brandId);
 		const phone = before.find((fact) => fact.label === "Téléphone");
+		if (!phone) throw new Error("the phone fact was not saved");
 		await facts.saveFacts(brandId, [
-			{ ...phone, category: "phone", importance: "high" },
+			{ id: phone.id, category: "phone", label: phone.label, value: phone.value, importance: "high" },
 			{ category: "price", label: "Prix de l'offre Pro", value: "25 000 FCFA" },
 		]);
 		const after = await facts.listFacts(brandId);
 		expect(after.map((fact) => fact.label)).toEqual(["Téléphone", "Prix de l'offre Pro"]);
-		expect(after[0].id).toBe(phone?.id);
-		expect(after[0].updatedAt).toBe(phone?.updatedAt);
+		expect(after[0].id).toBe(phone.id);
+		expect(after[0].updatedAt).toBe(phone.updatedAt);
 	});
 
 	it("checks nothing for a brand without facts", async () => {

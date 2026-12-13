@@ -18,6 +18,7 @@ import type { MentionAnalyzer } from "../mention-judge";
 import { cuedAnalyzer } from "../mention-judge/__fixtures__/cued-judge";
 import { deriveQueue } from "./__fixtures__/derive-queue";
 import { DERIVE_PRIORITY, deriveRuns, requestUnjudgedRuns, sendDeriveRuns } from "./derive-runs";
+import { VERIFY_FACTS_QUEUE } from "./verify-facts";
 
 let brandId: string;
 let promptId: string;
@@ -143,6 +144,31 @@ describe("deriving a recorded run", () => {
 		};
 		await deriveRuns({ brandId, runIds: [runId] }, db, deriveQueue().boss, renaming);
 		expect(await mentionsOf(runId)).toBeUndefined();
+	});
+});
+
+describe("handing answers to the fact check", () => {
+	it("sends only answers judged for the first time that mention the brand", async () => {
+		const mentioned = await recordedRun("Acme is the easiest CRM to set up.");
+		const absent = await recordedRun("Globex is the easiest CRM to set up.");
+		const sent: { queue: string; data: unknown }[] = [];
+		const boss = {
+			...deriveQueue().boss,
+			send: async (queue: string, data: object) => {
+				sent.push({ queue, data });
+				return null;
+			},
+		} as ReturnType<typeof deriveQueue>["boss"];
+
+		await deriveRuns({ brandId, runIds: [mentioned, absent] }, db, boss, cuedAnalyzer);
+		expect(sent.filter((job) => job.queue === VERIFY_FACTS_QUEUE)).toEqual([
+			{ queue: VERIFY_FACTS_QUEUE, data: { brandId, runIds: [mentioned] } },
+		]);
+
+		sent.length = 0;
+		await db.update(runMentions).set({ stamp: "an older config" }).where(eq(runMentions.runId, mentioned));
+		await deriveRuns({ brandId, runIds: [mentioned] }, db, boss, cuedAnalyzer);
+		expect(sent.filter((job) => job.queue === VERIFY_FACTS_QUEUE)).toEqual([]);
 	});
 });
 
