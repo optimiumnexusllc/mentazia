@@ -112,6 +112,8 @@ export const edgePageRevisions = pgTable(
 		contentHash: text("content_hash").notNull(),
 		/** SHA-256 of the text read on the page, to tell a page change from an enrichment change. */
 		sourceHash: text("source_hash").notNull(),
+		/** When the page's own text was first seen as it is in this revision: the date the Markdown shows. */
+		sourceChangedAt: timestamp("source_changed_at", { withTimezone: true }).notNull(),
 		words: integer("words").notNull().default(0),
 		facts: integer("facts").notNull().default(0),
 		faqs: integer("faqs").notNull().default(0),

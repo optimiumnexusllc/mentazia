@@ -284,6 +284,7 @@ describe("generated interceptors", () => {
 	it("every JavaScript interceptor fails open, bounds its wait and keeps the token out of the code", () => {
 		const { "next-jsonld.mjs": component, ...interceptors } = modules;
 		expect(component).toContain(`AbortSignal.timeout(${EDGE_TIMEOUT_MS})`);
+		expect(component).toContain(String.raw`.replace(/[<>\u2028\u2029]/g, (c) => "\\u" + c.charCodeAt(0)`);
 		Object.values(interceptors).forEach((code) => {
 			expect(code).toContain(`const MZ_TIMEOUT_MS = ${EDGE_TIMEOUT_MS};`);
 			expect(code).toContain("catch (e)");

@@ -24,6 +24,8 @@ export const APPLY_ERROR_CODES = [
 	"wp-refused",
 	"wp-redirect",
 	"wp-unreachable",
+	"edge-unavailable",
+	"edge-publish-only",
 ] as const;
 
 export type ApplyErrorCode = (typeof APPLY_ERROR_CODES)[number];
@@ -109,6 +111,16 @@ const MESSAGES: { readonly [K in ApplyErrorCode]: () => string } = {
 		tl(
 			"L’extension Mentazia GEO (version 1.3.0 ou plus) ne répond pas sur ce site.",
 			"The Mentazia GEO plugin (version 1.3.0 or later) does not answer on this site.",
+		),
+	"edge-unavailable": () =>
+		tl(
+			"Mentazia Edge n’est pas installé sur ce site, ou son intercepteur ne sait pas appliquer ce type d’élément (page Edge IA).",
+			"Mentazia Edge is not installed on this site, or its interceptor cannot apply this kind of item (Edge AI page).",
+		),
+	"edge-publish-only": () =>
+		tl(
+			"Avec Mentazia Edge, il n’y a pas de brouillon : le contenu est visible dès l’application. Choisissez « Publier » et confirmez.",
+			"With Mentazia Edge there is no draft: the content is visible as soon as it is applied. Choose “Publish” and confirm.",
 		),
 };
 

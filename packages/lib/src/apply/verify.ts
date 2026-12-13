@@ -30,7 +30,7 @@ export interface Verification {
 export interface VerifyContext {
 	/** The site's origin, e.g. https://www.example.com */
 	readonly origin: string;
-	readonly channel: "wordpress" | "hosted" | "manual";
+	readonly channel: "wordpress" | "edge" | "hosted" | "manual";
 	readonly mode: "draft" | "publish" | null;
 	/** What the extension answered when applying (link of a new page, feed address…). */
 	readonly answer: Readonly<Record<string, unknown>> | null;

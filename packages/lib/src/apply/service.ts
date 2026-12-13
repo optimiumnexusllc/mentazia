@@ -10,6 +10,9 @@ import { db } from "../db/db";
 import { brands, member } from "../db/schema";
 import { type ApplyEvent, applyEvents, type WordPressCapabilities } from "../db/schema-apply";
 import { geoKitAssets } from "../db/schema-kit";
+import { edgeSupports } from "../edge/manifest";
+import { EDGE_FEATURE_OF, edgeChangeLines } from "../edge/preview";
+import { type EdgeChannel, edgeChannel, touchEdge } from "../edge/state";
 import { verifiedDomain } from "../search-engines/site-ownership";
 import { siteDomain } from "../search-engines/site-verification";
 import { normalizeAuditUrl } from "../site-audit/safe-fetch";
@@ -46,7 +49,7 @@ import {
 	wordPressSupports,
 } from "./wordpress";
 
-export type ApplyChannel = "wordpress" | "hosted" | "manual";
+export type ApplyChannel = "wordpress" | "edge" | "hosted" | "manual";
 export type WordPressState = "unverified" | "not-paired" | "pending" | "error" | "disabled" | "connected";
 
 export interface ChannelInfo {
@@ -59,6 +62,7 @@ export interface ChannelInfo {
 		readonly codeHint: string | null;
 		readonly lastError: string | null;
 	};
+	readonly edge: EdgeChannel;
 	readonly hosted: { readonly snippet: string; readonly llmsUrl: string };
 	readonly manual: true;
 }
@@ -204,7 +208,12 @@ function wordPressState(verified: boolean, link: Awaited<ReturnType<typeof wordP
 }
 
 export async function channelFor(brandId: string): Promise<ChannelInfo> {
-	const [site, link, token] = await Promise.all([brandSite(brandId), wordPressLink(brandId), hostedToken(brandId)]);
+	const [site, link, token, edge] = await Promise.all([
+		brandSite(brandId),
+		wordPressLink(brandId),
+		hostedToken(brandId),
+		edgeChannel(brandId),
+	]);
 	return {
 		verified: site.verified,
 		domain: site.domain,
@@ -215,9 +224,17 @@ export async function channelFor(brandId: string): Promise<ChannelInfo> {
 			codeHint: link?.secretHint ?? null,
 			lastError: link?.lastError ?? null,
 		},
+		edge,
 		hosted: { snippet: schemaSnippet(token), llmsUrl: hostedUrl(token, LLMS_PATH) },
 		manual: true,
 	};
+}
+
+/** The installed interceptor can place this element: its kind, and the feature on the brand's platform. */
+function edgeReady(asset: ValidAsset, info: ChannelInfo): boolean {
+	const feature = EDGE_FEATURE_OF[asset.kind];
+	if (info.edge.state !== "installed" || !info.verified || !feature || !edgeSupports(asset)) return false;
+	return Boolean(info.edge.features?.[feature]);
 }
 
 function wooReady(kind: ValidAsset["kind"], capabilities: WordPressCapabilities | null): boolean {
@@ -231,6 +248,7 @@ export function channelsFor(asset: ValidAsset, info: ChannelInfo): ApplyChannel[
 		info.wordpress.state === "connected" && wordPressSupports(kind) && wooReady(kind, info.wordpress.capabilities);
 	return [
 		...(wordpress ? (["wordpress"] as const) : []),
+		...(edgeReady(asset, info) ? (["edge"] as const) : []),
 		...(hostedSupports(asset) ? (["hosted"] as const) : []),
 		"manual" as const,
 	];
@@ -245,6 +263,7 @@ function pickChannel(asset: ValidAsset, info: ChannelInfo, requested?: ApplyChan
 	const available = channelsFor(asset, info);
 	if (requested && !available.includes(requested)) {
 		const wordpress = WORDPRESS_REFUSAL[info.wordpress.state] ?? "not-paired";
+		if (requested === "edge") throw new ApplyError(info.verified ? "edge-unavailable" : "unverified");
 		throw new ApplyError(requested === "wordpress" ? wordpress : "unsupported");
 	}
 	return requested ?? (available[0] as ApplyChannel);
@@ -277,6 +296,7 @@ function requireConsent(
 	channel: ApplyChannel,
 ): ApplyMode | null {
 	if (!isContentChange(asset)) return null;
+	if (channel === "edge" && options.mode !== "publish") throw new ApplyError("edge-publish-only");
 	if (options.mode !== "publish") return "draft";
 	if (!options.confirmPublish) throw new ApplyError("consent-required");
 	if (channel === "wordpress" && !info.wordpress.capabilities?.publishAllowed)
@@ -321,6 +341,7 @@ export async function previewAsset(
 	const publishAllowed = channel !== "wordpress" || Boolean(info.wordpress.capabilities?.publishAllowed);
 	const preview = { ...base, publishAllowed };
 	if (channel === "hosted") return { ...preview, changes: await hostedBefore(brandId, asset, assetId) };
+	if (channel === "edge") return { ...preview, changes: edgeChangeLines(asset).map((line) => ({ ...line, after: clip(line.after) })) };
 	if (channel === "manual") {
 		return {
 			...preview,
@@ -376,6 +397,17 @@ async function execute(
 	deps: ServiceDeps,
 ): Promise<Executed> {
 	if (channel === "hosted") return executeHosted(brandId, asset, assetId);
+	if (channel === "edge") {
+		return {
+			before: null,
+			after: edgeChangeLines(asset),
+			answer: { channel: "edge" },
+			hostedPath: null,
+			previousBody: null,
+			previousType: null,
+			previousAssetId: null,
+		};
+	}
 	if (channel === "manual") {
 		return {
 			before: null,
@@ -501,6 +533,7 @@ export async function applyAsset(
 			.update(geoKitAssets)
 			.set({ status: "applied", appliedVia: channel, appliedAt: now, revertData, error: null, updatedAt: now })
 			.where(eq(geoKitAssets.id, assetId));
+		if (channel === "edge" || previous?.channel === "edge") await touchEdge(brandId);
 		return {
 			outcome: "applied",
 			channel,
@@ -599,6 +632,7 @@ export async function revertAsset(
 			.update(geoKitAssets)
 			.set({ status: "reverted", revertData: null, error: null, updatedAt: new Date() })
 			.where(eq(geoKitAssets.id, assetId));
+		if (data.channel === "edge") await touchEdge(brandId);
 		return { eventId, channel: data.channel };
 	});
 }
