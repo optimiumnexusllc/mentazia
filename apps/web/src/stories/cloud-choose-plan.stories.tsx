@@ -59,6 +59,14 @@ export const MonthlyPricing: Story = {
 	},
 };
 
+/** The free plan sits under the grid: no card, one click. */
+export const OffersTheFreePlan: Story = {
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(await canvas.findByRole("button", { name: "Choose the Free Plan" })).toBeEnabled();
+	},
+};
+
 /**
  * Every plan states each fact once, in a row the plans differ across — so the
  * three tiers, and the rates that separate them, are named a single time rather
