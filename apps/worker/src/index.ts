@@ -19,6 +19,7 @@ import { clientReportsEnabled } from "./jobs/client-reports";
 import { CONTENT_DEMAND_CRON, CONTENT_DEMAND_QUEUE } from "./jobs/content-demand";
 import { DERIVE_RUNS_QUEUE, DERIVE_RUNS_QUEUE_OPTIONS, reprocessDays, requestUnjudgedRuns } from "./jobs/derive-runs";
 import { DERIVE_SHOPPING_CRON, DERIVE_SHOPPING_QUEUE } from "./jobs/derive-shopping";
+import { LAB_ALERTS_CRON, LAB_ALERTS_QUEUE, LAB_SIMULATION_QUEUE } from "./jobs/lab";
 import {
 	adoptCurrentStamps,
 	REPROCESS_QUEUE,
@@ -152,6 +153,10 @@ async function main() {
 			expireInSeconds: 60 * 60 * 2,
 		});
 	}
+	// No retries: a failed test gives its allowance back and says so; the client reruns it.
+	await createOrUpdateQueue(boss, LAB_SIMULATION_QUEUE, { retryLimit: 0, expireInSeconds: 60 * 20 });
+	// Dedupe keys make a rerun harmless; the next hour's pass picks up whatever this one missed.
+	await createOrUpdateQueue(boss, LAB_ALERTS_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 30 });
 	// A pass that dies is redone by the next one: rows are written only for answers read.
 	await boss.createQueue(DERIVE_SHOPPING_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 30 });
 	console.log("Queues created");
@@ -182,6 +187,9 @@ async function main() {
 		await boss.schedule(CONTENT_DEMAND_QUEUE, CONTENT_DEMAND_CRON, { source: "scheduled" }, { tz: "UTC" });
 		console.log("Scheduled prompt demand refresh (daily 04:41 UTC, monthly per brand)");
 	}
+
+	await boss.schedule(LAB_ALERTS_QUEUE, LAB_ALERTS_CRON, { source: "scheduled" }, { tz: "UTC" });
+	console.log("Scheduled alert rules (hourly at :17)");
 
 	await boss.schedule(DERIVE_SHOPPING_QUEUE, DERIVE_SHOPPING_CRON, { source: "scheduled" }, { tz: "UTC" });
 	console.log("Scheduled AI shopping extraction (every 15 minutes)");

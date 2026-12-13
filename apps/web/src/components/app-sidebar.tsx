@@ -11,6 +11,7 @@ import {
 	IconCreditCard,
 	IconDashboard,
 	IconFileText,
+	IconFlask,
 	IconFileTypePdf,
 	IconKey,
 	IconLifebuoy,
@@ -126,6 +127,7 @@ function brandGroups(organization: OrganizationSummary, brand: Brand): NavGroup[
 			{ title: "Achats IA", link: { to: "/app/org/$org/brand/$brand/shopping", params }, icon: IconShoppingCart },
 			{ title: "Opportunités", link: { to: "/app/org/$org/brand/$brand/opportunities", params }, icon: IconTarget },
 			{ title: "Contenus", link: { to: "/app/org/$org/brand/$brand/content", params }, icon: IconFileText },
+			{ title: "Laboratoire", link: { to: "/app/org/$org/brand/$brand/lab", params }, icon: IconFlask },
 			{
 				title: "Audit technique",
 				link: { to: "/app/org/$org/brand/$brand/site-audit", params },

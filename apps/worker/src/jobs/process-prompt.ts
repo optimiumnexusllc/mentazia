@@ -21,10 +21,12 @@ import {
 	slowestIntervalHours,
 	type TargetPlan,
 } from "@workspace/lib/run-policy";
+import { runPromptConversations } from "@workspace/lib/lab";
 import { estimateRunCostUsd } from "@workspace/lib/usage";
 import { and, eq, gt, sql } from "drizzle-orm";
 import type { Job } from "pg-boss";
 import { getBoss } from "../boss";
+import { mentionAnalyzer } from "../mention-judge";
 import { trackWorkerEvent } from "../telemetry";
 import { DERIVE_PRIORITY, sendDeriveRuns } from "./derive-runs";
 
@@ -328,6 +330,21 @@ function reportCeilingHit(organizationId: string, ceiling: number): void {
 	});
 }
 
+/** Personas and follow-ups, on the direct APIs only; their failure never touches the cycle's runs. */
+async function runConversations(promptId: string, targets: TargetPlan[], locale: AiLocale): Promise<void> {
+	try {
+		const { conversations } = await runPromptConversations(
+			promptId,
+			targets.map((target) => target.config),
+			locale,
+			{ analyzer: mentionAnalyzer() },
+		);
+		if (conversations > 0) console.log(`Prompt ${promptId}: ${conversations} persona/follow-up conversation(s)`);
+	} catch (error) {
+		console.error(`Prompt ${promptId}: conversations failed:`, error);
+	}
+}
+
 async function runCycle(
 	context: PromptContext,
 	targets: TargetPlan[],
@@ -362,6 +379,7 @@ async function runCycle(
 
 	const succeeded = runPromises.length - failures.length;
 	console.log(`Completed prompt ${prompt.id}: ${succeeded}/${runPromises.length} successful runs`);
+	await runConversations(prompt.id, targets, locale);
 	trackWorkerEvent("prompt_processed", {
 		brand_id: brand.id,
 		models: [...new Set(targets.map((t) => t.config.model))],

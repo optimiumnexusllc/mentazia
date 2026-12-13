@@ -14,6 +14,14 @@ import { CONTENT_DEMAND_QUEUE, type ContentDemandData, contentDemandJob } from "
 import { DERIVE_RUNS_QUEUE, type DeriveRunsData, deriveRunsJob } from "./jobs/derive-runs";
 import { DERIVE_SHOPPING_QUEUE, type DeriveShoppingData, deriveShoppingJob } from "./jobs/derive-shopping";
 import { type GenerateReportData, generateReportJob } from "./jobs/generate-report";
+import {
+	LAB_ALERTS_QUEUE,
+	LAB_SIMULATION_QUEUE,
+	type LabAlertsData,
+	type LabSimulationData,
+	labAlertsJob,
+	labSimulationJob,
+} from "./jobs/lab";
 import { type ProcessPromptData, processPromptJob } from "./jobs/process-prompt";
 import { type RefreshRollupsData, refreshRollupsJob } from "./jobs/refresh-rollups";
 import {
@@ -196,6 +204,19 @@ export async function registerHandlers(boss: PgBoss): Promise<void> {
 		);
 		console.log(`Registered handler: ${WEEKLY_DIGEST_QUEUE}`);
 	}
+
+	await boss.work<LabSimulationData>(
+		LAB_SIMULATION_QUEUE,
+		{ batchSize: 1, localConcurrency: 2 },
+		withSentry(LAB_SIMULATION_QUEUE, labSimulationJob, { sampleRate: JOB_TRACE_RATE.rare }),
+	);
+	console.log(`Registered handler: ${LAB_SIMULATION_QUEUE}`);
+	await boss.work<LabAlertsData>(
+		LAB_ALERTS_QUEUE,
+		{ localConcurrency: 1 },
+		withSentry(LAB_ALERTS_QUEUE, labAlertsJob, { sampleRate: JOB_TRACE_RATE.cron }),
+	);
+	console.log(`Registered handler: ${LAB_ALERTS_QUEUE}`);
 
 	await boss.work<DeriveShoppingData>(
 		DERIVE_SHOPPING_QUEUE,
