@@ -66,9 +66,7 @@ export const brandRevenueSchema = z.object({
 		}),
 	}),
 	deduplication: z.object({ duplicates: z.number().int(), unmatchedGa4Orders: z.number().int() }),
-	rates: z.array(
-		z.object({ pair: z.string(), rate: z.number(), day: z.string().nullable(), source: z.string() }),
-	),
+	rates: z.array(z.object({ pair: z.string(), rate: z.number(), day: z.string().nullable(), source: z.string() })),
 });
 
 export const brandRevenueQuery = z.object({

@@ -213,6 +213,12 @@ export const EN_EXTRA: Record<string, string> = {
 		"The code holds no personal data, only a random identifier.",
 	"« Générer un nouveau lien » désactive aussi tous les QR codes déjà imprimés.":
 		"“Generate a new link” also turns off every QR code already printed.",
+	// AI revenue
+	"Revenus IA": "AI Revenue",
+	"Ce que les assistants IA vous rapportent : de la visibilité aux commandes, au chiffre d’affaires et au ROI.":
+		"What AI assistants bring you: from visibility to orders, revenue and ROI.",
+	"Le chiffre d’affaires que les assistants IA vous apportent, de la visibilité à la commande, et le ROI.":
+		"The revenue AI assistants bring you, from visibility to orders, and the ROI.",
 	// AI traffic
 	"Trafic IA": "AI traffic",
 	"Les robots IA qui lisent votre site et les visiteurs envoyés par les assistants IA.":
