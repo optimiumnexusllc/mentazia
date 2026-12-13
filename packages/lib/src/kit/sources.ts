@@ -85,7 +85,7 @@ export const KIT_SOURCES = {
 	"perplexity-bots": { title: "Perplexity — Perplexity crawlers", url: "https://docs.perplexity.ai/guides/bots" },
 	"anthropic-bots": {
 		title: "Anthropic — Does Anthropic crawl data from the web, and how can site owners block the crawler?",
-		url: "https://support.anthropic.com/en/articles/8896518",
+		url: "https://support.claude.com/en/articles/8896518",
 	},
 	"schema-org": { title: "schema.org — Full schema hierarchy", url: "https://schema.org/docs/full.html" },
 	llmstxt: { title: "llms.txt proposal", url: "https://llmstxt.org/" },
