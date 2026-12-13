@@ -58,6 +58,8 @@ declare global {
 			readonly JINA_API_KEY?: string;
 			readonly TRUSTED_PROXY_HOPS?: string;
 			readonly REVENUE_FX_SOURCE?: string;
+			readonly LOOKER_STUDIO_CONNECTOR_ID?: string;
+			readonly DEMAND_MONTHLY_BUDGET_USD?: string;
 			readonly TRUST_CLOUDFLARE?: string;
 			readonly ONBOARDING_LLM_TARGET?: string;
 			readonly ELMO_ENCRYPTION_KEY?: string;
