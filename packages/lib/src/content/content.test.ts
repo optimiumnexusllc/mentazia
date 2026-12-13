@@ -6,6 +6,7 @@ import { suggestContent } from "./gaps";
 import { candidatesFrom } from "./ideas";
 import { dedupe, extractKeywords, isDuplicate, questionFrom, signature } from "./keywords";
 import { articleHtml, faqJsonLd, htmlDocument, markdownToHtml, parseFaq } from "./markdown";
+import { monthlyLimit } from "./quota";
 import { AI_VOLUME_PATH, fetchVolumes, GOOGLE_VOLUME_PATH } from "./volumes";
 import { normalizeSiteUrl, pushToWordPress, WordPressError } from "./wordpress";
 
@@ -431,5 +432,30 @@ describe("WordPress", () => {
 		await expect(
 			pushToWordPress(credentials, { title: "T", content: "C", excerpt: "" }, null, html.deps),
 		).rejects.toMatchObject({ code: "no-rest" });
+	});
+});
+
+describe("generation allowance", () => {
+	const base = {
+		unlimited: false,
+		planKey: "pro" as const,
+		standing: "active" as const,
+		trackingActive: true,
+		maxBrands: 2,
+		maxPrompts: 150,
+		platformMenu: null,
+		platformPicks: 4,
+		standardRunsPerDay: 4,
+		replication: null,
+		premiumPool: 0,
+		premiumRunsPerDay: 1,
+	};
+
+	it("follows the plan, gives custom plans Business's and nothing without a live plan", () => {
+		expect(monthlyLimit(base)).toBe(40);
+		expect(monthlyLimit({ ...base, planKey: "custom" })).toBe(100);
+		expect(monthlyLimit({ ...base, planKey: null })).toBe(0);
+		expect(monthlyLimit({ ...base, trackingActive: false, standing: "paused" })).toBe(0);
+		expect(monthlyLimit({ ...base, unlimited: true })).toBeNull();
 	});
 });
