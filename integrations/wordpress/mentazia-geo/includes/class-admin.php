@@ -90,7 +90,7 @@ class Mentazia_GEO_Admin {
 			delete_option( Mentazia_GEO_Plugin::SNAPSHOT );
 		}
 		delete_transient( 'mentazia_geo_llms' );
-		return $clean;
+		return Mentazia_GEO_AI_Traffic::sanitize( $input, $current, $clean );
 	}
 
 	public function handle_sync() {
@@ -259,6 +259,7 @@ class Mentazia_GEO_Admin {
 						<input id="mentazia-base" type="url" class="regular-text code" name="<?php echo esc_attr( $name ); ?>[api_base]" value="<?php echo esc_attr( $settings['api_base'] ); ?>" placeholder="<?php echo esc_attr( Mentazia_GEO_Remote::DEFAULT_API ); ?>">
 					</td></tr>
 				</table>
+				<?php Mentazia_GEO_AI_Traffic::render_settings( $settings, $name ); ?>
 				<?php submit_button(); ?>
 			</form>
 

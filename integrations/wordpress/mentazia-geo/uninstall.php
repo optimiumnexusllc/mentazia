@@ -16,3 +16,6 @@ delete_option( 'mentazia_geo_indexnow_key' );
 delete_option( 'mentazia_geo_indexnow_last' );
 delete_transient( 'mentazia_geo_llms' );
 wp_clear_scheduled_hook( 'mentazia_geo_sync' );
+delete_option( 'mentazia_geo_ai_queue' );
+delete_option( 'mentazia_geo_ai_last' );
+wp_clear_scheduled_hook( 'mentazia_geo_ai_send' );

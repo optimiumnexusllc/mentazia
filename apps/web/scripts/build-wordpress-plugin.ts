@@ -35,7 +35,8 @@ const done = new Promise<void>((resolveDone, reject) => {
 	zip.on("error", reject);
 });
 zip.pipe(output);
-for (const file of files(source)) {
+// The plain-PHP tests are for development, not for sites.
+for (const file of files(source).filter((path) => !relative(source, path).startsWith("tests"))) {
 	zip.file(file, { name: `mentazia-geo/${relative(source, file)}`, date, mode: 0o644 });
 }
 await zip.finalize();

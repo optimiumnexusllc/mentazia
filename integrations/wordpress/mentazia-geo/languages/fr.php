@@ -58,4 +58,15 @@ return array(
 	'Some addresses are not on your domain.'     => 'Certaines adresses ne sont pas sur votre domaine.',
 	'Tell Bing at once when a page is published, updated or removed' => 'Prévenir Bing dès qu’une page est publiée, modifiée ou retirée',
 	'Too many submissions: Bing asks to wait.'   => 'Trop d’envois : Bing demande d’attendre.',
+	// AI traffic (1.2.0).
+	'AI traffic (optional)'                      => 'Trafic IA (facultatif)',
+	'Sends Mentazia the visits of AI crawlers and of visitors coming from an AI assistant, so you can follow them day by day. No cookie, nothing about other visitors.' => 'Envoie à Mentazia les passages des robots IA et les visites venues d’un assistant IA, pour les suivre jour par jour. Aucun cookie, rien sur les autres visiteurs.',
+	'Tracking'                                   => 'Suivi',
+	'Send AI crawler visits and visits from AI to Mentazia' => 'Envoyer à Mentazia les passages des robots IA et les visites venues des IA',
+	'Last send: %1$s event(s), %2$s (status %3$s)' => 'Dernier envoi : %1$s événement(s), %2$s (statut %3$s)',
+	'%s event(s) waiting to be sent.'            => '%s événement(s) en attente d’envoi.',
+	'Collection key'                             => 'Clé de collecte',
+	'Delete the saved collection key'            => 'Supprimer la clé de collecte enregistrée',
+	'Mentazia → your brand → AI traffic → Installation.' => 'Mentazia → votre marque → Trafic IA → Installation.',
+	'This collection key is not valid: copy it again from Mentazia.' => 'Cette clé de collecte n’est pas valide : copiez-la à nouveau depuis Mentazia.',
 );
