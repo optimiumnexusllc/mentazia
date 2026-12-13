@@ -9,13 +9,23 @@ import { getLocale, tl } from "@workspace/i18n";
 import type { DigestAlert, PeriodComparison } from "@workspace/lib/brand-summary/summary";
 import { type EmailContent, escapeHtml } from "./email-templates";
 
+export interface DigestAccuracyError {
+	factLabel: string;
+	stated: string;
+	expected: string;
+}
+
 export interface DigestBrandSection {
 	brandName: string;
 	/** The brand's dashboard. */
 	url: string;
 	opportunitiesUrl: string;
 	comparison: PeriodComparison;
+	/** Wrong facts AI started giving this week, from the Exactitude page. */
+	accuracy?: { newErrors: DigestAccuracyError[]; url: string };
 }
+
+const MAX_ERRORS_LISTED = 3;
 
 export interface WeeklyDigestInput {
 	userName: string;
@@ -87,6 +97,28 @@ export function describeAlert(alert: DigestAlert, brandName: string): string {
 	}
 }
 
+const newErrorCount = (section: DigestBrandSection) => section.accuracy?.newErrors.length ?? 0;
+
+export function describeAccuracyError(error: DigestAccuracyError): string {
+	return tl(
+		`${error.factLabel} : les IA disent « ${error.stated} », la bonne valeur est « ${error.expected} ».`,
+		`${error.factLabel}: AI says “${error.stated}”, the right value is “${error.expected}”.`,
+	);
+}
+
+function accuracySubject(brands: DigestBrandSection[]): string | null {
+	const worst = brands.reduce<DigestBrandSection | null>(
+		(best, section) => (newErrorCount(section) > (best ? newErrorCount(best) : 0) ? section : best),
+		null,
+	);
+	if (!worst) return null;
+	const count = newErrorCount(worst);
+	return tl(
+		`⚠️ ${worst.brandName} : ${count} information(s) fausse(s) donnée(s) par les IA cette semaine`,
+		`⚠️ ${worst.brandName}: AI gave ${count} wrong fact(s) this week`,
+	);
+}
+
 /** The headline move across every brand, for the subject line. */
 function subjectFor(brands: DigestBrandSection[]): string {
 	const drops = brands.filter((b) => b.comparison.alerts.some((a) => a.kind === "visibility-drop"));
@@ -100,6 +132,8 @@ function subjectFor(brands: DigestBrandSection[]): string {
 			`⚠️ ${worst.brandName}: AI visibility down ${pts} this week`,
 		);
 	}
+	const accuracy = accuracySubject(brands);
+	if (accuracy) return accuracy;
 	const rises = brands.filter((b) => b.comparison.alerts.some((a) => a.kind === "visibility-rise"));
 	if (rises.length > 0) {
 		const best = rises[0];
@@ -120,6 +154,27 @@ function subjectFor(brands: DigestBrandSection[]): string {
 
 function button(url: string, label: string, color = BRAND): string {
 	return `<a href="${escapeHtml(url)}" style="display:inline-block;padding:10px 18px;background:${color};color:#ffffff;text-decoration:none;border-radius:6px;font-weight:600;font-size:14px;">${escapeHtml(label)}</a>`;
+}
+
+function accuracyHtml(section: DigestBrandSection): string {
+	const errors = section.accuracy?.newErrors ?? [];
+	if (!section.accuracy || errors.length === 0) return "";
+	const items = errors
+		.slice(0, MAX_ERRORS_LISTED)
+		.map((error) => `<li style="margin:0 0 6px;">${escapeHtml(describeAccuracyError(error))}</li>`)
+		.join("");
+	const more =
+		errors.length > MAX_ERRORS_LISTED
+			? `<p style="margin:4px 0 0;color:${MUTED};font-size:13px;">${escapeHtml(tl(`et ${errors.length - MAX_ERRORS_LISTED} autre(s)`, `and ${errors.length - MAX_ERRORS_LISTED} more`))}</p>`
+			: "";
+	return `
+		<div style="margin:16px 0 0;padding:12px 14px;border-left:3px solid ${DOWN};background:#fef2f2;">
+			<p style="margin:0 0 8px;font-size:14px;font-weight:700;color:${INK};">${escapeHtml(
+				tl(`Nouvelles informations fausses sur ${section.brandName}`, `New wrong facts about ${section.brandName}`),
+			)}</p>
+			<ul style="margin:0;padding-left:18px;color:${INK};font-size:14px;">${items}</ul>${more}
+			<p style="margin:8px 0 0;"><a href="${escapeHtml(section.accuracy.url)}" style="color:${BRAND};font-size:14px;">${escapeHtml(tl("Voir et corriger les erreurs", "See and fix the errors"))}</a></p>
+		</div>`;
 }
 
 function brandSectionHtml(section: DigestBrandSection): string {
@@ -158,6 +213,7 @@ function brandSectionHtml(section: DigestBrandSection): string {
 		)}</p>
 		${position}
 		${alerts ? `<ul style="margin:16px 0 0;padding-left:18px;color:${INK};font-size:14px;">${alerts}</ul>` : ""}
+		${accuracyHtml(section)}
 		${models ? `<table style="width:100%;margin:16px 0 0;border-collapse:collapse;font-size:14px;">${models}</table>` : ""}
 		${
 			leader && brandVoice
@@ -182,6 +238,9 @@ function brandSectionText(section: DigestBrandSection): string {
 	const lines = [
 		`${section.brandName} — ${formatPercent(c.current.visibility)} (${formatPoints(c.visibilityDelta)})`,
 		...c.alerts.map((alert) => `• ${describeAlert(alert, section.brandName)}`),
+		...(section.accuracy?.newErrors ?? [])
+			.slice(0, MAX_ERRORS_LISTED)
+			.map((error) => `• ${describeAccuracyError(error)}`),
 		...c.modelDeltas
 			.slice(0, 6)
 			.map((row) => `  ${modelLabel(row.model)} : ${formatPercent(row.current)} (${formatPoints(row.delta)})`),

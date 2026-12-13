@@ -83,6 +83,32 @@ describe("weeklyDigestEmail", () => {
 		expect(email.html).not.toContain("<script>");
 		expect(email.html).toContain("meilleur CRM &amp; co");
 	});
+
+	it("flags the wrong facts AI started giving, escaped, with a link to fix them", () => {
+		const base = input("Acme", 40, 40);
+		const accuracy = {
+			url: "https://app.mentazia.com/app/org/acme/brand/acme/accuracy",
+			newErrors: [
+				{ factLabel: "Téléphone", stated: "+225 01 <b>02</b>", expected: "+225 27 20 00 00" },
+				{ factLabel: "Siège", stated: "Dakar", expected: "Abidjan" },
+			],
+		};
+		const email = runWithLocale("fr", () => weeklyDigestEmail({ ...base, brands: [{ ...base.brands[0], accuracy }] }));
+		expect(email.subject).toBe("⚠️ Acme : 2 information(s) fausse(s) donnée(s) par les IA cette semaine");
+		expect(email.html).toContain("Nouvelles informations fausses sur Acme");
+		expect(email.html).toContain("Siège : les IA disent « Dakar », la bonne valeur est « Abidjan ».");
+		expect(email.html).not.toContain("<b>02</b>");
+		expect(email.html).toContain(accuracy.url);
+		expect(email.text).toContain("• Téléphone : les IA disent");
+	});
+
+	it("says nothing about accuracy when no new error was found", () => {
+		const base = input("Acme", 40, 40);
+		const accuracy = { url: "https://app.mentazia.com/x", newErrors: [] };
+		const email = runWithLocale("fr", () => weeklyDigestEmail({ ...base, brands: [{ ...base.brands[0], accuracy }] }));
+		expect(email.subject).toBe("Votre bilan IA de la semaine : Acme");
+		expect(email.html).not.toContain("informations fausses");
+	});
 });
 
 describe("formatting", () => {
