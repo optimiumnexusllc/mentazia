@@ -229,7 +229,7 @@ export function connectionStates(row: Partial<ConnectionRow>, now: Date): Portfo
 
 const unbrandedEnabled = and(eq(prompts.enabled, true), sql`NOT (${SYSTEM_TAGS.BRANDED} = ANY(${prompts.systemTags}))`);
 
-async function dailyRuns(ids: string[], from: Date): Promise<DailyBrandRuns[]> {
+export async function loadDailyBrandRuns(ids: string[], from: Date): Promise<DailyBrandRuns[]> {
 	const day = sql<string>`to_char(${rollupPromptRuns.bucket} AT TIME ZONE 'UTC', 'YYYY-MM-DD')`;
 	return db
 		.select({
@@ -404,7 +404,7 @@ export async function loadPortfolio(
 	const ids = brandRows.map((row) => row.id);
 	const weekStart = new Date(now.getTime() - WINDOW_DAYS * DAY_MS);
 	const [daily, rivals, answered, alerts, kit, applies, links] = await Promise.all([
-		dailyRuns(ids, from),
+		loadDailyBrandRuns(ids, from),
 		competitorMentions(ids, new Date(Date.parse(trendDays(now)[TREND_DAYS - WINDOW_DAYS]))),
 		lastAnswers(ids, from),
 		alertCounts(ids, weekStart),
