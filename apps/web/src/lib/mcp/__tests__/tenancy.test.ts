@@ -81,6 +81,7 @@ const CALLS: Record<string, Record<string, unknown>> = {
 	get_citations: { brandId: "brand_1", ...WINDOW },
 	get_query_fanout: { brandId: "brand_1", ...WINDOW },
 	get_opportunities: { brandId: "brand_1" },
+	get_accuracy_errors: { brandId: "brand_1" },
 	list_runs: { promptId: "prompt_1", ...WINDOW },
 	get_run: { promptId: "prompt_1", runId: "run_1" },
 };

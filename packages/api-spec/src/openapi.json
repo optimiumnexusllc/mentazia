@@ -2200,6 +2200,112 @@
 					}
 				},
 				"required": ["brandId", "website", "auditedAt", "score", "grade", "checks", "fixes"]
+			},
+			"AccuracyError": {
+				"type": "object",
+				"description": "One wrong fact, grouped across every checked answer that repeats it.",
+				"properties": {
+					"id": {
+						"type": "string",
+						"format": "uuid"
+					},
+					"fact": {
+						"type": "string",
+						"description": "The reference fact it contradicts."
+					},
+					"category": {
+						"type": "string",
+						"description": "The fact's kind: `legal-name`, `founded`, `headquarters`, `address`, `phone`, `website`, `executive`, `product`, `price`, `service-area`, `hours`, `key-figure`, `certification` or `custom`."
+					},
+					"importance": {
+						"type": "string",
+						"enum": ["high", "medium", "low"]
+					},
+					"stated": {
+						"type": "string",
+						"description": "The wrong value AI answers give."
+					},
+					"expected": {
+						"type": "string",
+						"description": "The value in the reference facts."
+					},
+					"status": {
+						"type": "string",
+						"enum": ["new", "fixing"]
+					},
+					"firstSeenAt": {
+						"type": "string",
+						"format": "date-time"
+					},
+					"lastSeenAt": {
+						"type": "string",
+						"format": "date-time"
+					},
+					"occurrences": {
+						"type": "integer",
+						"description": "Checked answers that made this error."
+					},
+					"models": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
+					"likelySources": {
+						"type": "array",
+						"description": "The domains the wrong answers cite most, each counted once per answer.",
+						"items": {
+							"type": "object",
+							"properties": {
+								"domain": {
+									"type": "string"
+								},
+								"answers": {
+									"type": "integer"
+								}
+							},
+							"required": ["domain", "answers"]
+						}
+					}
+				},
+				"required": [
+					"id",
+					"fact",
+					"category",
+					"importance",
+					"stated",
+					"expected",
+					"status",
+					"firstSeenAt",
+					"lastSeenAt",
+					"occurrences",
+					"models",
+					"likelySources"
+				]
+			},
+			"BrandAccuracyErrors": {
+				"type": "object",
+				"description": "Open accuracy errors for a brand. Empty while the brand has no reference facts.",
+				"properties": {
+					"brandId": {
+						"type": "string"
+					},
+					"accuracy": {
+						"type": ["number", "null"],
+						"description": "Over the last 30 days, the share (0 to 1) of checked claims that matched the reference facts; null when none could be judged."
+					},
+					"answersChecked": {
+						"type": "integer",
+						"description": "Answers checked over the last 30 days."
+					},
+					"errors": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/AccuracyError"
+						}
+					}
+				},
+				"required": ["brandId", "accuracy", "answersChecked", "errors"]
 			}
 		},
 		"responses": {
@@ -4699,6 +4805,51 @@
 							"application/json": {
 								"schema": {
 									"$ref": "#/components/schemas/BrandSiteFixes"
+								}
+							}
+						}
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedError"
+					},
+					"403": {
+						"$ref": "#/components/responses/ForbiddenError"
+					},
+					"404": {
+						"$ref": "#/components/responses/NotFoundError"
+					},
+					"429": {
+						"$ref": "#/components/responses/RateLimitError"
+					},
+					"500": {
+						"$ref": "#/components/responses/InternalServerError"
+					}
+				}
+			}
+		},
+		"/brands/{brandId}/accuracy-errors": {
+			"get": {
+				"summary": "Get open accuracy errors",
+				"description": "The wrong facts AI answers currently give about the brand, checked against the reference facts the brand validated in the app. Only open errors (new or being fixed) are listed, gravest first. Statuses are changed in the app.",
+				"operationId": "getBrandAccuracyErrors",
+				"tags": ["Brands"],
+				"security": [
+					{
+						"BearerAuth": ["read"]
+					}
+				],
+				"parameters": [
+					{
+						"$ref": "#/components/parameters/BrandIdPath"
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Get open accuracy errors",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/BrandAccuracyErrors"
 								}
 							}
 						}

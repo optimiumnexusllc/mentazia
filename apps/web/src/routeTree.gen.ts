@@ -109,6 +109,7 @@ import { Route as AuthedAppOrgOrgIndexRouteImport } from './routes/_authed/app/o
 import { Route as AuthedAppOrgOrgNewRouteImport } from './routes/_authed/app/org/$org/new'
 import { Route as AuthedAppOrgOrgSettingsRouteImport } from './routes/_authed/app/org/$org/settings'
 import { Route as ApiPlausibleJsScriptIndexRouteImport } from './routes/api/plausible/js/script/index'
+import { Route as ApiV1BrandsBrandIdAccuracyErrorsRouteImport } from './routes/api/v1/brands/$brandId/accuracy-errors'
 import { Route as ApiV1BrandsBrandIdAnalyticsRouteImport } from './routes/api/v1/brands/$brandId/analytics'
 import { Route as ApiV1BrandsBrandIdOpportunitiesRouteImport } from './routes/api/v1/brands/$brandId/opportunities'
 import { Route as ApiV1BrandsBrandIdPromptPerformanceRouteImport } from './routes/api/v1/brands/$brandId/prompt-performance'
@@ -667,6 +668,12 @@ const ApiPlausibleJsScriptIndexRoute =
     path: '/api/plausible/js/script/',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiV1BrandsBrandIdAccuracyErrorsRoute =
+  ApiV1BrandsBrandIdAccuracyErrorsRouteImport.update({
+    id: '/accuracy-errors',
+    path: '/accuracy-errors',
+    getParentRoute: () => ApiV1BrandsBrandIdRoute,
+  } as any)
 const ApiV1BrandsBrandIdAnalyticsRoute =
   ApiV1BrandsBrandIdAnalyticsRouteImport.update({
     id: '/analytics',
@@ -1048,6 +1055,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/reports/': typeof ApiV1ReportsIndexRoute
   '/app/org/$org/new': typeof AuthedAppOrgOrgNewRoute
   '/app/org/$org/settings': typeof AuthedAppOrgOrgSettingsRouteWithChildren
+  '/api/v1/brands/$brandId/accuracy-errors': typeof ApiV1BrandsBrandIdAccuracyErrorsRoute
   '/api/v1/brands/$brandId/analytics': typeof ApiV1BrandsBrandIdAnalyticsRoute
   '/api/v1/brands/$brandId/opportunities': typeof ApiV1BrandsBrandIdOpportunitiesRoute
   '/api/v1/brands/$brandId/prompt-performance': typeof ApiV1BrandsBrandIdPromptPerformanceRoute
@@ -1191,6 +1199,7 @@ export interface FileRoutesByTo {
   '/api/v1/prompts': typeof ApiV1PromptsIndexRoute
   '/api/v1/reports': typeof ApiV1ReportsIndexRoute
   '/app/org/$org/new': typeof AuthedAppOrgOrgNewRoute
+  '/api/v1/brands/$brandId/accuracy-errors': typeof ApiV1BrandsBrandIdAccuracyErrorsRoute
   '/api/v1/brands/$brandId/analytics': typeof ApiV1BrandsBrandIdAnalyticsRoute
   '/api/v1/brands/$brandId/opportunities': typeof ApiV1BrandsBrandIdOpportunitiesRoute
   '/api/v1/brands/$brandId/prompt-performance': typeof ApiV1BrandsBrandIdPromptPerformanceRoute
@@ -1340,6 +1349,7 @@ export interface FileRoutesById {
   '/api/v1/reports/': typeof ApiV1ReportsIndexRoute
   '/_authed/app/org/$org/new': typeof AuthedAppOrgOrgNewRoute
   '/_authed/app/org/$org/settings': typeof AuthedAppOrgOrgSettingsRouteWithChildren
+  '/api/v1/brands/$brandId/accuracy-errors': typeof ApiV1BrandsBrandIdAccuracyErrorsRoute
   '/api/v1/brands/$brandId/analytics': typeof ApiV1BrandsBrandIdAnalyticsRoute
   '/api/v1/brands/$brandId/opportunities': typeof ApiV1BrandsBrandIdOpportunitiesRoute
   '/api/v1/brands/$brandId/prompt-performance': typeof ApiV1BrandsBrandIdPromptPerformanceRoute
@@ -1490,6 +1500,7 @@ export interface FileRouteTypes {
     | '/api/v1/reports/'
     | '/app/org/$org/new'
     | '/app/org/$org/settings'
+    | '/api/v1/brands/$brandId/accuracy-errors'
     | '/api/v1/brands/$brandId/analytics'
     | '/api/v1/brands/$brandId/opportunities'
     | '/api/v1/brands/$brandId/prompt-performance'
@@ -1633,6 +1644,7 @@ export interface FileRouteTypes {
     | '/api/v1/prompts'
     | '/api/v1/reports'
     | '/app/org/$org/new'
+    | '/api/v1/brands/$brandId/accuracy-errors'
     | '/api/v1/brands/$brandId/analytics'
     | '/api/v1/brands/$brandId/opportunities'
     | '/api/v1/brands/$brandId/prompt-performance'
@@ -1781,6 +1793,7 @@ export interface FileRouteTypes {
     | '/api/v1/reports/'
     | '/_authed/app/org/$org/new'
     | '/_authed/app/org/$org/settings'
+    | '/api/v1/brands/$brandId/accuracy-errors'
     | '/api/v1/brands/$brandId/analytics'
     | '/api/v1/brands/$brandId/opportunities'
     | '/api/v1/brands/$brandId/prompt-performance'
@@ -2615,6 +2628,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPlausibleJsScriptIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/brands/$brandId/accuracy-errors': {
+      id: '/api/v1/brands/$brandId/accuracy-errors'
+      path: '/accuracy-errors'
+      fullPath: '/api/v1/brands/$brandId/accuracy-errors'
+      preLoaderRoute: typeof ApiV1BrandsBrandIdAccuracyErrorsRouteImport
+      parentRoute: typeof ApiV1BrandsBrandIdRoute
+    }
     '/api/v1/brands/$brandId/analytics': {
       id: '/api/v1/brands/$brandId/analytics'
       path: '/analytics'
@@ -3160,6 +3180,7 @@ const AuthedRouteWithChildren =
   AuthedRoute._addFileChildren(AuthedRouteChildren)
 
 interface ApiV1BrandsBrandIdRouteChildren {
+  ApiV1BrandsBrandIdAccuracyErrorsRoute: typeof ApiV1BrandsBrandIdAccuracyErrorsRoute
   ApiV1BrandsBrandIdAnalyticsRoute: typeof ApiV1BrandsBrandIdAnalyticsRoute
   ApiV1BrandsBrandIdOpportunitiesRoute: typeof ApiV1BrandsBrandIdOpportunitiesRoute
   ApiV1BrandsBrandIdPromptPerformanceRoute: typeof ApiV1BrandsBrandIdPromptPerformanceRoute
@@ -3171,6 +3192,7 @@ interface ApiV1BrandsBrandIdRouteChildren {
 }
 
 const ApiV1BrandsBrandIdRouteChildren: ApiV1BrandsBrandIdRouteChildren = {
+  ApiV1BrandsBrandIdAccuracyErrorsRoute: ApiV1BrandsBrandIdAccuracyErrorsRoute,
   ApiV1BrandsBrandIdAnalyticsRoute: ApiV1BrandsBrandIdAnalyticsRoute,
   ApiV1BrandsBrandIdOpportunitiesRoute: ApiV1BrandsBrandIdOpportunitiesRoute,
   ApiV1BrandsBrandIdPromptPerformanceRoute:
