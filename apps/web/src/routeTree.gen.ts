@@ -126,6 +126,7 @@ import { Route as ApiV1BrandsBrandIdAnalyticsRouteImport } from './routes/api/v1
 import { Route as ApiV1BrandsBrandIdOpportunitiesRouteImport } from './routes/api/v1/brands/$brandId/opportunities'
 import { Route as ApiV1BrandsBrandIdPromptPerformanceRouteImport } from './routes/api/v1/brands/$brandId/prompt-performance'
 import { Route as ApiV1BrandsBrandIdQueryFanoutRouteImport } from './routes/api/v1/brands/$brandId/query-fanout'
+import { Route as ApiV1BrandsBrandIdRevenueRouteImport } from './routes/api/v1/brands/$brandId/revenue'
 import { Route as ApiV1BrandsBrandIdSiteFixesRouteImport } from './routes/api/v1/brands/$brandId/site-fixes'
 import { Route as ApiV1OrganizationsOrganizationIdBillingRouteImport } from './routes/api/v1/organizations/$organizationId/billing'
 import { Route as ApiV1PromptsPromptIdSnapshotRouteImport } from './routes/api/v1/prompts/$promptId/snapshot'
@@ -777,6 +778,12 @@ const ApiV1BrandsBrandIdQueryFanoutRoute =
     path: '/query-fanout',
     getParentRoute: () => ApiV1BrandsBrandIdRoute,
   } as any)
+const ApiV1BrandsBrandIdRevenueRoute =
+  ApiV1BrandsBrandIdRevenueRouteImport.update({
+    id: '/revenue',
+    path: '/revenue',
+    getParentRoute: () => ApiV1BrandsBrandIdRoute,
+  } as any)
 const ApiV1BrandsBrandIdSiteFixesRoute =
   ApiV1BrandsBrandIdSiteFixesRouteImport.update({
     id: '/site-fixes',
@@ -1193,6 +1200,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/brands/$brandId/opportunities': typeof ApiV1BrandsBrandIdOpportunitiesRoute
   '/api/v1/brands/$brandId/prompt-performance': typeof ApiV1BrandsBrandIdPromptPerformanceRoute
   '/api/v1/brands/$brandId/query-fanout': typeof ApiV1BrandsBrandIdQueryFanoutRoute
+  '/api/v1/brands/$brandId/revenue': typeof ApiV1BrandsBrandIdRevenueRoute
   '/api/v1/brands/$brandId/site-fixes': typeof ApiV1BrandsBrandIdSiteFixesRoute
   '/api/v1/organizations/$organizationId/billing': typeof ApiV1OrganizationsOrganizationIdBillingRoute
   '/api/v1/prompts/$promptId/snapshot': typeof ApiV1PromptsPromptIdSnapshotRoute
@@ -1356,6 +1364,7 @@ export interface FileRoutesByTo {
   '/api/v1/brands/$brandId/opportunities': typeof ApiV1BrandsBrandIdOpportunitiesRoute
   '/api/v1/brands/$brandId/prompt-performance': typeof ApiV1BrandsBrandIdPromptPerformanceRoute
   '/api/v1/brands/$brandId/query-fanout': typeof ApiV1BrandsBrandIdQueryFanoutRoute
+  '/api/v1/brands/$brandId/revenue': typeof ApiV1BrandsBrandIdRevenueRoute
   '/api/v1/brands/$brandId/site-fixes': typeof ApiV1BrandsBrandIdSiteFixesRoute
   '/api/v1/organizations/$organizationId/billing': typeof ApiV1OrganizationsOrganizationIdBillingRoute
   '/api/v1/prompts/$promptId/snapshot': typeof ApiV1PromptsPromptIdSnapshotRoute
@@ -1525,6 +1534,7 @@ export interface FileRoutesById {
   '/api/v1/brands/$brandId/opportunities': typeof ApiV1BrandsBrandIdOpportunitiesRoute
   '/api/v1/brands/$brandId/prompt-performance': typeof ApiV1BrandsBrandIdPromptPerformanceRoute
   '/api/v1/brands/$brandId/query-fanout': typeof ApiV1BrandsBrandIdQueryFanoutRoute
+  '/api/v1/brands/$brandId/revenue': typeof ApiV1BrandsBrandIdRevenueRoute
   '/api/v1/brands/$brandId/site-fixes': typeof ApiV1BrandsBrandIdSiteFixesRoute
   '/api/v1/organizations/$organizationId/billing': typeof ApiV1OrganizationsOrganizationIdBillingRoute
   '/api/v1/prompts/$promptId/snapshot': typeof ApiV1PromptsPromptIdSnapshotRoute
@@ -1695,6 +1705,7 @@ export interface FileRouteTypes {
     | '/api/v1/brands/$brandId/opportunities'
     | '/api/v1/brands/$brandId/prompt-performance'
     | '/api/v1/brands/$brandId/query-fanout'
+    | '/api/v1/brands/$brandId/revenue'
     | '/api/v1/brands/$brandId/site-fixes'
     | '/api/v1/organizations/$organizationId/billing'
     | '/api/v1/prompts/$promptId/snapshot'
@@ -1858,6 +1869,7 @@ export interface FileRouteTypes {
     | '/api/v1/brands/$brandId/opportunities'
     | '/api/v1/brands/$brandId/prompt-performance'
     | '/api/v1/brands/$brandId/query-fanout'
+    | '/api/v1/brands/$brandId/revenue'
     | '/api/v1/brands/$brandId/site-fixes'
     | '/api/v1/organizations/$organizationId/billing'
     | '/api/v1/prompts/$promptId/snapshot'
@@ -2026,6 +2038,7 @@ export interface FileRouteTypes {
     | '/api/v1/brands/$brandId/opportunities'
     | '/api/v1/brands/$brandId/prompt-performance'
     | '/api/v1/brands/$brandId/query-fanout'
+    | '/api/v1/brands/$brandId/revenue'
     | '/api/v1/brands/$brandId/site-fixes'
     | '/api/v1/organizations/$organizationId/billing'
     | '/api/v1/prompts/$promptId/snapshot'
@@ -2994,6 +3007,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1BrandsBrandIdQueryFanoutRouteImport
       parentRoute: typeof ApiV1BrandsBrandIdRoute
     }
+    '/api/v1/brands/$brandId/revenue': {
+      id: '/api/v1/brands/$brandId/revenue'
+      path: '/revenue'
+      fullPath: '/api/v1/brands/$brandId/revenue'
+      preLoaderRoute: typeof ApiV1BrandsBrandIdRevenueRouteImport
+      parentRoute: typeof ApiV1BrandsBrandIdRoute
+    }
     '/api/v1/brands/$brandId/site-fixes': {
       id: '/api/v1/brands/$brandId/site-fixes'
       path: '/site-fixes'
@@ -3584,6 +3604,7 @@ interface ApiV1BrandsBrandIdRouteChildren {
   ApiV1BrandsBrandIdOpportunitiesRoute: typeof ApiV1BrandsBrandIdOpportunitiesRoute
   ApiV1BrandsBrandIdPromptPerformanceRoute: typeof ApiV1BrandsBrandIdPromptPerformanceRoute
   ApiV1BrandsBrandIdQueryFanoutRoute: typeof ApiV1BrandsBrandIdQueryFanoutRoute
+  ApiV1BrandsBrandIdRevenueRoute: typeof ApiV1BrandsBrandIdRevenueRoute
   ApiV1BrandsBrandIdSiteFixesRoute: typeof ApiV1BrandsBrandIdSiteFixesRoute
   ApiV1BrandsBrandIdCitationsDomainsRoute: typeof ApiV1BrandsBrandIdCitationsDomainsRoute
   ApiV1BrandsBrandIdCitationsUrlsRoute: typeof ApiV1BrandsBrandIdCitationsUrlsRoute
@@ -3597,6 +3618,7 @@ const ApiV1BrandsBrandIdRouteChildren: ApiV1BrandsBrandIdRouteChildren = {
   ApiV1BrandsBrandIdPromptPerformanceRoute:
     ApiV1BrandsBrandIdPromptPerformanceRoute,
   ApiV1BrandsBrandIdQueryFanoutRoute: ApiV1BrandsBrandIdQueryFanoutRoute,
+  ApiV1BrandsBrandIdRevenueRoute: ApiV1BrandsBrandIdRevenueRoute,
   ApiV1BrandsBrandIdSiteFixesRoute: ApiV1BrandsBrandIdSiteFixesRoute,
   ApiV1BrandsBrandIdCitationsDomainsRoute:
     ApiV1BrandsBrandIdCitationsDomainsRoute,

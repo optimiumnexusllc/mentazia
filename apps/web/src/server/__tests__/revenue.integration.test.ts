@@ -17,7 +17,7 @@ import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import fx from "./__fixtures__/revenue-integration.json";
 
-process.env.BETTER_AUTH_SECRET ??= fx.serverSecret;
+Object.assign(process.env, { BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET ?? fx.serverSecret });
 
 const { createBrand, deleteBrand } = await import("@/test/integration/stats-fixtures");
 const { handleShopifyWebhook, handleOrders } = await import("@/server/revenue-webhooks");
