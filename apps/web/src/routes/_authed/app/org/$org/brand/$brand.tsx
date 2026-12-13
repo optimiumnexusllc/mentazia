@@ -11,7 +11,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { brandDetailQuery } from "@/hooks/use-brands";
 import { validateBrandFilterSearch } from "@/hooks/use-list-filters";
-import { requireAuthSession, requireOrgAccess } from "@/lib/auth/helpers";
+import { requireAuthSession, requireBrandAccess } from "@/lib/auth/helpers";
 import { organizationsQuery } from "@/lib/organizations/queries";
 import { getAppName } from "@/lib/route-head";
 
@@ -26,7 +26,7 @@ const getBrandData = createServerFn({ method: "GET" })
 	.handler(async ({ data }): Promise<BrandData | null> => {
 		const session = await requireAuthSession();
 		const [, brand] = await Promise.all([
-			requireOrgAccess(session.user.id, data.organizationId),
+			requireBrandAccess(session.user.id, data.brandId),
 			db.query.brands.findFirst({ where: eq(brands.id, data.brandId) }),
 		]);
 

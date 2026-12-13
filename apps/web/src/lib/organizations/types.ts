@@ -19,6 +19,8 @@ export interface OrganizationSummary {
 	name: string;
 	brands: OrganizationBrand[];
 	brandCreation: BrandCreation;
+	/** "client" sees only the brands it was given and no organization pages. */
+	role?: string;
 }
 
 export interface OrganizationsView {

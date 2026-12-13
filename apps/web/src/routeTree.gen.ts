@@ -51,6 +51,7 @@ import { Route as GlossaireIndexRouteImport } from './routes/glossaire.index'
 import { Route as GlossaireSlugRouteImport } from './routes/glossaire.$slug'
 import { Route as LegalSlugRouteImport } from './routes/legal/$slug'
 import { Route as PartageTokenRouteImport } from './routes/partage.$token'
+import { Route as PitchTokenRouteImport } from './routes/pitch.$token'
 import { Route as SecteursIndexRouteImport } from './routes/secteurs.index'
 import { Route as SecteursSlugRouteImport } from './routes/secteurs.$slug'
 import { Route as VillesIndexRouteImport } from './routes/villes.index'
@@ -119,6 +120,8 @@ import { Route as ApiV1ReportsReportIdRouteImport } from './routes/api/v1/report
 import { Route as ApiV1ToolsAnalyzeRouteImport } from './routes/api/v1/tools/analyze'
 import { Route as AuthedAppOrgOrgIndexRouteImport } from './routes/_authed/app/org/$org/index'
 import { Route as AuthedAppOrgOrgNewRouteImport } from './routes/_authed/app/org/$org/new'
+import { Route as AuthedAppOrgOrgPortfolioRouteImport } from './routes/_authed/app/org/$org/portfolio'
+import { Route as AuthedAppOrgOrgProspectsRouteImport } from './routes/_authed/app/org/$org/prospects'
 import { Route as AuthedAppOrgOrgSettingsRouteImport } from './routes/_authed/app/org/$org/settings'
 import { Route as ApiPlausibleJsScriptIndexRouteImport } from './routes/api/plausible/js/script/index'
 import { Route as ApiV1BrandsBrandIdAccuracyErrorsRouteImport } from './routes/api/v1/brands/$brandId/accuracy-errors'
@@ -128,6 +131,7 @@ import { Route as ApiV1BrandsBrandIdOpportunitiesRouteImport } from './routes/ap
 import { Route as ApiV1BrandsBrandIdPromptPerformanceRouteImport } from './routes/api/v1/brands/$brandId/prompt-performance'
 import { Route as ApiV1BrandsBrandIdQueryFanoutRouteImport } from './routes/api/v1/brands/$brandId/query-fanout'
 import { Route as ApiV1BrandsBrandIdSiteFixesRouteImport } from './routes/api/v1/brands/$brandId/site-fixes'
+import { Route as ApiV1BrandsBrandIdTimeseriesRouteImport } from './routes/api/v1/brands/$brandId/timeseries'
 import { Route as ApiV1OrganizationsOrganizationIdBillingRouteImport } from './routes/api/v1/organizations/$organizationId/billing'
 import { Route as ApiV1PromptsPromptIdSnapshotRouteImport } from './routes/api/v1/prompts/$promptId/snapshot'
 import { Route as AuthedAppOrgOrgBrandBrandRouteImport } from './routes/_authed/app/org/$org/brand/$brand'
@@ -136,10 +140,12 @@ import { Route as AuthedAppOrgOrgSettingsApiRouteImport } from './routes/_authed
 import { Route as AuthedAppOrgOrgSettingsApiKeysRouteImport } from './routes/_authed/app/org/$org/settings/api-keys'
 import { Route as AuthedAppOrgOrgSettingsBillingRouteImport } from './routes/_authed/app/org/$org/settings/billing'
 import { Route as AuthedAppOrgOrgSettingsBrandsRouteImport } from './routes/_authed/app/org/$org/settings/brands'
+import { Route as AuthedAppOrgOrgSettingsLookerStudioRouteImport } from './routes/_authed/app/org/$org/settings/looker-studio'
 import { Route as AuthedAppOrgOrgSettingsMcpRouteImport } from './routes/_authed/app/org/$org/settings/mcp'
 import { Route as AuthedAppOrgOrgSettingsMembersRouteImport } from './routes/_authed/app/org/$org/settings/members'
 import { Route as AuthedAppOrgOrgSettingsNotificationsRouteImport } from './routes/_authed/app/org/$org/settings/notifications'
 import { Route as AuthedAppOrgOrgSettingsSkillRouteImport } from './routes/_authed/app/org/$org/settings/skill'
+import { Route as AuthedAppOrgOrgSettingsWebhooksRouteImport } from './routes/_authed/app/org/$org/settings/webhooks'
 import { Route as AuthedAppOrgOrgSettingsWhiteLabelRouteImport } from './routes/_authed/app/org/$org/settings/white-label'
 import { Route as ApiV1BrandsBrandIdCitationsDomainsRouteImport } from './routes/api/v1/brands/$brandId/citations/domains'
 import { Route as ApiV1BrandsBrandIdCitationsUrlsRouteImport } from './routes/api/v1/brands/$brandId/citations/urls'
@@ -387,6 +393,11 @@ const LegalSlugRoute = LegalSlugRouteImport.update({
 const PartageTokenRoute = PartageTokenRouteImport.update({
   id: '/partage/$token',
   path: '/partage/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PitchTokenRoute = PitchTokenRouteImport.update({
+  id: '/pitch/$token',
+  path: '/pitch/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SecteursIndexRoute = SecteursIndexRouteImport.update({
@@ -740,6 +751,18 @@ const AuthedAppOrgOrgNewRoute = AuthedAppOrgOrgNewRouteImport.update({
   path: '/new',
   getParentRoute: () => AuthedAppOrgOrgRoute,
 } as any)
+const AuthedAppOrgOrgPortfolioRoute =
+  AuthedAppOrgOrgPortfolioRouteImport.update({
+    id: '/portfolio',
+    path: '/portfolio',
+    getParentRoute: () => AuthedAppOrgOrgRoute,
+  } as any)
+const AuthedAppOrgOrgProspectsRoute =
+  AuthedAppOrgOrgProspectsRouteImport.update({
+    id: '/prospects',
+    path: '/prospects',
+    getParentRoute: () => AuthedAppOrgOrgRoute,
+  } as any)
 const AuthedAppOrgOrgSettingsRoute = AuthedAppOrgOrgSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -793,6 +816,12 @@ const ApiV1BrandsBrandIdSiteFixesRoute =
     path: '/site-fixes',
     getParentRoute: () => ApiV1BrandsBrandIdRoute,
   } as any)
+const ApiV1BrandsBrandIdTimeseriesRoute =
+  ApiV1BrandsBrandIdTimeseriesRouteImport.update({
+    id: '/timeseries',
+    path: '/timeseries',
+    getParentRoute: () => ApiV1BrandsBrandIdRoute,
+  } as any)
 const ApiV1OrganizationsOrganizationIdBillingRoute =
   ApiV1OrganizationsOrganizationIdBillingRouteImport.update({
     id: '/billing',
@@ -841,6 +870,12 @@ const AuthedAppOrgOrgSettingsBrandsRoute =
     path: '/brands',
     getParentRoute: () => AuthedAppOrgOrgSettingsRoute,
   } as any)
+const AuthedAppOrgOrgSettingsLookerStudioRoute =
+  AuthedAppOrgOrgSettingsLookerStudioRouteImport.update({
+    id: '/looker-studio',
+    path: '/looker-studio',
+    getParentRoute: () => AuthedAppOrgOrgSettingsRoute,
+  } as any)
 const AuthedAppOrgOrgSettingsMcpRoute =
   AuthedAppOrgOrgSettingsMcpRouteImport.update({
     id: '/mcp',
@@ -863,6 +898,12 @@ const AuthedAppOrgOrgSettingsSkillRoute =
   AuthedAppOrgOrgSettingsSkillRouteImport.update({
     id: '/skill',
     path: '/skill',
+    getParentRoute: () => AuthedAppOrgOrgSettingsRoute,
+  } as any)
+const AuthedAppOrgOrgSettingsWebhooksRoute =
+  AuthedAppOrgOrgSettingsWebhooksRouteImport.update({
+    id: '/webhooks',
+    path: '/webhooks',
     getParentRoute: () => AuthedAppOrgOrgSettingsRoute,
   } as any)
 const AuthedAppOrgOrgSettingsWhiteLabelRoute =
@@ -1134,6 +1175,7 @@ export interface FileRoutesByFullPath {
   '/glossaire/$slug': typeof GlossaireSlugRoute
   '/legal/$slug': typeof LegalSlugRoute
   '/partage/$token': typeof PartageTokenRoute
+  '/pitch/$token': typeof PitchTokenRoute
   '/secteurs/$slug': typeof SecteursSlugRoute
   '/villes/$slug': typeof VillesSlugRoute
   '/en/': typeof EnIndexRoute
@@ -1203,6 +1245,8 @@ export interface FileRoutesByFullPath {
   '/api/v1/prompts/': typeof ApiV1PromptsIndexRoute
   '/api/v1/reports/': typeof ApiV1ReportsIndexRoute
   '/app/org/$org/new': typeof AuthedAppOrgOrgNewRoute
+  '/app/org/$org/portfolio': typeof AuthedAppOrgOrgPortfolioRoute
+  '/app/org/$org/prospects': typeof AuthedAppOrgOrgProspectsRoute
   '/app/org/$org/settings': typeof AuthedAppOrgOrgSettingsRouteWithChildren
   '/api/v1/brands/$brandId/accuracy-errors': typeof ApiV1BrandsBrandIdAccuracyErrorsRoute
   '/api/v1/brands/$brandId/analytics': typeof ApiV1BrandsBrandIdAnalyticsRoute
@@ -1211,6 +1255,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/brands/$brandId/prompt-performance': typeof ApiV1BrandsBrandIdPromptPerformanceRoute
   '/api/v1/brands/$brandId/query-fanout': typeof ApiV1BrandsBrandIdQueryFanoutRoute
   '/api/v1/brands/$brandId/site-fixes': typeof ApiV1BrandsBrandIdSiteFixesRoute
+  '/api/v1/brands/$brandId/timeseries': typeof ApiV1BrandsBrandIdTimeseriesRoute
   '/api/v1/organizations/$organizationId/billing': typeof ApiV1OrganizationsOrganizationIdBillingRoute
   '/api/v1/prompts/$promptId/snapshot': typeof ApiV1PromptsPromptIdSnapshotRoute
   '/app/org/$org/': typeof AuthedAppOrgOrgIndexRoute
@@ -1220,10 +1265,12 @@ export interface FileRoutesByFullPath {
   '/app/org/$org/settings/api-keys': typeof AuthedAppOrgOrgSettingsApiKeysRoute
   '/app/org/$org/settings/billing': typeof AuthedAppOrgOrgSettingsBillingRoute
   '/app/org/$org/settings/brands': typeof AuthedAppOrgOrgSettingsBrandsRoute
+  '/app/org/$org/settings/looker-studio': typeof AuthedAppOrgOrgSettingsLookerStudioRoute
   '/app/org/$org/settings/mcp': typeof AuthedAppOrgOrgSettingsMcpRoute
   '/app/org/$org/settings/members': typeof AuthedAppOrgOrgSettingsMembersRoute
   '/app/org/$org/settings/notifications': typeof AuthedAppOrgOrgSettingsNotificationsRoute
   '/app/org/$org/settings/skill': typeof AuthedAppOrgOrgSettingsSkillRoute
+  '/app/org/$org/settings/webhooks': typeof AuthedAppOrgOrgSettingsWebhooksRoute
   '/app/org/$org/settings/white-label': typeof AuthedAppOrgOrgSettingsWhiteLabelRoute
   '/api/v1/brands/$brandId/citations/domains': typeof ApiV1BrandsBrandIdCitationsDomainsRoute
   '/api/v1/brands/$brandId/citations/urls': typeof ApiV1BrandsBrandIdCitationsUrlsRoute
@@ -1301,6 +1348,7 @@ export interface FileRoutesByTo {
   '/glossaire/$slug': typeof GlossaireSlugRoute
   '/legal/$slug': typeof LegalSlugRoute
   '/partage/$token': typeof PartageTokenRoute
+  '/pitch/$token': typeof PitchTokenRoute
   '/secteurs/$slug': typeof SecteursSlugRoute
   '/villes/$slug': typeof VillesSlugRoute
   '/en': typeof EnIndexRoute
@@ -1369,6 +1417,8 @@ export interface FileRoutesByTo {
   '/api/v1/prompts': typeof ApiV1PromptsIndexRoute
   '/api/v1/reports': typeof ApiV1ReportsIndexRoute
   '/app/org/$org/new': typeof AuthedAppOrgOrgNewRoute
+  '/app/org/$org/portfolio': typeof AuthedAppOrgOrgPortfolioRoute
+  '/app/org/$org/prospects': typeof AuthedAppOrgOrgProspectsRoute
   '/api/v1/brands/$brandId/accuracy-errors': typeof ApiV1BrandsBrandIdAccuracyErrorsRoute
   '/api/v1/brands/$brandId/analytics': typeof ApiV1BrandsBrandIdAnalyticsRoute
   '/api/v1/brands/$brandId/demand': typeof ApiV1BrandsBrandIdDemandRoute
@@ -1376,6 +1426,7 @@ export interface FileRoutesByTo {
   '/api/v1/brands/$brandId/prompt-performance': typeof ApiV1BrandsBrandIdPromptPerformanceRoute
   '/api/v1/brands/$brandId/query-fanout': typeof ApiV1BrandsBrandIdQueryFanoutRoute
   '/api/v1/brands/$brandId/site-fixes': typeof ApiV1BrandsBrandIdSiteFixesRoute
+  '/api/v1/brands/$brandId/timeseries': typeof ApiV1BrandsBrandIdTimeseriesRoute
   '/api/v1/organizations/$organizationId/billing': typeof ApiV1OrganizationsOrganizationIdBillingRoute
   '/api/v1/prompts/$promptId/snapshot': typeof ApiV1PromptsPromptIdSnapshotRoute
   '/app/org/$org': typeof AuthedAppOrgOrgIndexRoute
@@ -1384,10 +1435,12 @@ export interface FileRoutesByTo {
   '/app/org/$org/settings/api-keys': typeof AuthedAppOrgOrgSettingsApiKeysRoute
   '/app/org/$org/settings/billing': typeof AuthedAppOrgOrgSettingsBillingRoute
   '/app/org/$org/settings/brands': typeof AuthedAppOrgOrgSettingsBrandsRoute
+  '/app/org/$org/settings/looker-studio': typeof AuthedAppOrgOrgSettingsLookerStudioRoute
   '/app/org/$org/settings/mcp': typeof AuthedAppOrgOrgSettingsMcpRoute
   '/app/org/$org/settings/members': typeof AuthedAppOrgOrgSettingsMembersRoute
   '/app/org/$org/settings/notifications': typeof AuthedAppOrgOrgSettingsNotificationsRoute
   '/app/org/$org/settings/skill': typeof AuthedAppOrgOrgSettingsSkillRoute
+  '/app/org/$org/settings/webhooks': typeof AuthedAppOrgOrgSettingsWebhooksRoute
   '/app/org/$org/settings/white-label': typeof AuthedAppOrgOrgSettingsWhiteLabelRoute
   '/api/v1/brands/$brandId/citations/domains': typeof ApiV1BrandsBrandIdCitationsDomainsRoute
   '/api/v1/brands/$brandId/citations/urls': typeof ApiV1BrandsBrandIdCitationsUrlsRoute
@@ -1470,6 +1523,7 @@ export interface FileRoutesById {
   '/glossaire/$slug': typeof GlossaireSlugRoute
   '/legal/$slug': typeof LegalSlugRoute
   '/partage/$token': typeof PartageTokenRoute
+  '/pitch/$token': typeof PitchTokenRoute
   '/secteurs/$slug': typeof SecteursSlugRoute
   '/villes/$slug': typeof VillesSlugRoute
   '/en/': typeof EnIndexRoute
@@ -1539,6 +1593,8 @@ export interface FileRoutesById {
   '/api/v1/prompts/': typeof ApiV1PromptsIndexRoute
   '/api/v1/reports/': typeof ApiV1ReportsIndexRoute
   '/_authed/app/org/$org/new': typeof AuthedAppOrgOrgNewRoute
+  '/_authed/app/org/$org/portfolio': typeof AuthedAppOrgOrgPortfolioRoute
+  '/_authed/app/org/$org/prospects': typeof AuthedAppOrgOrgProspectsRoute
   '/_authed/app/org/$org/settings': typeof AuthedAppOrgOrgSettingsRouteWithChildren
   '/api/v1/brands/$brandId/accuracy-errors': typeof ApiV1BrandsBrandIdAccuracyErrorsRoute
   '/api/v1/brands/$brandId/analytics': typeof ApiV1BrandsBrandIdAnalyticsRoute
@@ -1547,6 +1603,7 @@ export interface FileRoutesById {
   '/api/v1/brands/$brandId/prompt-performance': typeof ApiV1BrandsBrandIdPromptPerformanceRoute
   '/api/v1/brands/$brandId/query-fanout': typeof ApiV1BrandsBrandIdQueryFanoutRoute
   '/api/v1/brands/$brandId/site-fixes': typeof ApiV1BrandsBrandIdSiteFixesRoute
+  '/api/v1/brands/$brandId/timeseries': typeof ApiV1BrandsBrandIdTimeseriesRoute
   '/api/v1/organizations/$organizationId/billing': typeof ApiV1OrganizationsOrganizationIdBillingRoute
   '/api/v1/prompts/$promptId/snapshot': typeof ApiV1PromptsPromptIdSnapshotRoute
   '/_authed/app/org/$org/': typeof AuthedAppOrgOrgIndexRoute
@@ -1556,10 +1613,12 @@ export interface FileRoutesById {
   '/_authed/app/org/$org/settings/api-keys': typeof AuthedAppOrgOrgSettingsApiKeysRoute
   '/_authed/app/org/$org/settings/billing': typeof AuthedAppOrgOrgSettingsBillingRoute
   '/_authed/app/org/$org/settings/brands': typeof AuthedAppOrgOrgSettingsBrandsRoute
+  '/_authed/app/org/$org/settings/looker-studio': typeof AuthedAppOrgOrgSettingsLookerStudioRoute
   '/_authed/app/org/$org/settings/mcp': typeof AuthedAppOrgOrgSettingsMcpRoute
   '/_authed/app/org/$org/settings/members': typeof AuthedAppOrgOrgSettingsMembersRoute
   '/_authed/app/org/$org/settings/notifications': typeof AuthedAppOrgOrgSettingsNotificationsRoute
   '/_authed/app/org/$org/settings/skill': typeof AuthedAppOrgOrgSettingsSkillRoute
+  '/_authed/app/org/$org/settings/webhooks': typeof AuthedAppOrgOrgSettingsWebhooksRoute
   '/_authed/app/org/$org/settings/white-label': typeof AuthedAppOrgOrgSettingsWhiteLabelRoute
   '/api/v1/brands/$brandId/citations/domains': typeof ApiV1BrandsBrandIdCitationsDomainsRoute
   '/api/v1/brands/$brandId/citations/urls': typeof ApiV1BrandsBrandIdCitationsUrlsRoute
@@ -1642,6 +1701,7 @@ export interface FileRouteTypes {
     | '/glossaire/$slug'
     | '/legal/$slug'
     | '/partage/$token'
+    | '/pitch/$token'
     | '/secteurs/$slug'
     | '/villes/$slug'
     | '/en/'
@@ -1711,6 +1771,8 @@ export interface FileRouteTypes {
     | '/api/v1/prompts/'
     | '/api/v1/reports/'
     | '/app/org/$org/new'
+    | '/app/org/$org/portfolio'
+    | '/app/org/$org/prospects'
     | '/app/org/$org/settings'
     | '/api/v1/brands/$brandId/accuracy-errors'
     | '/api/v1/brands/$brandId/analytics'
@@ -1719,6 +1781,7 @@ export interface FileRouteTypes {
     | '/api/v1/brands/$brandId/prompt-performance'
     | '/api/v1/brands/$brandId/query-fanout'
     | '/api/v1/brands/$brandId/site-fixes'
+    | '/api/v1/brands/$brandId/timeseries'
     | '/api/v1/organizations/$organizationId/billing'
     | '/api/v1/prompts/$promptId/snapshot'
     | '/app/org/$org/'
@@ -1728,10 +1791,12 @@ export interface FileRouteTypes {
     | '/app/org/$org/settings/api-keys'
     | '/app/org/$org/settings/billing'
     | '/app/org/$org/settings/brands'
+    | '/app/org/$org/settings/looker-studio'
     | '/app/org/$org/settings/mcp'
     | '/app/org/$org/settings/members'
     | '/app/org/$org/settings/notifications'
     | '/app/org/$org/settings/skill'
+    | '/app/org/$org/settings/webhooks'
     | '/app/org/$org/settings/white-label'
     | '/api/v1/brands/$brandId/citations/domains'
     | '/api/v1/brands/$brandId/citations/urls'
@@ -1809,6 +1874,7 @@ export interface FileRouteTypes {
     | '/glossaire/$slug'
     | '/legal/$slug'
     | '/partage/$token'
+    | '/pitch/$token'
     | '/secteurs/$slug'
     | '/villes/$slug'
     | '/en'
@@ -1877,6 +1943,8 @@ export interface FileRouteTypes {
     | '/api/v1/prompts'
     | '/api/v1/reports'
     | '/app/org/$org/new'
+    | '/app/org/$org/portfolio'
+    | '/app/org/$org/prospects'
     | '/api/v1/brands/$brandId/accuracy-errors'
     | '/api/v1/brands/$brandId/analytics'
     | '/api/v1/brands/$brandId/demand'
@@ -1884,6 +1952,7 @@ export interface FileRouteTypes {
     | '/api/v1/brands/$brandId/prompt-performance'
     | '/api/v1/brands/$brandId/query-fanout'
     | '/api/v1/brands/$brandId/site-fixes'
+    | '/api/v1/brands/$brandId/timeseries'
     | '/api/v1/organizations/$organizationId/billing'
     | '/api/v1/prompts/$promptId/snapshot'
     | '/app/org/$org'
@@ -1892,10 +1961,12 @@ export interface FileRouteTypes {
     | '/app/org/$org/settings/api-keys'
     | '/app/org/$org/settings/billing'
     | '/app/org/$org/settings/brands'
+    | '/app/org/$org/settings/looker-studio'
     | '/app/org/$org/settings/mcp'
     | '/app/org/$org/settings/members'
     | '/app/org/$org/settings/notifications'
     | '/app/org/$org/settings/skill'
+    | '/app/org/$org/settings/webhooks'
     | '/app/org/$org/settings/white-label'
     | '/api/v1/brands/$brandId/citations/domains'
     | '/api/v1/brands/$brandId/citations/urls'
@@ -1977,6 +2048,7 @@ export interface FileRouteTypes {
     | '/glossaire/$slug'
     | '/legal/$slug'
     | '/partage/$token'
+    | '/pitch/$token'
     | '/secteurs/$slug'
     | '/villes/$slug'
     | '/en/'
@@ -2046,6 +2118,8 @@ export interface FileRouteTypes {
     | '/api/v1/prompts/'
     | '/api/v1/reports/'
     | '/_authed/app/org/$org/new'
+    | '/_authed/app/org/$org/portfolio'
+    | '/_authed/app/org/$org/prospects'
     | '/_authed/app/org/$org/settings'
     | '/api/v1/brands/$brandId/accuracy-errors'
     | '/api/v1/brands/$brandId/analytics'
@@ -2054,6 +2128,7 @@ export interface FileRouteTypes {
     | '/api/v1/brands/$brandId/prompt-performance'
     | '/api/v1/brands/$brandId/query-fanout'
     | '/api/v1/brands/$brandId/site-fixes'
+    | '/api/v1/brands/$brandId/timeseries'
     | '/api/v1/organizations/$organizationId/billing'
     | '/api/v1/prompts/$promptId/snapshot'
     | '/_authed/app/org/$org/'
@@ -2063,10 +2138,12 @@ export interface FileRouteTypes {
     | '/_authed/app/org/$org/settings/api-keys'
     | '/_authed/app/org/$org/settings/billing'
     | '/_authed/app/org/$org/settings/brands'
+    | '/_authed/app/org/$org/settings/looker-studio'
     | '/_authed/app/org/$org/settings/mcp'
     | '/_authed/app/org/$org/settings/members'
     | '/_authed/app/org/$org/settings/notifications'
     | '/_authed/app/org/$org/settings/skill'
+    | '/_authed/app/org/$org/settings/webhooks'
     | '/_authed/app/org/$org/settings/white-label'
     | '/api/v1/brands/$brandId/citations/domains'
     | '/api/v1/brands/$brandId/citations/urls'
@@ -2144,6 +2221,7 @@ export interface RootRouteChildren {
   GlossaireSlugRoute: typeof GlossaireSlugRoute
   LegalSlugRoute: typeof LegalSlugRoute
   PartageTokenRoute: typeof PartageTokenRoute
+  PitchTokenRoute: typeof PitchTokenRoute
   SecteursSlugRoute: typeof SecteursSlugRoute
   VillesSlugRoute: typeof VillesSlugRoute
   EnIndexRoute: typeof EnIndexRoute
@@ -2495,6 +2573,13 @@ declare module '@tanstack/react-router' {
       path: '/partage/$token'
       fullPath: '/partage/$token'
       preLoaderRoute: typeof PartageTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pitch/$token': {
+      id: '/pitch/$token'
+      path: '/pitch/$token'
+      fullPath: '/pitch/$token'
+      preLoaderRoute: typeof PitchTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/secteurs/': {
@@ -2973,6 +3058,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedAppOrgOrgNewRouteImport
       parentRoute: typeof AuthedAppOrgOrgRoute
     }
+    '/_authed/app/org/$org/portfolio': {
+      id: '/_authed/app/org/$org/portfolio'
+      path: '/portfolio'
+      fullPath: '/app/org/$org/portfolio'
+      preLoaderRoute: typeof AuthedAppOrgOrgPortfolioRouteImport
+      parentRoute: typeof AuthedAppOrgOrgRoute
+    }
+    '/_authed/app/org/$org/prospects': {
+      id: '/_authed/app/org/$org/prospects'
+      path: '/prospects'
+      fullPath: '/app/org/$org/prospects'
+      preLoaderRoute: typeof AuthedAppOrgOrgProspectsRouteImport
+      parentRoute: typeof AuthedAppOrgOrgRoute
+    }
     '/_authed/app/org/$org/settings': {
       id: '/_authed/app/org/$org/settings'
       path: '/settings'
@@ -3036,6 +3135,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1BrandsBrandIdSiteFixesRouteImport
       parentRoute: typeof ApiV1BrandsBrandIdRoute
     }
+    '/api/v1/brands/$brandId/timeseries': {
+      id: '/api/v1/brands/$brandId/timeseries'
+      path: '/timeseries'
+      fullPath: '/api/v1/brands/$brandId/timeseries'
+      preLoaderRoute: typeof ApiV1BrandsBrandIdTimeseriesRouteImport
+      parentRoute: typeof ApiV1BrandsBrandIdRoute
+    }
     '/api/v1/organizations/$organizationId/billing': {
       id: '/api/v1/organizations/$organizationId/billing'
       path: '/billing'
@@ -3092,6 +3198,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedAppOrgOrgSettingsBrandsRouteImport
       parentRoute: typeof AuthedAppOrgOrgSettingsRoute
     }
+    '/_authed/app/org/$org/settings/looker-studio': {
+      id: '/_authed/app/org/$org/settings/looker-studio'
+      path: '/looker-studio'
+      fullPath: '/app/org/$org/settings/looker-studio'
+      preLoaderRoute: typeof AuthedAppOrgOrgSettingsLookerStudioRouteImport
+      parentRoute: typeof AuthedAppOrgOrgSettingsRoute
+    }
     '/_authed/app/org/$org/settings/mcp': {
       id: '/_authed/app/org/$org/settings/mcp'
       path: '/mcp'
@@ -3118,6 +3231,13 @@ declare module '@tanstack/react-router' {
       path: '/skill'
       fullPath: '/app/org/$org/settings/skill'
       preLoaderRoute: typeof AuthedAppOrgOrgSettingsSkillRouteImport
+      parentRoute: typeof AuthedAppOrgOrgSettingsRoute
+    }
+    '/_authed/app/org/$org/settings/webhooks': {
+      id: '/_authed/app/org/$org/settings/webhooks'
+      path: '/webhooks'
+      fullPath: '/app/org/$org/settings/webhooks'
+      preLoaderRoute: typeof AuthedAppOrgOrgSettingsWebhooksRouteImport
       parentRoute: typeof AuthedAppOrgOrgSettingsRoute
     }
     '/_authed/app/org/$org/settings/white-label': {
@@ -3420,10 +3540,12 @@ interface AuthedAppOrgOrgSettingsRouteChildren {
   AuthedAppOrgOrgSettingsApiKeysRoute: typeof AuthedAppOrgOrgSettingsApiKeysRoute
   AuthedAppOrgOrgSettingsBillingRoute: typeof AuthedAppOrgOrgSettingsBillingRoute
   AuthedAppOrgOrgSettingsBrandsRoute: typeof AuthedAppOrgOrgSettingsBrandsRoute
+  AuthedAppOrgOrgSettingsLookerStudioRoute: typeof AuthedAppOrgOrgSettingsLookerStudioRoute
   AuthedAppOrgOrgSettingsMcpRoute: typeof AuthedAppOrgOrgSettingsMcpRoute
   AuthedAppOrgOrgSettingsMembersRoute: typeof AuthedAppOrgOrgSettingsMembersRoute
   AuthedAppOrgOrgSettingsNotificationsRoute: typeof AuthedAppOrgOrgSettingsNotificationsRoute
   AuthedAppOrgOrgSettingsSkillRoute: typeof AuthedAppOrgOrgSettingsSkillRoute
+  AuthedAppOrgOrgSettingsWebhooksRoute: typeof AuthedAppOrgOrgSettingsWebhooksRoute
   AuthedAppOrgOrgSettingsWhiteLabelRoute: typeof AuthedAppOrgOrgSettingsWhiteLabelRoute
   AuthedAppOrgOrgSettingsIndexRoute: typeof AuthedAppOrgOrgSettingsIndexRoute
 }
@@ -3434,11 +3556,14 @@ const AuthedAppOrgOrgSettingsRouteChildren: AuthedAppOrgOrgSettingsRouteChildren
     AuthedAppOrgOrgSettingsApiKeysRoute: AuthedAppOrgOrgSettingsApiKeysRoute,
     AuthedAppOrgOrgSettingsBillingRoute: AuthedAppOrgOrgSettingsBillingRoute,
     AuthedAppOrgOrgSettingsBrandsRoute: AuthedAppOrgOrgSettingsBrandsRoute,
+    AuthedAppOrgOrgSettingsLookerStudioRoute:
+      AuthedAppOrgOrgSettingsLookerStudioRoute,
     AuthedAppOrgOrgSettingsMcpRoute: AuthedAppOrgOrgSettingsMcpRoute,
     AuthedAppOrgOrgSettingsMembersRoute: AuthedAppOrgOrgSettingsMembersRoute,
     AuthedAppOrgOrgSettingsNotificationsRoute:
       AuthedAppOrgOrgSettingsNotificationsRoute,
     AuthedAppOrgOrgSettingsSkillRoute: AuthedAppOrgOrgSettingsSkillRoute,
+    AuthedAppOrgOrgSettingsWebhooksRoute: AuthedAppOrgOrgSettingsWebhooksRoute,
     AuthedAppOrgOrgSettingsWhiteLabelRoute:
       AuthedAppOrgOrgSettingsWhiteLabelRoute,
     AuthedAppOrgOrgSettingsIndexRoute: AuthedAppOrgOrgSettingsIndexRoute,
@@ -3553,6 +3678,8 @@ const AuthedAppOrgOrgBrandBrandRouteWithChildren =
 
 interface AuthedAppOrgOrgRouteChildren {
   AuthedAppOrgOrgNewRoute: typeof AuthedAppOrgOrgNewRoute
+  AuthedAppOrgOrgPortfolioRoute: typeof AuthedAppOrgOrgPortfolioRoute
+  AuthedAppOrgOrgProspectsRoute: typeof AuthedAppOrgOrgProspectsRoute
   AuthedAppOrgOrgSettingsRoute: typeof AuthedAppOrgOrgSettingsRouteWithChildren
   AuthedAppOrgOrgIndexRoute: typeof AuthedAppOrgOrgIndexRoute
   AuthedAppOrgOrgBrandBrandRoute: typeof AuthedAppOrgOrgBrandBrandRouteWithChildren
@@ -3560,6 +3687,8 @@ interface AuthedAppOrgOrgRouteChildren {
 
 const AuthedAppOrgOrgRouteChildren: AuthedAppOrgOrgRouteChildren = {
   AuthedAppOrgOrgNewRoute: AuthedAppOrgOrgNewRoute,
+  AuthedAppOrgOrgPortfolioRoute: AuthedAppOrgOrgPortfolioRoute,
+  AuthedAppOrgOrgProspectsRoute: AuthedAppOrgOrgProspectsRoute,
   AuthedAppOrgOrgSettingsRoute: AuthedAppOrgOrgSettingsRouteWithChildren,
   AuthedAppOrgOrgIndexRoute: AuthedAppOrgOrgIndexRoute,
   AuthedAppOrgOrgBrandBrandRoute: AuthedAppOrgOrgBrandBrandRouteWithChildren,
@@ -3629,6 +3758,7 @@ interface ApiV1BrandsBrandIdRouteChildren {
   ApiV1BrandsBrandIdPromptPerformanceRoute: typeof ApiV1BrandsBrandIdPromptPerformanceRoute
   ApiV1BrandsBrandIdQueryFanoutRoute: typeof ApiV1BrandsBrandIdQueryFanoutRoute
   ApiV1BrandsBrandIdSiteFixesRoute: typeof ApiV1BrandsBrandIdSiteFixesRoute
+  ApiV1BrandsBrandIdTimeseriesRoute: typeof ApiV1BrandsBrandIdTimeseriesRoute
   ApiV1BrandsBrandIdCitationsDomainsRoute: typeof ApiV1BrandsBrandIdCitationsDomainsRoute
   ApiV1BrandsBrandIdCitationsUrlsRoute: typeof ApiV1BrandsBrandIdCitationsUrlsRoute
   ApiV1BrandsBrandIdTagsIndexRoute: typeof ApiV1BrandsBrandIdTagsIndexRoute
@@ -3643,6 +3773,7 @@ const ApiV1BrandsBrandIdRouteChildren: ApiV1BrandsBrandIdRouteChildren = {
     ApiV1BrandsBrandIdPromptPerformanceRoute,
   ApiV1BrandsBrandIdQueryFanoutRoute: ApiV1BrandsBrandIdQueryFanoutRoute,
   ApiV1BrandsBrandIdSiteFixesRoute: ApiV1BrandsBrandIdSiteFixesRoute,
+  ApiV1BrandsBrandIdTimeseriesRoute: ApiV1BrandsBrandIdTimeseriesRoute,
   ApiV1BrandsBrandIdCitationsDomainsRoute:
     ApiV1BrandsBrandIdCitationsDomainsRoute,
   ApiV1BrandsBrandIdCitationsUrlsRoute: ApiV1BrandsBrandIdCitationsUrlsRoute,
@@ -3718,6 +3849,7 @@ const rootRouteChildren: RootRouteChildren = {
   GlossaireSlugRoute: GlossaireSlugRoute,
   LegalSlugRoute: LegalSlugRoute,
   PartageTokenRoute: PartageTokenRoute,
+  PitchTokenRoute: PitchTokenRoute,
   SecteursSlugRoute: SecteursSlugRoute,
   VillesSlugRoute: VillesSlugRoute,
   EnIndexRoute: EnIndexRoute,

@@ -1,7 +1,9 @@
-import { getRequestHeaders } from "@tanstack/react-start/server";
+import { getRequest, getRequestHeaders } from "@tanstack/react-start/server";
+import { isClientRole } from "@workspace/config/roles";
 import { getDeployment } from "@workspace/deployment";
 import { db } from "@workspace/lib/db/db";
 import { brands, member, organization } from "@workspace/lib/db/schema";
+import { brandAccess } from "@workspace/lib/portfolio/access";
 import { and, eq } from "drizzle-orm";
 import { assertBrandAdmin } from "./brand-admin";
 import { auth } from "./server";
@@ -39,35 +41,42 @@ export function requirePlatformPicksEditable(): void {
 	}
 }
 
-async function checkOrgAccess(userId: string, orgId: string): Promise<boolean> {
+async function orgRole(userId: string, orgId: string): Promise<string | null> {
 	const [row] = await db
-		.select({ id: member.id })
+		.select({ role: member.role })
 		.from(member)
 		.where(and(eq(member.userId, userId), eq(member.organizationId, orgId)))
 		.limit(1);
-	return !!row;
+	return row?.role ?? null;
 }
 
+export class ClientAccessError extends Error {}
+
+/** Organization-wide pages and actions are for the agency's own team; a client reaches only its brands. */
 export async function requireOrgAccess(userId: string, orgId: string): Promise<void> {
-	if (!(await checkOrgAccess(userId, orgId))) {
-		throw new Error("Forbidden: No access to this organization");
+	const role = await orgRole(userId, orgId);
+	if (role === null) throw new Error("Forbidden: No access to this organization");
+	if (isClientRole(role)) throw new ClientAccessError("Forbidden: Client access is limited to its brands");
+}
+
+/**
+ * Server functions declared GET only read; anything else writes. A client role
+ * is read-only, so its writes are refused here, for every brand function at once.
+ */
+function isReadRequest(): boolean {
+	try {
+		return getRequest().method === "GET";
+	} catch {
+		return false;
 	}
 }
 
-/** Access to a brand is membership of the organization that owns it. */
-async function checkBrandAccess(userId: string, brandId: string): Promise<boolean> {
-	const [row] = await db
-		.select({ id: member.id })
-		.from(brands)
-		.innerJoin(member, and(eq(member.organizationId, brands.organizationId), eq(member.userId, userId)))
-		.where(eq(brands.id, brandId))
-		.limit(1);
-	return !!row;
-}
-
+/** Access to a brand is membership of the organization that owns it; a client also needs the brand in its scope. */
 export async function requireBrandAccess(userId: string, brandId: string): Promise<void> {
-	if (!(await checkBrandAccess(userId, brandId))) {
-		throw new Error("Forbidden: No access to this brand");
+	const access = await brandAccess(userId, brandId);
+	if (!access) throw new Error("Forbidden: No access to this brand");
+	if (access.readOnly && !isReadRequest()) {
+		throw new ClientAccessError("Forbidden: Client access is read-only");
 	}
 }
 
@@ -79,6 +88,7 @@ export async function requireBrandSession(brandId: string) {
 
 /** A missing brand and one in someone else's org are deliberately the same error. */
 export async function requireBrandOrganization(userId: string, brandId: string): Promise<UserOrganization> {
+	await requireBrandAccess(userId, brandId);
 	const [row] = await db
 		.select({ id: organization.id, slug: organization.slug, name: organization.name, role: member.role })
 		.from(brands)
@@ -118,6 +128,7 @@ export async function requireOrganization(userId: string, organizationId: string
 		.where(eq(organization.id, organizationId))
 		.limit(1);
 	if (!row) throw new Error("Forbidden: No access to this organization");
+	if (isClientRole(row.role)) throw new ClientAccessError("Forbidden: Client access is limited to its brands");
 	return row;
 }
 

@@ -1,0 +1,20 @@
+{
+	"timeZone": "Etc/UTC",
+	"exceptionLogging": "STACKDRIVER",
+	"runtimeVersion": "V8",
+	"urlFetchWhitelist": ["https://app.mentazia.com/"],
+	"dataStudio": {
+		"name": "Mentazia",
+		"company": "OPTIMUM NEXUS, LLC",
+		"companyUrl": "https://mentazia.com",
+		"logoUrl": "https://app.mentazia.com/icons/mentazia-icon-96.png",
+		"addonUrl": "https://mentazia.com/legal",
+		"supportUrl": "https://mentazia.com/a-propos",
+		"description": "Visibilité de vos marques dans les réponses des IA (ChatGPT, Gemini, Google AI Overviews, Copilot, Perplexity, Claude…), jour par jour : visibilité, mentions, part de voix, sentiment et citations. AI visibility of your brands, day by day.",
+		"shortDescription": "Visibilité IA de vos marques, jour par jour, depuis Mentazia.",
+		"authType": ["KEY"],
+		"feeType": ["FREE"],
+		"privacyPolicyUrl": "https://mentazia.com/legal",
+		"termsOfServiceUrl": "https://mentazia.com/legal"
+	}
+}

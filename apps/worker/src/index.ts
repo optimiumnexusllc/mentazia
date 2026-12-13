@@ -23,6 +23,7 @@ import { DERIVE_RUNS_QUEUE, DERIVE_RUNS_QUEUE_OPTIONS, reprocessDays, requestUnj
 import { DERIVE_SHOPPING_CRON, DERIVE_SHOPPING_QUEUE } from "./jobs/derive-shopping";
 import { EDGE_REFRESH_CRON, EDGE_REFRESH_QUEUE } from "./jobs/edge-refresh";
 import { LAB_ALERTS_CRON, LAB_ALERTS_QUEUE, LAB_SIMULATION_QUEUE } from "./jobs/lab";
+import { PORTFOLIO_WEBHOOKS_CRON, PORTFOLIO_WEBHOOKS_QUEUE, PROSPECT_AUDIT_QUEUE } from "./jobs/portfolio";
 import {
 	adoptCurrentStamps,
 	REPROCESS_QUEUE,
@@ -162,6 +163,14 @@ async function main() {
 	await createOrUpdateQueue(boss, LAB_SIMULATION_QUEUE, { retryLimit: 0, expireInSeconds: 60 * 20 });
 	// Dedupe keys make a rerun harmless; the next hour's pass picks up whatever this one missed.
 	await createOrUpdateQueue(boss, LAB_ALERTS_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 30 });
+	// A failed audit gives its slot back and says so; the agency starts a new one.
+	await createOrUpdateQueue(boss, PROSPECT_AUDIT_QUEUE, { retryLimit: 0, expireInSeconds: 60 * 60 });
+	// Dedupe keys and delivery leases make a rerun harmless; the next pass picks up the rest.
+	await createOrUpdateQueue(boss, PORTFOLIO_WEBHOOKS_QUEUE, {
+		policy: "stately",
+		retryLimit: 0,
+		expireInSeconds: 60 * 10,
+	});
 	// A pass that dies is redone by the next one: rows are written only for answers read.
 	await boss.createQueue(DERIVE_SHOPPING_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 30 });
 	// A failed brand keeps yesterday's feed and is retried the next night.
@@ -201,6 +210,9 @@ async function main() {
 
 	await boss.schedule(LAB_ALERTS_QUEUE, LAB_ALERTS_CRON, { source: "scheduled" }, { tz: "UTC" });
 	console.log("Scheduled alert rules (hourly at :17)");
+
+	await boss.schedule(PORTFOLIO_WEBHOOKS_QUEUE, PORTFOLIO_WEBHOOKS_CRON, { source: "scheduled" }, { tz: "UTC" });
+	console.log("Scheduled organization webhooks (every 5 minutes)");
 
 	await boss.schedule(DERIVE_SHOPPING_QUEUE, DERIVE_SHOPPING_CRON, { source: "scheduled" }, { tz: "UTC" });
 	await boss.schedule(AGENT_FEEDS_QUEUE, AGENT_FEEDS_CRON, { source: "scheduled" }, { tz: "UTC" });

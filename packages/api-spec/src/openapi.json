@@ -3197,6 +3197,74 @@
 				],
 				"description": "The brand's AI demand: topics with an estimated monthly number of prompts asked to AI assistants in the brand's market (always an estimate, given as an 80% interval with a confidence level and the sources behind it), the brand's share of voice per topic, prompts proposed for tracking with their priority score, and Google's AI Overviews and AI Mode for the brand's tracked keywords.",
 				"x-stability": "experimental"
+			},
+			"TimeseriesPoint": {
+				"type": "object",
+				"description": "One UTC day of one model, or of every model summed when `split=none` (then `model` is `all`). Days without answers are left out.",
+				"properties": {
+					"date": {
+						"type": "string",
+						"format": "date",
+						"description": "The UTC day, `YYYY-MM-DD`."
+					},
+					"model": {
+						"type": "string",
+						"description": "The model, e.g. `chatgpt`, or `all`."
+					},
+					"answers": {
+						"type": "integer",
+						"description": "Answers read that day."
+					},
+					"mentions": {
+						"type": "integer",
+						"description": "Answers that named the brand."
+					},
+					"visibility": {
+						"type": ["number", "null"],
+						"minimum": 0,
+						"maximum": 1,
+						"description": "`mentions` over `answers`. Ratio 0–1; multiply by 100 for a percentage."
+					},
+					"shareOfVoice": {
+						"type": ["number", "null"],
+						"minimum": 0,
+						"maximum": 1,
+						"description": "The brand's mentions over the brand's and its tracked competitors' mentions together; null when nobody was named."
+					},
+					"sentiment": {
+						"type": ["number", "null"],
+						"minimum": 0,
+						"maximum": 1,
+						"description": "1 when every answer naming the brand is positive, 0 when all are negative; neutral and mixed count half. Null without an assessed answer."
+					},
+					"citations": {
+						"type": "integer",
+						"description": "Sources cited in that day's answers."
+					}
+				},
+				"required": ["date", "model", "answers", "mentions", "visibility", "shareOfVoice", "sentiment", "citations"]
+			},
+			"BrandTimeseries": {
+				"type": "object",
+				"properties": {
+					"brandId": {
+						"type": "string"
+					},
+					"range": {
+						"$ref": "#/components/schemas/DateRange"
+					},
+					"data": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/TimeseriesPoint"
+						},
+						"description": "This page of the days, oldest first, then by model."
+					},
+					"pagination": {
+						"$ref": "#/components/schemas/Pagination"
+					}
+				},
+				"required": ["brandId", "range", "data", "pagination"]
 			}
 		},
 		"responses": {
@@ -5790,6 +5858,79 @@
 								}
 							}
 						}
+					},
+					"401": {
+						"$ref": "#/components/responses/UnauthorizedError"
+					},
+					"403": {
+						"$ref": "#/components/responses/ForbiddenError"
+					},
+					"404": {
+						"$ref": "#/components/responses/NotFoundError"
+					},
+					"429": {
+						"$ref": "#/components/responses/RateLimitError"
+					},
+					"500": {
+						"$ref": "#/components/responses/InternalServerError"
+					}
+				}
+			}
+		},
+		"/brands/{brandId}/timeseries": {
+			"get": {
+				"summary": "Daily series",
+				"description": "The brand's visibility, mentions, share of voice, sentiment and citations, one row per UTC day and model (or per day with `split=none`). Built for BI tools: the Mentazia Looker Studio connector reads it. The window may span 731 days at most.",
+				"operationId": "getBrandTimeseries",
+				"tags": ["Analytics"],
+				"security": [
+					{
+						"BearerAuth": ["read"]
+					}
+				],
+				"parameters": [
+					{
+						"$ref": "#/components/parameters/BrandIdPath"
+					},
+					{
+						"$ref": "#/components/parameters/WindowStart"
+					},
+					{
+						"$ref": "#/components/parameters/WindowEnd"
+					},
+					{
+						"$ref": "#/components/parameters/ModelFilter"
+					},
+					{
+						"name": "split",
+						"in": "query",
+						"description": "`model` (default) gives one row per day and model; `none` sums every model into one row a day.",
+						"schema": {
+							"type": "string",
+							"enum": ["model", "none"],
+							"default": "model"
+						}
+					},
+					{
+						"$ref": "#/components/parameters/Page"
+					},
+					{
+						"$ref": "#/components/parameters/AnalyticsListLimit"
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Daily series",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/BrandTimeseries"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationError"
 					},
 					"401": {
 						"$ref": "#/components/responses/UnauthorizedError"

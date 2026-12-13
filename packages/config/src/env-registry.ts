@@ -487,6 +487,13 @@ export const ENV_REGISTRY: EnvVarSpec[] = [
 			"Sender address for transactional email, in the form: Elmo <notifications@updates.example.com>. The domain must be verified in Resend.",
 	},
 	{
+		name: "LOOKER_STUDIO_CONNECTOR_ID",
+		scope: "server",
+		requiredBy: "optional",
+		description:
+			"Deployment ID of the published Mentazia Looker Studio connector (integrations/looker-studio). When set, the Looker Studio settings page links straight to it.",
+	},
+	{
 		name: "TURNSTILE_SECRET_KEY",
 		scope: "server",
 		requiredBy: "optional",

@@ -10,6 +10,7 @@
 import { DEFAULT_APP_URL } from "@workspace/config/constants";
 import { getEnv } from "@workspace/config/env";
 import { deliverableKind, isDeliverableKind, serviceOffer } from "@workspace/config/geo-services";
+import { isClientRole } from "@workspace/config/roles";
 import { sendEmail } from "@workspace/deployment/email";
 import {
 	type ClientUpdate,
@@ -43,6 +44,7 @@ import {
 	type SuggestedDeliverable,
 	suggestDeliverables,
 } from "@workspace/lib/geo-services/workflow";
+import { brandAccess } from "@workspace/lib/portfolio/access";
 import type { BacklinksSnapshot } from "@workspace/lib/search-engines/backlinks-sync";
 import type { CitedSourcesSnapshot } from "@workspace/lib/search-engines/cited-sources";
 import { unindexedPages } from "@workspace/lib/search-engines/coverage-sync";
@@ -359,13 +361,18 @@ async function missionView(request: GeoServiceRequest, forTeam: boolean): Promis
 	};
 }
 
-async function memberOf(userId: string, organizationId: string): Promise<boolean> {
+/** A client role reads missions on its brands but never acts on them. */
+async function memberOf(userId: string, organizationId: string, brandId: string | null): Promise<boolean> {
+	if (brandId) {
+		const access = await brandAccess(userId, brandId);
+		return access !== null && access.organizationId === organizationId && !access.readOnly;
+	}
 	const [row] = await db
-		.select({ id: member.id })
+		.select({ id: member.id, role: member.role })
 		.from(member)
 		.where(and(eq(member.userId, userId), eq(member.organizationId, organizationId)))
 		.limit(1);
-	return Boolean(row);
+	return Boolean(row) && !isClientRole(row?.role);
 }
 
 /** The brand's missions, newest first, for a member of its organization (checked by the caller). */
@@ -381,7 +388,7 @@ export async function brandMissions(brandId: string): Promise<MissionView[]> {
 async function requestFor(actor: Actor, requestId: string): Promise<GeoServiceRequest> {
 	const [request] = await db.select().from(geoServiceRequests).where(eq(geoServiceRequests.id, requestId)).limit(1);
 	// A missing mission and someone else's are the same error.
-	if (!request?.organizationId || !(await memberOf(actor.id, request.organizationId))) {
+	if (!request?.organizationId || !(await memberOf(actor.id, request.organizationId, request.brandId))) {
 		throw new ServiceError("not-found");
 	}
 	return request;

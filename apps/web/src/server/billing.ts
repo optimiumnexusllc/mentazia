@@ -9,7 +9,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import type { Entitlements } from "@workspace/config/entitlements";
 import { isPremiumAddonAvailable, premiumPlanNames } from "@workspace/config/plans";
-import { isOrgAdminRole } from "@workspace/config/roles";
+import { isClientRole, isOrgAdminRole } from "@workspace/config/roles";
 import { getDeployment } from "@workspace/deployment";
 import { setPremiumAddonQuantity } from "@workspace/deployment/billing";
 import { tl } from "@workspace/i18n";
@@ -116,7 +116,8 @@ export const getPaywallStateFn = createServerFn({ method: "GET" })
 		if (!deployment.features.billing) return { needsPlan: false };
 
 		const session = await requireAuthSession();
-		const orgs = await listUserOrganizations(session.user.id);
+		// The agency pays; its clients are never sent to a plan page.
+		const orgs = (await listUserOrganizations(session.user.id)).filter((org) => !isClientRole(org.role));
 		if (orgs.length === 0) return { needsPlan: false };
 
 		const requested = data?.organizationId;
