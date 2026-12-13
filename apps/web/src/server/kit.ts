@@ -4,16 +4,16 @@
  * builds what the page and the download show.
  */
 
+import { payloadHash } from "@workspace/lib/apply";
 import { contentSettings, generateContentDraft } from "@workspace/lib/content";
 import { db } from "@workspace/lib/db/db";
 import { brands, geoServiceRequests } from "@workspace/lib/db/schema";
 import type { KitAssetKind, KitItemStatus } from "@workspace/lib/db/schema-kit";
 import {
-	applyKitAsset,
+	adviceOnly,
 	assetReadiness,
 	buildPlan,
 	buildZip,
-	canApply,
 	collectSignals,
 	draftAssets,
 	type ExportAsset,
@@ -131,15 +131,30 @@ export interface AssetView {
 	payload: string;
 	/** Placeholders or invalid markup left: it can be copied, not applied. */
 	problems: string[];
+	/** It can go on the site (not just advice): editing or dismissing it is for admins. */
+	applicable: boolean;
 	canApply: boolean;
+	/** Applied, then edited: the site still has the applied version. */
+	modifiedSinceApplied: boolean;
 	canDraft: boolean;
 	appliedAt: string | null;
 	error: string | null;
 }
 
+function appliedHash(row: KitAssetRow): string | null {
+	const hash = row.revertData?.payloadHash;
+	return typeof hash === "string" ? hash : null;
+}
+
+export function isApplicable(row: { kind: string; payload: unknown }): boolean {
+	return !adviceOnly(row.kind, row.payload);
+}
+
 export function assetView(row: KitAssetRow): AssetView {
 	const kind = row.kind as KitAssetKind;
 	const problems = assetReadiness(row);
+	const applicable = isApplicable(row);
+	const hash = appliedHash(row);
 	return {
 		id: row.id,
 		recommendationKey: row.recommendationKey,
@@ -150,7 +165,9 @@ export function assetView(row: KitAssetRow): AssetView {
 		notes: row.notes,
 		payload: JSON.stringify(row.payload),
 		problems,
-		canApply: !problems.length,
+		applicable,
+		canApply: applicable && !problems.length,
+		modifiedSinceApplied: row.status === "applied" && hash !== null && hash !== payloadHash(row.kind, row.payload),
 		canDraft: kind === "page",
 		appliedAt: row.appliedAt?.toISOString() ?? null,
 		error: row.error,
@@ -174,27 +191,22 @@ export async function setItemStatus(
 	await setKitItemStatus(brandId, key, status, { userId, promptIds: item?.evaluation.promptIds ?? [] });
 }
 
+/** Changing what can go on the customer's site is for brand admins; plain advice stays open to every member. */
+export async function assetChangeNeedsAdmin(brandId: string, id: string, payload?: unknown): Promise<boolean> {
+	const asset = await kitAsset(brandId, id);
+	const next = payload === undefined ? asset : { kind: asset.kind, payload };
+	return asset.status === "applied" || isApplicable(asset) || isApplicable(next);
+}
+
 export async function editAsset(brandId: string, id: string, payload: unknown): Promise<string[]> {
 	return editKitAsset(brandId, id, payload);
 }
 
+/** An applied asset is undone first: dismissing it would leave the change on the site with no way to undo it here. */
 export async function dismissAsset(brandId: string, id: string): Promise<void> {
-	await kitAsset(brandId, id);
-	await setKitAssetStatus(brandId, id, "dismissed");
-}
-
-export async function applyAsset(brandId: string, id: string): Promise<{ ok: boolean; code?: string }> {
 	const asset = await kitAsset(brandId, id);
-	if (assetReadiness(asset).length) return { ok: false, code: "not-ready" };
-	const outcome = await applyKitAsset(brandId, id, asset.kind as KitAssetKind);
-	if (outcome.code === "no-channel" || outcome.code === "not-supported") return outcome;
-	await setKitAssetStatus(
-		brandId,
-		id,
-		outcome.ok ? "applied" : "failed",
-		outcome.ok ? { appliedVia: outcome.via ?? null } : { error: outcome.code ?? "error" },
-	);
-	return outcome;
+	if (asset.status === "applied") throw new KitError("applied");
+	await setKitAssetStatus(brandId, id, "dismissed");
 }
 
 /** A full page written by the content agent within the monthly allowance, in place of the skeleton. */

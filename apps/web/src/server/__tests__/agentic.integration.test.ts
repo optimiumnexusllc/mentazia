@@ -219,6 +219,25 @@ describe("Brand MCP endpoint", () => {
 		await updateAgentSettings(brandB, { mcpEnabled: true });
 	});
 
+	it("stops reading an oversized request body as soon as it passes the limit", async () => {
+		let pulled = 0;
+		const body = new ReadableStream<Uint8Array>({
+			pull(controller) {
+				pulled += 1;
+				controller.enqueue(new TextEncoder().encode(" ".repeat(16_000)));
+			},
+		});
+		const request = new Request("https://app.example/api/brand-mcp/x", {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body,
+			duplex: "half",
+		} as RequestInit);
+		const response = await handleBrandMcpPost(mcpA, request, "198.51.100.9");
+		expect(((await response.json()) as { error?: { code: number } }).error?.code).toBe(-32700);
+		expect(pulled).toBeLessThan(10);
+	});
+
 	it("limits one caller to 30 calls a minute", async () => {
 		const statuses = await Array.from({ length: 31 }).reduce<Promise<number[]>>(async (previous) => {
 			const done = await previous;

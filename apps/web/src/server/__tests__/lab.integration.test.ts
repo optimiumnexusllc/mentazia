@@ -1,3 +1,4 @@
+import type { HopRequest, HopResponse } from "@workspace/lib/apply";
 import { db } from "@workspace/lib/db/db";
 import { alertEvents, conversationRuns, labTests, labUsage } from "@workspace/lib/db/schema-lab";
 import type { ModelConfig } from "@workspace/lib/providers";
@@ -35,17 +36,17 @@ afterAll(async () => {
 describe("alert rules", () => {
 	const posted: { url: string; body: string; headers: Record<string, string> }[] = [];
 	let failNext = false;
-	const fetcher = (async (url: URL, init: RequestInit) => {
-		posted.push({ url: String(url), body: String(init.body), headers: init.headers as Record<string, string> });
+	const send = async (url: URL, init: HopRequest): Promise<HopResponse> => {
+		posted.push({ url: String(url), body: String(init.body), headers: init.headers });
 		if (failNext) {
 			failNext = false;
-			return new Response("down", { status: 503 });
+			return { status: 503, body: "down", headers: new Headers() };
 		}
-		return new Response("ok", { status: 200 });
-	}) as unknown as typeof fetch;
+		return { status: 200, body: "ok", headers: new Headers() };
+	};
 	const deps = (at: Date, report?: Awaited<ReturnType<typeof lab.buildWatchReport>>) => ({
 		now: () => at.getTime(),
-		fetcher,
+		send,
 		checkUrl: async () => undefined,
 		appUrl: "https://app.mentazia.example",
 		...(report ? { report: async () => report } : {}),

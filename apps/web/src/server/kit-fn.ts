@@ -28,7 +28,7 @@ import { canManageBrand } from "@/lib/auth/brand-admin";
 import { requireBrandAdmin, requireBrandSession } from "@/lib/auth/helpers";
 import { takeManualSlot } from "@/lib/manual-slot";
 import {
-	applyAsset,
+	assetChangeNeedsAdmin,
 	brandPlan,
 	delegateItem,
 	dismissAsset,
@@ -47,13 +47,11 @@ const MINUTE = 60 * SECOND;
 const REFRESH_MINUTES = 10;
 const REGENERATE_SECONDS = 10;
 const DRAFT_SECONDS = 15;
-const APPLY_SECONDS = 3;
 /** How often each costly action may be run by hand. */
 const GAPS = {
 	refresh: REFRESH_MINUTES * MINUTE,
 	regenerate: REGENERATE_SECONDS * SECOND,
 	draft: DRAFT_SECONDS * SECOND,
-	apply: APPLY_SECONDS * SECOND,
 } as const;
 const KEY_CHARS = 80;
 const ITEM_STATUSES = ["todo", "in_progress", "done", "dismissed"] as const;
@@ -189,10 +187,16 @@ export const saveKitProfileFn = createServerFn({ method: "POST" })
 
 const assetInput = brandInput.extend({ id: z.string().uuid() });
 
+async function requireAssetChange(brandId: string, id: string, payload?: unknown) {
+	const session = await requireBrandSession(brandId);
+	if (await assetChangeNeedsAdmin(brandId, id, payload)) await requireBrandAdmin(brandId);
+	return session;
+}
+
 export const editKitAssetFn = createServerFn({ method: "POST" })
 	.validator(assetInput.extend({ payload: z.record(z.string(), z.unknown()) }))
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
+		await requireAssetChange(data.brandId, data.id, data.payload);
 		const problems = await editAsset(data.brandId, data.id, data.payload);
 		return problems.length ? { ok: false as const, problems } : { ok: true as const };
 	});
@@ -200,40 +204,20 @@ export const editKitAssetFn = createServerFn({ method: "POST" })
 export const dismissKitAssetFn = createServerFn({ method: "POST" })
 	.validator(assetInput)
 	.handler(async ({ data }) => {
-		await requireBrandSession(data.brandId);
-		await dismissAsset(data.brandId, data.id);
+		await requireAssetChange(data.brandId, data.id);
+		try {
+			await dismissAsset(data.brandId, data.id);
+		} catch (error) {
+			if (!(error instanceof KitError && error.message === "applied")) throw error;
+			return {
+				ok: false as const,
+				message: tl(
+					"Cet actif est appliqué sur le site : annulez d’abord la modification, puis écartez-le.",
+					"This asset is applied on the site: undo the change first, then dismiss it.",
+				),
+			};
+		}
 		return { ok: true as const };
-	});
-
-const APPLY_MESSAGES: Record<string, () => string> = {
-	"no-channel": () =>
-		tl(
-			"L’application automatique n’est pas encore disponible : copiez ou téléchargez l’actif.",
-			"Automatic apply isn’t available yet: copy or download the asset.",
-		),
-	"not-supported": () =>
-		tl(
-			"Ce type d’actif ne peut pas être appliqué automatiquement.",
-			"This kind of asset can’t be applied automatically.",
-		),
-	"not-ready": () => tl("Complétez d’abord les passages « à compléter ».", "First fill in the “to complete” passages."),
-};
-
-/** Putting something on the customer's site is for brand admins only. */
-export const applyKitAssetFn = createServerFn({ method: "POST" })
-	.validator(assetInput)
-	.handler(async ({ data }) => {
-		await requireBrandAdmin(data.brandId);
-		takeManualSlot(`kit-apply:${data.brandId}`, GAPS.apply);
-		const outcome = await applyAsset(data.brandId, data.id);
-		if (outcome.ok) return { ok: true as const };
-		const known = outcome.code ? APPLY_MESSAGES[outcome.code] : undefined;
-		return {
-			ok: false as const,
-			message: known
-				? known()
-				: tl(`L’application a échoué (${outcome.code ?? "erreur"}).`, `Applying failed (${outcome.code ?? "error"}).`),
-		};
 	});
 
 function draftMessage(error: unknown): string {
@@ -258,7 +242,7 @@ function draftMessage(error: unknown): string {
 export const draftKitPageFn = createServerFn({ method: "POST" })
 	.validator(assetInput)
 	.handler(async ({ data }) => {
-		const session = await requireBrandSession(data.brandId);
+		const session = await requireAssetChange(data.brandId, data.id);
 		takeManualSlot(`kit-draft:${data.brandId}`, GAPS.draft);
 		try {
 			await draftPageAsset(data.brandId, data.id, session.user.id);

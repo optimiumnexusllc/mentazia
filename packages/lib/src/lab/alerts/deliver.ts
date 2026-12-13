@@ -1,5 +1,5 @@
 import type { AlertChannelKind } from "../../db/schema-lab";
-import { assertPublicUrl } from "../../site-audit/safe-fetch";
+import { assertPublicUrl, type HopRequest, type HopResponse, pinnedRequest } from "../../site-audit/safe-fetch";
 import {
 	type AlertMessage,
 	type EmailMessage,
@@ -16,7 +16,8 @@ export class AlertChannelError extends Error {
 }
 
 export interface DeliveryDeps {
-	fetcher?: typeof fetch;
+	/** One POST, redirects not followed. Defaults to a connection pinned to a checked public address. */
+	send?: (url: URL, init: HopRequest) => Promise<HopResponse>;
 	checkUrl?: (url: URL) => Promise<void>;
 	sendEmail?: (to: string, content: EmailMessage) => Promise<void>;
 	now?: () => number;
@@ -39,6 +40,9 @@ const SLACK_HOSTS = ["hooks.slack.com", "hooks.slack-gov.com"];
 /** Teams Workflows URLs are served by Power Automate on Azure Logic Apps hosts. */
 const TEAMS_HOST_SUFFIXES = [".logic.azure.com", ".powerplatform.com", ".powerautomate.com"];
 const ERROR_BODY_CHARS = 200;
+const MAX_ANSWER_BYTES = 4_096;
+const HTTP_OK_MIN = 200;
+const HTTP_OK_MAX = 300;
 
 function httpsUrl(raw: string, code: AlertChannelError["code"]): URL {
 	try {
@@ -87,19 +91,24 @@ export function validateChannelTarget(kind: AlertChannelKind, raw: string): stri
 	return VALIDATORS[kind](raw);
 }
 
+/**
+ * The address is checked first, for a clear error, and checked again when the
+ * connection opens, so a name that resolves elsewhere in between is still
+ * refused. A webhook that redirects is refused rather than followed to a host
+ * nobody checked.
+ */
 async function post(url: string, body: string, headers: Record<string, string>, deps: DeliveryDeps): Promise<void> {
 	const target = new URL(url);
 	await (deps.checkUrl ?? assertPublicUrl)(target);
-	const response = await (deps.fetcher ?? fetch)(target, {
+	const response = await (deps.send ?? pinnedRequest)(target, {
 		method: "POST",
-		headers,
+		headers: { ...headers, "content-length": String(Buffer.byteLength(body)) },
 		body,
-		// A webhook that redirects is refused rather than followed to a host nobody checked.
-		redirect: "manual",
-		signal: AbortSignal.timeout(TIMEOUT_MS),
+		timeoutMs: TIMEOUT_MS,
+		maxBytes: MAX_ANSWER_BYTES,
 	});
-	if (!response.ok) {
-		const detail = (await response.text().catch(() => "")).slice(0, ERROR_BODY_CHARS);
+	if (response.status < HTTP_OK_MIN || response.status >= HTTP_OK_MAX) {
+		const detail = response.body.slice(0, ERROR_BODY_CHARS);
 		throw new Error(`HTTP ${response.status}${detail ? `: ${detail}` : ""}`);
 	}
 }

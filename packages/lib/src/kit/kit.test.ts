@@ -5,7 +5,7 @@ import { stubDraft, validateDraft } from "../content/draft";
 import { pageFromDraft } from "./agent";
 import { assetProblems, promptShape } from "./assets";
 import { KIT_CATALOG, KIT_CATEGORIES, recommendation, samePhone } from "./catalog";
-import { kitPayloads } from "./contract";
+import { adviceOnly, kitPayloads } from "./contract";
 import { kitArchive } from "./guide";
 import { buildFaqPage, buildOrganization, parsePrice, validateJsonLd } from "./jsonld";
 import { effectOf } from "./measure";
@@ -16,7 +16,7 @@ import { analyzePage, countStatistics, pickPages } from "./site-scan";
 import { draftAssets } from "./store";
 import { isPlaceholder, yearIn } from "./texts";
 import { findWikidataItem } from "./wikidata";
-import { buildZip } from "./zip";
+import { buildZip, UnsafeZipNameError } from "./zip";
 
 interface Fixture {
 	pageDefaults: Omit<PageScan, "url" | "kind">;
@@ -419,5 +419,23 @@ describe("export", () => {
 		const organization = [...files.entries()].find(([name]) => name.includes("entity-organization-jsonld"));
 		expect(organization?.[1]).toContain('"@type": "Organization"');
 		expect(files.get("plan-30-60-90.md")).toContain("Jours 1 à 30");
+	});
+
+	it("refuses file names that would leave the folder the archive is unpacked in", () => {
+		for (const name of ["../evil.sh", "/etc/cron.d/x", "a/../../b", "a\\b", ""]) {
+			expect(() => buildZip([{ name, content: "x" }])).toThrow(UnsafeZipNameError);
+		}
+		expect(() => buildZip([{ name: "actifs/a/01-kit..v2.md", content: "x" }])).not.toThrow();
+		const file = { mimeType: "text/plain", content: "x" };
+		expect(kitPayloads.file.safeParse({ ...file, filename: "../../x.sh" }).success).toBe(false);
+		expect(kitPayloads.file.safeParse({ ...file, filename: "press-kit.md" }).success).toBe(true);
+	});
+
+	it("tells advice from a change that can go on the site", () => {
+		const url = "https://acme.example/services";
+		expect(adviceOnly("page-update", { url, notes: "Ajouter une FAQ" })).toBe(true);
+		expect(adviceOnly("page-update", { url, appendMarkdown: "## FAQ" })).toBe(false);
+		expect(adviceOnly("meta", { url, title: " " })).toBe(true);
+		expect(adviceOnly("llms-txt", { content: "x" })).toBe(false);
 	});
 });

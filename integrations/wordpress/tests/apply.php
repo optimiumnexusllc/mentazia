@@ -239,6 +239,15 @@ $graph = Mentazia_GEO_Apply_Output::merge_graph(
 check( 'merged into Yoast’s Organization: Yoast keeps its values, gains the missing ones', 2 === count( $graph ) && 'Lumière (Yoast)' === $graph[0]['name'] && 'https://example.com/logo.png' === $graph[0]['logo'] && ! isset( $graph[0]['@context'] ) );
 $rank = Mentazia_GEO_Apply_Output::merge_graph( array( 'WebPage' => array( '@type' => 'WebPage' ) ) );
 check( 'added to Rank Math’s map when the type is new', isset( $rank['mentazia_0'] ) && 'Organization' === $rank['mentazia_0']['@type'] );
+$xss = apply_ok( 'jsonld', array( 'scope' => 'site', 'json' => array( '@type' => 'Service', 'description' => "x</script><script>alert(1)</script>\u{2028}", 'b<x>' => 'k' ) ), 'draft', 'chg-xss-0001' );
+check( 'JSON-LD text made inert before it is stored', false === strpos( json_encode( get_option( Mentazia_GEO_Apply::SITE_JSONLD )['chg-xss-0001'], JSON_UNESCAPED_UNICODE ), '<' ) );
+$stored                                = get_option( Mentazia_GEO_Apply::SITE_JSONLD );
+$stored['chg-legacy-01']               = array( 'json' => array( '@type' => 'Thing', 'name' => '</script><svg onload=alert(1)>' ), 'front' => false );
+$GLOBALS['options'][ Mentazia_GEO_Apply::SITE_JSONLD ] = $stored;
+$printed = json_encode( Mentazia_GEO_Apply_Output::merge_graph( array( array( '@type' => 'WebSite' ) ) ), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
+check( 'text merged into an SEO plugin graph cannot close its script tag, even as the plugin encodes it', false === strpos( $printed, '<' ) && false === strpos( $printed, '>' ) && false === strpos( $printed, "\u{2028}" ) && false !== strpos( $printed, 'alert(1)' ) );
+unset( $GLOBALS['options'][ Mentazia_GEO_Apply::SITE_JSONLD ]['chg-legacy-01'] );
+Mentazia_GEO_Apply::undo_change( 'chg-xss-0001' );
 $GLOBALS['seo_override'] = '';
 
 md_post( 501, 'tarifs', array( 'post_type' => 'page', 'post_content' => '<p>Nos prix</p>' ) );
@@ -277,6 +286,14 @@ check( 'new version replaces the draft', 'live' === $live['status'] && 1 === cou
 $visitor_view = Mentazia_GEO_Apply_Output::content( '' );
 check( 'published FAQ shown with escaped text', false !== strpos( $visitor_view, '<h3>Livrez-vous à Abidjan ?</h3>' ) && false === strpos( $visitor_view, 'mentazia-geo-draft' ) );
 check( 'FAQPage markup once published', in_array( 'FAQPage', wp_list_pluck( Mentazia_GEO_Apply_Output::current_nodes(), '@type' ), true ) );
+$faq_map                   = get_post_meta( 501, Mentazia_GEO_Apply::META_FAQ );
+$xss_faq                   = array( 'heading' => '', 'items' => array( array( 'question' => 'Délai ?', 'answer' => 'x</script><script>alert(1)</script>' ) ), 'status' => 'live', 'jsonld' => true );
+update_post_meta( 501, Mentazia_GEO_Apply::META_FAQ, array( 'chg-faq-xss-01' => $xss_faq ) + $faq_map );
+$GLOBALS['seo_override'] = 'rank-math';
+$faq_graph               = json_encode( Mentazia_GEO_Apply_Output::merge_graph( array( 'WebPage' => array( '@type' => 'WebPage' ) ) ), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
+check( 'FAQ answers merged into an SEO plugin graph stay inert', false !== strpos( $faq_graph, 'FAQPage' ) && false === strpos( $faq_graph, '<' ) );
+$GLOBALS['seo_override'] = '';
+update_post_meta( 501, Mentazia_GEO_Apply::META_FAQ, $faq_map );
 md_post( 502, 'aide', array( 'post_type' => 'page', 'post_content' => '<!-- wp:yoast/faq-block --><div></div>' ) );
 $faq_yoast = apply_ok( 'faq', array_merge( $faq, array( 'url' => 'https://example.com/aide/' ) ), 'draft', 'chg-faq-yoast-1' );
 check( 'no second FAQPage where a Yoast FAQ block already has one', true === $faq_yoast['jsonld_skipped'] );
@@ -336,6 +353,35 @@ check( 'llms.txt replaced, before shows the generated one', "# Café Lumière\n\
 Mentazia_GEO_Apply::undo_change( 'chg-llms-txt-0001' );
 check( 'llms.txt back to the generated one', false === get_option( Mentazia_GEO_Apply::LLMS ) );
 
+apply_ok( 'llms-txt', array( 'content' => '# A' ), 'draft', 'chg-llms-a-01' );
+apply_ok( 'llms-txt', array( 'content' => '# B' ), 'draft', 'chg-llms-b-01' );
+Mentazia_GEO_Apply::undo_change( 'chg-llms-a-01' );
+check( 'undoing an older llms.txt keeps the newer one', '# B' === get_option( Mentazia_GEO_Apply::LLMS ) );
+Mentazia_GEO_Apply::undo_change( 'chg-llms-b-01' );
+check( 'undoing the newer one then restores what the site had before both', false === get_option( Mentazia_GEO_Apply::LLMS ) );
+apply_ok( 'llms-txt', array( 'content' => '# A' ), 'draft', 'chg-llms-a-02' );
+apply_ok( 'llms-txt', array( 'content' => '# B' ), 'draft', 'chg-llms-b-02' );
+apply_ok( 'llms-txt', array( 'content' => '# C' ), 'draft', 'chg-llms-c-02' );
+Mentazia_GEO_Apply::undo_change( 'chg-llms-b-02' );
+Mentazia_GEO_Apply::undo_change( 'chg-llms-c-02' );
+check( 'undoing the middle then the newest leaves the oldest', '# A' === get_option( Mentazia_GEO_Apply::LLMS ) );
+Mentazia_GEO_Apply::undo_change( 'chg-llms-a-02' );
+check( 'and the oldest restores the original', false === get_option( Mentazia_GEO_Apply::LLMS ) );
+
+apply_ok( 'meta', array( 'url' => 'https://example.com/tarifs/', 'title' => 'T1', 'meta_description' => 'D1' ), 'draft', 'chg-meta-a-01' );
+apply_ok( 'meta', array( 'url' => 'https://example.com/tarifs/', 'title' => 'T2' ), 'draft', 'chg-meta-b-01' );
+Mentazia_GEO_Apply::undo_change( 'chg-meta-a-01' );
+check( 'undoing an older title keeps the newer one, and removes only its own description', 'T2' === get_post_meta( 501, Mentazia_GEO_Apply::META_TITLE ) && false === metadata_exists( 'post', 501, Mentazia_GEO_Apply::META_DESC ) );
+Mentazia_GEO_Apply::undo_change( 'chg-meta-b-01' );
+check( 'undoing the newer title restores the one from before both', 'Ancien titre' === get_post_meta( 501, Mentazia_GEO_Apply::META_TITLE ) );
+
+apply_ok( 'meta', array( 'url' => 'https://example.com/', 'title' => 'H1', 'meta_description' => 'HD1' ), 'draft', 'chg-home-a-01' );
+apply_ok( 'meta', array( 'url' => 'https://example.com/', 'title' => 'H2' ), 'draft', 'chg-home-b-01' );
+Mentazia_GEO_Apply::undo_change( 'chg-home-a-01' );
+check( 'homepage: older change undone, newer title kept', array( 'title' => 'H2' ) === get_option( Mentazia_GEO_Apply::HOME_META ) );
+Mentazia_GEO_Apply::undo_change( 'chg-home-b-01' );
+check( 'homepage: both undone, nothing left', false === get_option( Mentazia_GEO_Apply::HOME_META ) );
+
 check( 'crawler names only', 'mentazia_robots' === apply_ok( 'robots-rules', array( 'allow' => array( "GPTBot\nDisallow: /" ) ) )->get_error_code() );
 apply_ok( 'robots-rules', array( 'allow' => array( 'OAI-SearchBot', 'NouveauBot' ), 'disallow' => array( 'BadBot' ) ) );
 $robots = $plugin->filter_robots( "User-agent: *\nDisallow: /wp-admin/\n", '1' );
@@ -350,6 +396,20 @@ $openai   = json_decode( Mentazia_GEO_Apply_Output::feed_body( $products, 'opena
 check( 'OpenAI feed fields', '12.50 XOF' === $openai['products'][0]['price'] && 'in_stock' === $openai['products'][0]['availability'] && true === $openai['products'][0]['enable_search'] );
 $xml = Mentazia_GEO_Apply_Output::feed_body( $products, 'google-merchant', $shop );
 check( 'Merchant feed is escaped XML', false !== strpos( $xml, '<title>Café &lt;moulu&gt;</title>' ) && false !== simplexml_load_string( $xml ) );
+if ( ! class_exists( 'WooCommerce' ) ) {
+	class WooCommerce {}
+	function wc_get_products() {
+		return array();
+	}
+}
+apply_ok( 'product-feed', array( 'format' => 'openai' ), 'draft', 'chg-feed-a-01' );
+apply_ok( 'product-feed', array( 'format' => 'json' ), 'draft', 'chg-feed-b-01' );
+Mentazia_GEO_Apply::undo_change( 'chg-feed-a-01' );
+check( 'undoing an older feed keeps the newer one', array( 'format' => 'json' ) === get_option( Mentazia_GEO_Apply::FEED ) );
+Mentazia_GEO_Apply::undo_change( 'chg-feed-b-01' );
+check( 'undoing the newer feed removes it', false === get_option( Mentazia_GEO_Apply::FEED ) );
+apply_ok( 'llms-txt', array( 'content' => '# Old' ), 'draft', 'chg-llms-old-1' );
+apply_ok( 'llms-txt', array( 'content' => '# New' ), 'draft', 'chg-llms-new-1' );
 
 // --- Revert route, kill switch, undo all --------------------------------------------------------------
 $reverted = Mentazia_GEO_Apply::handle_revert( signed( 'revert', array( 'change_id' => 'chg-robots-rules-0001' ), $secret, $now ) );
@@ -361,6 +421,8 @@ update_option( 'mentazia_geo_settings', array( 'apply_enabled' => true ) );
 check( 'switch on again: changes are back', array() !== Mentazia_GEO_Apply_Output::current_nodes() );
 Mentazia_GEO_Apply::undo_all();
 check( 'undo all leaves nothing', array() === Mentazia_GEO_Apply::changes() && array() === Mentazia_GEO_Apply_Output::current_nodes() && '' === Mentazia_GEO_Apply_Output::content( '' ) );
+$undone = wp_list_pluck( get_option( Mentazia_GEO_Apply::LOG ), 'id' );
+check( 'undo all goes from the newest change to the oldest and restores the original llms.txt', false === get_option( Mentazia_GEO_Apply::LLMS ) && array_search( 'chg-llms-old-1', $undone, true ) < array_search( 'chg-llms-new-1', $undone, true ) );
 $log = get_option( Mentazia_GEO_Apply::LOG );
 check( 'every apply, refusal and undo is logged', 'reverted' === $log[0]['action'] && in_array( 'refused', wp_list_pluck( $log, 'action' ), true ) );
 Mentazia_GEO_Admin::sanitize( array( 'apply_forget' => '1' ) );

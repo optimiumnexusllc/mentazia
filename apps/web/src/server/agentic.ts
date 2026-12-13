@@ -29,6 +29,7 @@ import {
 	resolveFeedToken,
 	resolveMcpToken,
 } from "@workspace/lib/agentic/store";
+import { readCapped } from "@/server/read-capped";
 
 const MINUTE_MS = 60_000;
 const MINUTES_PER_HOUR = 60;
@@ -158,9 +159,8 @@ async function knowledgeFor(brandId: string): Promise<BrandKnowledge> {
 }
 
 async function readJson(request: Request): Promise<{ ok: true; value: unknown } | { ok: false }> {
-	const text = await request.text();
-	if (text.length > MAX_BODY_BYTES) return { ok: false };
 	try {
+		const text = await readCapped(request, MAX_BODY_BYTES);
 		return { ok: true, value: text ? JSON.parse(text) : null };
 	} catch {
 		return { ok: false };

@@ -6,7 +6,7 @@
 
 import { createHash } from "node:crypto";
 import type { KitAssetKind } from "../db/schema-kit";
-import { type KitPayloads, kitPayloads } from "../kit/contract";
+import { adviceOnly, type KitPayloads, kitPayloads, SAFE_FILENAME } from "../kit/contract";
 import { hostInDomain } from "../search-engines/site-verification";
 
 export type ValidationCode =
@@ -17,7 +17,8 @@ export type ValidationCode =
 	| "bad-jsonld"
 	| "bad-agent"
 	| "bad-redirect"
-	| "bad-file";
+	| "bad-file"
+	| "unsafe-text";
 
 export type ValidAsset = { [K in KitAssetKind]: { kind: K; payload: KitPayloads[K] } }[KitAssetKind];
 type AssetOf<K extends KitAssetKind> = Extract<ValidAsset, { kind: K }>;
@@ -44,6 +45,7 @@ export const LIMITS = Object.freeze({
 	fileBytes: MAX_FILE_BYTES,
 } as const);
 
+/** The types Mentazia serves from its own domain; any other file (HTML included) is only explained by hand. */
 export const HOSTED_FILE_TYPES: ReadonlySet<string> = new Set([
 	"text/plain",
 	"text/markdown",
@@ -60,15 +62,16 @@ const WEB_PROTOCOLS: readonly string[] = ["https:", "http:"];
 // A crawler's user-agent token. Matches "OAI-SearchBot", "Claude-User"; rejects "Bad Bot", "x\nDisallow: /".
 // https://regex101.com/?flavor=javascript&regex=%5E%5BA-Za-z0-9%5D%5BA-Za-z0-9._-%5D%7B0%2C59%7D%24&flags=gm&testString=OAI-SearchBot%0AClaude-User%0ABad%20Bot
 const AGENT = /^[A-Za-z0-9][A-Za-z0-9._-]{0,59}$/;
-// A plain file name. Matches "press-kit.md", "faq_2026.json"; rejects "../etc/passwd", ".env".
-// https://regex101.com/?flavor=javascript&regex=%5E%5BA-Za-z0-9%5D%5BA-Za-z0-9._-%5D%7B0%2C80%7D%24&flags=gm&testString=press-kit.md%0Afaq_2026.json%0A..%2Fetc%2Fpasswd%0A.env
-const FILENAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/;
 // The schema.org context, with or without a trailing slash, http or https. Matches "https://schema.org/"; rejects "https://evil.test".
 // https://regex101.com/?flavor=javascript&regex=%5Ehttps%3F%3A%5C%2F%5C%2Fschema%5C.org%5C%2F%3F%24&flags=gm&testString=https%3A%2F%2Fschema.org%2F%0Ahttp%3A%2F%2Fschema.org%0Ahttps%3A%2F%2Fevil.test
 const SCHEMA_CONTEXT = /^https?:\/\/schema\.org\/?$/;
 // Characters a path on the site may not hold. Matches "/a b", "/a<b"; rejects "/old-page?x=1".
 // https://regex101.com/?flavor=javascript&regex=%5B%5Cs%3C%3E%22%5C%5C%5D&flags=gm&testString=%2Fa%20b%0A%2Fa%3Cb%0A%2Fold-page%3Fx%3D1
 const UNSAFE_PATH_CHARS = /[\s<>"\\]/;
+// Characters that can end a <script> block or a JS string once an SEO plugin prints JSON-LD without escaping them.
+// Matches "</script>", "a > b", U+2028; leaves "Café & Co" alone.
+// https://regex101.com/?flavor=javascript&regex=%5B%3C%3E%5Cu2028%5Cu2029%5D&flags=gm&testString=%3C%2Fscript%3E%0Aa%20%3E%20b%0ACaf%C3%A9%20%26%20Co
+const SCRIPT_BREAKING = /[<>\u2028\u2029]/;
 
 export class AssetValidationError extends Error {
 	constructor(
@@ -123,7 +126,29 @@ function nodesOf(json: Record<string, unknown>): Record<string, unknown>[] {
 	return Array.isArray(graph) ? (graph as Record<string, unknown>[]) : [json];
 }
 
-/** A JSON-LD object with a schema.org context and a type, within size and depth limits. */
+/** The first key or text in the value that could break out of a script block, or null. */
+function scriptBreakingText(value: unknown): string | null {
+	if (typeof value === "string") return SCRIPT_BREAKING.test(value) ? value : null;
+	const entries: [string | null, unknown][] = Array.isArray(value)
+		? value.map((item) => [null, item])
+		: value && typeof value === "object"
+			? Object.entries(value)
+			: [];
+	for (const [key, item] of entries) {
+		if (key !== null && SCRIPT_BREAKING.test(key)) return key;
+		const found = scriptBreakingText(item);
+		if (found !== null) return found;
+	}
+	return null;
+}
+
+const UNSAFE_PREVIEW_CHARS = 80;
+
+/**
+ * A JSON-LD object with a schema.org context and a type, within size and depth
+ * limits, and with no "<", ">", U+2028 or U+2029 in any key or text: Yoast and
+ * Rank Math print their graph without escaping them.
+ */
 export function checkJsonLd(json: Record<string, unknown>): Record<string, unknown> {
 	const context = json["@context"];
 	const nodes = nodesOf(json);
@@ -135,6 +160,8 @@ export function checkJsonLd(json: Record<string, unknown>): Record<string, unkno
 	if (Buffer.byteLength(JSON.stringify(json)) > MAX_JSONLD_BYTES)
 		throw new AssetValidationError("too-large", "json-ld");
 	if (depth(json) > MAX_JSONLD_DEPTH) throw new AssetValidationError("bad-jsonld", "depth");
+	const unsafe = scriptBreakingText(json);
+	if (unsafe !== null) throw new AssetValidationError("unsafe-text", unsafe.slice(0, UNSAFE_PREVIEW_CHARS));
 	return { "@context": SCHEMA_ORG, ...json };
 }
 
@@ -196,11 +223,13 @@ const checkers: { readonly [K in KitAssetKind]: Checker<K> } = {
 	},
 	"page-update": (asset, domain) => {
 		onDomain(asset.payload.url, domain);
+		if (adviceOnly("page-update", asset.payload)) throw new AssetValidationError("invalid", "advice-only");
 		tooLong(asset.payload.appendMarkdown, MAX_MARKDOWN, "markdown");
 		return asset;
 	},
 	meta: (asset, domain) => {
 		onDomain(asset.payload.url, domain);
+		if (adviceOnly("meta", asset.payload)) throw new AssetValidationError("invalid", "advice-only");
 		return asset;
 	},
 	"llms-txt": (asset) => {
@@ -223,9 +252,7 @@ const checkers: { readonly [K in KitAssetKind]: Checker<K> } = {
 		return { kind: "redirect", payload: { ...asset.payload, from, to } };
 	},
 	file: (asset) => {
-		if (!FILENAME.test(asset.payload.filename) || !HOSTED_FILE_TYPES.has(asset.payload.mimeType)) {
-			throw new AssetValidationError("bad-file", asset.payload.filename);
-		}
+		if (!SAFE_FILENAME.test(asset.payload.filename)) throw new AssetValidationError("bad-file", asset.payload.filename);
 		if (Buffer.byteLength(asset.payload.content) > MAX_FILE_BYTES) throw new AssetValidationError("too-large", "file");
 		return asset;
 	},

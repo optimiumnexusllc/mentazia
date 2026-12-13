@@ -1,6 +1,7 @@
 import { createHash, createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { schemaScript } from "./hosted";
+import { ApplyError } from "./errors";
+import { hostedSupports, hostedWrite, schemaScript } from "./hosted";
 import { manualGuide } from "./manual";
 import { newPairingSecret, PAIRING_PREFIX, requestCanonical, signRequest, verifyResponse } from "./signature";
 import { AssetValidationError, isContentChange, LIMITS, payloadHash, sitePath, validateAsset } from "./validate";
@@ -46,8 +47,24 @@ describe("validation", () => {
 		{ kind: "robots-rules", payload: { allow: ["GPTBot\nDisallow: /"] }, code: "bad-agent" },
 		{ kind: "redirect", payload: { from: "/old", to: "https://evil.example/" }, code: "off-domain" },
 		{ kind: "redirect", payload: { from: "/", to: "/new" }, code: "bad-redirect" },
-		{ kind: "file", payload: { filename: "../x.sh", mimeType: "text/plain", content: "x" }, code: "bad-file" },
-		{ kind: "file", payload: { filename: "x.html", mimeType: "text/html", content: "x" }, code: "bad-file" },
+		{ kind: "file", payload: { filename: "../x.sh", mimeType: "text/plain", content: "x" }, code: "invalid" },
+		{ kind: "page-update", payload: { url: `${SITE}/a`, notes: "Ajouter une FAQ" }, code: "invalid" },
+		{
+			kind: "jsonld",
+			payload: { scope: "site", json: { "@type": "Thing", description: "x</script><script>alert(1)</script>" } },
+			code: "unsafe-text",
+		},
+		{ kind: "jsonld", payload: { scope: "site", json: { "@type": "Thing", "a>b": "x" } }, code: "unsafe-text" },
+		{
+			kind: "local-business",
+			payload: { json: { "@type": "LocalBusiness", address: { streetAddress: ["Rue\u2028 1"] } } },
+			code: "unsafe-text",
+		},
+		{
+			kind: "page",
+			payload: { title: "Guide", slug: "guide", markdown: "x", jsonld: [{ "@type": "Article", headline: "a\u2029" }] },
+			code: "unsafe-text",
+		},
 		{ kind: "llms-txt", payload: { content: OVERSIZED_LLMS }, code: "too-large" },
 	])("refuses $kind ($code)", ({ kind, payload, code }) => {
 		expect(() => validateAsset(kind, payload, DOMAIN)).toThrow(AssetValidationError);
@@ -61,6 +78,23 @@ describe("validation", () => {
 	it("turns same-site redirect URLs into paths", () => {
 		expect(sitePath(`${SITE}/ancien?x=1`, DOMAIN)).toBe("/ancien?x=1");
 		expect(sitePath("https://blog.acme.example/a", DOMAIN)).toBe("/a");
+	});
+
+	it("keeps an HTML file for the manual guide only, never served from Mentazia", () => {
+		const html = validateAsset(
+			"file",
+			{ filename: "open-graph.html", mimeType: "text/html", content: '<meta property="og:title" content="Acme">' },
+			DOMAIN,
+		);
+		expect(hostedSupports(html)).toBe(false);
+		expect(() => hostedWrite(html, "a1")).toThrow(ApplyError);
+		expect(manualGuide(html, "tok").blocks[0]).toMatchObject({
+			language: "html",
+			content: expect.stringContaining("og:title"),
+		});
+		expect(
+			hostedSupports(validateAsset("file", { filename: "kit.md", mimeType: "text/markdown", content: "x" }, DOMAIN)),
+		).toBe(true);
 	});
 
 	it("tells content changes from technical ones", () => {

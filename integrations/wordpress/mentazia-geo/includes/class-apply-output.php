@@ -60,57 +60,108 @@ class Mentazia_GEO_Apply_Output {
 		);
 	}
 
+	/** One title or description: a field of the homepage option for post 0, a post meta otherwise; null when unset. */
+	private static function seo_slot( $post, $key ) {
+		if ( 0 === $post ) {
+			$home = get_option( Mentazia_GEO_Apply::HOME_META, array() );
+			return is_array( $home ) && isset( $home[ $key ] ) ? (string) $home[ $key ] : null;
+		}
+		return metadata_exists( 'post', $post, $key ) ? (string) get_post_meta( $post, $key, true ) : null;
+	}
+
+	private static function set_seo_slot( $post, $key, $value ) {
+		if ( 0 !== $post ) {
+			if ( null === $value ) {
+				delete_post_meta( $post, $key );
+			} else {
+				update_post_meta( $post, $key, $value );
+			}
+			return;
+		}
+		$home = get_option( Mentazia_GEO_Apply::HOME_META, array() );
+		$home = is_array( $home ) ? $home : array();
+		if ( null === $value ) {
+			unset( $home[ $key ] );
+		} else {
+			$home[ $key ] = $value;
+		}
+		if ( $home ) {
+			update_option( Mentazia_GEO_Apply::HOME_META, $home, false );
+		} else {
+			delete_option( Mentazia_GEO_Apply::HOME_META );
+		}
+	}
+
 	/**
-	 * Writes what is not empty and returns what was there before, to restore it.
+	 * Writes what is not empty and returns what was there before, to restore it,
+	 * with what was written, to restore it only while it is still there.
 	 *
 	 * @return array Backup for restore_seo().
 	 */
 	public static function write_seo( $post, $title, $description ) {
-		$post = (int) $post;
-		if ( 0 === $post ) {
-			$previous = get_option( Mentazia_GEO_Apply::HOME_META, null );
-			$home     = is_array( $previous ) ? $previous : array();
-			$home     = array_merge( $home, array_filter( array( 'title' => $title, 'description' => $description ), 'strlen' ) );
-			update_option( Mentazia_GEO_Apply::HOME_META, $home, false );
-			return array(
-				'post' => 0,
-				'home' => $previous,
-			);
-		}
-		list( $title_key, $description_key ) = self::seo_keys();
+		$post   = (int) $post;
+		$keys   = 0 === $post ? array( 'title', 'description' ) : self::seo_keys();
 		$backup = array();
-		foreach ( array( $title_key => $title, $description_key => $description ) as $key => $value ) {
+		$wrote  = array();
+		foreach ( array_combine( $keys, array( (string) $title, (string) $description ) ) as $key => $value ) {
 			if ( '' === $value ) {
 				continue;
 			}
-			$had            = metadata_exists( 'post', $post, $key );
-			$backup[ $key ] = $had ? (string) get_post_meta( $post, $key, true ) : null;
-			update_post_meta( $post, $key, $value );
+			$backup[ $key ] = self::seo_slot( $post, $key );
+			self::set_seo_slot( $post, $key, $value );
+			$wrote[ $key ] = self::seo_slot( $post, $key );
 		}
 		return array(
-			'post' => $post,
-			'keys' => $backup,
+			'post'  => $post,
+			'keys'  => $backup,
+			'wrote' => $wrote,
 		);
 	}
 
-	public static function restore_seo( $backup ) {
+	/**
+	 * Puts back each field the change wrote, unless a later change wrote over it:
+	 * that change then inherits the value to put back.
+	 *
+	 * @param array  $backup From write_seo().
+	 * @param string $id     The change being undone.
+	 */
+	public static function restore_seo( $backup, $id = '' ) {
 		if ( ! is_array( $backup ) || ! isset( $backup['post'] ) ) {
 			return;
 		}
-		if ( 0 === (int) $backup['post'] ) {
-			if ( is_array( $backup['home'] ) ) {
-				update_option( Mentazia_GEO_Apply::HOME_META, $backup['home'], false );
-			} else {
-				delete_option( Mentazia_GEO_Apply::HOME_META );
-			}
+		$post = (int) $backup['post'];
+		if ( array_key_exists( 'home', $backup ) ) {
+			self::restore_home_backup( $backup['home'] );
 			return;
 		}
-		foreach ( isset( $backup['keys'] ) && is_array( $backup['keys'] ) ? $backup['keys'] : array() as $key => $value ) {
-			if ( null === $value ) {
-				delete_post_meta( (int) $backup['post'], $key );
+		$wrote = isset( $backup['wrote'] ) && is_array( $backup['wrote'] ) ? $backup['wrote'] : null;
+		foreach ( isset( $backup['keys'] ) && is_array( $backup['keys'] ) ? $backup['keys'] : array() as $key => $previous ) {
+			$ours = null === $wrote || ( array_key_exists( $key, $wrote ) && self::seo_slot( $post, $key ) === $wrote[ $key ] );
+			if ( $ours ) {
+				self::set_seo_slot( $post, $key, $previous );
 			} else {
-				update_post_meta( (int) $backup['post'], $key, $value );
+				Mentazia_GEO_Apply::hand_down( $id, self::seo_heir( $post, $key, $previous ) );
 			}
+		}
+	}
+
+	private static function seo_heir( $post, $key, $previous ) {
+		return function ( $undo ) use ( $post, $key, $previous ) {
+			$seo = isset( $undo['seo'] ) && is_array( $undo['seo'] ) ? $undo['seo'] : array();
+			if ( ! isset( $seo['post'], $seo['keys'] ) || (int) $seo['post'] !== $post || ! is_array( $seo['keys'] ) || ! array_key_exists( $key, $seo['keys'] ) ) {
+				return null;
+			}
+			$undo['seo']['keys'][ $key ] = $previous;
+			return $undo;
+		};
+	}
+
+	/** Backups written before each field was kept apart held the whole homepage option. */
+	private static function restore_home_backup( $home ) {
+		if ( is_array( $home ) ) {
+			update_option( Mentazia_GEO_Apply::HOME_META, $home, false );
+		} else {
+			delete_option( Mentazia_GEO_Apply::HOME_META );
 		}
 	}
 
@@ -123,7 +174,7 @@ class Mentazia_GEO_Apply_Output {
 			return $title;
 		}
 		$mine = self::blog_home() ? self::read_seo( 0 )['title'] : ( is_singular() ? (string) get_post_meta( get_queried_object_id(), Mentazia_GEO_Apply::META_TITLE, true ) : '' );
-		return '' !== $mine ? $mine : $title;
+		return '' !== $mine ? esc_html( $mine ) : $title;
 	}
 
 	public static function print_description() {
@@ -253,7 +304,9 @@ class Mentazia_GEO_Apply_Output {
 
 	/**
 	 * Adds our nodes to an SEO plugin's graph: a node of a type the graph already
-	 * has fills in only the properties it lacks; any other node is added.
+	 * has fills in only the properties it lacks; any other node is added. Yoast
+	 * and Rank Math print the graph without escaping "<", so every text is made
+	 * inert here, whatever was stored.
 	 *
 	 * @param mixed $graph Yoast's list of pieces or Rank Math's map of entities.
 	 */
@@ -262,6 +315,7 @@ class Mentazia_GEO_Apply_Output {
 			return $graph;
 		}
 		foreach ( self::flatten( self::current_nodes() ) as $index => $node ) {
+			$node  = Mentazia_GEO_Apply::inert( $node );
 			$types = (array) $node['@type'];
 			$found = null;
 			foreach ( $graph as $key => $existing ) {
@@ -531,16 +585,39 @@ class Mentazia_GEO_Apply_Undo {
 
 	public static function meta( $id, array $undo ) {
 		if ( isset( $undo['seo'] ) ) {
-			Mentazia_GEO_Apply_Output::restore_seo( $undo['seo'] );
+			Mentazia_GEO_Apply_Output::restore_seo( $undo['seo'], $id );
+		}
+	}
+
+	/**
+	 * Puts back the option a change replaced, unless a later change wrote over it:
+	 * that change then inherits the value to put back.
+	 */
+	private static function restore_single( $id, array $undo, $option, $kind ) {
+		$previous = isset( $undo['previous'] ) ? $undo['previous'] : null;
+		if ( array_key_exists( 'wrote', $undo ) && get_option( $option, null ) !== $undo['wrote'] ) {
+			Mentazia_GEO_Apply::hand_down(
+				$id,
+				function ( $other, $other_kind ) use ( $kind, $previous ) {
+					if ( $other_kind !== $kind ) {
+						return null;
+					}
+					$other['previous'] = $previous;
+					return $other;
+				}
+			);
+			return;
+		}
+		if ( null === $previous ) {
+			delete_option( $option );
+		} else {
+			update_option( $option, $previous, false );
 		}
 	}
 
 	public static function llms( $id, array $undo ) {
-		if ( isset( $undo['previous'] ) && is_string( $undo['previous'] ) ) {
-			update_option( Mentazia_GEO_Apply::LLMS, $undo['previous'], false );
-		} else {
-			delete_option( Mentazia_GEO_Apply::LLMS );
-		}
+		$undo['previous'] = isset( $undo['previous'] ) && is_string( $undo['previous'] ) ? $undo['previous'] : null;
+		self::restore_single( $id, $undo, Mentazia_GEO_Apply::LLMS, 'llms-txt' );
 		delete_transient( 'mentazia_geo_llms' );
 	}
 
@@ -553,11 +630,8 @@ class Mentazia_GEO_Apply_Undo {
 	}
 
 	public static function feed( $id, array $undo ) {
-		if ( isset( $undo['previous'] ) && is_array( $undo['previous'] ) ) {
-			update_option( Mentazia_GEO_Apply::FEED, $undo['previous'], false );
-		} else {
-			delete_option( Mentazia_GEO_Apply::FEED );
-		}
+		$undo['previous'] = isset( $undo['previous'] ) && is_array( $undo['previous'] ) ? $undo['previous'] : null;
+		self::restore_single( $id, $undo, Mentazia_GEO_Apply::FEED, 'product-feed' );
 		delete_transient( 'mentazia_geo_feed' );
 	}
 }

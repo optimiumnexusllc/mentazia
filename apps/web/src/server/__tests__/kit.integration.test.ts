@@ -1,13 +1,22 @@
+import { randomUUID } from "node:crypto";
+import { db } from "@workspace/lib/db/db";
+import { member, user } from "@workspace/lib/db/schema";
+import { applyEvents } from "@workspace/lib/db/schema-apply";
+import { geoKitAssets } from "@workspace/lib/db/schema-kit";
 import { saveFacts } from "@workspace/lib/facts";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.stubEnv("ONBOARDING_LLM_TARGET", "stub:stub");
+vi.stubEnv("BETTER_AUTH_SECRET", "integration-secret-for-sealing-0123456789");
 
 const { createBrand, createCompetitor, createPrompt, createRun, deleteBrand, rebuildRollups } = await import(
 	"@/test/integration/stats-fixtures"
 );
 const kit = await import("@workspace/lib/kit");
 const server = await import("@/server/kit");
+const apply = await import("@workspace/lib/apply");
+const ownership = await import("@workspace/lib/search-engines/site-ownership");
 
 const PROMPT = "Quelle entreprise de nettoyage choisir à Abidjan ?";
 const DAYS = ["2026-12-01", "2026-12-02", "2026-12-03"];
@@ -20,6 +29,7 @@ const HTTP_OK = 200;
 
 let brandId: string;
 let promptId: string;
+let admin: string;
 
 const deps = {
 	audit: async () => [{ id: "answer-crawlers", status: "fail" as const, details: { blocked: ["OAI-SearchBot"] } }],
@@ -45,6 +55,16 @@ beforeAll(async () => {
 		});
 	}, Promise.resolve());
 	await rebuildRollups(brandId);
+	admin = `user-${randomUUID()}`;
+	await db.insert(user).values({ id: admin, name: admin, email: `${admin}@example.test` });
+	await db
+		.insert(member)
+		.values({ id: `m-${admin}`, organizationId: brandId, userId: admin, role: "admin", createdAt: new Date() });
+	const { token } = await ownership.siteVerification(brandId);
+	await ownership.verifySite(brandId, {
+		resolveTxt: async () => [[`mentazia-site-verification=${token}`]],
+		fetchPage: async () => null,
+	});
 	await saveFacts(brandId, [
 		{ category: "legal-name", label: "Raison sociale", value: "Acme Nettoyage SARL" },
 		{ category: "phone", label: "Téléphone", value: "+225 07 11 22 33 44" },
@@ -54,7 +74,10 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+	await db.delete(applyEvents).where(eq(applyEvents.brandId, brandId));
+	await db.delete(geoKitAssets).where(eq(geoKitAssets.brandId, brandId));
 	await deleteBrand(brandId);
+	await db.delete(user).where(eq(user.id, admin));
 	vi.unstubAllEnvs();
 });
 
@@ -107,28 +130,44 @@ describe("GEO kit", () => {
 		expect(exported?.filename).toBe("kit-geo-acme-nettoyage.zip");
 		const gbp = (await kit.listKitAssets(brandId)).find((asset) => asset.recommendationKey === "local-gbp");
 		if (!gbp) throw new Error("GBP asset expected");
-		expect(await server.applyAsset(brandId, gbp.id)).toEqual({ ok: false, code: "not-ready" });
+		expect(server.assetView(gbp).canApply).toBe(false);
 	});
 
-	it("applies through the registered channel only, and records the outcome", async () => {
+	it("applies through the apply module, then keeps an edited asset applied and refuses to dismiss it", async () => {
 		const [robots] = (await kit.listKitAssets(brandId)).filter((asset) => asset.kind === "robots-rules");
 		if (!robots) throw new Error("robots asset expected");
-		expect(await server.applyAsset(brandId, robots.id)).toEqual({ ok: false, code: "no-channel" });
-		const applied: string[] = [];
-		kit.registerApplyChannel({
-			apply: async (_brand, assetId) => {
-				applied.push(assetId);
-				return { ok: true, via: "hosted" };
-			},
-		});
-		try {
-			expect((await server.applyAsset(brandId, robots.id)).ok).toBe(true);
-		} finally {
-			kit.registerApplyChannel(null);
-		}
-		expect(applied).toEqual([robots.id]);
-		const stored = await kit.kitAsset(brandId, robots.id);
-		expect(stored).toMatchObject({ status: "applied", appliedVia: "hosted" });
+		await apply.applyAsset(brandId, robots.id, { mode: "draft", actorUserId: admin, channel: "manual" });
+		const applied = await kit.kitAsset(brandId, robots.id);
+		expect(applied).toMatchObject({ status: "applied", appliedVia: "manual" });
+		expect(server.assetView(applied).modifiedSinceApplied).toBe(false);
+
+		const edit = { allow: ["OAI-SearchBot", "PerplexityBot"], disallow: [] };
+		expect(await server.editAsset(brandId, robots.id, edit)).toEqual([]);
+		const edited = await kit.kitAsset(brandId, robots.id);
+		expect(edited).toMatchObject({ status: "applied", appliedVia: "manual" });
+		expect(edited.revertData).toEqual(applied.revertData);
+		expect(server.assetView(edited).modifiedSinceApplied).toBe(true);
+		expect(await server.assetChangeNeedsAdmin(brandId, robots.id)).toBe(true);
+		await expect(server.dismissAsset(brandId, robots.id)).rejects.toThrow("applied");
+		expect((await kit.kitAsset(brandId, robots.id)).status).toBe("applied");
+	});
+
+	it("shows advice with nothing to write on the page as not applicable, open to every member", async () => {
+		const [row] = await db
+			.insert(geoKitAssets)
+			.values({
+				brandId,
+				recommendationKey: "content-thin-pages",
+				kind: "page-update",
+				title: "Page trop courte",
+				payload: { url: "https://acme.example/services", notes: "Ajouter des exemples" },
+			})
+			.returning();
+		if (!row) throw new Error("asset");
+		expect(server.assetView(row)).toMatchObject({ applicable: false, canApply: false });
+		expect(await server.assetChangeNeedsAdmin(brandId, row.id)).toBe(false);
+		const filled = { url: "https://acme.example/services", appendMarkdown: "## FAQ" };
+		expect(await server.assetChangeNeedsAdmin(brandId, row.id, filled)).toBe(true);
 	});
 
 	it("hands an item to GEO services only when a mission is open", async () => {

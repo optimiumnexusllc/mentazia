@@ -271,6 +271,20 @@ describe("hosted channel", () => {
 		expect(await apply.serveHosted("not-a-token", "llms.txt")).toBeNull();
 	});
 
+	it("undoes llms.txt versions in any order without losing the newer one or the original", async () => {
+		const token = new URL((await apply.channelFor(brandId)).hosted.llmsUrl).pathname.split("/")[3] ?? "";
+		const before = (await apply.serveHosted(token, "llms.txt"))?.body ?? null;
+		const older = await addAsset(brandId, "llms-txt", { content: "# Acme older" });
+		const newer = await addAsset(brandId, "llms-txt", { content: "# Acme newer" });
+		const options = { mode: "draft" as const, actorUserId: admin, channel: "hosted" as const };
+		await apply.applyAsset(brandId, older, options, deps);
+		await apply.applyAsset(brandId, newer, options, deps);
+		await apply.revertAsset(brandId, older, { actorUserId: admin }, deps);
+		expect((await apply.serveHosted(token, "llms.txt"))?.body).toBe("# Acme newer");
+		await apply.revertAsset(brandId, newer, { actorUserId: admin }, deps);
+		expect((await apply.serveHosted(token, "llms.txt"))?.body ?? null).toBe(before);
+	});
+
 	it("puts JSON-LD in the one-line script and checks the snippet on the page", async () => {
 		const id = await addAsset(brandId, "jsonld", { scope: "site", json: { "@type": "Organization", name: "Acme" } });
 		await apply.applyAsset(brandId, id, { mode: "draft", actorUserId: admin, channel: "hosted" }, deps);

@@ -7,6 +7,9 @@
 import { z } from "zod";
 
 const url = z.string().url();
+// A plain file name, also its path inside the kit's ZIP. Matches "press-kit.md", "open-graph.html"; rejects "../x", ".env", "a/b".
+// https://regex101.com/?flavor=javascript&regex=%5E%5BA-Za-z0-9%5D%5BA-Za-z0-9._-%5D%7B0%2C80%7D%24&flags=gm&testString=press-kit.md%0Aopen-graph.html%0A..%2Fx%0A.env%0Aa%2Fb
+export const SAFE_FILENAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/;
 
 export const kitPayloads = {
 	/** One JSON-LD block, site-wide or for one page. */
@@ -47,7 +50,20 @@ export const kitPayloads = {
 	/** Product feed settings (format and source). */
 	"product-feed": z.object({ format: z.enum(["openai", "google-merchant", "json"]), source: z.string() }),
 	/** A file to host or download (e.g. press kit). */
-	file: z.object({ filename: z.string(), mimeType: z.string(), content: z.string() }),
+	file: z.object({ filename: z.string().regex(SAFE_FILENAME), mimeType: z.string(), content: z.string() }),
 } as const;
 
 export type KitPayloads = { [K in keyof typeof kitPayloads]: z.infer<(typeof kitPayloads)[K]> };
+
+function blank(text: unknown): boolean {
+	return typeof text !== "string" || !text.trim();
+}
+
+/** Advice for a page with nothing to write on it (no title, description or section): it can be read, not applied. */
+export function adviceOnly(kind: string, payload: unknown): boolean {
+	const fields = payload && typeof payload === "object" ? (payload as Record<string, unknown>) : {};
+	if (kind === "page-update")
+		return blank(fields.title) && blank(fields.metaDescription) && blank(fields.appendMarkdown);
+	if (kind === "meta") return blank(fields.title) && blank(fields.description);
+	return false;
+}

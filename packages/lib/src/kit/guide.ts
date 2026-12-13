@@ -6,7 +6,7 @@
 
 import type { KitAssetKind } from "../db/schema-kit";
 import type { KitCategory, Text } from "./catalog";
-import type { KitPayloads } from "./contract";
+import { type KitPayloads, SAFE_FILENAME } from "./contract";
 import type { JsonLd } from "./jsonld";
 import { slugify } from "./pages";
 import { HORIZONS, type Plan, type PlanItem } from "./plan";
@@ -289,7 +289,8 @@ const FILE_MAKERS: Record<KitAssetKind, FileMaker> = {
 	"llms-txt": (payload) => [{ name: "llms.txt", content: (payload as KitPayloads["llms-txt"]).content }],
 	file: (payload, base) => {
 		const file = payload as KitPayloads["file"];
-		return [{ name: `${base}-${file.filename}`, content: file.content }];
+		const name = SAFE_FILENAME.test(file.filename) ? file.filename : "file.txt";
+		return [{ name: `${base}-${name}`, content: file.content }];
 	},
 	meta: jsonFile,
 	"robots-rules": jsonFile,

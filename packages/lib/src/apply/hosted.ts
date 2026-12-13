@@ -12,7 +12,7 @@ import { and, eq, like } from "drizzle-orm";
 import { db } from "../db/db";
 import { type BrandHostedFile, brandHostedFiles, brandHostedSites } from "../db/schema-apply";
 import { ApplyError } from "./errors";
-import type { ValidAsset } from "./validate";
+import { HOSTED_FILE_TYPES, type ValidAsset } from "./validate";
 
 export interface HostedServe {
 	readonly contentType: string;
@@ -109,14 +109,16 @@ const HOSTED: { readonly [K in ValidAsset["kind"]]?: HostedBuilder<K> } = {
 	}),
 };
 
-export function hostedSupports(kind: ValidAsset["kind"]): boolean {
-	return Boolean(HOSTED[kind]);
+/** Files of other types (HTML among them) are never served from Mentazia's domain. */
+export function hostedSupports(asset: ValidAsset): boolean {
+	if (!HOSTED[asset.kind]) return false;
+	return asset.kind !== "file" || HOSTED_FILE_TYPES.has(asset.payload.mimeType);
 }
 
 export function hostedWrite(asset: ValidAsset, assetId: string): HostedWrite {
 	// Each builder reads only its own kind's payload; the Record keeps them paired.
 	const build = HOSTED[asset.kind] as HostedBuilder<ValidAsset["kind"]> | undefined;
-	if (!build) throw new ApplyError("unsupported");
+	if (!build || !hostedSupports(asset)) throw new ApplyError("unsupported");
 	return build(asset, assetId);
 }
 

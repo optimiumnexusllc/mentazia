@@ -3,7 +3,7 @@
  * the ways to use it (apply, copy, download, edit, have it written in full).
  */
 
-import { IconCheck, IconCopy, IconDownload, IconPencil, IconRocket, IconSparkles, IconX } from "@tabler/icons-react";
+import { IconCheck, IconCopy, IconDownload, IconPencil, IconSparkles, IconX } from "@tabler/icons-react";
 import { tl } from "@workspace/i18n";
 import type { KitAssetStatus } from "@workspace/lib/db/schema-kit";
 import { Badge } from "@workspace/ui/components/badge";
@@ -37,6 +37,14 @@ function download(asset: KitAsset) {
 }
 
 function StatusBadge({ asset }: { asset: KitAsset }) {
+	if (asset.modifiedSinceApplied) {
+		return (
+			<Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-900">
+				<IconPencil aria-hidden className="size-3" />
+				{tl("Modifié depuis l’application", "Edited Since Applied")}
+			</Badge>
+		);
+	}
 	if (asset.status === "applied") {
 		return (
 			<Badge className="bg-emerald-50 text-emerald-800">
@@ -97,10 +105,15 @@ function EditDialog({
 				<DialogHeader>
 					<DialogTitle>{asset.title}</DialogTitle>
 					<DialogDescription>
-						{tl(
-							"Remplacez les passages « à compléter » par des informations vraies. Une fois enregistré, l’actif n’est plus régénéré.",
-							"Replace the “to complete” passages with true information. Once saved, the asset is no longer regenerated.",
-						)}
+						{asset.status === "applied"
+							? tl(
+									"Cet actif est déjà sur le site : il y reste tel quel jusqu’à ce que vous appliquiez la nouvelle version.",
+									"This asset is already on the site: it stays as it is until you apply the new version.",
+								)
+							: tl(
+									"Remplacez les passages « à compléter » par des informations vraies. Une fois enregistré, l’actif n’est plus régénéré.",
+									"Replace the “to complete” passages with true information. Once saved, the asset is no longer regenerated.",
+								)}
 					</DialogDescription>
 				</DialogHeader>
 				<label htmlFor={fieldId} className="sr-only">
@@ -174,6 +187,7 @@ export function AssetRow({
 		return () => clearTimeout(timer);
 	}, [copied]);
 	const data = { brandId, id: asset.id };
+	const canChange = canManage || !asset.applicable;
 	return (
 		<li className="space-y-2 rounded-md border bg-background p-3">
 			<div className="flex flex-wrap items-start justify-between gap-2">
@@ -189,13 +203,14 @@ export function AssetRow({
 			{asset.notes && <p className="text-sm whitespace-pre-line text-muted-foreground">{asset.notes}</p>}
 			{asset.error && <p className="text-sm text-destructive">{asset.error}</p>}
 			<div className="flex flex-wrap gap-2">
-				{asset.canApply && (
+				{(asset.canApply || asset.status === "applied") && (
 					<ApplyAssetButton
 						brandId={brandId}
 						assetId={asset.id}
 						kind={asset.kind}
 						title={asset.title}
 						status={asset.status as KitAssetStatus}
+						modified={asset.modifiedSinceApplied && asset.canApply}
 						canManage={canManage}
 						onChanged={onChanged}
 					/>
@@ -215,11 +230,13 @@ export function AssetRow({
 					<IconDownload aria-hidden />
 					{tl("Télécharger", "Download")}
 				</Button>
-				<Button size="sm" variant="outline" onClick={() => setEditing(true)}>
-					<IconPencil aria-hidden />
-					{tl("Modifier", "Edit")}
-				</Button>
-				{asset.canDraft && (
+				{canChange && (
+					<Button size="sm" variant="outline" onClick={() => setEditing(true)}>
+						<IconPencil aria-hidden />
+						{tl("Modifier", "Edit")}
+					</Button>
+				)}
+				{asset.canDraft && canChange && (
 					<Button
 						size="sm"
 						variant="outline"
@@ -236,7 +253,7 @@ export function AssetRow({
 						{busy === "draft" ? tl("Rédaction…", "Writing…") : tl("Rédiger la page complète", "Write the Full Page")}
 					</Button>
 				)}
-				{asset.status !== "applied" && (
+				{asset.status !== "applied" && canChange && (
 					<Button
 						size="sm"
 						variant="ghost"
