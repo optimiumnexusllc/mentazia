@@ -5,7 +5,7 @@
  */
 
 import { isOrgAdminRole } from "@workspace/config/roles";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { db } from "../db/db";
 import { brands, member } from "../db/schema";
 import { type ApplyEvent, applyEvents, type WordPressCapabilities } from "../db/schema-apply";
@@ -38,7 +38,9 @@ import { type Verification, type VerifyDeps, verifyAsset } from "./verify";
 import {
 	type ApplyMode,
 	callWordPress,
+	checkWordPress,
 	type WordPressDeps,
+	type WordPressStatus,
 	wordPressLink,
 	wordPressPayload,
 	wordPressSupports,
@@ -230,10 +232,17 @@ export function channelsForKind(kind: ValidAsset["kind"], info: ChannelInfo): Ap
 	];
 }
 
+const WORDPRESS_REFUSAL: Partial<Record<WordPressState, ApplyError["code"]>> = {
+	unverified: "unverified",
+	disabled: "wp-disabled",
+};
+
 function pickChannel(kind: ValidAsset["kind"], info: ChannelInfo, requested?: ApplyChannel): ApplyChannel {
 	const available = channelsForKind(kind, info);
-	if (requested && !available.includes(requested))
-		throw new ApplyError(requested === "wordpress" ? "not-paired" : "unsupported");
+	if (requested && !available.includes(requested)) {
+		const wordpress = WORDPRESS_REFUSAL[info.wordpress.state] ?? "not-paired";
+		throw new ApplyError(requested === "wordpress" ? wordpress : "unsupported");
+	}
 	return requested ?? (available[0] as ApplyChannel);
 }
 
@@ -601,3 +610,47 @@ export async function applyHistory(
 
 /** The site-wide kinds whose effect the technical audit measures, so it is worth running again after them. */
 export const AUDITED_KINDS: ReadonlySet<string> = new Set(["llms-txt", "robots-rules", "jsonld", "local-business"]);
+
+/**
+ * Asks the extension for its state, and marks as undone the changes the site
+ * admin undid in WordPress, so Mentazia never claims a change that is gone.
+ */
+export async function refreshWordPress(brandId: string, deps: WordPressDeps = {}): Promise<WordPressStatus> {
+	const status = await checkWordPress(brandId, deps);
+	const applied = await db
+		.select({ id: geoKitAssets.id, kind: geoKitAssets.kind, title: geoKitAssets.title, target: geoKitAssets.target })
+		.from(geoKitAssets)
+		.where(
+			and(
+				eq(geoKitAssets.brandId, brandId),
+				eq(geoKitAssets.status, "applied"),
+				eq(geoKitAssets.appliedVia, "wordpress"),
+			),
+		);
+	const gone = applied.filter((row) => !status.activeChanges.includes(row.id));
+	if (!gone.length) return status;
+	await db
+		.update(geoKitAssets)
+		.set({ status: "reverted", revertData: null, updatedAt: new Date() })
+		.where(
+			inArray(
+				geoKitAssets.id,
+				gone.map((row) => row.id),
+			),
+		);
+	await db.insert(applyEvents).values(
+		gone.map((row) => ({
+			brandId,
+			assetId: row.id,
+			assetKind: row.kind,
+			assetTitle: row.title,
+			target: row.target,
+			action: "revert",
+			channel: "wordpress",
+			outcome: "ok",
+			actorUserId: null,
+			detail: "undone-on-site",
+		})),
+	);
+	return status;
+}

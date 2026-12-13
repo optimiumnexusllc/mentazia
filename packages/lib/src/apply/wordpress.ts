@@ -211,8 +211,18 @@ function capabilitiesFrom(answer: WordPressAnswer): WordPressCapabilities {
 	};
 }
 
+export interface WordPressStatus {
+	readonly capabilities: WordPressCapabilities;
+	/** The ids of the changes the site still has, so undos made in WordPress show in Mentazia. */
+	readonly activeChanges: readonly string[];
+}
+
+function activeChangesFrom(answer: WordPressAnswer): string[] {
+	return Array.isArray(answer.changes) ? answer.changes.filter((id): id is string => typeof id === "string") : [];
+}
+
 /** Asks the extension what it can do; records the answer, or why there was none. */
-export async function checkWordPress(brandId: string, deps: WordPressDeps = {}): Promise<WordPressCapabilities> {
+export async function checkWordPress(brandId: string, deps: WordPressDeps = {}): Promise<WordPressStatus> {
 	const now = new Date((deps.now ?? Date.now)());
 	try {
 		const answer = await callWordPress(brandId, "status", {}, deps);
@@ -224,7 +234,7 @@ export async function checkWordPress(brandId: string, deps: WordPressDeps = {}):
 			.update(brandWordPressLinks)
 			.set({ status: "connected", capabilities, lastError: null, checkedAt: now })
 			.where(eq(brandWordPressLinks.brandId, brandId));
-		return capabilities;
+		return { capabilities, activeChanges: activeChangesFrom(answer) };
 	} catch (error) {
 		const code = error instanceof ApplyError ? error.code : "wp-unreachable";
 		await db
