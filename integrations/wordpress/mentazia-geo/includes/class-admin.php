@@ -30,6 +30,7 @@ class Mentazia_GEO_Admin {
 		add_action( 'admin_init', array( $this, 'settings' ) );
 		add_action( 'admin_post_mentazia_geo_sync', array( $this, 'handle_sync' ) );
 		add_action( 'admin_post_mentazia_geo_indexnow', array( $this, 'handle_indexnow' ) );
+		add_action( 'admin_post_mentazia_geo_undo', array( $this, 'handle_undo' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( MENTAZIA_GEO_FILE ), array( $this, 'action_links' ) );
 	}
 
@@ -64,7 +65,7 @@ class Mentazia_GEO_Admin {
 		$input   = is_array( $input ) ? $input : array();
 		$current = Mentazia_GEO_Plugin::settings();
 		$clean   = array();
-		foreach ( array( 'robots', 'allow_training', 'llms', 'schema', 'schema_force', 'canonical', 'indexnow' ) as $flag ) {
+		foreach ( array( 'robots', 'allow_training', 'llms', 'schema', 'schema_force', 'canonical', 'indexnow', 'apply_enabled', 'apply_publish' ) as $flag ) {
 			$clean[ $flag ] = ! empty( $input[ $flag ] );
 		}
 		$profiles = array();
@@ -96,8 +97,48 @@ class Mentazia_GEO_Admin {
 		if ( ! empty( $input['forget_key'] ) || '' === $clean['brand_id'] ) {
 			delete_option( Mentazia_GEO_Plugin::SNAPSHOT );
 		}
+		self::save_connection_code( $input );
 		delete_transient( 'mentazia_geo_llms' );
 		return Mentazia_GEO_AI_Traffic::sanitize( $input, $current, $clean );
+	}
+
+	/**
+	 * The connection code is kept in its own option, never in the settings array
+	 * and never printed back; an empty field keeps the saved one.
+	 *
+	 * @param array $input Submitted values.
+	 */
+	private static function save_connection_code( array $input ) {
+		if ( ! empty( $input['apply_forget'] ) ) {
+			delete_option( Mentazia_GEO_Apply::SECRET );
+			return;
+		}
+		$code = isset( $input['apply_code'] ) ? trim( (string) $input['apply_code'] ) : '';
+		if ( '' === $code ) {
+			return;
+		}
+		$secret = Mentazia_GEO_Apply::secret_from_code( $code );
+		if ( null === $secret ) {
+			add_settings_error( Mentazia_GEO_Plugin::OPTION, 'apply_code', __( 'This connection code is not valid: copy it again from Mentazia.', 'mentazia-geo' ) );
+			return;
+		}
+		update_option( Mentazia_GEO_Apply::SECRET, $secret, false );
+	}
+
+	/** Undoes one change applied from Mentazia, or all of them. */
+	public function handle_undo() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You are not allowed to do this.', 'mentazia-geo' ), 403 );
+		}
+		check_admin_referer( 'mentazia_geo_undo' );
+		$id = isset( $_POST['change'] ) ? sanitize_text_field( wp_unslash( $_POST['change'] ) ) : '';
+		if ( 'all' === $id ) {
+			Mentazia_GEO_Apply::undo_all();
+		} elseif ( '' !== $id ) {
+			Mentazia_GEO_Apply::undo_change( $id );
+		}
+		wp_safe_redirect( add_query_arg( 'mentazia_undo', '1', admin_url( 'options-general.php?page=' . self::PAGE ) ) . '#mentazia-changes' );
+		exit;
 	}
 
 	public function handle_sync() {
@@ -271,9 +312,11 @@ class Mentazia_GEO_Admin {
 						<input id="mentazia-base" type="url" class="regular-text code" name="<?php echo esc_attr( $name ); ?>[api_base]" value="<?php echo esc_attr( $settings['api_base'] ); ?>" placeholder="<?php echo esc_attr( Mentazia_GEO_Remote::DEFAULT_API ); ?>">
 					</td></tr>
 				</table>
+				<?php self::render_apply_settings( $settings, $name ); ?>
 				<?php Mentazia_GEO_AI_Traffic::render_settings( $settings, $name ); ?>
 				<?php submit_button(); ?>
 			</form>
+			<?php self::render_changes(); ?>
 
 			<?php if ( ! empty( $settings['indexnow'] ) && ! $private ) : ?>
 				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin-bottom:12px">
@@ -292,5 +335,95 @@ class Mentazia_GEO_Admin {
 			<?php endif; ?>
 		</div>
 		<?php
+	}
+
+	private static function render_apply_settings( $settings, $name ) {
+		$paired = '' !== Mentazia_GEO_Apply::secret();
+		?>
+		<h2 id="mentazia-apply"><?php esc_html_e( 'Changes from Mentazia', 'mentazia-geo' ); ?></h2>
+		<p><?php esc_html_e( 'Let Mentazia apply to this site the changes you approve in Mentazia: structured data, FAQ blocks, pages, titles and descriptions, llms.txt, robots.txt rules, redirects and the WooCommerce product feed. Each change can be undone here or in Mentazia.', 'mentazia-geo' ); ?></p>
+		<table class="form-table" role="presentation">
+			<tr><th scope="row"><label for="mentazia-apply-code"><?php esc_html_e( 'Connection code', 'mentazia-geo' ); ?></label></th><td>
+				<input id="mentazia-apply-code" type="password" class="regular-text code" autocomplete="off" name="<?php echo esc_attr( $name ); ?>[apply_code]" value="" placeholder="<?php echo $paired ? esc_attr__( 'Saved. Leave empty to keep it.', 'mentazia-geo' ) : ''; ?>">
+				<?php if ( $paired ) : ?>
+					<br><label><input type="checkbox" name="<?php echo esc_attr( $name ); ?>[apply_forget]" value="1"> <?php esc_html_e( 'Disconnect (delete the connection code)', 'mentazia-geo' ); ?></label>
+				<?php endif; ?>
+				<p class="description"><?php esc_html_e( 'Mentazia → your brand → Applied on your site → WordPress → "Create a connection code". Requests from Mentazia are signed with it; it never leaves this server.', 'mentazia-geo' ); ?></p>
+			</td></tr>
+			<tr><th scope="row"><?php esc_html_e( 'Permissions', 'mentazia-geo' ); ?></th><td>
+				<?php
+				self::checkbox( $settings, 'apply_enabled', __( 'Accept changes from Mentazia', 'mentazia-geo' ), __( 'Off: Mentazia can change nothing, and nothing it changed is shown. Your settings and the changes are kept for when you turn it back on.', 'mentazia-geo' ) );
+				self::checkbox( $settings, 'apply_publish', __( 'Allow Mentazia to publish content directly', 'mentazia-geo' ), __( 'Off (recommended): new pages, FAQ blocks and added sections are saved as drafts that only editors see, until you publish them. On: they are published when someone also asks for it explicitly in Mentazia.', 'mentazia-geo' ) );
+				?>
+			</td></tr>
+		</table>
+		<?php
+	}
+
+	private static function render_changes() {
+		$changes = Mentazia_GEO_Apply::changes();
+		$log     = get_option( Mentazia_GEO_Apply::LOG, array() );
+		$format  = get_option( 'date_format' ) . ' ' . get_option( 'time_format' );
+		$undone  = isset( $_GET['mentazia_undo'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display only.
+		?>
+		<h2 id="mentazia-changes"><?php esc_html_e( 'Applied from Mentazia', 'mentazia-geo' ); ?></h2>
+		<?php if ( $undone ) : ?>
+			<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Change undone: what was there before is back.', 'mentazia-geo' ); ?></p></div>
+		<?php endif; ?>
+		<?php if ( ! $changes ) : ?>
+			<p><?php esc_html_e( 'No change applied from Mentazia.', 'mentazia-geo' ); ?></p>
+		<?php else : ?>
+			<table class="widefat striped" style="max-width:960px">
+				<thead><tr>
+					<th scope="col"><?php esc_html_e( 'Change', 'mentazia-geo' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Where', 'mentazia-geo' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'State', 'mentazia-geo' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Date', 'mentazia-geo' ); ?></th>
+					<th scope="col"><span class="screen-reader-text"><?php esc_html_e( 'Actions', 'mentazia-geo' ); ?></span></th>
+				</tr></thead>
+				<tbody>
+				<?php foreach ( $changes as $change ) : ?>
+					<tr>
+						<td><code><?php echo esc_html( $change['kind'] ); ?></code></td>
+						<td><?php echo esc_html( '' !== $change['target'] ? $change['target'] : __( 'Whole site', 'mentazia-geo' ) ); ?></td>
+						<td><?php echo 'draft' === $change['status'] ? esc_html__( 'Draft', 'mentazia-geo' ) : esc_html__( 'Live', 'mentazia-geo' ); ?></td>
+						<td><?php echo esc_html( wp_date( $format, (int) $change['at'] ) ); ?></td>
+						<td>
+							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+								<input type="hidden" name="action" value="mentazia_geo_undo">
+								<input type="hidden" name="change" value="<?php echo esc_attr( $change['id'] ); ?>">
+								<?php wp_nonce_field( 'mentazia_geo_undo' ); ?>
+								<?php submit_button( __( 'Undo', 'mentazia-geo' ), 'secondary small', 'submit', false ); ?>
+							</form>
+						</td>
+					</tr>
+				<?php endforeach; ?>
+				</tbody>
+			</table>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin-top:12px" onsubmit="return confirm('<?php echo esc_js( __( 'Undo every change applied from Mentazia?', 'mentazia-geo' ) ); ?>');">
+				<input type="hidden" name="action" value="mentazia_geo_undo">
+				<input type="hidden" name="change" value="all">
+				<?php wp_nonce_field( 'mentazia_geo_undo' ); ?>
+				<?php submit_button( __( 'Undo all changes from Mentazia', 'mentazia-geo' ), 'delete', 'submit', false ); ?>
+			</form>
+		<?php endif; ?>
+		<?php if ( is_array( $log ) && $log ) : ?>
+			<h3><?php esc_html_e( 'Log', 'mentazia-geo' ); ?></h3>
+			<ul>
+				<?php foreach ( array_slice( $log, 0, 30 ) as $entry ) : ?>
+					<li><?php echo esc_html( wp_date( $format, (int) $entry['at'] ) . ' — ' . self::log_action( $entry['action'] ) . ( '' !== $entry['kind'] ? ' ' . $entry['kind'] : '' ) . ( '' !== $entry['summary'] ? ' : ' . $entry['summary'] : '' ) ); ?></li>
+				<?php endforeach; ?>
+			</ul>
+		<?php endif; ?>
+		<?php
+	}
+
+	public static function log_action( $action ) {
+		$labels = array(
+			'applied'  => __( 'Applied', 'mentazia-geo' ),
+			'reverted' => __( 'Undone', 'mentazia-geo' ),
+			'refused'  => __( 'Refused', 'mentazia-geo' ),
+		);
+		return isset( $labels[ $action ] ) ? $labels[ $action ] : (string) $action;
 	}
 }

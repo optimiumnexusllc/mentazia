@@ -30,6 +30,14 @@ $mentazia_geo_markdown_cleanup = function () {
 	delete_option( 'mentazia_geo_ai_last' );
 	delete_option( 'mentazia_geo_ai_db' );
 	wp_clear_scheduled_hook( 'mentazia_geo_ai_send' );
+	// Changes applied from Mentazia (1.3.0): the plugin stops showing them; titles written into an SEO plugin's fields stay.
+	foreach ( array( 'mentazia_geo_apply_secret', 'mentazia_geo_changes', 'mentazia_geo_apply_log', 'mentazia_geo_apply_nonces', 'mentazia_geo_apply_rate', 'mentazia_geo_jsonld', 'mentazia_geo_home_meta', 'mentazia_geo_llms_override', 'mentazia_geo_robots_rules', 'mentazia_geo_redirects', 'mentazia_geo_feed' ) as $mentazia_geo_option ) {
+		delete_option( $mentazia_geo_option );
+	}
+	foreach ( array( '_mentazia_geo_jsonld', '_mentazia_geo_faq', '_mentazia_geo_append', '_mentazia_geo_title', '_mentazia_geo_description' ) as $mentazia_geo_key ) {
+		delete_post_meta_by_key( $mentazia_geo_key );
+	}
+	delete_transient( 'mentazia_geo_feed' );
 	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}mentazia_geo_ai_events" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- the plugin's own table.
 };
 if ( is_multisite() ) {
