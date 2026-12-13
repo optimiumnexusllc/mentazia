@@ -1,5 +1,5 @@
 import { parseScrapeTargets } from "@workspace/config/scrape-targets";
-import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
 import { completeStructured, llmMode } from "../content/llm";
 import { brandMarket } from "../content/market";
 import { db } from "../db/db";
@@ -30,6 +30,7 @@ import {
 	SOURCE_CHARS,
 	simulateQuestion,
 	truncate,
+	VERSIONS_WITH_BASELINE,
 } from "./simulate";
 
 export const LAB_SIMULATION_QUEUE = "lab-simulation";
@@ -42,6 +43,7 @@ const HTTP_OK_FROM = 200;
 const HTTP_OK_TO = 300;
 /** Asking the same few pages more than this adds nothing; three tries per URL is plenty. */
 const CANDIDATE_FACTOR = 3;
+const STALE_RUNNING_MS = 3_600_000;
 
 export class LabQuotaError extends Error {
 	constructor(
@@ -117,6 +119,7 @@ export async function createLabTest(
 				questions,
 				trials,
 				calls,
+				targets,
 				createdBy: userId,
 				createdAt: now,
 			})
@@ -200,10 +203,60 @@ async function giveBack(testId: string): Promise<void> {
 	await db.delete(labUsage).where(eq(labUsage.testId, testId));
 }
 
+/** Tests reserved before their models were stored: the configured ones, as many as were counted. */
+function reservedTargets(test: typeof labTests.$inferSelect, configured: ModelConfig[]): ModelConfig[] {
+	if (test.targets) return test.targets;
+	const perModel = test.trials * (test.baseline ? VERSIONS_WITH_BASELINE : 1);
+	const models = Math.floor((test.calls / Math.max(test.questions.length, 1) - 1) / perModel);
+	return configured.slice(0, Math.max(models, 0));
+}
+
+class LabBudgetError extends Error {
+	constructor() {
+		super("lab-budget");
+	}
+}
+
+/**
+ * Counts every model call against the reservation, in the database so a sweep knows what a dead test used,
+ * and refuses any call past it.
+ */
+function metered(testId: string, reserved: number, made: number) {
+	let used = made;
+	const take = async () => {
+		if (used >= reserved) throw new LabBudgetError();
+		used += 1;
+		await db
+			.update(labTests)
+			.set({ callsMade: sql`${labTests.callsMade} + 1` })
+			.where(eq(labTests.id, testId));
+	};
+	const provider = (inner: Provider): Provider =>
+		inner.converse
+			? {
+					...inner,
+					converse: async (...args: Parameters<NonNullable<Provider["converse"]>>) => {
+						await take();
+						return (inner.converse as NonNullable<Provider["converse"]>)(...args);
+					},
+				}
+			: inner;
+	const explain =
+		(inner: (input: ExplainInput) => Promise<{ explanation: string; suggestions: string[] }>) =>
+		async (input: ExplainInput) => {
+			await take();
+			return inner(input);
+		};
+	return { provider, explain };
+}
+
 export async function runLabTest(testId: string, deps: RunLabDeps = {}): Promise<LabResult | null> {
-	const [test] = await db.select().from(labTests).where(eq(labTests.id, testId)).limit(1);
-	if (!test || test.status === "done") return null;
-	await db.update(labTests).set({ status: "running" }).where(eq(labTests.id, testId));
+	const [test] = await db
+		.update(labTests)
+		.set({ status: "running", startedAt: new Date() })
+		.where(and(eq(labTests.id, testId), eq(labTests.status, "pending")))
+		.returning();
+	if (!test) return null;
 	try {
 		const [brand] = await db.select().from(brands).where(eq(brands.id, test.brandId)).limit(1);
 		if (!brand) throw new Error("Brand not found");
@@ -212,8 +265,11 @@ export async function runLabTest(testId: string, deps: RunLabDeps = {}): Promise
 			brandMarket(brand.id),
 		]);
 		const config = mentionConfigFrom(brand, rivals);
-		const providerFor = deps.providerFor ?? getProvider;
-		const targets = deps.targets ?? labTargets(undefined, providerFor);
+		const lookup = deps.providerFor ?? getProvider;
+		const targets = reservedTargets(test, deps.targets ?? labTargets(undefined, lookup));
+		const meter = metered(test.id, test.calls, test.callsMade);
+		const providerFor = (id: string) => meter.provider(lookup(id));
+		const explain = meter.explain(deps.explainWith ?? deps.explain ?? explainWithLlm);
 		const own = [brand.website, ...brand.additionalDomains].map(bareHost).filter(Boolean);
 		const questions = await Promise.all(
 			test.questions.map(async (question) =>
@@ -229,7 +285,7 @@ export async function runLabTest(testId: string, deps: RunLabDeps = {}): Promise
 						config,
 						language: place.language,
 					},
-					{ providerFor, analyzer: deps.analyzer, explain: deps.explainWith ?? deps.explain ?? explainWithLlm },
+					{ providerFor, analyzer: deps.analyzer, explain },
 				),
 			),
 		);
@@ -245,6 +301,31 @@ export async function runLabTest(testId: string, deps: RunLabDeps = {}): Promise
 		await giveBack(testId);
 		throw error;
 	}
+}
+
+/**
+ * Tests left running by a worker that died: failed, and the calls they never made given back. Runs at the start of
+ * each simulation job and with the hourly alert pass.
+ */
+export async function failStaleLabTests(now = new Date()): Promise<number> {
+	const cutoff = new Date(now.getTime() - STALE_RUNNING_MS);
+	return db.transaction(async (tx) => {
+		const stale = await tx
+			.update(labTests)
+			.set({ status: "failed", error: "timeout", finishedAt: now })
+			.where(
+				and(eq(labTests.status, "running"), lt(sql`coalesce(${labTests.startedAt}, ${labTests.createdAt})`, cutoff)),
+			)
+			.returning({ id: labTests.id, callsMade: labTests.callsMade });
+		for (const test of stale) {
+			if (test.callsMade > 0) {
+				await tx.update(labUsage).set({ calls: test.callsMade }).where(eq(labUsage.testId, test.id));
+			} else {
+				await tx.delete(labUsage).where(eq(labUsage.testId, test.id));
+			}
+		}
+		return stale.length;
+	});
 }
 
 export async function listLabTests(brandId: string) {

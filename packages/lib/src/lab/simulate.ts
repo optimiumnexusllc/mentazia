@@ -96,7 +96,7 @@ const LCG_MODULUS = 2_147_483_648;
 const PERCENT = 100;
 const MAX_SUGGESTIONS = 4;
 /** A baseline doubles the trials: the same draws for each version. */
-const VERSIONS_WITH_BASELINE = 2;
+export const VERSIONS_WITH_BASELINE = 2;
 /** Runs of white space: turns "a  \n b" into "a b". */
 const WHITESPACE = /\s+/g;
 /** A bracketed result number: matches "[2]" and "[12]", not "[2a]" or "(2)". */

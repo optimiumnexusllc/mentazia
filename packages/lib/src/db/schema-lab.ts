@@ -1,5 +1,6 @@
 /** Tables of the "lab" feature. Kept apart from schema.ts so features can be built side by side. */
 
+import type { ModelConfig } from "@workspace/config/scrape-targets";
 import { boolean, index, integer, jsonb, pgTable, real, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { brands, organization, prompts } from "./schema";
 
@@ -101,6 +102,11 @@ export const labTests = pgTable(
 		trials: integer("trials").notNull(),
 		/** Model calls reserved from the monthly allowance. */
 		calls: integer("calls").notNull(),
+		/** The models the reservation was counted for; the test asks these and no others. */
+		targets: jsonb("targets").$type<ModelConfig[]>(),
+		/** Calls made so far, so a test that dies gives back only what it did not use. */
+		callsMade: integer("calls_made").notNull().default(0),
+		startedAt: timestamp("started_at", { withTimezone: true }),
 		result: jsonb("result"),
 		error: text("error"),
 		createdBy: text("created_by"),
