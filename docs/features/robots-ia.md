@@ -12,7 +12,7 @@ La page « Trafic IA » d’une marque a désormais trois onglets :
   4. Google Analytics 4 (facultatif).
 - **Analyse de journaux** : l’analyse ponctuelle existante, dans le navigateur.
 
-Les robots sont **vérifiés** par la meilleure preuve que leur éditeur propose : la **signature HTTP** de la requête (Web Bot Auth, RFC 9421 : ChatGPT Agent, Google-Agent), sinon ses **adresses IP publiées**, sinon une **double recherche DNS** (inverse puis directe : Googlebot, Bingbot, Applebot, YandexBot, CCBot). Un robot qui se dit GPTBot mais vient d’ailleurs, ou une signature fausse, est compté à part comme « imitation » et exclu des totaux.
+Les robots sont **vérifiés** par la meilleure preuve que leur éditeur propose : la **signature HTTP** de la requête (Web Bot Auth, RFC 9421 : ChatGPT Agent, Google-Agent), sinon ses **adresses IP publiées**, sinon une **double recherche DNS** (inverse puis directe : Googlebot, Bingbot, Applebot, YandexBot, CCBot). Un robot qui se dit GPTBot mais vient d’ailleurs, ou une signature fausse, est compté à part comme « imitation » et exclu des totaux. Une signature ne prouve que l’agent qu’elle nomme (`Signature-Agent`) : la signature valide d’un agent ne vérifie pas un robot qui se présente sous un autre nom, et une signature sans date d’expiration n’est pas retenue (l’adresse IP ou le DNS décident alors).
 
 ### Depuis la version 2 (« robots2 »)
 

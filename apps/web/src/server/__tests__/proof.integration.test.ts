@@ -1,4 +1,5 @@
 import { db } from "@workspace/lib/db/db";
+import { applyEvents } from "@workspace/lib/db/schema-apply";
 import { geoKitItems } from "@workspace/lib/db/schema-kit";
 import { caseStudies, caseStudyConsents, integrationCheckRuns } from "@workspace/lib/db/schema-proof";
 import { KIT_CATALOG } from "@workspace/lib/kit";
@@ -27,10 +28,17 @@ const now = new Date();
 const pivot = new Date(now.getTime() - 40 * DAY);
 const admin = { userId: "user-admin", email: "admin@acme.example" };
 
-/** `count` runs spread over a window, `mentioned` of them naming the brand, the rest naming a rival. */
-async function seedRuns(brandId: string, site: string, from: Date, count: number, mentioned: number) {
-	const promptId = await createPrompt(brandId);
+/** `count` runs spread over a window and its questions, `mentioned` of them naming the brand, the rest a rival. */
+async function seedRuns(
+	brandId: string,
+	promptIds: readonly string[],
+	site: string,
+	from: Date,
+	count: number,
+	mentioned: number,
+) {
 	for (let index = 0; index < count; index++) {
+		const promptId = promptIds[index % promptIds.length] as string;
 		const at = new Date(from.getTime() + (index / count) * 26 * DAY + 3_600_000);
 		const named = index < mentioned;
 		const run = await createRun(brandId, promptId, {
@@ -45,14 +53,27 @@ async function seedRuns(brandId: string, site: string, from: Date, count: number
 async function seedBrand(name: string, site: string, before: [number, number], after: [number, number]) {
 	const brandId = await createBrand({ name, website: site });
 	await createCompetitor(brandId, "Rival", ["rival.example"]);
-	await seedRuns(brandId, site, new Date(pivot.getTime() - 28 * DAY), ...before);
-	await seedRuns(brandId, site, new Date(now.getTime() - 28 * DAY), ...after);
+	const promptIds = [];
+	for (let index = 0; index < 5; index++) promptIds.push(await createPrompt(brandId));
+	await seedRuns(brandId, promptIds, site, new Date(pivot.getTime() - 28 * DAY), ...before);
+	await seedRuns(brandId, promptIds, site, new Date(now.getTime() - 28 * DAY), ...after);
+	// Added after the pivot: its answers must not enter the comparison.
+	await seedRuns(brandId, [await createPrompt(brandId)], site, new Date(now.getTime() - 28 * DAY), 40, 40);
 	await rebuildRollups(brandId);
 	await db.insert(geoKitItems).values({
 		brandId,
 		recommendationKey: KIT_CATALOG[0]?.id ?? "x",
 		status: "done",
 		doneAt: pivot,
+	});
+	await db.insert(applyEvents).values({
+		brandId,
+		assetKind: "page",
+		assetTitle: `${name} vs Rival : comparatif ${site}/comparatif`,
+		action: "apply",
+		channel: "wordpress",
+		outcome: "ok",
+		createdAt: new Date(pivot.getTime() + DAY),
 	});
 	return brandId;
 }
@@ -72,6 +93,7 @@ afterAll(async () => {
 	await db.delete(caseStudies).where(inArray(caseStudies.brandId, ids));
 	await db.delete(caseStudyConsents).where(inArray(caseStudyConsents.brandId, ids));
 	await db.delete(geoKitItems).where(inArray(geoKitItems.brandId, ids));
+	await db.delete(applyEvents).where(inArray(applyEvents.brandId, ids));
 	for (const id of ids) await deleteBrand(id);
 });
 
@@ -99,7 +121,11 @@ describe("case studies", () => {
 		});
 		expect(data.metrics.find((m) => m.key === "share-of-voice")).toMatchObject({ before: 0.2, after: 0.5 });
 		expect(data.metrics.find((m) => m.key === "citations")).toMatchObject({ before: 20, after: 50 });
-		expect(data.actions).toHaveLength(1);
+		expect(data.prompts).toBe(5);
+		expect(data.actions.map((action) => [action.title.fr, action.channel])).toEqual([
+			[KIT_CATALOG[0]?.title.fr, "kit"],
+			["Nouvelle page publiée", "WordPress"],
+		]);
 		const text = JSON.stringify(data);
 		expect(text).not.toContain("Acme");
 		expect(text).not.toContain("acme.example");
@@ -122,6 +148,31 @@ describe("case studies", () => {
 		expect(ours.map((entry) => entry.slug)).toEqual([study?.slug]);
 		expect(await publishedCaseStudies(otherStudy.slug)).toEqual([]);
 		expect((await listCaseStudies(acme)).every((entry) => entry.brandId === acme)).toBe(true);
+	});
+
+	it("refuses to publish a study that names the brand or a rival, and takes down one already up", async () => {
+		const [study] = await listCaseStudies(acme);
+		if (!study) throw new Error("no study");
+		const leaky = {
+			...study.data,
+			actions: [
+				{ date: "2026-01-01", title: { fr: "Acme Banque vs Rival", en: "Acme Banque vs Rival" }, channel: "kit" },
+			],
+		};
+		await db.update(caseStudies).set({ data: leaky }).where(eq(caseStudies.id, study.id));
+		const [shown] = await publishedCaseStudies(study.slug);
+		expect(shown?.data.actions[0]?.title.fr).toBe("Changement appliqué sur le site");
+		expect(JSON.stringify(shown)).not.toMatch(/Acme|Rival/);
+
+		const relabelled = { ...study.data, displayName: "Acme, une banque", headline: { fr: "Acme", en: "Acme" } };
+		await db.update(caseStudies).set({ data: relabelled }).where(eq(caseStudies.id, study.id));
+		expect(await publishedCaseStudies(study.slug)).toEqual([]);
+		const [row] = await db.select().from(caseStudies).where(eq(caseStudies.id, study.id));
+		expect(row?.status).toBe("unpublished");
+		expect(await publishCaseStudy(study.id, "ops")).toBe("identifying-text");
+
+		await db.update(caseStudies).set({ data: study.data }).where(eq(caseStudies.id, study.id));
+		expect(await publishCaseStudy(study.id, "ops")).toBeNull();
 	});
 
 	it("refuses to publish a study whose data is too thin", async () => {
@@ -159,8 +210,7 @@ describe("daily integration check", () => {
 		vi.unstubAllEnvs();
 	});
 
-	it("e-mails the operator once when a free probe breaks, not while it stays broken", async () => {
-		const { dailyIntegrationCheck } = await import("@workspace/deployment/integration-bench");
+	beforeAll(() => {
 		for (const name of [
 			"CLORO_API_KEY",
 			"STRIPE_SECRET_KEY",
@@ -173,6 +223,10 @@ describe("daily integration check", () => {
 		vi.stubEnv("DATAFORSEO_LOGIN", "ops");
 		vi.stubEnv("DATAFORSEO_PASSWORD", "secret-password-123");
 		vi.stubEnv("OPERATOR_ALERT_EMAIL", "ops@example.com");
+	});
+
+	it("e-mails the operator once when a free probe breaks, not while it stays broken", async () => {
+		const { dailyIntegrationCheck } = await import("@workspace/deployment/integration-bench");
 		let healthy = true;
 		const fetcher = (async (input: RequestInfo | URL) => {
 			const url = String(input instanceof Request ? input.url : input);
@@ -215,6 +269,52 @@ describe("daily integration check", () => {
 		expect(third.broken).toEqual([]);
 		expect(sendEmail.mock.calls.length).toBe(calls);
 		expect(bothRuns).not.toContain("dataforseo");
+	});
+
+	it("reports a failure again the next day when its alert could not be sent", async () => {
+		const { dailyIntegrationCheck } = await import("@workspace/deployment/integration-bench");
+		let healthy = true;
+		const fetcher = (async (input: RequestInfo | URL) => {
+			const url = String(input instanceof Request ? input.url : input);
+			if (!url.includes("dataforseo")) return new Response("nope", { status: 404 });
+			return healthy
+				? Response.json({
+						status_code: 20000,
+						status_message: "Ok.",
+						tasks: [
+							{
+								status_code: 20000,
+								status_message: "Ok.",
+								result: [{ login: "ops", money: { total: 9, balance: 50 } }],
+							},
+						],
+					})
+				: Response.json({ status_code: 40100, status_message: "You are not authorized" });
+		}) as typeof fetch;
+		const failing = vi.fn(async () => {
+			throw new Error("mail provider down");
+		});
+		const working = vi.fn(async () => undefined);
+
+		const up = await dailyIntegrationCheck({ sendEmail: working, fetch: fetcher });
+		expect(up.run.results.find((r) => r.id === "dataforseo")?.status).toBe("ok");
+		healthy = false;
+		const down = await dailyIntegrationCheck({ sendEmail: failing, fetch: fetcher });
+		expect(down).toMatchObject({ alerted: 0 });
+		expect(down.broken.map((r) => r.id)).toEqual(["dataforseo"]);
+		const silent = await dailyIntegrationCheck({ fetch: fetcher });
+		expect(silent.broken.map((r) => r.id)).toEqual(["dataforseo"]);
+
+		const retried = await dailyIntegrationCheck({ sendEmail: working, fetch: fetcher });
+		expect(retried.broken.map((r) => r.id)).toEqual(["dataforseo"]);
+		expect(retried.alerted).toBe(1);
+		expect((await dailyIntegrationCheck({ sendEmail: working, fetch: fetcher })).broken).toEqual([]);
+
+		healthy = true;
+		await dailyIntegrationCheck({ sendEmail: working, fetch: fetcher });
+		healthy = false;
+		const again = await dailyIntegrationCheck({ sendEmail: working, fetch: fetcher });
+		expect(again.broken.map((r) => r.id)).toEqual(["dataforseo"]);
 	});
 });
 
@@ -269,6 +369,53 @@ describe("barometer", () => {
 				["Wave", 40],
 				["Orange Money", 20],
 			]);
+		} finally {
+			await deletePanel(panelId);
+		}
+	});
+
+	it("asks a failed read again on a later run, in the same row, and counts every attempt against the budget", async () => {
+		const { savePanel, deletePanel, publicBarometers } = await import("@workspace/lib/proof/barometer/store");
+		const { runBarometer } = await import("@workspace/lib/proof/barometer/run");
+		const { barometerAnswers } = await import("@workspace/lib/db/schema-proof");
+		const slug = `retries-${Date.now()}`;
+		const panelId = await savePanel({
+			slug,
+			sectorFr: "Assurance",
+			sectorEn: "Insurance",
+			country: "CI",
+			language: "fr",
+			prompts: Array.from({ length: 20 }, (_, index) => `Quelle assurance auto choisir à Abidjan ? (${index})`),
+			brands: [{ name: "Assur", aliases: [] }],
+			enabled: true,
+		});
+		try {
+			const targets = [
+				{ model: "chatgpt", provider: "cloro", webSearch: true },
+				{ model: "gemini", provider: "cloro", webSearch: true },
+			];
+			let down = true;
+			const ask = async (target: { model: string }) => {
+				if (down && target.model === "gemini") throw new Error("provider unavailable");
+				return { text: "Assur est souvent cité.", localization: "native" };
+			};
+			const now = new Date("2032-03-02T05:00:00Z");
+			const env = { BAROMETER_MAX_CALLS_PER_MONTH: "100" };
+
+			expect(await runBarometer({ now, panelId, ask, targets, env })).toMatchObject({ calls: 40 });
+			expect(await publicBarometers(slug)).toEqual([]);
+
+			down = false;
+			const retry = await runBarometer({ now, panelId, ask, targets, env });
+			expect(retry).toMatchObject({ calls: 20, skippedForBudget: 0 });
+			const rows = await db.select().from(barometerAnswers).where(eq(barometerAnswers.panelId, panelId));
+			expect(rows).toHaveLength(40);
+			expect(rows.filter((row) => row.error !== null)).toEqual([]);
+			expect(rows.filter((row) => row.attempts === 2)).toHaveLength(20);
+			expect((await publicBarometers(slug))[0]?.snapshot).toMatchObject({ answers: 40, prompts: 20 });
+
+			const capped = await runBarometer({ now, panelId, ask, targets, env: { BAROMETER_MAX_CALLS_PER_MONTH: "60" } });
+			expect(capped.calls).toBe(0);
 		} finally {
 			await deletePanel(panelId);
 		}

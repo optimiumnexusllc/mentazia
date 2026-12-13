@@ -58,12 +58,24 @@ export async function markAlerted(runId: string, at = new Date()): Promise<void>
 }
 
 /**
- * Probes that were fine (or not yet seen) in the previous run of the same checks and now fail. A probe that
- * keeps failing is reported once, when it breaks, not every day.
+ * Probes that fail now and that the operator has not been told about: a probe that keeps failing is reported
+ * once, when an alert about it actually went out, not every day; one whose alert could not be sent (no e-mail
+ * set up, sending failed) is reported again on the next run. `history` is the earlier runs of the same checks,
+ * newest first.
  */
-export function regressions(current: readonly CheckResult[], previous: readonly CheckResult[] | null): CheckResult[] {
-	const before = new Map((previous ?? []).map((result) => [result.id, result.status]));
-	return current.filter((result) => result.status === "ko" && before.get(result.id) !== "ko");
+export function regressions(
+	current: readonly CheckResult[],
+	history: ReadonlyArray<Pick<StoredRun, "results" | "alertedAt">>,
+): CheckResult[] {
+	const statuses = history.map((run) => new Map(run.results.map((result) => [result.id, result.status])));
+	const reported = (id: string) => {
+		for (const [index, run] of history.entries()) {
+			if (statuses[index]?.get(id) !== "ko") return false;
+			if (run.alertedAt) return true;
+		}
+		return false;
+	};
+	return current.filter((result) => result.status === "ko" && !reported(result.id));
 }
 
 /** Who hears about a regression: OPERATOR_ALERT_EMAIL (comma-separated), or else every instance administrator. */
@@ -77,12 +89,13 @@ export async function operatorRecipients(env: Record<string, string | undefined>
 	return admins.map((row) => row.email).filter(Boolean);
 }
 
-export async function latestRun(source: RunSource): Promise<StoredRun | null> {
-	const [row] = await db
+/** The source's latest runs, newest first. */
+export async function latestRuns(source: RunSource, limit = 60): Promise<StoredRun[]> {
+	const rows = await db
 		.select()
 		.from(integrationCheckRuns)
 		.where(eq(integrationCheckRuns.source, source))
 		.orderBy(desc(integrationCheckRuns.startedAt))
-		.limit(1);
-	return row ? toStored(row) : null;
+		.limit(limit);
+	return rows.map(toStored);
 }

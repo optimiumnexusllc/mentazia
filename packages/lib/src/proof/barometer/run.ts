@@ -4,7 +4,7 @@
  */
 
 import { parseScrapeTargets } from "@workspace/config/scrape-targets";
-import { and, count, eq, lt } from "drizzle-orm";
+import { and, eq, isNull, lt, sql, sum } from "drizzle-orm";
 import { db } from "../../db/db";
 import { barometerAnswers, barometerPanels, barometerSnapshots } from "../../db/schema-proof";
 import { getProvider } from "../../providers";
@@ -40,8 +40,11 @@ export function monthlyBudget(env: Record<string, string | undefined> = process.
 }
 
 async function callsThisMonth(month: string): Promise<number> {
-	const [row] = await db.select({ n: count() }).from(barometerAnswers).where(eq(barometerAnswers.month, month));
-	return row?.n ?? 0;
+	const [row] = await db
+		.select({ n: sum(barometerAnswers.attempts) })
+		.from(barometerAnswers)
+		.where(eq(barometerAnswers.month, month));
+	return Number(row?.n ?? 0);
 }
 
 type Asker = (
@@ -71,11 +74,14 @@ export interface BarometerRunResult {
 	snapshots: number;
 }
 
+/** Reads that succeeded this month; a failed one is asked again on a later run. */
 async function answeredThisMonth(panelId: string, month: string): Promise<Set<string>> {
 	const rows = await db
 		.select({ model: barometerAnswers.model, provider: barometerAnswers.provider, prompt: barometerAnswers.prompt })
 		.from(barometerAnswers)
-		.where(and(eq(barometerAnswers.panelId, panelId), eq(barometerAnswers.month, month)));
+		.where(
+			and(eq(barometerAnswers.panelId, panelId), eq(barometerAnswers.month, month), isNull(barometerAnswers.error)),
+		);
 	return new Set(rows.map((row) => `${row.provider}|${row.model}|${row.prompt}`));
 }
 
@@ -120,17 +126,26 @@ async function askOnce(ask: Asker, target: ModelConfig, prompt: string, panel: P
 		localization: null,
 		error: error instanceof Error ? error.message.slice(0, 300) : String(error),
 	}));
-	await db.insert(barometerAnswers).values({
-		panelId: panel.id,
-		month,
-		model: target.model,
-		provider: target.provider,
-		prompt,
+	const reading = {
 		text: answer.text,
 		mentioned: answer.text ? brandsNamed(answer.text, panel.brands) : [],
 		localization: answer.localization,
-		error: answer.error ?? null,
-	});
+		error: answer.error ?? (answer.text?.trim() ? null : "empty answer"),
+		createdAt: new Date(),
+	};
+	await db
+		.insert(barometerAnswers)
+		.values({ panelId: panel.id, month, model: target.model, provider: target.provider, prompt, ...reading })
+		.onConflictDoUpdate({
+			target: [
+				barometerAnswers.panelId,
+				barometerAnswers.month,
+				barometerAnswers.provider,
+				barometerAnswers.model,
+				barometerAnswers.prompt,
+			],
+			set: { ...reading, attempts: sql`${barometerAnswers.attempts} + 1` },
+		});
 }
 
 async function readPanel(

@@ -195,6 +195,24 @@ describe("smoke command", () => {
 		expect(out.match(/^KO/gm)).toHaveLength(3);
 	});
 
+	it("does not print a secret echoed by a failure to keep the history", async () => {
+		vi.stubGlobal("fetch", fakeFetch());
+		const err: string[] = [];
+		await runSmoke(
+			["--provider", "dataforseo"],
+			{
+				checks: allIntegrationChecks(),
+				fetch: fakeFetch(),
+				record: async () => {
+					throw new Error(`connection to postgres://ops:${DFS_PASSWORD}@db/elmo refused`);
+				},
+			},
+			{ out: () => undefined, err: (text) => err.push(text), color: false },
+		);
+		expect(err.join("\n")).toMatch(/Historique non enregistré/);
+		expect(err.join("\n")).not.toContain(DFS_PASSWORD);
+	});
+
 	it("flags a changed response format as a failure", async () => {
 		const { code, out } = await smoke(
 			["-p", "cloro"],

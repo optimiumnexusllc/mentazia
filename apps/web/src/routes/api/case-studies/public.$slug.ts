@@ -18,7 +18,7 @@ export const Route = createFileRoute("/api/case-studies/public/$slug")({
 					headers: {
 						"Content-Type": "application/pdf",
 						"Content-Disposition": `attachment; filename="etude-de-cas-${study.slug}.pdf"`,
-						"Cache-Control": "public, max-age=300",
+						"Cache-Control": "no-store",
 						"X-Content-Type-Options": "nosniff",
 					},
 				});

@@ -291,9 +291,10 @@ async function mentionsFor(
 	volumes: ReadonlyMap<string, KeywordVolume>,
 	place: BrandMarket,
 	options: { fetcher?: typeof fetch; now: Date },
-): Promise<Map<string, MentionQuestion[]>> {
+): Promise<{ found: Map<string, MentionQuestion[]>; costUsd: number }> {
 	const found = new Map<string, MentionQuestion[]>();
-	if (!dataForSeoConfigured()) return found;
+	let costUsd = 0;
+	if (!dataForSeoConfigured()) return { found, costUsd };
 	const missing = topics
 		.filter((topic) => topic.keywords.every((keyword) => volumes.get(keyword)?.aiVolume == null))
 		.slice(0, MENTION_TOPICS);
@@ -308,9 +309,12 @@ async function mentionsFor(
 			call: () => fetchKeywordMentions(seed, place, options.fetcher),
 		});
 		if (!outcome.ok && outcome.code === "budget") break;
-		if (outcome.ok) found.set(topic.cluster.key, outcome.value);
+		if (outcome.ok) {
+			found.set(topic.cluster.key, outcome.value);
+			costUsd += outcome.costUsd;
+		}
 	}
-	return found;
+	return { found, costUsd };
 }
 
 export interface TopicsRefresh {
@@ -356,7 +360,10 @@ export async function refreshTopics(
 		...group,
 		keywords: strongestKeywords(group.members, volumes.volumes),
 	}));
-	const mentions = await mentionsFor(brandId, withKeywords, volumes.volumes, place, { fetcher: options.fetcher, now });
+	const { found: mentions, costUsd: mentionsCost } = await mentionsFor(brandId, withKeywords, volumes.volumes, place, {
+		fetcher: options.fetcher,
+		now,
+	});
 	const values = grouped.map((group) =>
 		topicFromCluster({
 			cluster: group.cluster,
@@ -376,7 +383,7 @@ export async function refreshTopics(
 	];
 	const notes = volumes.note ? [volumes.note] : [];
 	await saveDemandState(brandId, { topicsAt: now, topicsNote: notes[0] ?? null, sources });
-	return { topics: values.length, costUsd: volumes.costUsd, notes, sources };
+	return { topics: values.length, costUsd: volumes.costUsd + mentionsCost, notes, sources };
 }
 
 async function storeTopics(

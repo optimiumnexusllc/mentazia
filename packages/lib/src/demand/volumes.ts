@@ -10,7 +10,7 @@ import type { BrandMarket } from "../content/market";
 import { cachedVolumes, type KeywordVolume, VOLUME_PRICES } from "../content/volumes";
 import { db } from "../db/db";
 import { keywordVolumes } from "../db/schema-content";
-import { dataForSeoConfigured, dataForSeoErrorCode } from "../search-engines/dataforseo";
+import { dataForSeoConfigured, dataForSeoErrorCode, definitelyNotBilled } from "../search-engines/dataforseo";
 import { reserveBudget, settleBudget } from "./budget";
 
 const KEYWORDS_PER_TASK = 1000;
@@ -76,7 +76,7 @@ export async function budgetedVolumes(
 		const partial = result.errors.ai && result.errors.google ? result.errors.ai : null;
 		return { volumes: result.volumes, costUsd: result.costUsd, note: partial };
 	} catch (error) {
-		await settleBudget(brandId, ceiling, 0, now);
+		if (definitelyNotBilled(error)) await settleBudget(brandId, ceiling, 0, now);
 		return { volumes: await fromCacheOnly(wanted, place), costUsd: 0, note: dataForSeoErrorCode(error) };
 	}
 }

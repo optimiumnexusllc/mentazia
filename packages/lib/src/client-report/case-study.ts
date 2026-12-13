@@ -233,6 +233,41 @@ function chart(ctx: Ctx, data: CaseStudyData): void {
 	);
 }
 
+function methodSection(ctx: Ctx, data: CaseStudyData, locale: Locale): void {
+	heading(ctx, t(ctx, "Méthode et sources", "Method and Sources"));
+	text(
+		ctx,
+		t(
+			ctx,
+			`Moteurs comparés : ${data.engines.map((m) => getModelMeta(m).label).join(", ") || "aucun"}.${data.excludedEngines.length > 0 ? ` Exclus car absents d’une des périodes : ${data.excludedEngines.map((m) => getModelMeta(m).label).join(", ")}.` : ""}`,
+			`Engines compared: ${data.engines.map((m) => getModelMeta(m).label).join(", ") || "none"}.${data.excludedEngines.length > 0 ? ` Left out as missing from one period: ${data.excludedEngines.map((m) => getModelMeta(m).label).join(", ")}.` : ""}`,
+		),
+		{ size: 8.5, color: MUTED },
+	);
+	if (data.prompts !== undefined) {
+		text(
+			ctx,
+			t(
+				ctx,
+				`Comparaison sur les ${data.prompts} questions suivies relevées sur les deux périodes ; intervalle et test d’écart calculés question par question (test apparié).`,
+				`Compared on the ${data.prompts} tracked questions read in both periods; interval and test of the change computed question by question (paired test).`,
+			),
+			{ size: 8.5, color: MUTED },
+		);
+	}
+	for (const metric of data.metrics)
+		text(ctx, `${metric.label[locale]} : ${metric.source[locale]}`, { size: 8.5, color: MUTED });
+	text(
+		ctx,
+		t(
+			ctx,
+			`Chiffres figés le ${formatDay(data.generatedAt.slice(0, 10), locale)}. Méthodologie : mentazia.com/methodologie.`,
+			`Figures frozen on ${formatDay(data.generatedAt.slice(0, 10), locale)}. Methodology: mentazia.com/en/methodology.`,
+		),
+		{ size: 8.5, color: MUTED },
+	);
+}
+
 export async function renderCaseStudyPdf(data: CaseStudyData, locale: Locale): Promise<Uint8Array> {
 	const doc = await PDFDocument.create();
 	doc.registerFontkit(fontkit);
@@ -282,26 +317,6 @@ export async function renderCaseStudyPdf(data: CaseStudyData, locale: Locale): P
 		for (const action of data.actions)
 			text(ctx, `${formatDay(action.date, locale)} · ${action.title[locale]}`, { size: 9.5 });
 	}
-	heading(ctx, t(ctx, "Méthode et sources", "Method and Sources"));
-	text(
-		ctx,
-		t(
-			ctx,
-			`Moteurs comparés : ${data.engines.map((m) => getModelMeta(m).label).join(", ") || "aucun"}.${data.excludedEngines.length > 0 ? ` Exclus car absents d’une des périodes : ${data.excludedEngines.map((m) => getModelMeta(m).label).join(", ")}.` : ""}`,
-			`Engines compared: ${data.engines.map((m) => getModelMeta(m).label).join(", ") || "none"}.${data.excludedEngines.length > 0 ? ` Left out as missing from one period: ${data.excludedEngines.map((m) => getModelMeta(m).label).join(", ")}.` : ""}`,
-		),
-		{ size: 8.5, color: MUTED },
-	);
-	for (const metric of data.metrics)
-		text(ctx, `${metric.label[locale]} : ${metric.source[locale]}`, { size: 8.5, color: MUTED });
-	text(
-		ctx,
-		t(
-			ctx,
-			`Chiffres figés le ${formatDay(data.generatedAt.slice(0, 10), locale)}. Méthodologie : mentazia.com/methodologie.`,
-			`Figures frozen on ${formatDay(data.generatedAt.slice(0, 10), locale)}. Methodology: mentazia.com/en/methodology.`,
-		),
-		{ size: 8.5, color: MUTED },
-	);
+	methodSection(ctx, data, locale);
 	return doc.save();
 }

@@ -7,7 +7,7 @@
 
 import { promises as dns } from "node:dns";
 import { BlockList, isIP } from "node:net";
-import { AI_CATALOG, type CatalogEntry, catalogEntry } from "./catalog";
+import { AI_CATALOG, type CatalogEntry, catalogEntry, entryForSignatureAgent } from "./catalog";
 import { checkSignature, type SignatureEvidence } from "./web-bot-auth";
 
 export type Verification = "verified" | "spoofed" | "unverified";
@@ -221,6 +221,8 @@ const UNVERIFIED: VerifyResult = { verification: "unverified", by: null };
 
 async function bySignature(entry: CatalogEntry, options: VerifyOptions, now: number): Promise<VerifyResult | null> {
 	if (!options.signature || !entry.signatureAgent) return null;
+	// A valid signature proves only the agent it names: another agent's signature says nothing about this crawler.
+	if (entryForSignatureAgent(options.signature.agent)?.id !== entry.id) return null;
 	const check = await checkSignature(options.signature, { at: options.at, fetcher: options.fetcher, now });
 	if (check === "valid") return { verification: "verified", by: "signature" };
 	if (check === "invalid") return { verification: "spoofed", by: "signature" };

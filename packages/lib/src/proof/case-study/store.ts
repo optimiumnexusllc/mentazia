@@ -1,13 +1,14 @@
 /** Consent, generation and publication of case studies. The public read never returns a brand id. */
 
 import { randomBytes } from "node:crypto";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "../../db/db";
-import { brands } from "../../db/schema";
+import { brands, competitors } from "../../db/schema";
 import { type CaseStudyNaming, caseStudies, caseStudyConsents } from "../../db/schema-proof";
 import { buildCaseStudy, type CaseStudyData, displayNameFor } from "./build";
 import { ANONYMIZED_LABEL_MAX, consentText } from "./consent";
 import { type CaseStudyRequest, loadCaseStudyInput } from "./load";
+import { type IdentifyingTerms, namesWhatItMustNot, sanitizeCaseStudy } from "./privacy";
 
 export interface ConsentView {
 	naming: CaseStudyNaming;
@@ -113,7 +114,43 @@ export async function generateCaseStudy(
 	return { ok: true, id: row.id, slug, data };
 }
 
-export type PublishRefusal = "not-found" | "no-consent" | "naming-changed" | "insufficient";
+export type PublishRefusal = "not-found" | "no-consent" | "naming-changed" | "insufficient" | "identifying-text";
+
+/** The brand's name, sites and competitors, per brand: what a study may not show beyond its consent. */
+async function identifyingTerms(brandIds: readonly string[]): Promise<Map<string, IdentifyingTerms>> {
+	const ids = [...new Set(brandIds)];
+	if (ids.length === 0) return new Map();
+	const [brandRows, competitorRows] = await Promise.all([
+		db
+			.select({
+				id: brands.id,
+				name: brands.name,
+				website: brands.website,
+				additionalDomains: brands.additionalDomains,
+			})
+			.from(brands)
+			.where(inArray(brands.id, ids)),
+		db
+			.select({
+				brandId: competitors.brandId,
+				name: competitors.name,
+				aliases: competitors.aliases,
+				domains: competitors.domains,
+			})
+			.from(competitors)
+			.where(inArray(competitors.brandId, ids)),
+	]);
+	return new Map(
+		brandRows.map((brand) => [
+			brand.id,
+			{
+				brandName: brand.name,
+				domains: [brand.website, ...brand.additionalDomains],
+				competitors: competitorRows.filter((row) => row.brandId === brand.id),
+			},
+		]),
+	);
+}
 
 export async function publishCaseStudy(id: string, publishedBy: string): Promise<PublishRefusal | null> {
 	const [study] = await db.select().from(caseStudies).where(eq(caseStudies.id, id)).limit(1);
@@ -124,7 +161,10 @@ export async function publishCaseStudy(id: string, publishedBy: string): Promise
 	if (consent.naming !== study.naming || displayNameFor(brand?.name ?? "", consent) !== study.displayName) {
 		return "naming-changed";
 	}
-	if (!(study.data as CaseStudyData).sufficient) return "insufficient";
+	const data = sanitizeCaseStudy(study.data as CaseStudyData);
+	if (!data.sufficient) return "insufficient";
+	const terms = (await identifyingTerms([study.brandId])).get(study.brandId);
+	if (!terms || namesWhatItMustNot(data, terms)) return "identifying-text";
 	await db.transaction(async (tx) => {
 		await tx
 			.update(caseStudies)
@@ -132,7 +172,7 @@ export async function publishCaseStudy(id: string, publishedBy: string): Promise
 			.where(and(eq(caseStudies.brandId, study.brandId), eq(caseStudies.status, "published")));
 		await tx
 			.update(caseStudies)
-			.set({ status: "published", publishedAt: new Date(), publishedBy })
+			.set({ status: "published", publishedAt: new Date(), publishedBy, data })
 			.where(eq(caseStudies.id, id));
 	});
 	return null;
@@ -174,7 +214,7 @@ export async function listCaseStudies(brandId?: string): Promise<CaseStudySummar
 		.where(brandId ? eq(caseStudies.brandId, brandId) : undefined)
 		.orderBy(desc(caseStudies.generatedAt))
 		.limit(200);
-	return rows.map((row) => ({ ...row, data: row.data as CaseStudyData }));
+	return rows.map((row) => ({ ...row, data: sanitizeCaseStudy(row.data as CaseStudyData) }));
 }
 
 export async function caseStudyById(id: string): Promise<CaseStudySummary | null> {
@@ -195,10 +235,16 @@ export interface PublicCaseStudy {
 	data: CaseStudyData;
 }
 
-/** Published studies whose brand's consent still stands; nothing that identifies the brand beyond what it allowed. */
+/**
+ * Published studies whose brand's consent still stands; nothing that identifies the brand beyond what it allowed.
+ * A study that would name more (one stored before action titles were fixed wording, or a brand renamed since)
+ * is taken down rather than shown.
+ */
 export async function publishedCaseStudies(slug?: string): Promise<PublicCaseStudy[]> {
 	const rows = await db
 		.select({
+			id: caseStudies.id,
+			brandId: caseStudies.brandId,
 			slug: caseStudies.slug,
 			displayName: caseStudies.displayName,
 			publishedAt: caseStudies.publishedAt,
@@ -216,5 +262,20 @@ export async function publishedCaseStudies(slug?: string): Promise<PublicCaseStu
 		)
 		.orderBy(desc(caseStudies.publishedAt))
 		.limit(100);
-	return rows.map((row) => ({ ...row, data: row.data as CaseStudyData }));
+	const terms = await identifyingTerms(rows.map((row) => row.brandId));
+	const shown: PublicCaseStudy[] = [];
+	const leaking: string[] = [];
+	for (const row of rows) {
+		const data = sanitizeCaseStudy(row.data as CaseStudyData);
+		const brandTerms = terms.get(row.brandId);
+		if (!brandTerms || namesWhatItMustNot(data, brandTerms)) {
+			leaking.push(row.id);
+			continue;
+		}
+		shown.push({ slug: row.slug, displayName: row.displayName, publishedAt: row.publishedAt, data });
+	}
+	if (leaking.length > 0) {
+		await db.update(caseStudies).set({ status: "unpublished" }).where(inArray(caseStudies.id, leaking));
+	}
+	return shown;
 }

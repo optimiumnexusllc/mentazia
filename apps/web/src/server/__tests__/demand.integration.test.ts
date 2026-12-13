@@ -16,6 +16,7 @@ import {
 	demandSerpFeatures,
 	demandTopics,
 } from "@workspace/lib/db/schema-demand";
+import { DataForSeoError } from "@workspace/lib/search-engines";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { brandDemandSchema } from "@/lib/api/schemas/demand";
@@ -246,8 +247,12 @@ describe("AI demand", () => {
 
 	it("proposes prompts from real questions and competitors, scored, and keeps decisions across rounds", async () => {
 		const expand = async () => ["Quels frais pour une banque en ligne au Sénégal ?"];
+		const spentBefore = (await demand.budgetStatus(brandId, NOW)).spentUsd;
 		const result = await demand.discoverPrompts(brandId, { fetcher, now: NOW, expand });
 		expect(result.prompts).toBeGreaterThan(0);
+		expect(calls).toContain(PATHS.mentions);
+		expect(calls).toContain(PATHS.autocomplete);
+		expect(result.costUsd).toBeCloseTo((await demand.budgetStatus(brandId, NOW)).spentUsd - spentBefore, 6);
 		const rows = await db.select().from(demandPrompts).where(eq(demandPrompts.brandId, brandId));
 		const origins = new Set(rows.flatMap((row) => row.origins));
 		expect(origins).toContain("people-also-ask");
@@ -313,5 +318,76 @@ describe("AI demand", () => {
 		const view = await brandDemand(brandId);
 		expect(view.mode).not.toBe("full");
 		expect(view.notes).toContain("not-configured");
+	});
+});
+
+describe("demand budget", () => {
+	const at = (month: number) => new Date(Date.UTC(2031, month, 10));
+	const spent = async (now: Date) => {
+		const [row] = await db
+			.select()
+			.from(demandBudget)
+			.where(and(eq(demandBudget.brandId, brandId), eq(demandBudget.month, demand.budgetMonth(now))));
+		return row?.reservedUsd ?? 0;
+	};
+
+	it("does not lose a refund made while another call is being booked", async () => {
+		const now = at(0);
+		await demand.reserveBudget(brandId, 1, now, 10);
+		let release = () => {};
+		const held = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		const blocker = db.transaction(async (tx) => {
+			await tx
+				.select()
+				.from(demandBudget)
+				.where(and(eq(demandBudget.brandId, brandId), eq(demandBudget.month, demand.budgetMonth(now))))
+				.for("update");
+			await held;
+		});
+		await new Promise((resolve) => setTimeout(resolve, 100));
+		const refund = demand.settleBudget(brandId, 1, 0, now);
+		await new Promise((resolve) => setTimeout(resolve, 150));
+		const booking = demand.reserveBudget(brandId, 0.5, now, 10);
+		await new Promise((resolve) => setTimeout(resolve, 150));
+		release();
+		await Promise.all([blocker, refund, booking]);
+		expect(await spent(now)).toBeCloseTo(0.5, 9);
+	});
+
+	it("keeps a paid answer when caching it fails, and does not give the money back", async () => {
+		const now = at(1);
+		const outcome = await demand.paidCall({
+			brandId,
+			key: `test-uncacheable-${Date.now()}`,
+			costUsd: 0.25,
+			now,
+			limit: 10,
+			// Postgres refuses a NUL character in jsonb: the cache write fails after the call succeeded.
+			call: async () => ({ text: "a\u0000b" }),
+		});
+		expect(outcome).toMatchObject({ ok: true, value: { text: "a\u0000b" }, costUsd: 0.25 });
+		expect(await spent(now)).toBeCloseTo(0.25, 9);
+	});
+
+	it("gives the money back only when DataForSEO refused the call", async () => {
+		const now = at(2);
+		const call = (error: unknown) =>
+			demand.paidCall({
+				brandId,
+				key: `test-failing-${Math.random()}`,
+				costUsd: 0.1,
+				now,
+				limit: 10,
+				call: async () => {
+					throw error;
+				},
+			});
+		await call(new DataForSeoError(40501, "Invalid Field: 'keyword'."));
+		expect(await spent(now)).toBeCloseTo(0, 9);
+		await call(new TypeError("fetch failed"));
+		await call(new DOMException("The operation was aborted due to timeout", "TimeoutError"));
+		expect(await spent(now)).toBeCloseTo(0.2, 9);
 	});
 });

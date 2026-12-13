@@ -339,8 +339,8 @@ export function CaseStudyView({ data, locale }: { data: CaseStudyData; locale: L
 						{tr(locale, "Actions appliquées", "Applied Actions")}
 					</h2>
 					<ol className="space-y-2 border-l-2 border-indigo-200 pl-5">
-						{data.actions.map((action) => (
-							<li key={`${action.date}-${action.title.fr}`} className="text-sm">
+						{data.actions.map((action, index) => (
+							<li key={`${action.date}-${index}`} className="text-sm">
 								<time dateTime={action.date} className="block text-slate-500">
 									{formatDay(action.date, locale)}
 								</time>
@@ -363,6 +363,15 @@ export function CaseStudyView({ data, locale }: { data: CaseStudyData; locale: L
 							)
 						: ""}
 				</p>
+				{data.prompts !== undefined ? (
+					<p>
+						{tr(
+							locale,
+							`Comparaison sur les ${data.prompts} questions suivies relevées sur les deux périodes. Les réponses à une même question se ressemblent : l’intervalle et le test d’écart sont calculés question par question (test apparié), pour ne pas surestimer la certitude.`,
+							`Compared on the ${data.prompts} tracked questions read in both periods. Answers to the same question are alike: the interval and the test of the change are computed question by question (paired test), so as not to overstate certainty.`,
+						)}
+					</p>
+				) : null}
 				<p>
 					{tr(
 						locale,

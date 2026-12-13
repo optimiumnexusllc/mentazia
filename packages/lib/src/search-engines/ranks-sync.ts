@@ -10,7 +10,7 @@ import { recordSerpFeatures } from "../demand/serp";
 import { isLanguageFor, type MarketLanguage } from "../markets";
 import { dataForSeoLanguage } from "../providers/localization";
 import { brandContext } from "./brand-context";
-import { dataForSeoConfigured, dataForSeoErrorCode, dfsPost } from "./dataforseo";
+import { dataForSeoConfigured, dataForSeoErrorCode, dfsPost, failsEveryKeyword } from "./dataforseo";
 import {
 	defaultMarket,
 	type Market,
@@ -97,9 +97,10 @@ export async function checkRanks(
 	const result: RankCheckResult = { ok: true, checked: 0, failed: 0, engines: {} };
 	const jobs = keywords.flatMap((keyword) => ENGINES.map((engine) => ({ keyword, engine })));
 	const now = new Date();
+	const stopped = new Set<Engine>();
 	await inParallel(jobs, 5, async ({ keyword, engine }) => {
 		// An engine that refused the market or the credentials is not asked again for the other keywords.
-		if (result.engines[engine] && result.engines[engine] !== "api" && result.engines[engine] !== "network") return;
+		if (stopped.has(engine)) return;
 		try {
 			const { path, task } = serpTask(keyword.keyword, place, engine);
 			const serp = await dfsPost<SerpResult>(path, task, options.fetcher);
@@ -129,6 +130,7 @@ export async function checkRanks(
 		} catch (error) {
 			result.failed++;
 			result.engines[engine] = dataForSeoErrorCode(error);
+			if (failsEveryKeyword(error)) stopped.add(engine);
 		}
 	});
 	await db

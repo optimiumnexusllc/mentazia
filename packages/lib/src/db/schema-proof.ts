@@ -1,6 +1,6 @@
 /** Tables of the "proof" feature. Kept apart from schema.ts so features can be built side by side. */
 
-import { boolean, index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { brands } from "./schema";
 
 /** One run of the integration bench (operator command, daily task or admin page), with every probe's result. */
@@ -126,9 +126,14 @@ export const barometerAnswers = pgTable(
 		/** How the country was honored: native | instruction | none. */
 		localization: text("localization"),
 		error: text("error"),
+		/** Paid calls spent on this answer: a failed read is asked again on a later day, in the same row. */
+		attempts: integer("attempts").notNull().default(1),
 		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 	},
-	(table) => [index("barometer_answers_panel_month_idx").on(table.panelId, table.month)],
+	(table) => [
+		index("barometer_answers_panel_month_idx").on(table.panelId, table.month),
+		uniqueIndex("barometer_answers_read_idx").on(table.panelId, table.month, table.provider, table.model, table.prompt),
+	],
 ).enableRLS();
 
 /** A month's published figures for a panel (BarometerSnapshot). */

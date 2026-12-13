@@ -52,6 +52,11 @@ const REFUSALS: Record<string, () => string> = {
 	insufficient: () =>
 		tl("Données insuffisantes : l’étude ne peut pas être publiée.", "Not enough data: the study cannot be published."),
 	"not-found": () => tl("Étude introuvable.", "Study not found."),
+	"identifying-text": () =>
+		tl(
+			"L’étude contient un nom ou un site que l’accord ne permet pas de montrer (marque anonyme ou concurrent) : vérifiez la description puis générez une nouvelle version.",
+			"The study contains a name or site the consent does not allow (anonymous brand or competitor): check the description, then generate a new version.",
+		),
 };
 
 function AdminCaseStudiesPage() {

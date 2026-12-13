@@ -11,7 +11,7 @@ import { db } from "../db/db";
 import { brandKeywords } from "../db/schema";
 import { type AiModeReading, demandSerpFeatures, type SerpReference } from "../db/schema-demand";
 import { brandContext } from "../search-engines/brand-context";
-import { dataForSeoConfigured, dataForSeoErrorCode } from "../search-engines/dataforseo";
+import { dataForSeoConfigured, dataForSeoErrorCode, failsEveryKeyword } from "../search-engines/dataforseo";
 import { onDomain } from "../search-engines/ranks";
 import { paidCall } from "./budget";
 import { DFS_PRICES, fetchAiMode, readSerpFeatures, type SerpFeatures } from "./dfs";
@@ -99,7 +99,7 @@ export async function refreshAiMode(
 		if (!outcome.ok) {
 			round.skipped++;
 			round.note = outcome.code === "budget" ? "budget" : dataForSeoErrorCode(outcome.error);
-			if (outcome.code === "budget" || round.note !== "api") break;
+			if (outcome.code === "budget" || failsEveryKeyword(outcome.error)) break;
 			continue;
 		}
 		// Cached answers are shared between brands: whether this brand is cited is read again here.

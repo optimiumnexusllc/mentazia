@@ -7,6 +7,7 @@ import {
 	formatReport,
 	type IntegrationCheck,
 	type RunOptions,
+	redact,
 	runChecks,
 	type SmokeReport,
 } from "@workspace/lib/proof";
@@ -126,7 +127,7 @@ export async function runSmoke(argv: readonly string[], deps: SmokeDeps, io: Smo
 	io.out(args.json ? JSON.stringify(report, null, 2) : formatReport(report, { color: io.color }));
 	if (args.record && deps.record) {
 		await deps.record(report).catch((error: unknown) => {
-			io.err(`Historique non enregistré (${error instanceof Error ? error.message : String(error)})`);
+			io.err(redact(`Historique non enregistré (${error instanceof Error ? error.message : String(error)})`));
 		});
 	}
 	return exitCode(report);

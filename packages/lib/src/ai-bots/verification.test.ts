@@ -227,6 +227,35 @@ describe("Web Bot Auth signatures", () => {
 		});
 	});
 
+	it("does not let another agent's valid signature vouch for the crawler the user agent claims", async () => {
+		const key = signer();
+		const ranges = JSON.stringify({ prefixes: [{ ipv4Prefix: "203.0.113.0/24" }] });
+		const fetcher = (async (input: string | URL) =>
+			new Response(String(input).includes("signatures-directory") ? JSON.stringify({ keys: [key.jwk] }) : ranges, {
+				status: HTTP_OK,
+			})) as typeof fetch;
+		const chatgpt = signedRequest(key, '"https://chatgpt.com"');
+		expect(await verifyRequest("google-agent", "198.51.100.7", { at: AT, fetcher, signature: chatgpt })).toEqual({
+			verification: "spoofed",
+			by: "ip",
+		});
+	});
+
+	it("does not accept a signature that never expires", async () => {
+		const key = signer();
+		const { fetcher } = directoryFetch([key.jwk]);
+		const agent = '"https://chatgpt.com"';
+		const raw = `("@authority" "signature-agent");created=${CREATED};keyid="${key.keyid}";alg="ed25519";tag="web-bot-auth"`;
+		const evidence: SignatureEvidence = { signature: "", input: `sig1=${raw}`, agent, authority: "www.example.com" };
+		const [params] = parseSignatureInput(evidence.input);
+		const base = signatureBase(params as never, evidence) as string;
+		const value = sign(null, Buffer.from(base), key.privateKey).toString("base64");
+		const years = new Date(AT.getTime() + 3 * 365 * 86_400_000);
+		expect(await checkSignature({ ...evidence, signature: `sig1=:${value}:` }, { at: years, fetcher })).toBe(
+			"unchecked",
+		);
+	});
+
 	it("never fetches the directory of an agent outside the catalog", async () => {
 		const key = signer();
 		const { fetcher, calls } = directoryFetch([key.jwk]);
