@@ -150,6 +150,7 @@ function JourneyResult({ report }: { report: JourneyReport }) {
 							<div className="min-w-0">
 								<p className="font-medium">
 									{index + 1}. {copy.title}
+									<span className="sr-only"> ({statusLabel(step.status)})</span>
 								</p>
 								<p className="text-sm text-muted-foreground">{copy.finding}</p>
 								{step.url && <p className="break-all text-xs text-muted-foreground">{step.url}</p>}
