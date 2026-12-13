@@ -50,6 +50,16 @@ export function languageName(code: string, locale: "fr" | "en"): string {
 	return isMarketLanguage(code) ? LANGUAGES[code][locale] : code;
 }
 
+/** The product's own language for fixed wording in a market's language: French there, English everywhere else. */
+export function productLocale(code: string | null | undefined): "fr" | "en" {
+	return code === "fr" ? "fr" : "en";
+}
+
+/** The English name of a market language, as language models are told to write in it. */
+export function modelLanguageName(code: string | null | undefined): string {
+	return isMarketLanguage(code) ? LANGUAGES[code].en : "English";
+}
+
 /** The language as its speakers write it ("Español"), with the reader's name for it when they differ. */
 export function languageLabel(code: string, locale: "fr" | "en"): string {
 	if (!isMarketLanguage(code)) return code;

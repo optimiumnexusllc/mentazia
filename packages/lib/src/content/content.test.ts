@@ -354,6 +354,16 @@ describe("draft validation", () => {
 		expect(validateDraft(valid, { ...context, kind: "faq" })).toMatchObject({ ok: false });
 	});
 
+	it("asks the editor to check figures in French only for a French-speaking market", () => {
+		const check = (language: string) => {
+			const result = validateDraft(valid, { ...context, language });
+			if (!result.ok) throw new Error(result.problems.join());
+			return result.draft.factsToCheck.at(-1);
+		};
+		expect(check("fr")).toBe("Vérifier le chiffre « 48 ».");
+		for (const language of ["de", "es", "ja", "en"]) expect(check(language)).toBe("Check the figure “48”.");
+	});
+
 	it("builds a valid stub draft with no network", () => {
 		const result = validateDraft(stubDraft(context), context);
 		expect(result.ok).toBe(true);

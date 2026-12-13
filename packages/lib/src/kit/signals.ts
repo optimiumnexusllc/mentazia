@@ -122,7 +122,10 @@ export interface KitSignals {
 		aliases: string[];
 		country: string;
 		countryName: string;
+		/** Fixed wording of the kit: French for a French-speaking market, English for any other. */
 		language: KitLocale;
+		/** The market's own language (ISO 639-1), for content and markup. */
+		marketLanguage?: string;
 	};
 	profile: KitProfile;
 	facts: FactSignal[];
