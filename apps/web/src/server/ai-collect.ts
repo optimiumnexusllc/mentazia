@@ -117,9 +117,9 @@ async function store(brandId: string, origin: Origin, events: CollectEvent[]) {
 	return ingestEvents(brandId, events);
 }
 
-type Auth = { brandId: string; origin: Origin } | Response;
+export type Auth = { brandId: string; origin: Origin } | Response;
 
-async function authenticate(request: Request, body: unknown): Promise<Auth> {
+export async function authenticate(request: Request, body: unknown): Promise<Auth> {
 	const address = clientAddress(request);
 	const key = bearerKey(request);
 	const site = typeof (body as { site?: unknown })?.site === "string" ? (body as { site: string }).site : null;

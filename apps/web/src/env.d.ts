@@ -57,6 +57,7 @@ declare global {
 			readonly REPROCESS_DAYS?: string;
 			readonly JINA_API_KEY?: string;
 			readonly TRUSTED_PROXY_HOPS?: string;
+			readonly REVENUE_FX_SOURCE?: string;
 			readonly TRUST_CLOUDFLARE?: string;
 			readonly ONBOARDING_LLM_TARGET?: string;
 			readonly ELMO_ENCRYPTION_KEY?: string;
