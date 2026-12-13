@@ -284,6 +284,30 @@ describe("Brand MCP protocol", () => {
 		expect(batch.status).toBe(400);
 	});
 
+	it("lists the best-matching products first, whatever their order in the catalog", async () => {
+		const catalog: BrandKnowledge = {
+			...knowledge,
+			products: [
+				{ ...product, item_id: "SKU-A", title: "Pochette", description: "Petite pochette en wax" },
+				{ ...product, item_id: "SKU-B", title: "Sac en wax bleu", description: "Grand sac en wax bleu" },
+			],
+		};
+		const call = await handleBrandMcp(
+			{
+				jsonrpc: "2.0",
+				id: 3,
+				method: "tools/call",
+				params: { name: "search_products", arguments: { query: "sac wax bleu" } },
+			},
+			new Headers(),
+			async () => catalog,
+			INFO,
+		);
+		const found = (call.body as { result: { structuredContent: { products: Array<{ item_id: string }> } } }).result
+			.structuredContent.products;
+		expect(found.map((item) => item.item_id)).toEqual(["SKU-B", "SKU-A"]);
+	});
+
 	it("reports a bad argument as a tool error the model can read", async () => {
 		const call = await handleBrandMcp(
 			{ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "get_product", arguments: { item_id: "nope" } } },
