@@ -189,6 +189,45 @@ export interface GooglePerformance {
 	pages: PerformanceRow[];
 }
 
+/**
+ * Search Console's RE2 filter for queries worth reading as questions: those that start with a
+ * question word or carry a buying cue ("comment ouvrir un compte", "best crm vs hubspot"), or run
+ * to five words or more ("banque en ligne sans frais sénégal"); "crm" alone is left out.
+ */
+export const QUESTION_QUERY_REGEX =
+	"^(comment|quel|quelle|quels|quelles|pourquoi|combien|où|ou|qui|que|qu'|est-ce|peut-on|faut-il|how|what|which|why|where|who|when|can|is|are|does|do|should) |\\?$|(^| )(meilleur|meilleure|meilleurs|best|vs|avis|prix|tarif|review|alternative|top)( |$)|^([^ ]+ ){4,}[^ ]+$";
+
+/** Question-like queries of the last 90 days (ending three days ago), most seen first. */
+export async function questionQueries(
+	account: ServiceAccount,
+	property: string,
+	now = new Date(),
+	fetcher: typeof fetch = fetch,
+	rowLimit = 500,
+): Promise<PerformanceRow[]> {
+	const end = new Date(now.getTime() - 3 * 86_400_000);
+	const start = new Date(end.getTime() - 89 * 86_400_000);
+	const response = await call<AnalyticsResponse>(
+		account,
+		`${API}/sites/${encodeURIComponent(property)}/searchAnalytics/query`,
+		{
+			method: "POST",
+			body: {
+				startDate: day(start),
+				endDate: day(end),
+				type: "web",
+				dimensions: ["query"],
+				rowLimit,
+				dimensionFilterGroups: [
+					{ filters: [{ dimension: "query", operator: "includingRegex", expression: QUESTION_QUERY_REGEX }] },
+				],
+			},
+		},
+		fetcher,
+	);
+	return rowsFrom(response);
+}
+
 /** The last 28 days of web search, ending three days ago (the days after are not final yet). */
 export async function searchPerformance(
 	account: ServiceAccount,

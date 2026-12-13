@@ -33,6 +33,7 @@
 		"./db/schema-edge": "./src/db/schema-edge.ts",
 		"./db/schema-cms": "./src/db/schema-cms.ts",
 		"./db/schema-demand": "./src/db/schema-demand.ts",
+		"./demand": "./src/demand/index.ts",
 		"./db/schema-roi": "./src/db/schema-roi.ts",
 		"./db/schema-portfolio": "./src/db/schema-portfolio.ts",
 		"./db/schema-proof": "./src/db/schema-proof.ts",

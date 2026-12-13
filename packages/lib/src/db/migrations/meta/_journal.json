@@ -330,6 +330,13 @@
       "when": 1797194810498,
       "tag": "0046_lab_test_targets",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1797198317862,
+      "tag": "0047_demand_ai",
+      "breakpoints": true
     }
   ]
 }
