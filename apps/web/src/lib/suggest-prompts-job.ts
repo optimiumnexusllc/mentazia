@@ -1,4 +1,4 @@
-import { getLocale, tl } from "@workspace/i18n";
+import { tl } from "@workspace/i18n";
 import { dedupeKey } from "@workspace/lib/bulk-prompts";
 import { PROMPT_SUGGESTION_RUNS_PER_DAY } from "@workspace/lib/constants";
 import { db } from "@workspace/lib/db/db";
@@ -70,7 +70,7 @@ export async function enqueuePromptSuggestions(input: PromptSuggestionsInput): P
 		if (key && !existing.has(key)) existing.set(key, value.trim());
 	}
 
-	const { country, language } = resolveAiLocale(brand, getLocale() === "en" ? "en" : "fr");
+	const { country, language } = resolveAiLocale(brand);
 	const boss = await getBoss();
 	await boss.send(SUGGEST_PROMPTS_QUEUE, {
 		brandId: input.brandId,

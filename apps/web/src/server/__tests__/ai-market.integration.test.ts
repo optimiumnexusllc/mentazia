@@ -43,6 +43,25 @@ afterAll(async () => {
 });
 
 describe("AI readings market", () => {
+	it("shows a brand without a country domain the market its answers are read from, whatever the interface language", async () => {
+		const comBrand = await createBrand({ name: "Exemple Com", website: "https://exemple-com.com" });
+		try {
+			const row = await db.query.brands.findFirst({ where: eq(brands.id, comBrand) });
+			if (!row) throw new Error("brand gone");
+			const read = resolveAiLocale(row);
+			for (const locale of ["fr", "en"] as const) {
+				const view = await aiMarketView(comBrand, locale);
+				expect({ country: view?.country, language: view?.language }).toEqual({
+					country: read.country,
+					language: read.language,
+				});
+			}
+			expect(read.country).toBe("FR");
+		} finally {
+			await deleteBrand(comBrand);
+		}
+	});
+
 	it("deduces the market from the national domain until the brand chooses", async () => {
 		const view = await aiMarketView(brandId, "fr");
 		expect(view).toMatchObject({ country: "CI", language: "fr", deduced: true });

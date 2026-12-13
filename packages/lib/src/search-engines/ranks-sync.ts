@@ -32,9 +32,9 @@ export interface RankMarket {
 	device: RankDevice;
 }
 
-export async function rankMarket(brandId: string, website: string, locale: "fr" | "en" = "fr"): Promise<RankMarket> {
+export async function rankMarket(brandId: string, website: string): Promise<RankMarket> {
 	const settings = await searchSettings(brandId);
-	const market = marketFor(settings?.rankCountry) ?? defaultMarket(website, locale);
+	const market = marketFor(settings?.rankCountry) ?? defaultMarket(website);
 	return {
 		market,
 		language: settings?.rankLanguage ?? market.language,
@@ -77,11 +77,11 @@ export interface RankCheckResult {
 /** Checks every keyword (or the given ones) on both engines. One failing engine doesn't stop the other. */
 export async function checkRanks(
 	brandId: string,
-	options: { keywordIds?: string[]; locale?: "fr" | "en"; fetcher?: typeof fetch } = {},
+	options: { keywordIds?: string[]; fetcher?: typeof fetch } = {},
 ): Promise<RankCheckResult> {
 	if (!dataForSeoConfigured()) return { ok: false, code: "not-configured", checked: 0, failed: 0, engines: {} };
 	const context = await brandContext(brandId);
-	const place = await rankMarket(brandId, context.website, options.locale);
+	const place = await rankMarket(brandId, context.website);
 	const keywords = await db
 		.select()
 		.from(brandKeywords)

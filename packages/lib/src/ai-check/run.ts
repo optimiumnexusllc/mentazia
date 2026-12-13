@@ -2,7 +2,7 @@
 
 import { getModelMeta } from "@workspace/config/models";
 import type { ModelConfig } from "@workspace/config/scrape-targets";
-import { defaultMarket } from "../markets";
+import { marketFor, marketFromDomain } from "../markets";
 import type { Provider } from "../providers/types";
 import { extractorFor, extractRun } from "../text-extraction";
 import { type AnswerReading, buildQuestion, type CheckLocale, checkScore, readAnswer } from "./analyze";
@@ -76,7 +76,8 @@ export async function runAiCheck(
 	deps: { targets: ModelConfig[]; getProvider: (id: string) => Provider; timeoutMs?: number },
 ): Promise<AiCheckResult> {
 	const question = buildQuestion(input.need, input.locale);
-	const locale = { country: defaultMarket(input.website, input.locale).code, language: input.locale };
+	const market = marketFromDomain(input.website) ?? marketFor(input.locale === "fr" ? "FR" : "US");
+	const locale = { country: market?.code ?? "FR", language: input.locale };
 	const engines = await Promise.all(
 		deps.targets.map(async (target): Promise<EngineResult> => {
 			const label = getModelMeta(target.model).label;

@@ -8,9 +8,8 @@ describe("defaultMarket", () => {
 		expect(defaultMarket("https://shop.example.co.uk").code).toBe("GB");
 	});
 
-	it("falls back to France for a French-speaking brand and the US otherwise", () => {
-		expect(defaultMarket("https://example.com", "fr").code).toBe("FR");
-		expect(defaultMarket("https://example.com", "en").code).toBe("US");
+	it("falls back to France without a national domain", () => {
+		expect(defaultMarket("https://example.com").code).toBe("FR");
 		expect(defaultMarket("not a url").code).toBe("FR");
 	});
 });
@@ -38,7 +37,7 @@ describe("resolveAiLocale", () => {
 			language: "fr",
 			deduced: true,
 		});
-		expect(resolveAiLocale({ website: "https://example.com" }, "en")).toMatchObject({ country: "US", language: "en" });
+		expect(resolveAiLocale({ website: "https://example.com" })).toMatchObject({ country: "FR", language: "fr" });
 	});
 
 	it("ignores a stored country or language the app no longer offers", () => {

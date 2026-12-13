@@ -13,7 +13,7 @@ export interface BrandMarket {
  * answers are read in when chosen, else the one picked for keyword positions,
  * else the one its domain suggests.
  */
-export async function brandMarket(brandId: string, locale: "fr" | "en" = "fr"): Promise<BrandMarket> {
+export async function brandMarket(brandId: string): Promise<BrandMarket> {
 	const [row] = await db
 		.select({
 			website: brands.website,
@@ -31,6 +31,6 @@ export async function brandMarket(brandId: string, locale: "fr" | "en" = "fr"): 
 		const ranked = marketFor(row.rankCountry);
 		if (ranked) return { market: ranked, language: row.rankLanguage ?? ranked.language };
 	}
-	const resolved = resolveAiLocale(row, locale);
+	const resolved = resolveAiLocale(row);
 	return { market: resolved.market, language: resolved.language };
 }

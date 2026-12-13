@@ -204,7 +204,7 @@ export const getRanksFn = createServerFn({ method: "GET" })
 		const context = await brandContext(data.brandId);
 		const [settings, place, keywords, google, bing] = await Promise.all([
 			searchSettings(data.brandId),
-			rankMarket(data.brandId, context.website, locale()),
+			rankMarket(data.brandId, context.website),
 			keywordTable(data.brandId),
 			latestSnapshot<GoogleSnapshot>(data.brandId, "google"),
 			latestSnapshot<BingSnapshot>(data.brandId, "bing"),
@@ -279,7 +279,7 @@ export const addKeywordsFn = createServerFn({ method: "POST" })
 		// New keywords are checked at once so the table isn't empty until next week.
 		const check =
 			added.length > 0 && dataForSeoConfigured()
-				? await checkRanks(data.brandId, { keywordIds: added.map((row) => row.id), locale: locale() })
+				? await checkRanks(data.brandId, { keywordIds: added.map((row) => row.id) })
 				: null;
 		return { added: added.length, skipped: wanted.length - added.length, check };
 	});
@@ -299,7 +299,7 @@ export const checkRanksFn = createServerFn({ method: "POST" })
 	.handler(async ({ data }) => {
 		await requireBrandSession(data.brandId);
 		takeManualSlot(`ranks:${data.brandId}`, 60 * MINUTE);
-		return checkRanks(data.brandId, { locale: locale() });
+		return checkRanks(data.brandId);
 	});
 
 // ── Links ──────────────────────────────────────────────────────────────────

@@ -129,9 +129,12 @@ export function marketFromDomain(website: string): Market | undefined {
 	return marketFor(tld === "UK" ? "GB" : tld);
 }
 
-/** The market a brand most likely targets: its country domain (.ci, .sn…), else France or the US by language. */
-export function defaultMarket(website: string, locale: "fr" | "en" = "fr"): Market {
-	return marketFromDomain(website) ?? (marketFor(locale === "fr" ? "FR" : "US") as Market);
+/**
+ * The market a brand most likely targets: its country domain (.ci, .sn…), else France.
+ * Never the viewer's interface language: what a page shows must be what the worker reads.
+ */
+export function defaultMarket(website: string): Market {
+	return marketFromDomain(website) ?? (marketFor("FR") as Market);
 }
 
 /** Where and in which language a brand's AI answers are read. */
@@ -150,12 +153,13 @@ export interface ResolvedAiLocale extends AiLocale {
  * A stored choice wins; otherwise the deduction `defaultMarket` makes. Brands that
  * never chose are French-first, like the product.
  */
-export function resolveAiLocale(
-	brand: { website: string; aiCountry?: string | null; aiLanguage?: string | null },
-	locale: "fr" | "en" = "fr",
-): ResolvedAiLocale {
+export function resolveAiLocale(brand: {
+	website: string;
+	aiCountry?: string | null;
+	aiLanguage?: string | null;
+}): ResolvedAiLocale {
 	const chosen = marketFor(brand.aiCountry);
-	const market = chosen ?? defaultMarket(brand.website, locale);
+	const market = chosen ?? defaultMarket(brand.website);
 	const language = isMarketLanguage(brand.aiLanguage) ? brand.aiLanguage : (market.language as MarketLanguage);
 	return { market, country: market.code, language, deduced: !chosen };
 }
