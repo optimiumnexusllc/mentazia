@@ -38,12 +38,12 @@ export function serviceAccountFrom(raw: string | undefined): ServiceAccount | nu
 }
 
 /** A signed JWT asking Google for an access token (RFC 7523). */
-export function signedAssertion(account: ServiceAccount, now = Date.now()): string {
+export function signedAssertion(account: ServiceAccount, now = Date.now(), scope = GSC_SCOPE): string {
 	const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
 	const issuedAt = Math.floor(now / 1000);
 	const unsigned = `${encode({ alg: "RS256", typ: "JWT" })}.${encode({
 		iss: account.clientEmail,
-		scope: GSC_SCOPE,
+		scope,
 		aud: TOKEN_URL,
 		iat: issuedAt,
 		exp: issuedAt + 3600,
@@ -61,10 +61,13 @@ export class GoogleError extends Error {
 	}
 }
 
-let cachedToken: { email: string; token: string; expiresAt: number } | null = null;
+const cachedTokens = new Map<string, { token: string; expiresAt: number }>();
 
-async function accessToken(account: ServiceAccount, fetcher: typeof fetch): Promise<string> {
-	if (cachedToken && cachedToken.email === account.clientEmail && cachedToken.expiresAt > Date.now() + 60_000) {
+/** An access token for the service account, per scope (Search Console, Analytics…). */
+export async function accessToken(account: ServiceAccount, fetcher: typeof fetch, scope = GSC_SCOPE): Promise<string> {
+	const cacheKey = `${account.clientEmail} ${scope}`;
+	const cachedToken = cachedTokens.get(cacheKey);
+	if (cachedToken && cachedToken.expiresAt > Date.now() + 60_000) {
 		return cachedToken.token;
 	}
 	const response = await fetcher(TOKEN_URL, {
@@ -72,22 +75,21 @@ async function accessToken(account: ServiceAccount, fetcher: typeof fetch): Prom
 		headers: { "content-type": "application/x-www-form-urlencoded" },
 		body: new URLSearchParams({
 			grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-			assertion: signedAssertion(account),
+			assertion: signedAssertion(account, Date.now(), scope),
 		}),
 		signal: AbortSignal.timeout(20_000),
 	});
 	const json = (await response.json().catch(() => ({}))) as { access_token?: string; expires_in?: number };
 	if (!response.ok || !json.access_token) throw new GoogleError(response.status, "token");
-	cachedToken = {
-		email: account.clientEmail,
+	cachedTokens.set(cacheKey, {
 		token: json.access_token,
 		expiresAt: Date.now() + (json.expires_in ?? 3600) * 1000,
-	};
+	});
 	return json.access_token;
 }
 
 export function clearGoogleTokenCache(): void {
-	cachedToken = null;
+	cachedTokens.clear();
 }
 
 async function call<T>(

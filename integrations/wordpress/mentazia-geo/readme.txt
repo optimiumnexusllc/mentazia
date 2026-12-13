@@ -19,6 +19,7 @@ AI assistants answer your customers' questions by reading the web. If they canno
 * **IndexNow**: tells Bing (and Yandex, Seznam, Naver) the moment a page is published, updated or removed. ChatGPT and Copilot rely heavily on Bing, so new pages can show up in their answers much sooner. The key and its file are created for you.
 * **Canonical address** on a homepage that lists your latest posts (WordPress only adds one to single posts and pages), unless an SEO plugin handles it.
 * **Markdown for AI**: each published post and page also exists in Markdown, at its address followed by .md (or ?format=md, or with the header Accept: text/markdown): title, standfirst, content, tables, FAQ, author, update date and canonical address, without menus, scripts, ads or widgets. It is announced with <link rel="alternate" type="text/markdown"> and listed in llms.txt; /llms-full.txt is optional and limited in size. Private, password-protected and noindex content is never served. The settings page measures the weight saved (bytes and estimated tokens).
+* **AI traffic** (optional, off by default): records on the server the visits of AI crawlers (GPTBot, ChatGPT-User, ClaudeBot, PerplexityBot…) and of visitors arriving from an AI assistant (ChatGPT, Perplexity, Gemini…), and sends them to Mentazia in batches from WP-Cron, without slowing your pages. No cookie; ordinary visitors are never recorded.
 * **Structured data**: adds Organization JSON-LD (name, logo, official profiles) to the homepage. Skipped automatically when Yoast SEO, Rank Math, All in One SEO, SEOPress or The SEO Framework already does it.
 
 Works without an account. Connect it to Mentazia (https://www.mentazia.com) to see your AI visibility score in WordPress and apply the robots.txt rules of your latest audit, refreshed daily.
@@ -41,6 +42,8 @@ When IndexNow is on (the default), the plugin sends the addresses of the pages y
 
 When you enter an API key, the plugin calls the Mentazia API (https://app.mentazia.com, or the address you set) once a day and when you click "Synchronize now", to read your brand's latest site audit. It sends your API key and brand ID, nothing about your visitors. Terms: https://app.mentazia.com/legal/terms — Privacy: https://app.mentazia.com/legal/privacy
 
+When AI traffic is on (off by default, it needs a collection key from Mentazia), the plugin sends the Mentazia API (https://app.mentazia.com/api/collect/v1/events, or the address you set) a batch every few minutes describing: requests made by AI crawlers (user agent, page path, HTTP status, response size, time and the crawler's IP address, which Mentazia only uses to check that the crawler really comes from its owner's published network, then discards), and visits arriving from an AI assistant (page path, the assistant's address or utm_source, time). No cookie is set and no identifier, IP address or query string of a human visitor is sent. Terms: https://app.mentazia.com/legal/terms — Privacy: https://app.mentazia.com/legal/privacy
+
 == Frequently Asked Questions ==
 
 = Is serving Markdown to AI crawlers cloaking? =
@@ -54,6 +57,8 @@ The Markdown version is the same page in a lighter format: same text, same facts
 * Optional /llms-full.txt, limited in size.
 * Optional: serve the Markdown version to AI answer crawlers (off by default; never to search engines).
 * Measurement of the weight saved (HTML against Markdown) in the settings.
+* AI traffic: server-side tracking of AI crawlers and of visits from AI assistants, sent to Mentazia in batches.
+
 
 = 1.1.0 =
 * IndexNow: instant notification of new, updated and removed pages.

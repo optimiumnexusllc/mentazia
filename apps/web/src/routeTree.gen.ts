@@ -21,6 +21,7 @@ import { Route as LlmsFullDottxtRouteImport } from './routes/llms-full[.]txt'
 import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as TDotjsRouteImport } from './routes/t[.]js'
 import { Route as TarifsRouteImport } from './routes/tarifs'
 import { Route as TestIaRouteImport } from './routes/test-ia'
 import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
@@ -92,6 +93,8 @@ import { Route as AuthedAdminServicesIndexRouteImport } from './routes/_authed/a
 import { Route as AuthedAdminServicesIdRouteImport } from './routes/_authed/admin/services.$id'
 import { Route as AuthedAppOrgOrgRouteImport } from './routes/_authed/app/org/$org'
 import { Route as AuthedReportsRenderReportIdRouteImport } from './routes/_authed/reports/render/$reportId'
+import { Route as ApiCollectV1EventsRouteImport } from './routes/api/collect/v1/events'
+import { Route as ApiCollectV1LogsRouteImport } from './routes/api/collect/v1/logs'
 import { Route as ApiPlausibleEventIndexRouteImport } from './routes/api/plausible/event/index'
 import { Route as ApiV1BrandsIndexRouteImport } from './routes/api/v1/brands/index'
 import { Route as ApiV1BrandsBrandIdRouteImport } from './routes/api/v1/brands/$brandId'
@@ -216,6 +219,11 @@ const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TDotjsRoute = TDotjsRouteImport.update({
+  id: '/t.js',
+  path: '/t.js',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TarifsRoute = TarifsRouteImport.update({
@@ -581,6 +589,16 @@ const AuthedReportsRenderReportIdRoute =
     path: '/render/$reportId',
     getParentRoute: () => AuthedReportsRoute,
   } as any)
+const ApiCollectV1EventsRoute = ApiCollectV1EventsRouteImport.update({
+  id: '/api/collect/v1/events',
+  path: '/api/collect/v1/events',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCollectV1LogsRoute = ApiCollectV1LogsRouteImport.update({
+  id: '/api/collect/v1/logs',
+  path: '/api/collect/v1/logs',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPlausibleEventIndexRoute = ApiPlausibleEventIndexRouteImport.update({
   id: '/api/plausible/event/',
   path: '/api/plausible/event/',
@@ -976,6 +994,7 @@ export interface FileRoutesByFullPath {
   '/llms.txt': typeof LlmsDottxtRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/t.js': typeof TDotjsRoute
   '/tarifs': typeof TarifsRoute
   '/test-ia': typeof TestIaRoute
   '/unsubscribe': typeof UnsubscribeRoute
@@ -1046,6 +1065,8 @@ export interface FileRoutesByFullPath {
   '/admin/services/$id': typeof AuthedAdminServicesIdRoute
   '/app/org/$org': typeof AuthedAppOrgOrgRouteWithChildren
   '/reports/render/$reportId': typeof AuthedReportsRenderReportIdRoute
+  '/api/collect/v1/events': typeof ApiCollectV1EventsRoute
+  '/api/collect/v1/logs': typeof ApiCollectV1LogsRoute
   '/api/v1/brands/$brandId': typeof ApiV1BrandsBrandIdRouteWithChildren
   '/api/v1/competitors/$competitorId': typeof ApiV1CompetitorsCompetitorIdRoute
   '/api/v1/organizations/$organizationId': typeof ApiV1OrganizationsOrganizationIdRouteWithChildren
@@ -1126,6 +1147,7 @@ export interface FileRoutesByTo {
   '/llms.txt': typeof LlmsDottxtRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/t.js': typeof TDotjsRoute
   '/tarifs': typeof TarifsRoute
   '/test-ia': typeof TestIaRoute
   '/unsubscribe': typeof UnsubscribeRoute
@@ -1192,6 +1214,8 @@ export interface FileRoutesByTo {
   '/en/locations': typeof EnLocationsIndexRoute
   '/admin/services/$id': typeof AuthedAdminServicesIdRoute
   '/reports/render/$reportId': typeof AuthedReportsRenderReportIdRoute
+  '/api/collect/v1/events': typeof ApiCollectV1EventsRoute
+  '/api/collect/v1/logs': typeof ApiCollectV1LogsRoute
   '/api/v1/brands/$brandId': typeof ApiV1BrandsBrandIdRouteWithChildren
   '/api/v1/competitors/$competitorId': typeof ApiV1CompetitorsCompetitorIdRoute
   '/api/v1/organizations/$organizationId': typeof ApiV1OrganizationsOrganizationIdRouteWithChildren
@@ -1272,6 +1296,7 @@ export interface FileRoutesById {
   '/llms.txt': typeof LlmsDottxtRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/t.js': typeof TDotjsRoute
   '/tarifs': typeof TarifsRoute
   '/test-ia': typeof TestIaRoute
   '/unsubscribe': typeof UnsubscribeRoute
@@ -1342,6 +1367,8 @@ export interface FileRoutesById {
   '/_authed/admin/services/$id': typeof AuthedAdminServicesIdRoute
   '/_authed/app/org/$org': typeof AuthedAppOrgOrgRouteWithChildren
   '/_authed/reports/render/$reportId': typeof AuthedReportsRenderReportIdRoute
+  '/api/collect/v1/events': typeof ApiCollectV1EventsRoute
+  '/api/collect/v1/logs': typeof ApiCollectV1LogsRoute
   '/api/v1/brands/$brandId': typeof ApiV1BrandsBrandIdRouteWithChildren
   '/api/v1/competitors/$competitorId': typeof ApiV1CompetitorsCompetitorIdRoute
   '/api/v1/organizations/$organizationId': typeof ApiV1OrganizationsOrganizationIdRouteWithChildren
@@ -1424,6 +1451,7 @@ export interface FileRouteTypes {
     | '/llms.txt'
     | '/robots.txt'
     | '/sitemap.xml'
+    | '/t.js'
     | '/tarifs'
     | '/test-ia'
     | '/unsubscribe'
@@ -1494,6 +1522,8 @@ export interface FileRouteTypes {
     | '/admin/services/$id'
     | '/app/org/$org'
     | '/reports/render/$reportId'
+    | '/api/collect/v1/events'
+    | '/api/collect/v1/logs'
     | '/api/v1/brands/$brandId'
     | '/api/v1/competitors/$competitorId'
     | '/api/v1/organizations/$organizationId'
@@ -1574,6 +1604,7 @@ export interface FileRouteTypes {
     | '/llms.txt'
     | '/robots.txt'
     | '/sitemap.xml'
+    | '/t.js'
     | '/tarifs'
     | '/test-ia'
     | '/unsubscribe'
@@ -1640,6 +1671,8 @@ export interface FileRouteTypes {
     | '/en/locations'
     | '/admin/services/$id'
     | '/reports/render/$reportId'
+    | '/api/collect/v1/events'
+    | '/api/collect/v1/logs'
     | '/api/v1/brands/$brandId'
     | '/api/v1/competitors/$competitorId'
     | '/api/v1/organizations/$organizationId'
@@ -1719,6 +1752,7 @@ export interface FileRouteTypes {
     | '/llms.txt'
     | '/robots.txt'
     | '/sitemap.xml'
+    | '/t.js'
     | '/tarifs'
     | '/test-ia'
     | '/unsubscribe'
@@ -1789,6 +1823,8 @@ export interface FileRouteTypes {
     | '/_authed/admin/services/$id'
     | '/_authed/app/org/$org'
     | '/_authed/reports/render/$reportId'
+    | '/api/collect/v1/events'
+    | '/api/collect/v1/logs'
     | '/api/v1/brands/$brandId'
     | '/api/v1/competitors/$competitorId'
     | '/api/v1/organizations/$organizationId'
@@ -1871,6 +1907,7 @@ export interface RootRouteChildren {
   LlmsDottxtRoute: typeof LlmsDottxtRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  TDotjsRoute: typeof TDotjsRoute
   TarifsRoute: typeof TarifsRoute
   TestIaRoute: typeof TestIaRoute
   UnsubscribeRoute: typeof UnsubscribeRoute
@@ -1923,6 +1960,8 @@ export interface RootRouteChildren {
   EnGlossaryIndexRoute: typeof EnGlossaryIndexRoute
   EnIndustriesIndexRoute: typeof EnIndustriesIndexRoute
   EnLocationsIndexRoute: typeof EnLocationsIndexRoute
+  ApiCollectV1EventsRoute: typeof ApiCollectV1EventsRoute
+  ApiCollectV1LogsRoute: typeof ApiCollectV1LogsRoute
   ApiV1BrandsBrandIdRoute: typeof ApiV1BrandsBrandIdRouteWithChildren
   ApiV1CompetitorsCompetitorIdRoute: typeof ApiV1CompetitorsCompetitorIdRoute
   ApiV1OrganizationsOrganizationIdRoute: typeof ApiV1OrganizationsOrganizationIdRouteWithChildren
@@ -2023,6 +2062,13 @@ declare module '@tanstack/react-router' {
       path: '/sitemap.xml'
       fullPath: '/sitemap.xml'
       preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/t.js': {
+      id: '/t.js'
+      path: '/t.js'
+      fullPath: '/t.js'
+      preLoaderRoute: typeof TDotjsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/tarifs': {
@@ -2521,6 +2567,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/reports/render/$reportId'
       preLoaderRoute: typeof AuthedReportsRenderReportIdRouteImport
       parentRoute: typeof AuthedReportsRoute
+    }
+    '/api/collect/v1/events': {
+      id: '/api/collect/v1/events'
+      path: '/api/collect/v1/events'
+      fullPath: '/api/collect/v1/events'
+      preLoaderRoute: typeof ApiCollectV1EventsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/collect/v1/logs': {
+      id: '/api/collect/v1/logs'
+      path: '/api/collect/v1/logs'
+      fullPath: '/api/collect/v1/logs'
+      preLoaderRoute: typeof ApiCollectV1LogsRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/plausible/event/': {
       id: '/api/plausible/event/'
@@ -3274,6 +3334,7 @@ const rootRouteChildren: RootRouteChildren = {
   LlmsDottxtRoute: LlmsDottxtRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  TDotjsRoute: TDotjsRoute,
   TarifsRoute: TarifsRoute,
   TestIaRoute: TestIaRoute,
   UnsubscribeRoute: UnsubscribeRoute,
@@ -3330,6 +3391,8 @@ const rootRouteChildren: RootRouteChildren = {
   EnGlossaryIndexRoute: EnGlossaryIndexRoute,
   EnIndustriesIndexRoute: EnIndustriesIndexRoute,
   EnLocationsIndexRoute: EnLocationsIndexRoute,
+  ApiCollectV1EventsRoute: ApiCollectV1EventsRoute,
+  ApiCollectV1LogsRoute: ApiCollectV1LogsRoute,
   ApiV1BrandsBrandIdRoute: ApiV1BrandsBrandIdRouteWithChildren,
   ApiV1CompetitorsCompetitorIdRoute: ApiV1CompetitorsCompetitorIdRoute,
   ApiV1OrganizationsOrganizationIdRoute:
