@@ -16,13 +16,13 @@ import {
 	canApply,
 	collectSignals,
 	draftAssets,
-	effectOf,
 	type ExportAsset,
 	editKitAsset,
+	effectOf,
 	type KitAssetRow,
+	KitError,
 	type KitProfile,
 	type KitSignals,
-	KitError,
 	kitArchive,
 	kitAsset,
 	kitPayloads,
@@ -30,8 +30,8 @@ import {
 	listKitAssets,
 	listKitItems,
 	markKitItemDelegated,
-	pageFromDraft,
 	type Plan,
+	pageFromDraft,
 	recommendation,
 	saveKitError,
 	saveKitSignals,
@@ -163,7 +163,12 @@ export async function kitAssetsView(brandId: string): Promise<AssetView[]> {
 
 // ── Actions ────────────────────────────────────────────────────────────────
 
-export async function setItemStatus(brandId: string, key: string, status: KitItemStatus, userId: string): Promise<void> {
+export async function setItemStatus(
+	brandId: string,
+	key: string,
+	status: KitItemStatus,
+	userId: string,
+): Promise<void> {
 	const found = await brandPlan(brandId);
 	const item = found?.plan.items.find((entry) => entry.id === key);
 	await setKitItemStatus(brandId, key, status, { userId, promptIds: item?.evaluation.promptIds ?? [] });
@@ -210,7 +215,11 @@ export async function draftPageAsset(brandId: string, id: string, userId: string
 const OPEN_MISSIONS = ["new", "proposal", "active", "paused"];
 
 /** Hands an item to the GEO services team as a comment on the brand's open mission. */
-export async function delegateItem(actor: Actor, brandId: string, key: string): Promise<{ ok: boolean; code?: string }> {
+export async function delegateItem(
+	actor: Actor,
+	brandId: string,
+	key: string,
+): Promise<{ ok: boolean; code?: string }> {
 	const item = recommendation(key);
 	if (!item) throw new KitError("recommendation");
 	const [mission] = await db
@@ -247,7 +256,10 @@ function exportAsset(row: KitAssetRow): ExportAsset {
 	};
 }
 
-export async function exportKit(brandId: string, locale: "fr" | "en"): Promise<{ bytes: Buffer; filename: string } | null> {
+export async function exportKit(
+	brandId: string,
+	locale: "fr" | "en",
+): Promise<{ bytes: Buffer; filename: string } | null> {
 	const [found, assets, [brand]] = await Promise.all([
 		brandPlan(brandId),
 		listKitAssets(brandId),

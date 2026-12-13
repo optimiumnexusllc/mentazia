@@ -13,6 +13,7 @@ import {
 	cleanProfile,
 	delayName,
 	gapShare,
+	HORIZONS,
 	KIT_SOURCES,
 	KitError,
 	type KitProfile,
@@ -98,6 +99,7 @@ export const getKitFn = createServerFn({ method: "GET" })
 			...meta,
 			marketLanguage: signals.brand.language,
 			businessType: signals.profile.businessType ?? null,
+			horizons: [...HORIZONS],
 			progress: plan.progress,
 			counts: plan.counts,
 			headline: gapShare(signals),
@@ -207,12 +209,11 @@ const APPLY_MESSAGES: Record<string, () => string> = {
 			"Automatic apply isn’t available yet: copy or download the asset.",
 		),
 	"not-supported": () =>
-		tl("Ce type d’actif ne peut pas être appliqué automatiquement.", "This kind of asset can’t be applied automatically."),
-	"not-ready": () =>
 		tl(
-			"Complétez d’abord les passages « à compléter ».",
-			"First fill in the “to complete” passages.",
+			"Ce type d’actif ne peut pas être appliqué automatiquement.",
+			"This kind of asset can’t be applied automatically.",
 		),
+	"not-ready": () => tl("Complétez d’abord les passages « à compléter ».", "First fill in the “to complete” passages."),
 };
 
 /** Putting something on the customer's site is for brand admins only. */
@@ -240,7 +241,10 @@ function draftMessage(error: unknown): string {
 		);
 	}
 	if (error instanceof ContentError && error.message === "no-llm") {
-		return tl("Aucun modèle de langage n’est configuré sur ce serveur.", "No language model is configured on this server.");
+		return tl(
+			"Aucun modèle de langage n’est configuré sur ce serveur.",
+			"No language model is configured on this server.",
+		);
 	}
 	return tl(
 		"La rédaction a échoué. Réessayez : la génération n’a pas été décomptée.",

@@ -21,6 +21,7 @@ import {
 	IconPalette,
 	IconPlugConnected,
 	IconRobot,
+	IconRoute,
 	IconSchool,
 	IconShare,
 	IconShoppingCart,
@@ -107,6 +108,7 @@ function brandGroups(organization: OrganizationSummary, brand: Brand): NavGroup[
 	];
 
 	if (brand.onboarded) {
+		dashboard.unshift({ title: "Kit GEO", link: { to: "/app/org/$org/brand/$brand/kit", params }, icon: IconRoute });
 		dashboard.push(
 			{ title: "Visibilité", link: { to: "/app/org/$org/brand/$brand/visibility", params }, icon: IconChartBar },
 			{

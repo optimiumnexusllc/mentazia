@@ -243,6 +243,11 @@ export const EN_EXTRA: Record<string, string> = {
 	"Suivi d’une mission d’accompagnement GEO.": "Follow-up of a GEO services mission.",
 	"Mettre la plateforme en maintenance avec un message personnalisé.":
 		"Put the platform in maintenance mode with a custom message.",
+	"Kit GEO": "GEO kit",
+	"Votre plan d’action pour être cité par les IA : ce qui compte, dans quel ordre, avec les fichiers prêts.":
+		"Your action plan to get cited by AI: what matters, in what order, with the files ready.",
+	"Votre plan d’action GEO sur 30, 60 et 90 jours, avec les actifs prêts à appliquer sur votre site.":
+		"Your 30, 60 and 90-day GEO action plan, with assets ready to apply to your site.",
 	Référencement: "Search engines",
 	"Le socle SEO du GEO : vos pages sont-elles indexées, à quelle position, et qui fait un lien vers vous ?":
 		"The SEO foundation of GEO: are your pages indexed, at what position, and who links to you?",
