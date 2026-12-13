@@ -3,6 +3,9 @@
  * reading available and never shown as a measure: each source gives a point
  * and a spread (log scale), the points are averaged with weights that grow as
  * the spread shrinks, and the result is an 80% interval with a confidence level.
+ * Search readings share one AI-to-search ratio, so they are pooled as searches
+ * first and converted once: the ratio's uncertainty is counted once, not divided
+ * among them as if each had its own.
  */
 
 import type { MonthlyVolume } from "../db/schema-content";
@@ -122,17 +125,33 @@ function known(list: readonly { keyword: string; volume: number | null }[] | und
 function point(
 	kind: DemandSourceKind,
 	list: readonly { keyword: string; volume: number | null }[] | undefined,
-	ratio: Ratio | null,
 ): Point | null {
 	const usable = known(list);
 	if (usable.length === 0) return null;
 	const volume = overlapSum(usable.map((entry) => entry.volume));
-	const converted = ratio ? volume * ratio.value : volume;
-	const spread = ratio ? Math.hypot(SOURCE_SPREAD[kind], ratio.spread) : SOURCE_SPREAD[kind];
 	return {
 		evidence: { kind, volume: Math.round(volume), keywords: usable.map((entry) => entry.keyword) },
-		center: Math.log1p(converted),
-		spread,
+		center: Math.log1p(volume),
+		spread: SOURCE_SPREAD[kind],
+	};
+}
+
+/** Inverse-variance mean of independent points, in log space. */
+function pool(points: readonly Point[]): { center: number; spread: number } {
+	const weights = points.map((entry) => 1 / entry.spread ** HALF);
+	const totalWeight = weights.reduce((sum, value) => sum + value, 0);
+	const center = points.reduce((sum, entry, index) => sum + (weights[index] as number) * entry.center, 0) / totalWeight;
+	return { center, spread: 1 / Math.sqrt(totalWeight) };
+}
+
+/** Search readings pooled as searches, then turned into AI prompts with the ratio and its own spread. */
+function convertedPoint(searches: readonly Point[], ratio: Ratio): Point | null {
+	if (searches.length === 0) return null;
+	const pooled = pool(searches);
+	return {
+		evidence: searches[0]?.evidence as DemandEvidence,
+		center: Math.log1p(Math.expm1(pooled.center) * ratio.value),
+		spread: Math.hypot(pooled.spread, ratio.spread),
 	};
 }
 
@@ -161,19 +180,20 @@ export function estimateDemand(readings: TopicReadings, ratio: Ratio): DemandEst
 	const impressions = [...(readings.searchConsole ?? []), ...(readings.bing ?? [])];
 	const impressionTotal = overlapSum(impressions.map((entry) => entry.volume));
 	const googleTotal = overlapSum(searchKnown.map((entry) => entry.volume));
-	const points = [
-		point("ai-volume", readings.ai, null),
-		point("llm-mentions", readings.mentions, null),
-		point("google-volume", readings.google, ratio),
+	const present = (entry: Point | null): entry is Point => entry !== null;
+	const direct = [point("ai-volume", readings.ai), point("llm-mentions", readings.mentions)].filter(present);
+	const searches = [
+		point("google-volume", readings.google),
 		// Impressions only add something when the search volumes miss them (a market or a long tail DataForSEO doesn't cover).
-		impressionTotal > googleTotal ? point("search-console", readings.searchConsole, ratio) : null,
-		impressionTotal > googleTotal ? point("bing", readings.bing, ratio) : null,
-	].filter((entry): entry is Point => entry !== null);
+		impressionTotal > googleTotal ? point("search-console", readings.searchConsole) : null,
+		impressionTotal > googleTotal ? point("bing", readings.bing) : null,
+	].filter(present);
+	const converted = convertedPoint(searches, ratio);
+	const points = [...direct, ...searches];
 	if (points.length === 0) return null;
-	const weights = points.map((entry) => 1 / entry.spread ** HALF);
-	const totalWeight = weights.reduce((sum, value) => sum + value, 0);
-	const center = points.reduce((sum, entry, index) => sum + (weights[index] as number) * entry.center, 0) / totalWeight;
-	const spread = Math.max(MIN_SPREAD, 1 / Math.sqrt(totalWeight));
+	const pooled = pool(converted ? [...direct, converted] : direct);
+	const center = pooled.center;
+	const spread = Math.max(MIN_SPREAD, pooled.spread);
 	return {
 		low: roundEstimate(Math.expm1(Math.max(0, center - Z80 * spread))),
 		mid: roundEstimate(Math.expm1(center)),

@@ -105,6 +105,23 @@ describe("demand estimate", () => {
 		expect(indirect?.evidence.map((entry) => entry.kind)).toEqual(["search-console"]);
 	});
 
+	it("counts the AI-to-search ratio's uncertainty once, however many search sources share it", () => {
+		const searchesOnly = estimateDemand(
+			{
+				ai: [],
+				google: [{ keyword: "k", volume: 1000 }],
+				searchConsole: [{ keyword: "k", volume: 3000 }],
+				bing: [{ keyword: "k", volume: 1000 }],
+			},
+			DEFAULT,
+		);
+		expect(searchesOnly?.evidence.map((entry) => entry.kind)).toEqual(["google-volume", "search-console", "bing"]);
+		expect(searchesOnly?.confidence).toBe("low");
+		const width = Math.log1p(searchesOnly?.high ?? 0) - Math.log1p(searchesOnly?.low ?? 0);
+		// The default ratio alone is uncertain by a factor of e: no number of search readings can narrow that.
+		expect(width).toBeGreaterThan(2 * 1.2816 * DEFAULT.spread * 0.95);
+	});
+
 	it("only counts impressions when they exceed the search volume they would duplicate", () => {
 		const covered = estimateDemand(
 			{ ai: [], google: [{ keyword: "k", volume: 10_000 }], searchConsole: [{ keyword: "k", volume: 2000 }] },
