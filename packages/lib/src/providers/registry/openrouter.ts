@@ -3,6 +3,8 @@ import { type Citation, normalizeCitationTitle } from "../../text-extraction";
 import { API_PROVIDER_MAX_OUTPUT_TOKENS, configuredWhen, reportedWebQueries, warnIfOutputCapped } from "../config";
 import { type AiLocale, INSTRUCTED, type Localization, localeInstruction, NATIVE } from "../localization";
 import type {
+	ConversationInput,
+	ConversationResult,
 	ModelConfig,
 	Provider,
 	ProviderOptions,
@@ -11,6 +13,7 @@ import type {
 	StructuredResearchResult,
 } from "../types";
 import { jsonSchemaResponseFormat, parseSchemaJson } from "./ai-sdk";
+import { converseTurns } from "./conversation";
 
 const OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
 const OPENROUTER_API_URL = `${OPENROUTER_BASE_URL}/chat/completions`;
@@ -89,6 +92,39 @@ export const openrouter: Provider = {
 		const slug = (config.version ?? "").replace(/:online$/, "");
 		const searches = config.webSearch && !slug.startsWith("perplexity/");
 		return searchesNatively(slug, searches) ? "native" : "instruction";
+	},
+
+	async converse(_model: string, input: ConversationInput, options?: ProviderOptions): Promise<ConversationResult> {
+		const modelSlug = (options?.version ?? "").replace(/:online$/, "");
+		if (!modelSlug) throw new Error("OpenRouter requires a version slug in SCRAPE_TARGETS");
+		const searchTool = Boolean(options?.webSearch) && !modelSlug.startsWith("perplexity/");
+		return converseTurns(
+			input,
+			options,
+			async (messages) => {
+				const res = await fetch(OPENROUTER_API_URL, {
+					method: "POST",
+					headers: openrouterHeaders(),
+					body: JSON.stringify({
+						model: modelSlug,
+						messages,
+						max_tokens: API_PROVIDER_MAX_OUTPUT_TOKENS.openrouter,
+						...(searchTool ? { tools: [{ type: "openrouter:web_search" }] } : {}),
+					}),
+				});
+				if (!res.ok) throw new Error(`OpenRouter API error (${res.status}): ${await res.text()}`);
+				const data: any = await res.json();
+				const content = data?.choices?.[0]?.message?.content;
+				return {
+					text: typeof content === "string" ? content : "",
+					citations: extractCitationsFromOpenRouterResponse(data).map(({ url, title }) => ({
+						url,
+						...(title ? { title } : {}),
+					})),
+				};
+			},
+			modelSlug,
+		);
 	},
 
 	async runStructuredResearch<T>({

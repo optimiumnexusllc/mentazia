@@ -1,5 +1,6 @@
 import { anthropic, createAnthropic } from "@ai-sdk/anthropic";
 import Anthropic from "@anthropic-ai/sdk";
+import { generateText } from "ai";
 import { getCredential } from "../../secrets";
 import {
 	ANTHROPIC_WEB_SEARCH_MAX_USES,
@@ -10,6 +11,8 @@ import {
 } from "../config";
 import { INSTRUCTED, type Localization, localeInstruction, NATIVE } from "../localization";
 import type {
+	ConversationInput,
+	ConversationResult,
 	Provider,
 	ProviderOptions,
 	ScrapeResult,
@@ -17,6 +20,7 @@ import type {
 	StructuredResearchResult,
 } from "../types";
 import { structuredResearch } from "./ai-sdk";
+import { type ChatMessage, converseTurns, urlSources } from "./conversation";
 import { nonEmptyStrings, sanitizeForJson, sleep } from "./scrape-shared";
 
 const DEFAULT_RESEARCH_MODEL = "claude-sonnet-5-5";
@@ -103,6 +107,24 @@ async function runAnthropic(prompt: string, model: string, options?: ProviderOpt
 	};
 }
 
+async function anthropicTurn(model: string, messages: ChatMessage[], webSearch: boolean) {
+	const [first, ...rest] = messages;
+	const system = first?.role === "system" ? first.content : undefined;
+	const result = await generateText({
+		model: getAnthropicLanguageModel(model),
+		...(system ? { system } : {}),
+		messages: (system ? rest : messages).map((message) => ({
+			role: message.role === "assistant" ? ("assistant" as const) : ("user" as const),
+			content: message.content,
+		})),
+		maxOutputTokens: API_PROVIDER_MAX_OUTPUT_TOKENS["anthropic-api"],
+		...(webSearch
+			? { tools: { web_search: anthropic.tools.webSearch_20250305({ maxUses: ANTHROPIC_WEB_SEARCH_MAX_USES }) } }
+			: {}),
+	});
+	return { text: result.text, citations: urlSources(result.sources) };
+}
+
 export const anthropicApi: Provider = {
 	id: "anthropic-api",
 	name: "Anthropic API",
@@ -118,6 +140,16 @@ export const anthropicApi: Provider = {
 	async run(model: string, prompt: string, options?: ProviderOptions): Promise<ScrapeResult> {
 		const version = options?.version ?? DEFAULT_RESEARCH_MODEL;
 		return runAnthropic(prompt, version, options);
+	},
+
+	async converse(_model: string, input: ConversationInput, options?: ProviderOptions): Promise<ConversationResult> {
+		const version = options?.version ?? DEFAULT_RESEARCH_MODEL;
+		return converseTurns(
+			input,
+			options,
+			(messages) => anthropicTurn(version, messages, options?.webSearch === true),
+			version,
+		);
 	},
 
 	async runStructuredResearch<T>({

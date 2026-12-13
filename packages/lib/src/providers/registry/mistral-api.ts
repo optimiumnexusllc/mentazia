@@ -2,6 +2,8 @@ import { getCredential } from "../../secrets";
 import { API_PROVIDER_MAX_OUTPUT_TOKENS, configuredWhen, warnIfOutputCapped } from "../config";
 import { INSTRUCTED, localeInstruction } from "../localization";
 import type {
+	ConversationInput,
+	ConversationResult,
 	Provider,
 	ProviderOptions,
 	ScrapeResult,
@@ -9,6 +11,7 @@ import type {
 	StructuredResearchResult,
 } from "../types";
 import { jsonSchemaResponseFormat, parseSchemaJson } from "./ai-sdk";
+import { converseTurns } from "./conversation";
 
 const MISTRAL_BASE_URL = "https://api.mistral.ai";
 const DEFAULT_MODEL = "mistral-medium-latest";
@@ -117,6 +120,25 @@ export const mistralApi: Provider = {
 			modelVersion: data?.model ?? version,
 			localization,
 		};
+	},
+
+	// Chat completions keep the history; the web_search connector does not take one, so follow-ups go unsearched.
+	async converse(_model: string, input: ConversationInput, options?: ProviderOptions): Promise<ConversationResult> {
+		const version = options?.version ?? DEFAULT_MODEL;
+		return converseTurns(
+			input,
+			options,
+			async (messages) => {
+				const data = await mistralPost("/v1/chat/completions", {
+					model: version,
+					messages,
+					max_tokens: API_PROVIDER_MAX_OUTPUT_TOKENS["mistral-api"],
+				});
+				const content = data?.choices?.[0]?.message?.content;
+				return { text: typeof content === "string" ? content : "", citations: [] };
+			},
+			version,
+		);
 	},
 
 	async runStructuredResearch<T>({

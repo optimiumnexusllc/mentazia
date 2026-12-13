@@ -13,6 +13,8 @@ import {
 } from "../config";
 import { INSTRUCTED, type Localization, localeInstruction, NATIVE } from "../localization";
 import type {
+	ConversationInput,
+	ConversationResult,
 	Provider,
 	ProviderOptions,
 	ScrapeResult,
@@ -20,6 +22,7 @@ import type {
 	StructuredResearchResult,
 } from "../types";
 import { structuredResearch } from "./ai-sdk";
+import { type ChatMessage, converseTurns, urlSources } from "./conversation";
 import { nonEmptyStrings } from "./scrape-shared";
 
 const DEFAULT_RESEARCH_MODEL = "gpt-6-luna";
@@ -113,6 +116,28 @@ async function runOpenAI(prompt: string, model: string, options?: ProviderOption
 	};
 }
 
+async function openaiTurn(model: string, messages: ChatMessage[], webSearch: boolean) {
+	const [first, ...rest] = messages;
+	const system = first?.role === "system" ? first.content : undefined;
+	const result = await generateText({
+		model: getOpenAIResponsesModel(model),
+		...(system ? { system } : {}),
+		messages: (system ? rest : messages).map((message) => ({
+			role: message.role === "assistant" ? ("assistant" as const) : ("user" as const),
+			content: message.content,
+		})),
+		maxOutputTokens: API_PROVIDER_MAX_OUTPUT_TOKENS["openai-api"],
+		toolChoice: webSearch ? "auto" : "none",
+		...(webSearch
+			? {
+					tools: { web_search: openai.tools.webSearch({ searchContextSize: OPENAI_WEB_SEARCH_CONTEXT_SIZE }) },
+					providerOptions: { openai: { maxToolCalls: OPENAI_WEB_SEARCH_MAX_TOOL_CALLS } },
+				}
+			: {}),
+	});
+	return { text: result.text, citations: urlSources(result.sources) };
+}
+
 export const openaiApi: Provider = {
 	id: "openai-api",
 	name: "OpenAI API",
@@ -128,6 +153,16 @@ export const openaiApi: Provider = {
 	async run(model: string, prompt: string, options?: ProviderOptions): Promise<ScrapeResult> {
 		const version = options?.version ?? DEFAULT_RESEARCH_MODEL;
 		return runOpenAI(prompt, version, options);
+	},
+
+	async converse(_model: string, input: ConversationInput, options?: ProviderOptions): Promise<ConversationResult> {
+		const version = options?.version ?? DEFAULT_RESEARCH_MODEL;
+		return converseTurns(
+			input,
+			options,
+			(messages) => openaiTurn(version, messages, options?.webSearch === true),
+			version,
+		);
 	},
 
 	async runStructuredResearch<T>({
