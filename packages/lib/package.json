@@ -123,6 +123,8 @@
 		"./proof": "./src/proof/index.ts",
 		"./proof/shapes": "./src/proof/shapes.ts",
 		"./proof/store": "./src/proof/store.ts",
+		"./proof/case-study": "./src/proof/case-study/index.ts",
+		"./proof/case-study/store": "./src/proof/case-study/store.ts",
 		"./search-engines": "./src/search-engines/index.ts",
 		"./search-engines/sync": "./src/search-engines/sync.ts",
 		"./search-engines/site-ownership": "./src/search-engines/site-ownership.ts",
