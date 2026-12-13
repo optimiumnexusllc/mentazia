@@ -25,6 +25,7 @@
 		"./db/schema-shopping": "./src/db/schema-shopping.ts",
 		"./db/schema-kit": "./src/db/schema-kit.ts",
 		"./db/schema-apply": "./src/db/schema-apply.ts",
+		"./apply": "./src/apply/index.ts",
 		"./db/schema-agentic": "./src/db/schema-agentic.ts",
 		"./db/schema-lab": "./src/db/schema-lab.ts",
 		"./lab": "./src/lab/index.ts",

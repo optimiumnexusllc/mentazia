@@ -192,6 +192,9 @@ export interface HopRequest {
 	headers: Record<string, string>;
 	timeoutMs: number;
 	maxBytes: number;
+	/** GET unless set; a body is only sent with POST. */
+	method?: "GET" | "POST";
+	body?: string;
 }
 
 export interface HopResponse {
@@ -331,7 +334,7 @@ export function pinnedRequest(
 		const req = transport.request(
 			url,
 			{
-				method: "GET",
+				method: init.method ?? "GET",
 				headers: { "accept-encoding": "gzip, deflate, br", ...init.headers },
 				lookup: guardedLookup(deps.resolve ?? systemResolver, isAllowed),
 				signal,
@@ -352,6 +355,6 @@ export function pinnedRequest(
 			},
 		);
 		req.on("error", reject);
-		req.end();
+		req.end(init.method === "POST" ? init.body : undefined);
 	});
 }

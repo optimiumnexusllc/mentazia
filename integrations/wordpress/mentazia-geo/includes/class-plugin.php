@@ -41,6 +41,8 @@ class Mentazia_GEO_Plugin {
 			'api_key'           => '',
 			'brand_id'          => '',
 			'site_verification' => '',
+			'apply_enabled'     => false,
+			'apply_publish'     => false,
 		);
 	}
 
@@ -108,23 +110,32 @@ class Mentazia_GEO_Plugin {
 
 	public function filter_robots( $output, $public ) {
 		$settings = self::settings();
-		if ( ! $settings['robots'] || ! $public || self::private_site() ) {
+		if ( ! $public || self::private_site() ) {
 			return $output;
 		}
-		$admin   = (string) wp_parse_url( admin_url(), PHP_URL_PATH );
-		$sitemap = function_exists( 'get_sitemap_url' ) ? (string) get_sitemap_url( 'index' ) : '';
-		if ( false !== stripos( (string) $output, 'Sitemap:' ) ) {
-			$sitemap = '';
-		}
-		$output .= Mentazia_GEO_Generator::robots_rules( (bool) $settings['allow_training'], $admin ? $admin : '/wp-admin/', $sitemap );
-		$snapshot = get_option( self::SNAPSHOT );
-		if ( is_array( $snapshot ) && ! empty( $snapshot['robots'] ) ) {
-			$extra = self::rules_not_in( (string) $snapshot['robots'], $output );
-			if ( '' !== $extra ) {
-				$output .= "\n# From your Mentazia audit\n" . $extra;
+		if ( $settings['robots'] ) {
+			$admin   = (string) wp_parse_url( admin_url(), PHP_URL_PATH );
+			$sitemap = function_exists( 'get_sitemap_url' ) ? (string) get_sitemap_url( 'index' ) : '';
+			if ( false !== stripos( (string) $output, 'Sitemap:' ) ) {
+				$sitemap = '';
+			}
+			$output  .= Mentazia_GEO_Generator::robots_rules( (bool) $settings['allow_training'], $admin ? $admin : '/wp-admin/', $sitemap );
+			$snapshot = get_option( self::SNAPSHOT );
+			if ( is_array( $snapshot ) && ! empty( $snapshot['robots'] ) ) {
+				$extra = self::rules_not_in( (string) $snapshot['robots'], $output );
+				if ( '' !== $extra ) {
+					$output .= "\n# From your Mentazia audit\n" . $extra;
+				}
 			}
 		}
-		return $output;
+		return self::applied_robots( $output );
+	}
+
+	/** Rules applied from Mentazia, for crawlers the file does not name yet. */
+	private static function applied_robots( $output ) {
+		$rules = class_exists( 'Mentazia_GEO_Apply' ) && Mentazia_GEO_Apply::enabled() ? get_option( Mentazia_GEO_Apply::ROBOTS, array() ) : array();
+		$extra = is_array( $rules ) && $rules ? self::rules_not_in( implode( "\n", $rules ), (string) $output ) : '';
+		return '' !== $extra ? $output . "\n# Applied from Mentazia\n" . $extra : $output;
 	}
 
 	/**
@@ -187,7 +198,8 @@ class Mentazia_GEO_Plugin {
 
 	public function serve_llms() {
 		$settings = self::settings();
-		if ( ! $settings['llms'] || self::private_site() || empty( $_SERVER['REQUEST_URI'] ) ) {
+		$mine     = class_exists( 'Mentazia_GEO_Apply' ) && Mentazia_GEO_Apply::enabled() ? get_option( Mentazia_GEO_Apply::LLMS, null ) : null;
+		if ( ( ! $settings['llms'] && ! is_string( $mine ) ) || self::private_site() || empty( $_SERVER['REQUEST_URI'] ) ) {
 			return;
 		}
 		$uri = wp_unslash( $_SERVER['REQUEST_URI'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- only its path is compared.
@@ -195,7 +207,9 @@ class Mentazia_GEO_Plugin {
 			return;
 		}
 		$body = get_transient( 'mentazia_geo_llms' );
-		if ( false === $body ) {
+		if ( is_string( $mine ) ) {
+			$body = $mine;
+		} elseif ( false === $body ) {
 			$body = Mentazia_GEO_Generator::llms_txt( self::site_summary() );
 			set_transient( 'mentazia_geo_llms', $body, HOUR_IN_SECONDS );
 		}
@@ -296,6 +310,9 @@ class Mentazia_GEO_Plugin {
 			return;
 		}
 		if ( self::seo_plugin_active() && ! $settings['schema_force'] ) {
+			return;
+		}
+		if ( class_exists( 'Mentazia_GEO_Apply_Output' ) && Mentazia_GEO_Apply_Output::has_site_type( 'Organization' ) ) {
 			return;
 		}
 		$logo    = '';

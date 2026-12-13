@@ -1,0 +1,656 @@
+/**
+ * Putting a kit asset on the brand's site, and taking it off again: through
+ * the WordPress extension when it is connected, as a file Mentazia hosts, or
+ * by hand. Every attempt is logged with who, when, what, before and after.
+ */
+
+import { isOrgAdminRole } from "@workspace/config/roles";
+import { and, desc, eq, inArray } from "drizzle-orm";
+import { db } from "../db/db";
+import { brands, member } from "../db/schema";
+import { type ApplyEvent, applyEvents, type WordPressCapabilities } from "../db/schema-apply";
+import { geoKitAssets } from "../db/schema-kit";
+import { verifiedDomain } from "../search-engines/site-ownership";
+import { siteDomain } from "../search-engines/site-verification";
+import { normalizeAuditUrl } from "../site-audit/safe-fetch";
+import { ApplyError } from "./errors";
+import {
+	hostedFile,
+	hostedSupports,
+	hostedToken,
+	hostedUrl,
+	hostedWrite,
+	LLMS_PATH,
+	putHostedFile,
+	removeHostedFile,
+	schemaSnippet,
+} from "./hosted";
+import { type ManualGuide, manualGuide } from "./manual";
+import {
+	AssetValidationError,
+	assetUrl,
+	isContentChange,
+	payloadHash,
+	type ValidAsset,
+	validateAsset,
+} from "./validate";
+import { type Verification, type VerifyDeps, verifyAsset } from "./verify";
+import {
+	type ApplyMode,
+	callWordPress,
+	checkWordPress,
+	type WordPressDeps,
+	type WordPressStatus,
+	wordPressLink,
+	wordPressPayload,
+	wordPressSupports,
+} from "./wordpress";
+
+export type ApplyChannel = "wordpress" | "hosted" | "manual";
+export type WordPressState = "unverified" | "not-paired" | "pending" | "error" | "disabled" | "connected";
+
+export interface ChannelInfo {
+	readonly verified: boolean;
+	readonly domain: string | null;
+	readonly wordpress: {
+		readonly state: WordPressState;
+		readonly capabilities: WordPressCapabilities | null;
+		readonly checkedAt: string | null;
+		readonly codeHint: string | null;
+		readonly lastError: string | null;
+	};
+	readonly hosted: { readonly snippet: string; readonly llmsUrl: string };
+	readonly manual: true;
+}
+
+export interface ApplyOptions {
+	readonly mode: ApplyMode;
+	readonly actorUserId: string;
+	/** Defaults to the best channel available for the asset's kind. */
+	readonly channel?: ApplyChannel;
+	/** The person ticked "publish now" for a content change; required with mode "publish". */
+	readonly confirmPublish?: boolean;
+}
+
+export interface ChangeLine {
+	readonly label: string;
+	readonly before: string | null;
+	readonly after: string | null;
+}
+
+export interface ApplyPreview {
+	readonly channel: ApplyChannel;
+	readonly channels: readonly ApplyChannel[];
+	readonly contentChange: boolean;
+	readonly publishAllowed: boolean;
+	readonly changes: readonly ChangeLine[];
+	readonly guide: ManualGuide;
+	readonly alreadyApplied: boolean;
+}
+
+export interface ApplyResult {
+	readonly outcome: "applied" | "unchanged";
+	readonly channel: ApplyChannel;
+	readonly mode: ApplyMode | null;
+	readonly eventId: string;
+	readonly liveStatus: "draft" | "live" | null;
+	readonly link: string | null;
+}
+
+export interface ServiceDeps {
+	readonly wordpress?: WordPressDeps;
+	readonly verify?: VerifyDeps;
+}
+
+interface RevertData {
+	readonly channel: ApplyChannel;
+	readonly mode: ApplyMode | null;
+	readonly payloadHash: string;
+	readonly answer: Record<string, unknown> | null;
+	readonly hostedPath: string | null;
+	readonly previousBody: string | null;
+	readonly previousType: string | null;
+	readonly [key: string]: unknown;
+}
+
+type AssetRow = typeof geoKitAssets.$inferSelect;
+
+const RATE_WINDOW_MS = 600_000;
+const RATE_LIMIT = 30;
+const MAX_HISTORY = 200;
+const DEFAULT_HISTORY = 50;
+const PREVIEW_CHARS = 4_000;
+const recentActions = new Map<string, number[]>();
+const inFlight = new Set<string>();
+
+/** Defense in depth: the server functions check the session, this checks the role again. */
+export async function assertApplyAdmin(actorUserId: string, brandId: string): Promise<void> {
+	const [row] = await db
+		.select({ role: member.role })
+		.from(brands)
+		.innerJoin(member, and(eq(member.organizationId, brands.organizationId), eq(member.userId, actorUserId)))
+		.where(eq(brands.id, brandId))
+		.limit(1);
+	if (!isOrgAdminRole(row?.role)) throw new ApplyError("forbidden");
+}
+
+/** In memory: a restart resets the counters, which only loosens the limit for a moment. */
+export function takeApplySlot(brandId: string, now = Date.now()): void {
+	const recent = (recentActions.get(brandId) ?? []).filter((at) => now - at < RATE_WINDOW_MS);
+	if (recent.length >= RATE_LIMIT) throw new ApplyError("rate-limited");
+	recentActions.set(brandId, [...recent, now]);
+}
+
+async function withLock<TResult>(assetId: string, work: () => Promise<TResult>): Promise<TResult> {
+	if (inFlight.has(assetId)) throw new ApplyError("busy");
+	inFlight.add(assetId);
+	try {
+		return await work();
+	} finally {
+		inFlight.delete(assetId);
+	}
+}
+
+async function loadAsset(brandId: string, assetId: string): Promise<AssetRow> {
+	const [row] = await db
+		.select()
+		.from(geoKitAssets)
+		.where(and(eq(geoKitAssets.id, assetId), eq(geoKitAssets.brandId, brandId)))
+		.limit(1);
+	if (!row) throw new ApplyError("not-found");
+	return row;
+}
+
+async function brandSite(brandId: string): Promise<{ origin: string; domain: string | null; verified: boolean }> {
+	const [brand] = await db.select({ website: brands.website }).from(brands).where(eq(brands.id, brandId)).limit(1);
+	if (!brand) throw new ApplyError("not-found");
+	const verified = await verifiedDomain(brandId);
+	let origin = "";
+	try {
+		origin = normalizeAuditUrl(brand.website).origin;
+	} catch {
+		origin = "";
+	}
+	return { origin, domain: verified ?? siteDomain(brand.website), verified: Boolean(verified) };
+}
+
+const VALIDATION_TO_APPLY: Partial<Record<AssetValidationError["code"], ApplyError["code"]>> = {
+	"off-domain": "domain-mismatch",
+	"too-large": "too-large",
+};
+
+function validated(row: AssetRow, domain: string | null): ValidAsset {
+	if (!domain) throw new ApplyError("unverified");
+	try {
+		return validateAsset(row.kind, row.payload, domain);
+	} catch (error) {
+		if (error instanceof AssetValidationError) {
+			const code = VALIDATION_TO_APPLY[error.code] ?? "invalid";
+			throw new ApplyError(code, { cause: error, detail: error.message });
+		}
+		throw error;
+	}
+}
+
+function wordPressState(verified: boolean, link: Awaited<ReturnType<typeof wordPressLink>>): WordPressState {
+	if (!verified) return "unverified";
+	if (!link) return "not-paired";
+	if (link.status === "connected" && link.capabilities && !link.capabilities.applyEnabled) return "disabled";
+	const known: readonly WordPressState[] = ["pending", "error", "connected"];
+	return known.find((state) => state === link.status) ?? "pending";
+}
+
+export async function channelFor(brandId: string): Promise<ChannelInfo> {
+	const [site, link, token] = await Promise.all([brandSite(brandId), wordPressLink(brandId), hostedToken(brandId)]);
+	return {
+		verified: site.verified,
+		domain: site.domain,
+		wordpress: {
+			state: wordPressState(site.verified, link),
+			capabilities: link?.capabilities ?? null,
+			checkedAt: link?.checkedAt?.toISOString() ?? null,
+			codeHint: link?.secretHint ?? null,
+			lastError: link?.lastError ?? null,
+		},
+		hosted: { snippet: schemaSnippet(token), llmsUrl: hostedUrl(token, LLMS_PATH) },
+		manual: true,
+	};
+}
+
+function wooReady(kind: ValidAsset["kind"], capabilities: WordPressCapabilities | null): boolean {
+	return kind !== "product-feed" || Boolean(capabilities?.woocommerce);
+}
+
+/** The channels that can apply this kind, best first. */
+export function channelsForKind(kind: ValidAsset["kind"], info: ChannelInfo): ApplyChannel[] {
+	const wordpress =
+		info.wordpress.state === "connected" && wordPressSupports(kind) && wooReady(kind, info.wordpress.capabilities);
+	return [
+		...(wordpress ? (["wordpress"] as const) : []),
+		...(hostedSupports(kind) ? (["hosted"] as const) : []),
+		"manual" as const,
+	];
+}
+
+const WORDPRESS_REFUSAL: Partial<Record<WordPressState, ApplyError["code"]>> = {
+	unverified: "unverified",
+	disabled: "wp-disabled",
+};
+
+function pickChannel(kind: ValidAsset["kind"], info: ChannelInfo, requested?: ApplyChannel): ApplyChannel {
+	const available = channelsForKind(kind, info);
+	if (requested && !available.includes(requested)) {
+		const wordpress = WORDPRESS_REFUSAL[info.wordpress.state] ?? "not-paired";
+		throw new ApplyError(requested === "wordpress" ? wordpress : "unsupported");
+	}
+	return requested ?? (available[0] as ApplyChannel);
+}
+
+function revertDataOf(row: AssetRow): RevertData | null {
+	const data = row.revertData;
+	return data && typeof data.channel === "string" && typeof data.payloadHash === "string" ? (data as RevertData) : null;
+}
+
+function clip(text: string | null): string | null {
+	return text === null || text.length <= PREVIEW_CHARS ? text : `${text.slice(0, PREVIEW_CHARS)}…`;
+}
+
+function changeLines(value: unknown): ChangeLine[] {
+	if (!Array.isArray(value)) return [];
+	return value
+		.filter((line): line is Record<string, unknown> => Boolean(line) && typeof line === "object")
+		.map((line) => ({
+			label: String(line.label ?? ""),
+			before: typeof line.before === "string" ? clip(line.before) : null,
+			after: typeof line.after === "string" ? clip(line.after) : null,
+		}));
+}
+
+function requireConsent(
+	asset: ValidAsset,
+	options: ApplyOptions,
+	info: ChannelInfo,
+	channel: ApplyChannel,
+): ApplyMode | null {
+	if (!isContentChange(asset)) return null;
+	if (options.mode !== "publish") return "draft";
+	if (!options.confirmPublish) throw new ApplyError("consent-required");
+	if (channel === "wordpress" && !info.wordpress.capabilities?.publishAllowed)
+		throw new ApplyError("publish-not-allowed");
+	return "publish";
+}
+
+async function hostedBefore(brandId: string, asset: ValidAsset, assetId: string): Promise<ChangeLine[]> {
+	const write = hostedWrite(asset, assetId);
+	const current = await hostedFile(brandId, write.path);
+	return [
+		{
+			label: hostedUrl(await hostedToken(brandId), write.path),
+			before: clip(current?.body ?? null),
+			after: clip(write.body),
+		},
+	];
+}
+
+export async function previewAsset(
+	brandId: string,
+	assetId: string,
+	options: Omit<ApplyOptions, "confirmPublish">,
+	deps: ServiceDeps = {},
+): Promise<ApplyPreview> {
+	await assertApplyAdmin(options.actorUserId, brandId);
+	const row = await loadAsset(brandId, assetId);
+	const site = await brandSite(brandId);
+	const asset = validated(row, site.domain);
+	const info = await channelFor(brandId);
+	const channel = pickChannel(asset.kind, info, options.channel);
+	const guide = manualGuide(asset, await hostedToken(brandId));
+	const previous = revertDataOf(row);
+	const alreadyApplied = row.status === "applied" && previous?.payloadHash === payloadHash(row.kind, row.payload);
+	const base = {
+		channel,
+		channels: channelsForKind(asset.kind, info),
+		contentChange: isContentChange(asset),
+		guide,
+		alreadyApplied,
+	};
+	const publishAllowed = channel !== "wordpress" || Boolean(info.wordpress.capabilities?.publishAllowed);
+	const preview = { ...base, publishAllowed };
+	if (channel === "hosted") return { ...preview, changes: await hostedBefore(brandId, asset, assetId) };
+	if (channel === "manual") {
+		return {
+			...preview,
+			changes: guide.blocks.map((block) => ({ label: block.label, before: null, after: clip(block.content) })),
+		};
+	}
+	const answer = await callWordPress(
+		brandId,
+		"apply",
+		{ change_id: assetId, kind: asset.kind, mode: options.mode, dry_run: true, data: wordPressPayload(asset) },
+		deps.wordpress,
+	);
+	return { ...preview, changes: changeLines(answer.changes) };
+}
+
+async function logEvent(values: typeof applyEvents.$inferInsert): Promise<string> {
+	const [row] = await db.insert(applyEvents).values(values).returning({ id: applyEvents.id });
+	if (!row) throw new ApplyError("not-found");
+	return row.id;
+}
+
+interface Executed {
+	readonly before: unknown;
+	readonly after: unknown;
+	readonly answer: Record<string, unknown> | null;
+	readonly hostedPath: string | null;
+	readonly previousBody: string | null;
+	readonly previousType: string | null;
+}
+
+async function executeHosted(brandId: string, asset: ValidAsset, assetId: string): Promise<Executed> {
+	const write = hostedWrite(asset, assetId);
+	const current = await hostedFile(brandId, write.path);
+	await putHostedFile(brandId, assetId, write);
+	return {
+		before: current?.body ?? null,
+		after: write.body,
+		answer: { url: hostedUrl(await hostedToken(brandId), write.path) },
+		hostedPath: write.path,
+		previousBody: current?.body ?? null,
+		previousType: current?.contentType ?? null,
+	};
+}
+
+async function execute(
+	brandId: string,
+	asset: ValidAsset,
+	assetId: string,
+	channel: ApplyChannel,
+	mode: ApplyMode | null,
+	deps: ServiceDeps,
+): Promise<Executed> {
+	if (channel === "hosted") return executeHosted(brandId, asset, assetId);
+	if (channel === "manual") {
+		return {
+			before: null,
+			after: manualGuide(asset, await hostedToken(brandId)).blocks,
+			answer: null,
+			hostedPath: null,
+			previousBody: null,
+			previousType: null,
+		};
+	}
+	const answer = await callWordPress(
+		brandId,
+		"apply",
+		{ change_id: assetId, kind: asset.kind, mode: mode ?? "publish", dry_run: false, data: wordPressPayload(asset) },
+		deps.wordpress,
+	);
+	return {
+		before: answer.changes ?? null,
+		after: answer.changes ?? null,
+		answer: { ...answer },
+		hostedPath: null,
+		previousBody: null,
+		previousType: null,
+	};
+}
+
+function liveStatusOf(answer: Record<string, unknown> | null): "draft" | "live" | null {
+	const status = answer?.status;
+	return status === "draft" || status === "live" ? status : null;
+}
+
+function linkOf(answer: Record<string, unknown> | null): string | null {
+	const link = answer?.link ?? answer?.url ?? answer?.feed_url;
+	return typeof link === "string" ? link : null;
+}
+
+async function recordFailure(
+	row: AssetRow,
+	base: Omit<typeof applyEvents.$inferInsert, "outcome">,
+	error: unknown,
+): Promise<void> {
+	const code = error instanceof ApplyError ? error.code : "network";
+	const detail = error instanceof ApplyError && error.detail ? `${code}: ${error.detail}` : code;
+	await logEvent({ ...base, outcome: "failed", detail });
+	const keepApplied = row.status === "applied";
+	await db
+		.update(geoKitAssets)
+		.set({ ...(keepApplied ? {} : { status: "failed" as const }), error: detail, updatedAt: new Date() })
+		.where(eq(geoKitAssets.id, row.id));
+}
+
+export async function applyAsset(
+	brandId: string,
+	assetId: string,
+	options: ApplyOptions,
+	deps: ServiceDeps = {},
+): Promise<ApplyResult> {
+	await assertApplyAdmin(options.actorUserId, brandId);
+	return withLock(assetId, async () => {
+		const row = await loadAsset(brandId, assetId);
+		if (row.status === "dismissed") throw new ApplyError("invalid");
+		const site = await brandSite(brandId);
+		const asset = validated(row, site.domain);
+		const info = await channelFor(brandId);
+		const channel = pickChannel(asset.kind, info, options.channel);
+		const mode = requireConsent(asset, options, info, channel);
+		const hash = payloadHash(row.kind, row.payload);
+		const previous = revertDataOf(row);
+		const base = {
+			brandId,
+			assetId,
+			assetKind: row.kind,
+			assetTitle: row.title,
+			target: assetUrl(asset),
+			action: "apply",
+			channel,
+			mode,
+			actorUserId: options.actorUserId,
+			payloadHash: hash,
+		};
+		if (
+			row.status === "applied" &&
+			previous?.channel === channel &&
+			previous.payloadHash === hash &&
+			previous.mode === mode
+		) {
+			const eventId = await logEvent({ ...base, outcome: "unchanged" });
+			return {
+				outcome: "unchanged",
+				channel,
+				mode,
+				eventId,
+				liveStatus: liveStatusOf(previous.answer),
+				link: linkOf(previous.answer),
+			};
+		}
+		takeApplySlot(brandId);
+		let done: Executed;
+		try {
+			done = await execute(brandId, asset, assetId, channel, mode, deps);
+		} catch (error) {
+			await recordFailure(row, base, error);
+			throw error;
+		}
+		const eventId = await logEvent({ ...base, outcome: "ok", before: done.before, after: done.after });
+		const keptHosted = previous?.channel === "hosted" && previous.hostedPath === done.hostedPath ? previous : null;
+		const revertData: RevertData = {
+			channel,
+			mode,
+			payloadHash: hash,
+			answer: done.answer,
+			hostedPath: done.hostedPath,
+			previousBody: keptHosted ? keptHosted.previousBody : done.previousBody,
+			previousType: keptHosted ? keptHosted.previousType : done.previousType,
+		};
+		const now = new Date();
+		await db
+			.update(geoKitAssets)
+			.set({ status: "applied", appliedVia: channel, appliedAt: now, revertData, error: null, updatedAt: now })
+			.where(eq(geoKitAssets.id, assetId));
+		return {
+			outcome: "applied",
+			channel,
+			mode,
+			eventId,
+			liveStatus: liveStatusOf(done.answer),
+			link: linkOf(done.answer),
+		};
+	});
+}
+
+async function undo(brandId: string, assetId: string, data: RevertData, deps: ServiceDeps): Promise<unknown> {
+	if (data.channel === "wordpress") {
+		const answer = await callWordPress(brandId, "revert", { change_id: assetId }, deps.wordpress);
+		return answer.changes ?? null;
+	}
+	if (data.channel === "hosted" && data.hostedPath) {
+		if (data.previousBody !== null && data.previousType) {
+			await putHostedFile(brandId, null, {
+				path: data.hostedPath,
+				contentType: data.previousType,
+				body: data.previousBody,
+			});
+		} else {
+			await removeHostedFile(brandId, data.hostedPath);
+		}
+		return data.previousBody;
+	}
+	return null;
+}
+
+export async function revertAsset(
+	brandId: string,
+	assetId: string,
+	options: { readonly actorUserId: string },
+	deps: ServiceDeps = {},
+): Promise<{ eventId: string; channel: ApplyChannel }> {
+	await assertApplyAdmin(options.actorUserId, brandId);
+	return withLock(assetId, async () => {
+		const row = await loadAsset(brandId, assetId);
+		const data = revertDataOf(row);
+		if (row.status !== "applied" || !data) throw new ApplyError("not-applied");
+		takeApplySlot(brandId);
+		const base = {
+			brandId,
+			assetId,
+			assetKind: row.kind,
+			assetTitle: row.title,
+			target: row.target,
+			action: "revert",
+			channel: data.channel,
+			mode: data.mode,
+			actorUserId: options.actorUserId,
+			payloadHash: data.payloadHash,
+		};
+		let after: unknown;
+		try {
+			after = await undo(brandId, assetId, data, deps);
+		} catch (error) {
+			const code = error instanceof ApplyError ? error.code : "network";
+			await logEvent({ ...base, outcome: "failed", detail: code });
+			throw error;
+		}
+		const eventId = await logEvent({ ...base, outcome: "ok", before: data.answer, after });
+		await db
+			.update(geoKitAssets)
+			.set({ status: "reverted", revertData: null, error: null, updatedAt: new Date() })
+			.where(eq(geoKitAssets.id, assetId));
+		return { eventId, channel: data.channel };
+	});
+}
+
+/** Reads the public page to confirm the change is there; the result is logged too. */
+export async function verifyApplied(
+	brandId: string,
+	assetId: string,
+	options: { readonly actorUserId: string | null },
+	deps: ServiceDeps = {},
+): Promise<Verification> {
+	const row = await loadAsset(brandId, assetId);
+	const data = revertDataOf(row);
+	if (row.status !== "applied" || !data) throw new ApplyError("not-applied");
+	const site = await brandSite(brandId);
+	const asset = validated(row, site.domain);
+	const token = data.channel === "hosted" ? await hostedToken(brandId) : null;
+	const verification = await verifyAsset(
+		asset,
+		{ origin: site.origin, channel: data.channel, mode: data.mode, answer: data.answer, hostedToken: token },
+		deps.verify,
+	);
+	await logEvent({
+		brandId,
+		assetId,
+		assetKind: row.kind,
+		assetTitle: row.title,
+		target: verification.url,
+		action: "verify",
+		channel: data.channel,
+		mode: data.mode,
+		outcome: verification.status === "ok" || verification.status === "skipped" ? "ok" : "failed",
+		actorUserId: options.actorUserId,
+		payloadHash: data.payloadHash,
+		after: verification,
+	});
+	return verification;
+}
+
+export async function applyHistory(
+	brandId: string,
+	options: { readonly assetId?: string; readonly limit?: number } = {},
+): Promise<ApplyEvent[]> {
+	const limit = Math.min(Math.max(1, options.limit ?? DEFAULT_HISTORY), MAX_HISTORY);
+	const where = options.assetId
+		? and(eq(applyEvents.brandId, brandId), eq(applyEvents.assetId, options.assetId))
+		: eq(applyEvents.brandId, brandId);
+	return db.select().from(applyEvents).where(where).orderBy(desc(applyEvents.createdAt)).limit(limit);
+}
+
+/** The site-wide kinds whose effect the technical audit measures, so it is worth running again after them. */
+export const AUDITED_KINDS: ReadonlySet<string> = new Set(["llms-txt", "robots-rules", "jsonld", "local-business"]);
+
+/**
+ * Asks the extension for its state, and marks as undone the changes the site
+ * admin undid in WordPress, so Mentazia never claims a change that is gone.
+ */
+export async function refreshWordPress(brandId: string, deps: WordPressDeps = {}): Promise<WordPressStatus> {
+	const status = await checkWordPress(brandId, deps);
+	const applied = await db
+		.select({ id: geoKitAssets.id, kind: geoKitAssets.kind, title: geoKitAssets.title, target: geoKitAssets.target })
+		.from(geoKitAssets)
+		.where(
+			and(
+				eq(geoKitAssets.brandId, brandId),
+				eq(geoKitAssets.status, "applied"),
+				eq(geoKitAssets.appliedVia, "wordpress"),
+			),
+		);
+	const gone = applied.filter((row) => !status.activeChanges.includes(row.id));
+	if (!gone.length) return status;
+	await db
+		.update(geoKitAssets)
+		.set({ status: "reverted", revertData: null, updatedAt: new Date() })
+		.where(
+			inArray(
+				geoKitAssets.id,
+				gone.map((row) => row.id),
+			),
+		);
+	await db.insert(applyEvents).values(
+		gone.map((row) => ({
+			brandId,
+			assetId: row.id,
+			assetKind: row.kind,
+			assetTitle: row.title,
+			target: row.target,
+			action: "revert",
+			channel: "wordpress",
+			outcome: "ok",
+			actorUserId: null,
+			detail: "undone-on-site",
+		})),
+	);
+	return status;
+}

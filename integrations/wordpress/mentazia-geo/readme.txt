@@ -22,6 +22,8 @@ AI assistants answer your customers' questions by reading the web. If they canno
 * **AI traffic** (optional, off by default): records on the server the visits of AI crawlers (GPTBot, ChatGPT-User, ClaudeBot, PerplexityBot…) and of visitors arriving from an AI assistant (ChatGPT, Perplexity, Gemini…), and sends them to Mentazia in batches from WP-Cron, without slowing your pages. No cookie; ordinary visitors are never recorded.
 * **Structured data**: adds Organization JSON-LD (name, logo, official profiles) to the homepage. Skipped automatically when Yoast SEO, Rank Math, All in One SEO, SEOPress or The SEO Framework already does it.
 
+* **Changes from Mentazia** (optional, off by default): paste a connection code from Mentazia and tick "Accept changes from Mentazia" to let it apply the changes you approve there: JSON-LD for the whole site or one page (merged into Yoast's or Rank Math's structured data rather than added a second time), FAQ blocks with FAQPage markup, new pages and posts, titles and descriptions (in Yoast's or Rank Math's own fields when they are active), llms.txt, robots.txt rules, 301 redirects within the site and a WooCommerce product feed. Content is saved as a draft that only editors see unless you also allow publishing. Each change keeps what it replaced, can be undone from Mentazia or from Settings → Mentazia GEO, and is logged there; one checkbox turns everything off.
+
 Works without an account. Connect it to Mentazia (https://www.mentazia.com) to see your AI visibility score in WordPress and apply the robots.txt rules of your latest audit, refreshed daily.
 
 Nothing is published while the site asks search engines not to index it.
@@ -44,7 +46,18 @@ When you enter an API key, the plugin calls the Mentazia API (https://app.mentaz
 
 When AI traffic is on (off by default, it needs a collection key from Mentazia), the plugin sends the Mentazia API (https://app.mentazia.com/api/collect/v1/events, or the address you set) a batch every few minutes describing: requests made by AI crawlers (user agent, page path, HTTP status, response size, time and the crawler's IP address, which Mentazia only uses to check that the crawler really comes from its owner's published network, then discards), and visits arriving from an AI assistant (page path, the assistant's address or utm_source, time). No cookie is set and no identifier, IP address or query string of a human visitor is sent. Terms: https://app.mentazia.com/legal/terms — Privacy: https://app.mentazia.com/legal/privacy
 
+When you paste a connection code and turn on "Accept changes from Mentazia" (off by default), Mentazia (https://app.mentazia.com) sends requests to this site's REST API (/wp-json/mentazia-geo/v1/), each signed with the code (HMAC-SHA256, with a timestamp and a single-use nonce), to read the plugin's version and which SEO and shop plugins are active, and to apply or undo the changes you approve in Mentazia. The plugin sends nothing about your visitors. Terms: https://app.mentazia.com/legal/terms — Privacy: https://app.mentazia.com/legal/privacy
+
 == Frequently Asked Questions ==
+
+= Can Mentazia change my site without me? =
+
+No. Nothing is accepted until you paste the connection code and tick "Accept changes from Mentazia". Every request must be signed with that code, within five minutes, and is accepted once. Only organization admins in Mentazia can send a change, and only after the site's ownership was verified. New pages, FAQ blocks and added sections stay drafts that only editors see unless you also tick "Allow Mentazia to publish content directly" and someone asks for publishing explicitly in Mentazia. No code is ever run: only data (JSON-LD, filtered HTML, text) is stored.
+
+= How do I undo a change? =
+
+Settings → Mentazia GEO → Applied from Mentazia: "Undo" puts back what was there before (a page Mentazia created goes to the bin). "Undo all changes from Mentazia" does it for every change. Unticking "Accept changes from Mentazia" hides them all at once without deleting them; titles and descriptions written into Yoast or Rank Math stay until you undo them. Undo all before uninstalling the plugin if you want those back too.
+
 
 = Is serving Markdown to AI crawlers cloaking? =
 
@@ -56,6 +69,10 @@ The Markdown version is the same page in a lighter format: same text, same facts
 * AI traffic: recognizes every crawler and agent of Mentazia's catalog (Claude-Agent, Google-Agent, Amzn-User, MistralAI-Index, Meta-WebIndexer, Applebot…).
 * AI traffic: forwards the HTTP message signature of agents that sign their requests (ChatGPT agent, Google-Agent), so Mentazia can verify them; nothing is sent for other visitors.
 * AI traffic: reports the time taken to serve each crawler request.
+* Changes from Mentazia: JSON-LD (site-wide or per page, merged with Yoast and Rank Math), FAQ blocks with FAQPage markup, new pages and posts (drafts by default), titles and descriptions, llms.txt, robots.txt rules, 301 redirects and a WooCommerce product feed (OpenAI, Google Merchant or JSON).
+* Requests from Mentazia are signed with a connection code (HMAC-SHA256, timestamp, single-use nonce) and limited per hour.
+* Every change can be undone, from Mentazia or from the settings page, and is logged there.
+* One checkbox turns every change from Mentazia off; publishing content needs its own permission.
 
 = 1.2.0 =
 * Markdown version of every published post and page, for AI assistants: .md address, ?format=md, Accept: text/markdown, <link rel="alternate">, links in llms.txt.
