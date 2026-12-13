@@ -199,10 +199,13 @@ function keysFrom(json: unknown): Directory["keys"] {
 	const list = (json as { keys?: unknown })?.keys;
 	const keys: Directory["keys"] = new Map();
 	if (!Array.isArray(list)) return keys;
-	list.forEach((key: { kty?: unknown; crv?: unknown; x?: unknown }) => {
+	list.forEach((key: { kty?: unknown; crv?: unknown; x?: unknown; kid?: unknown }) => {
 		if (key?.kty !== "OKP" || key.crv !== "Ed25519" || typeof key.x !== "string") return;
 		try {
-			keys.set(jwkThumbprint(key), createPublicKey({ key: { kty: "OKP", crv: "Ed25519", x: key.x }, format: "jwk" }));
+			const publicKey = createPublicKey({ key: { kty: "OKP", crv: "Ed25519", x: key.x }, format: "jwk" });
+			keys.set(jwkThumbprint(key), publicKey);
+			// The directory draft's own example declares a `kid` that is not the RFC 7638 thumbprint; honor both.
+			if (typeof key.kid === "string" && key.kid) keys.set(key.kid, publicKey);
 		} catch {
 			// One malformed key must not hide the others.
 		}
