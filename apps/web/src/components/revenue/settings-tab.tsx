@@ -2,7 +2,7 @@
 
 import { IconDownload, IconMail, IconTrash } from "@tabler/icons-react";
 import { getLocale, tl } from "@workspace/i18n";
-import type { ManualRate } from "@workspace/lib/revenue/fx";
+import type { ManualRate } from "@workspace/lib/revenue";
 import type { CostRow } from "@workspace/lib/revenue/store";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@workspace/ui/components/card";
@@ -412,11 +412,13 @@ function ReportCard({ brandId, setup, onChanged }: Props) {
 			</CardHeader>
 			<CardContent className="space-y-4">
 				<div className="flex flex-wrap gap-2">
-					<Button variant="outline" asChild>
-						<a href={`/api/revenue-report/${encodeURIComponent(brandId)}?lang=${locale}`}>
-							<IconDownload aria-hidden />
-							{tl("Télécharger le PDF du mois dernier", "Download Last Month’s PDF")}
-						</a>
+					<Button
+						variant="outline"
+						nativeButton={false}
+						render={<a href={`/api/revenue-report/${encodeURIComponent(brandId)}?lang=${locale}`} />}
+					>
+						<IconDownload aria-hidden />
+						{tl("Télécharger le PDF du mois dernier", "Download Last Month’s PDF")}
 					</Button>
 					{setup.canManage && (
 						<Button

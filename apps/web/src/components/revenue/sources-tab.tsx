@@ -2,10 +2,10 @@
 
 import {
 	IconBrandGoogle,
-	IconBrandShopify,
 	IconBrandWordpress,
 	IconCircleCheck,
 	IconCircleDashed,
+	IconShoppingBag,
 } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
 import { tl } from "@workspace/i18n";
@@ -191,7 +191,7 @@ function ShopifyCard(props: Props) {
 		<Card>
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2">
-					<IconBrandShopify className="size-5" aria-hidden />
+					<IconShoppingBag className="size-5" aria-hidden />
 					{tl("Shopify : webhook de commandes", "Shopify: Order Webhook")}
 				</CardTitle>
 				<CardDescription>

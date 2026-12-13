@@ -12,7 +12,6 @@ import {
 	type CostRow,
 	deleteCost,
 	deleteManualRate,
-	fxSource,
 	isCurrencyCode,
 	listCosts,
 	listManualRates,
@@ -26,6 +25,7 @@ import {
 	syncGa4Revenue,
 	updateRevenueSettings,
 } from "@workspace/lib/revenue";
+import { fxSource } from "@workspace/lib/revenue/nightly";
 import { googleServiceAccount } from "@workspace/lib/search-engines/sync";
 import { z } from "zod";
 import { canManageBrand } from "@/lib/auth/brand-admin";
