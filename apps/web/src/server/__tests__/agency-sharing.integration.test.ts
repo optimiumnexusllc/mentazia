@@ -13,6 +13,8 @@ const agency = await import("@workspace/lib/agency");
 const sharing = await import("@/server/sharing");
 const { runDueClientReports, sendClientReport } = await import("@workspace/deployment/client-reports");
 
+type EmailContent = Parameters<NonNullable<Parameters<typeof sendClientReport>[1]["send"]>>[1];
+
 const NOW = new Date("2026-12-10T12:00:00Z");
 const LATER = new Date("2026-12-10T12:30:00Z");
 
@@ -162,9 +164,8 @@ describe("scheduled client reports", () => {
 			new Date("2026-12-06T09:00:00Z"),
 		);
 		await agency.unsubscribeRecipient(acme, "gone@example.com");
-		const sent: { to: string; subject: string; html: string; attachments?: unknown[]; headers?: Record<string, string> }[] =
-			[];
-		const send = async (to: string, content: (typeof sent)[number]) => {
+		const sent: (EmailContent & { to: string })[] = [];
+		const send = async (to: string, content: EmailContent) => {
 			sent.push({ ...content, to });
 		};
 

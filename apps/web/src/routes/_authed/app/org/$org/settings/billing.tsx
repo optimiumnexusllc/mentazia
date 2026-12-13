@@ -90,7 +90,12 @@ function BillingSettingsPage() {
 	};
 
 	// A past-due subscription can't be switched in place; the plugin would open a second checkout beside it.
-	const showPlans = isAdmin && (state.subscription?.status === "active" || state.subscription?.status === "trialing");
+	// The free plan has no subscription to switch: picking a plan opens a first checkout.
+	const showPlans =
+		isAdmin &&
+		(state.subscription?.status === "active" ||
+			state.subscription?.status === "trialing" ||
+			(entitlements.planKey === "free" && !state.subscription));
 	const meters = showMeters(entitlements);
 
 	return (
@@ -202,26 +207,27 @@ function billingCadenceLine(state: BillingState, annual: boolean): string {
 	const { entitlements, subscription } = state;
 	if (subscription) return `${annual ? "Annuel" : "Mensuel"} billing · renews ${formatDate(subscription.periodEnd)}`;
 	if (entitlements.planKey === "custom") return "Contrat sur mesure facturé hors abonnement en ligne.";
+	if (entitlements.planKey === "free") return tl("Offre gratuite, sans carte bancaire.", "Free plan, no card on file.");
 	return "Aucun abonnement enregistré.";
 }
 
 function BillingAction({
 	hasSubscription,
 	hasBillingAccount,
-	isCustomPlan,
+	hidePlanChoice,
 	busy,
 	onOpenPortal,
 	onChoosePlan,
 }: {
 	hasSubscription: boolean;
 	hasBillingAccount: boolean;
-	isCustomPlan: boolean;
+	hidePlanChoice: boolean;
 	busy: string | null;
 	onOpenPortal: () => void;
 	onChoosePlan: () => void;
 }) {
-	// A custom agreement is billed outside self-serve, so there is nothing to buy.
-	const canChoosePlan = !hasSubscription && !isCustomPlan;
+	// A custom agreement is billed outside self-serve, and the free plan picks from the plans shown below.
+	const canChoosePlan = !hasSubscription && !hidePlanChoice;
 	if (!hasBillingAccount && !canChoosePlan) return null;
 	return (
 		<div className="flex flex-wrap gap-2">
@@ -304,7 +310,7 @@ function SubscriptionSummary({
 					<BillingAction
 						hasSubscription={Boolean(subscription)}
 						hasBillingAccount={state.hasBillingAccount}
-						isCustomPlan={entitlements.planKey === "custom"}
+						hidePlanChoice={entitlements.planKey === "custom" || entitlements.planKey === "free"}
 						busy={busy}
 						onOpenPortal={onOpenPortal}
 						onChoosePlan={onChoosePlan}
@@ -464,7 +470,7 @@ function PlanPicker({
 					Le changement est immédiat ; Stripe calcule la différence au prorata.
 				</p>
 			</div>
-			<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+			<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
 				{PLAN_KEYS.map((key) => (
 					<PlanCard
 						key={key}
