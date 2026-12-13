@@ -1,6 +1,8 @@
+import { generateKeyPairSync } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import type { BrandMarket } from "../content/market";
 import { marketFor } from "../markets";
+import { clearGoogleTokenCache, QUESTION_QUERY_REGEX, questionQueries } from "../search-engines/google";
 import { classify, promptTypeOf } from "./classify";
 import { clusterTexts, topicFor } from "./cluster";
 import {
@@ -13,7 +15,7 @@ import {
 	overviewSources,
 	readSerpFeatures,
 } from "./dfs";
-import { type Candidate, candidateKey, competitorPrompts, mergeCandidates, templatePrompts } from "./discovery";
+import { type Candidate, candidateKey, competitorPrompts, mergeCandidates, templatePrompts, tidy } from "./discovery";
 import {
 	calibrateRatio,
 	DEFAULT_RATIO,
@@ -522,5 +524,52 @@ describe("DataForSEO demand endpoints", () => {
 				},
 			)) as unknown as typeof fetch;
 		await expect(fetchAutocomplete("x", place, refusing)).rejects.toMatchObject({ code: 40204 });
+	});
+});
+
+describe("Search Console questions", () => {
+	const pem = generateKeyPairSync("rsa", { modulusLength: 2048 })
+		.privateKey.export({ type: "pkcs8", format: "pem" })
+		.toString();
+	const account = { clientEmail: "m@p.iam.gserviceaccount.com", privateKey: pem };
+	afterEach(() => clearGoogleTokenCache());
+
+	it("keeps question-like and long queries, and leaves bare keywords out", () => {
+		const pattern = new RegExp(QUESTION_QUERY_REGEX);
+		expect(pattern.test("comment ouvrir un compte")).toBe(true);
+		expect(pattern.test("best crm vs hubspot")).toBe(true);
+		expect(pattern.test("banque en ligne sans frais sénégal")).toBe(true);
+		expect(pattern.test("acme login?")).toBe(true);
+		expect(pattern.test("crm")).toBe(false);
+		expect(pattern.test("banque en ligne")).toBe(false);
+	});
+
+	it("asks 90 days of question-like queries and reads them", async () => {
+		const bodies: Record<string, unknown>[] = [];
+		const fetcher = (async (url: string, init?: RequestInit) => {
+			if (url.includes("oauth2")) return new Response(JSON.stringify({ access_token: "t", expires_in: 3600 }));
+			bodies.push(JSON.parse(String(init?.body)));
+			return new Response(
+				JSON.stringify({
+					rows: [{ keys: ["comment ouvrir un compte"], clicks: 1, impressions: 90, ctr: 0.01, position: 7.26 }],
+				}),
+			);
+		}) as unknown as typeof fetch;
+		const rows = await questionQueries(account, "sc-domain:acme.com", new Date("2026-12-10T00:00:00Z"), fetcher);
+		expect(rows).toEqual([{ key: "comment ouvrir un compte", clicks: 1, impressions: 90, ctr: 0.01, position: 7.3 }]);
+		expect(bodies[0]).toMatchObject({
+			startDate: "2026-09-09",
+			endDate: "2026-12-07",
+			dimensions: ["query"],
+			dimensionFilterGroups: [
+				{ filters: [{ dimension: "query", operator: "includingRegex", expression: QUESTION_QUERY_REGEX }] },
+			],
+		});
+	});
+
+	it("writes found questions as questions", () => {
+		expect(tidy("quelle banque en ligne choisir", "fr")).toBe("Quelle banque en ligne choisir ?");
+		expect(tidy("banque mobile", "fr")).toBe("Banque mobile");
+		expect(tidy("  ", "fr")).toBe("");
 	});
 });
