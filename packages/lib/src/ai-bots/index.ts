@@ -6,3 +6,4 @@ export * from "./keys";
 export * from "./rate-limit";
 export * from "./verify";
 export * from "./view";
+export * from "./settings";

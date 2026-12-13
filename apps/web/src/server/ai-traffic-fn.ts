@@ -1,0 +1,140 @@
+/**
+ * The "AI traffic" page: what the collection gathered (crawlers, AI visits,
+ * conversions, GA4) and its setup. The collection key is shown once, when made.
+ */
+
+import { createServerFn } from "@tanstack/react-start";
+import { tl } from "@workspace/i18n";
+import {
+	type AiTrafficLive,
+	collectSettings,
+	DEFAULT_DAYS,
+	liveView,
+	normalizeGa4Property,
+	revokeCollectKey,
+	rotateCollectKey,
+	setGa4Property,
+	syncGa4,
+} from "@workspace/lib/ai-bots";
+import { googleServiceAccount } from "@workspace/lib/search-engines/sync";
+import { z } from "zod";
+import { requireBrandSession } from "@/lib/auth/helpers";
+import { takeManualSlot } from "@/lib/manual-slot";
+
+const brandInput = z.object({ brandId: z.string() });
+const iso = (date: Date | null | undefined) => date?.toISOString() ?? null;
+export const AI_TRAFFIC_WINDOWS = [7, 28, 90] as const;
+const KEY_ROTATION_GAP_MS = 10_000;
+const MAX_PROPERTY_INPUT = 100;
+
+export interface AiTrafficSetup {
+	keyHint: string | null;
+	keyCreatedAt: string | null;
+	siteId: string;
+	lastEventAt: string | null;
+	ga4: {
+		serviceAccount: string | null;
+		property: string | null;
+		status: string | null;
+		error: string | null;
+		checkedAt: string | null;
+	};
+}
+
+export interface AiTrafficView {
+	setup: AiTrafficSetup;
+	live: AiTrafficLive;
+}
+
+export const getAiTrafficFn = createServerFn({ method: "GET" })
+	.validator(
+		z.object({
+			brandId: z.string(),
+			days: z
+				.number()
+				.refine((n) => (AI_TRAFFIC_WINDOWS as readonly number[]).includes(n))
+				.default(DEFAULT_DAYS),
+		}),
+	)
+	.handler(async ({ data }): Promise<AiTrafficView> => {
+		await requireBrandSession(data.brandId);
+		const [settings, live] = await Promise.all([
+			collectSettings(data.brandId),
+			liveView(data.brandId, { days: data.days }),
+		]);
+		return {
+			setup: {
+				keyHint: settings.keyHint,
+				keyCreatedAt: iso(settings.keyCreatedAt),
+				siteId: settings.siteId,
+				lastEventAt: iso(settings.lastEventAt),
+				ga4: {
+					serviceAccount: googleServiceAccount()?.clientEmail ?? null,
+					property: settings.ga4Property,
+					status: settings.ga4Status,
+					error: settings.ga4Error,
+					checkedAt: iso(settings.ga4CheckedAt),
+				},
+			},
+			live,
+		};
+	});
+
+export const rotateCollectKeyFn = createServerFn({ method: "POST" })
+	.validator(brandInput)
+	.handler(async ({ data }) => {
+		await requireBrandSession(data.brandId);
+		takeManualSlot(`collect-key:${data.brandId}`, KEY_ROTATION_GAP_MS);
+		return rotateCollectKey(data.brandId);
+	});
+
+export const revokeCollectKeyFn = createServerFn({ method: "POST" })
+	.validator(brandInput)
+	.handler(async ({ data }) => {
+		await requireBrandSession(data.brandId);
+		await revokeCollectKey(data.brandId);
+		return { ok: true };
+	});
+
+export const connectGa4Fn = createServerFn({ method: "POST" })
+	.validator(z.object({ brandId: z.string(), property: z.string().max(MAX_PROPERTY_INPUT) }))
+	.handler(async ({ data }) => {
+		await requireBrandSession(data.brandId);
+		const account = googleServiceAccount();
+		if (!account) {
+			throw new Error(
+				tl(
+					"La connexion Google n’est pas configurée sur ce serveur.",
+					"The Google connection is not set up on this server.",
+				),
+			);
+		}
+		const property = normalizeGa4Property(data.property);
+		if (!property) {
+			throw new Error(
+				tl(
+					"Saisissez l’ID numérique de la propriété GA4 (Administration → Paramètres de la propriété), par exemple 123456789.",
+					"Enter the GA4 property’s numeric ID (Admin → Property settings), for example 123456789.",
+				),
+			);
+		}
+		takeManualSlot(`ga4:${data.brandId}`);
+		await setGa4Property(data.brandId, property);
+		return syncGa4(data.brandId, account);
+	});
+
+export const syncGa4Fn = createServerFn({ method: "POST" })
+	.validator(brandInput)
+	.handler(async ({ data }) => {
+		await requireBrandSession(data.brandId);
+		takeManualSlot(`ga4:${data.brandId}`);
+		return syncGa4(data.brandId, googleServiceAccount());
+	});
+
+export const disconnectGa4Fn = createServerFn({ method: "POST" })
+	.validator(brandInput)
+	.handler(async ({ data }) => {
+		await requireBrandSession(data.brandId);
+		await setGa4Property(data.brandId, null);
+		return { ok: true };
+	});
