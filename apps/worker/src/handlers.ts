@@ -23,6 +23,14 @@ import {
 	labAlertsJob,
 	labSimulationJob,
 } from "./jobs/lab";
+import {
+	PORTFOLIO_WEBHOOKS_QUEUE,
+	type PortfolioWebhooksData,
+	PROSPECT_AUDIT_QUEUE,
+	type ProspectAuditData,
+	portfolioWebhooksJob,
+	prospectAuditJob,
+} from "./jobs/portfolio";
 import { type ProcessPromptData, processPromptJob } from "./jobs/process-prompt";
 import { type RefreshRollupsData, refreshRollupsJob } from "./jobs/refresh-rollups";
 import {
@@ -218,6 +226,19 @@ export async function registerHandlers(boss: PgBoss): Promise<void> {
 		withSentry(LAB_ALERTS_QUEUE, labAlertsJob, { sampleRate: JOB_TRACE_RATE.cron }),
 	);
 	console.log(`Registered handler: ${LAB_ALERTS_QUEUE}`);
+
+	await boss.work<ProspectAuditData>(
+		PROSPECT_AUDIT_QUEUE,
+		{ batchSize: 1, localConcurrency: 2 },
+		withSentry(PROSPECT_AUDIT_QUEUE, prospectAuditJob, { sampleRate: JOB_TRACE_RATE.rare }),
+	);
+	console.log(`Registered handler: ${PROSPECT_AUDIT_QUEUE}`);
+	await boss.work<PortfolioWebhooksData>(
+		PORTFOLIO_WEBHOOKS_QUEUE,
+		{ localConcurrency: 1 },
+		withSentry(PORTFOLIO_WEBHOOKS_QUEUE, portfolioWebhooksJob, { sampleRate: JOB_TRACE_RATE.cron }),
+	);
+	console.log(`Registered handler: ${PORTFOLIO_WEBHOOKS_QUEUE}`);
 
 	await boss.work<DeriveShoppingData>(
 		DERIVE_SHOPPING_QUEUE,
