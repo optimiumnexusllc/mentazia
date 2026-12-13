@@ -21,10 +21,14 @@ export async function revenueNightlyJob(_jobs: Job<RevenueJobData>[]): Promise<R
 	return result;
 }
 
-export async function revenueReportsJob(_jobs: Job<RevenueJobData>[]): Promise<RevenueReportResult & { brands: number }> {
+export async function revenueReportsJob(
+	_jobs: Job<RevenueJobData>[],
+): Promise<RevenueReportResult & { brands: number }> {
 	const result = await runDueRevenueReports();
 	if (result.brands > 0) {
-		console.log(`[revenue-reports] ${result.brands} brands: ${result.sent} sent, ${result.skipped} skipped, ${result.failed} failed`);
+		console.log(
+			`[revenue-reports] ${result.brands} brands: ${result.sent} sent, ${result.skipped} skipped, ${result.failed} failed`,
+		);
 	}
 	return result;
 }

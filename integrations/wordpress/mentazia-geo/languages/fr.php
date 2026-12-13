@@ -74,6 +74,11 @@ return array(
 	'Saved'                                      => 'Économie',
 	'Not reachable'                              => 'Inaccessible',
 	'Measure now'                                => 'Mesurer maintenant',
+	// WooCommerce orders (1.4.0).
+	'WooCommerce orders'                         => 'Commandes WooCommerce',
+	'Send WooCommerce orders to Mentazia'        => 'Envoyer les commandes WooCommerce à Mentazia',
+	'Amount, currency, status and the AI assistant the visit came from, to measure the revenue AI brings. No name, e-mail or address.' => 'Montant, devise, statut et assistant IA d’où venait la visite, pour mesurer le chiffre d’affaires apporté par l’IA. Ni nom, ni e-mail, ni adresse.',
+	'Last send: %1$s order(s), %2$s (status %3$s)' => 'Dernier envoi : %1$s commande(s), %2$s (statut %3$s)',
 	// AI traffic (1.2.0).
 	'AI traffic (optional)'                      => 'Trafic IA (facultatif)',
 	'Sends Mentazia the visits of AI crawlers and of visitors coming from an AI assistant, so you can follow them day by day. No cookie, nothing about other visitors.' => 'Envoie à Mentazia les passages des robots IA et les visites venues d’un assistant IA, pour les suivre jour par jour. Aucun cookie, rien sur les autres visiteurs.',

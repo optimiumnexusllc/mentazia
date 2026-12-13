@@ -17,13 +17,6 @@ import { registerHandlers } from "./handlers";
 import { AGENT_FEEDS_CRON, AGENT_FEEDS_QUEUE } from "./jobs/agent-feeds";
 import { AI_BOTS_CRON, AI_BOTS_QUEUE } from "./jobs/ai-bots";
 import { clientReportsEnabled } from "./jobs/client-reports";
-import {
-	REVENUE_NIGHTLY_CRON,
-	REVENUE_NIGHTLY_QUEUE,
-	REVENUE_REPORTS_CRON,
-	REVENUE_REPORTS_QUEUE,
-	revenueReportsEnabled,
-} from "./jobs/revenue";
 import { CONTENT_DEMAND_CRON, CONTENT_DEMAND_QUEUE } from "./jobs/content-demand";
 import { DERIVE_RUNS_QUEUE, DERIVE_RUNS_QUEUE_OPTIONS, reprocessDays, requestUnjudgedRuns } from "./jobs/derive-runs";
 import { DERIVE_SHOPPING_CRON, DERIVE_SHOPPING_QUEUE } from "./jobs/derive-shopping";
@@ -34,6 +27,13 @@ import {
 	REQUEST_REPROCESSES_QUEUE,
 	requestStaleReprocesses,
 } from "./jobs/reprocess";
+import {
+	REVENUE_NIGHTLY_CRON,
+	REVENUE_NIGHTLY_QUEUE,
+	REVENUE_REPORTS_CRON,
+	REVENUE_REPORTS_QUEUE,
+	revenueReportsEnabled,
+} from "./jobs/revenue";
 import { MAINTENANCE_CRON } from "./jobs/schedule-maintenance";
 import { SEARCH_ENGINES_CRON, SEARCH_ENGINES_QUEUE, searchEnginesEnabled } from "./jobs/search-engines";
 import { VERIFY_FACTS_QUEUE, VERIFY_FACTS_QUEUE_OPTIONS } from "./jobs/verify-facts";
@@ -160,7 +160,11 @@ async function main() {
 		});
 		await createOrUpdateQueue(boss, AI_BOTS_QUEUE, { retryLimit: 1, retryDelay: 3600, expireInSeconds: 60 * 60 * 2 });
 		// GA4 replaces its window on each run, so a retry an hour later is harmless.
-		await createOrUpdateQueue(boss, REVENUE_NIGHTLY_QUEUE, { retryLimit: 1, retryDelay: 3600, expireInSeconds: 60 * 60 * 2 });
+		await createOrUpdateQueue(boss, REVENUE_NIGHTLY_QUEUE, {
+			retryLimit: 1,
+			retryDelay: 3600,
+			expireInSeconds: 60 * 60 * 2,
+		});
 		await createOrUpdateQueue(boss, CONTENT_DEMAND_QUEUE, {
 			retryLimit: 1,
 			retryDelay: 3600,

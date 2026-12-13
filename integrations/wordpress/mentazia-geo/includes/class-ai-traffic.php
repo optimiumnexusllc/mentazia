@@ -604,7 +604,7 @@ class Mentazia_GEO_AI_Traffic {
 				self::clear();
 			}
 		}
-		return $clean;
+		return Mentazia_GEO_Orders::sanitize( $input, $clean );
 	}
 
 	/** The "AI traffic" section of the settings form. */
@@ -641,6 +641,7 @@ class Mentazia_GEO_AI_Traffic {
 				<?php endif; ?>
 				<p class="description"><?php esc_html_e( 'Mentazia → your brand → AI traffic → Installation.', 'mentazia-geo' ); ?></p>
 			</td></tr>
+			<?php Mentazia_GEO_Orders::render_settings( $settings, $name ); ?>
 		</table>
 		<?php
 	}

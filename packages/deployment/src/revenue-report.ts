@@ -95,7 +95,11 @@ export function revenueReportEmail(input: RevenueEmailInput): EmailContent {
 			"List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
 		},
 		attachments: [
-			{ filename: input.attachment.filename, content: Buffer.from(input.attachment.bytes), contentType: "application/pdf" },
+			{
+				filename: input.attachment.filename,
+				content: Buffer.from(input.attachment.bytes),
+				contentType: "application/pdf",
+			},
 		],
 		...(input.agencyName.trim() && { fromName: input.agencyName.trim() }),
 	};
@@ -168,7 +172,9 @@ export async function sendRevenueReport(
 	return { sent: count("sent"), failed: count("failed"), skipped: count("skipped"), month: pdf.month };
 }
 
-export async function runDueRevenueReports(deps: RevenueReportDeps = {}): Promise<RevenueReportResult & { brands: number }> {
+export async function runDueRevenueReports(
+	deps: RevenueReportDeps = {},
+): Promise<RevenueReportResult & { brands: number }> {
 	const now = deps.now ?? new Date();
 	const due = await dueRevenueReports(now);
 	const results = await due.reduce<Promise<RevenueReportResult[]>>(async (done, item) => {

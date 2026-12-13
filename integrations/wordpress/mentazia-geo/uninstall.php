@@ -38,6 +38,12 @@ $mentazia_geo_markdown_cleanup = function () {
 		delete_post_meta_by_key( $mentazia_geo_key );
 	}
 	delete_transient( 'mentazia_geo_feed' );
+	// WooCommerce orders for AI revenue (1.4.0).
+	delete_option( 'mentazia_geo_orders_db' );
+	delete_option( 'mentazia_geo_orders_last' );
+	wp_clear_scheduled_hook( 'mentazia_geo_orders_send' );
+	delete_post_meta_by_key( '_mentazia_first_touch' );
+	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}mentazia_geo_orders" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- the plugin's own table.
 	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}mentazia_geo_ai_events" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- the plugin's own table.
 };
 if ( is_multisite() ) {

@@ -24,14 +24,6 @@ import {
 	labSimulationJob,
 } from "./jobs/lab";
 import { type ProcessPromptData, processPromptJob } from "./jobs/process-prompt";
-import {
-	REVENUE_NIGHTLY_QUEUE,
-	REVENUE_REPORTS_QUEUE,
-	type RevenueJobData,
-	revenueNightlyJob,
-	revenueReportsEnabled,
-	revenueReportsJob,
-} from "./jobs/revenue";
 import { type RefreshRollupsData, refreshRollupsJob } from "./jobs/refresh-rollups";
 import {
 	REPROCESS_QUEUE,
@@ -40,6 +32,14 @@ import {
 	reprocessJob,
 	requestReprocessesJob,
 } from "./jobs/reprocess";
+import {
+	REVENUE_NIGHTLY_QUEUE,
+	REVENUE_REPORTS_QUEUE,
+	type RevenueJobData,
+	revenueNightlyJob,
+	revenueReportsEnabled,
+	revenueReportsJob,
+} from "./jobs/revenue";
 import { type RollupCatchUpData, rollupCatchUpJob } from "./jobs/rollup-catch-up";
 import { MAINTENANCE_CRON, type ScheduleMaintenanceData, scheduleMaintenanceJob } from "./jobs/schedule-maintenance";
 import {
