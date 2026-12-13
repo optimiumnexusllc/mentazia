@@ -54,4 +54,20 @@ describe("suggestPrompts", () => {
 
 		expect(result.map((p) => p.prompt)).toEqual(["prompt a", "prompt b"]);
 	});
+
+	it("asks for prompts phrased for the brand's market, its city and currency", async () => {
+		vi.mocked(runStructuredResearchPrompt).mockResolvedValueOnce({ suggestedPrompts: [] });
+
+		await suggestPrompts({
+			website: "acme.com",
+			brandName: "Acme",
+			existingPrompts: [],
+			market: { country: "CI", language: "fr" },
+		});
+		const prompt = vi.mocked(runStructuredResearchPrompt).mock.calls[0]?.[0];
+
+		expect(prompt).toContain("Abidjan");
+		expect(prompt).toContain("XOF");
+		expect(prompt).toContain("use French");
+	});
 });

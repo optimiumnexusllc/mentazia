@@ -13,6 +13,8 @@ export const brandSchema = z.object({
 	organizationId: z.string(),
 	enabledModels: z.array(z.string()).nullable(),
 	delayOverrideHours: z.int().nullable(),
+	aiCountry: z.string().length(2),
+	aiLanguage: z.enum(["fr", "en"]),
 });
 
 export const brandsListSchema = z.object({

@@ -9,7 +9,8 @@ import {
 	TAG_GUIDANCE,
 	websiteExcerptBlock,
 } from "./analyze";
-import { interfaceLanguage } from "./language";
+import type { AiLocale } from "../markets";
+import { marketGuidance, promptLanguage } from "./language";
 import { runStructuredResearchPrompt } from "./llm";
 import { cleanDomain, cleanUrl } from "./utils";
 
@@ -20,6 +21,8 @@ export interface SuggestPromptsOptions {
 	existingTags?: string[];
 	competitors?: string[];
 	count?: number;
+	/** Where the brand's AI answers are read; prompts are phrased for it. */
+	market?: AiLocale;
 }
 
 const DEFAULT_COUNT = 5;
@@ -40,6 +43,7 @@ function buildPrompt(args: {
 	existingTags: string[];
 	competitors: string[];
 	count: number;
+	market?: AiLocale;
 }): string {
 	const excerptBlock = websiteExcerptBlock(args.analysisUrl, args.websiteExcerpt);
 	const competitorsLine =
@@ -55,7 +59,7 @@ function buildPrompt(args: {
 
 	return `Suggest ${args.count} more AI tracking prompts for ${args.brandName} (${args.analysisUrl}).
 ${excerptBlock}${competitorsLine}${tagsLine}${existingBlock}
-Each prompt is something a real person would type into ChatGPT where an answer could plausibly mention ${args.brandName} or its competitors. Use web search to understand what the brand sells and who buys it, then cover angles the existing prompts miss: other product categories, audiences, use cases, price points, regions, or buying stages.\n\nWrite the prompts and tags in the same language as the existing prompts, or in the language of the brand's market; when unsure, use ${interfaceLanguage()}.`;
+Each prompt is something a real person would type into ChatGPT where an answer could plausibly mention ${args.brandName} or its competitors. Use web search to understand what the brand sells and who buys it, then cover angles the existing prompts miss: other product categories, audiences, use cases, price points, regions, or buying stages.\n${marketGuidance(args.market)}\nWrite the prompts and tags in the same language as the existing prompts, or in the language of the brand's market; when unsure, use ${promptLanguage(args.market)}.`;
 }
 
 export async function suggestPrompts(options: SuggestPromptsOptions): Promise<OnboardingPrompt[]> {
@@ -73,6 +77,7 @@ export async function suggestPrompts(options: SuggestPromptsOptions): Promise<On
 		existingTags: options.existingTags ?? [],
 		competitors: options.competitors ?? [],
 		count,
+		market: options.market,
 	});
 	const raw = await runStructuredResearchPrompt(prompt, buildSchema(count));
 
