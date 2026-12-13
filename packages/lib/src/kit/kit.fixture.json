@@ -1,0 +1,314 @@
+{
+	"pageDefaults": {
+		"status": 200,
+		"title": "Page",
+		"metaDescription": "",
+		"lead": "Lead paragraph from the page itself, long enough to serve as a description.",
+		"h1": ["Page"],
+		"headings": [],
+		"words": 120,
+		"lang": "fr",
+		"jsonLdTypes": [],
+		"hasDateModified": false,
+		"hasAuthor": false,
+		"tables": 0,
+		"statistics": 0,
+		"outboundLinks": 0,
+		"quotations": 0,
+		"questionHeadings": 0,
+		"imagesWithoutAlt": 0,
+		"hasOpenGraph": false,
+		"phones": [],
+		"profileLinks": []
+	},
+	"signals": {
+		"brand": {
+			"name": "Acme Nettoyage",
+			"website": "https://acme.example",
+			"domains": ["acme.example"],
+			"aliases": [],
+			"country": "CI",
+			"countryName": "Côte d’Ivoire",
+			"language": "fr"
+		},
+		"profile": {
+			"city": "Abidjan",
+			"reviewCount": 4
+		},
+		"facts": [
+			{
+				"category": "legal-name",
+				"label": "Raison sociale",
+				"value": "Acme Nettoyage SARL",
+				"evidence": ""
+			},
+			{
+				"category": "founded",
+				"label": "Création",
+				"value": "Fondée en 2016",
+				"evidence": ""
+			},
+			{
+				"category": "address",
+				"label": "Adresse",
+				"value": "Rue des Jardins, Cocody",
+				"evidence": ""
+			},
+			{
+				"category": "phone",
+				"label": "Téléphone",
+				"value": "+225 07 11 22 33 44",
+				"evidence": ""
+			},
+			{
+				"category": "hours",
+				"label": "Horaires",
+				"value": "Lun–Sam 8h–18h",
+				"evidence": ""
+			},
+			{
+				"category": "product",
+				"label": "Offre",
+				"value": "Nettoyage de bureaux",
+				"evidence": ""
+			},
+			{
+				"category": "price",
+				"label": "Nettoyage de bureaux",
+				"value": "45 000 FCFA",
+				"evidence": ""
+			},
+			{
+				"category": "executive",
+				"label": "Directrice générale",
+				"value": "Awa Koné, fondatrice",
+				"evidence": ""
+			},
+			{
+				"category": "service-area",
+				"label": "Zone",
+				"value": "Cocody",
+				"evidence": ""
+			},
+			{
+				"category": "service-area",
+				"label": "Zone",
+				"value": "Marcory",
+				"evidence": ""
+			}
+		],
+		"competitors": [
+			{
+				"name": "Brillant",
+				"domains": ["brillant.example"]
+			}
+		],
+		"prompts": [
+			{
+				"promptId": "p1",
+				"value": "Quelle entreprise de nettoyage de bureaux choisir à Abidjan ?",
+				"runs": 10,
+				"brandRuns": 0,
+				"competitorRuns": 8,
+				"competitors": [
+					{
+						"name": "Brillant",
+						"runs": 8
+					}
+				]
+			},
+			{
+				"promptId": "p2",
+				"value": "Acme ou Brillant : comparatif des prix",
+				"runs": 6,
+				"brandRuns": 1,
+				"competitorRuns": 5,
+				"competitors": [
+					{
+						"name": "Brillant",
+						"runs": 5
+					}
+				]
+			},
+			{
+				"promptId": "p3",
+				"value": "Meilleur service de nettoyage à Abidjan",
+				"runs": 4,
+				"brandRuns": 0,
+				"competitorRuns": 3,
+				"competitors": [
+					{
+						"name": "Brillant",
+						"runs": 3
+					}
+				]
+			},
+			{
+				"promptId": "p4",
+				"value": "Combien coûte le nettoyage de bureaux ?",
+				"runs": 5,
+				"brandRuns": 4,
+				"competitorRuns": 1,
+				"competitors": [
+					{
+						"name": "Brillant",
+						"runs": 1
+					}
+				]
+			}
+		],
+		"fanout": [
+			{
+				"query": "c'est quoi un nettoyage industriel",
+				"runs": 3,
+				"promptIds": ["p1"]
+			}
+		],
+		"searchQueries": [
+			{
+				"query": "horaires nettoyage cocody ?",
+				"impressions": 40,
+				"position": 18
+			}
+		],
+		"audit": [
+			{
+				"id": "answer-crawlers",
+				"status": "fail",
+				"details": {
+					"blocked": ["OAI-SearchBot", "PerplexityBot"]
+				}
+			},
+			{
+				"id": "llms-txt",
+				"status": "warn",
+				"details": {
+					"found": false
+				}
+			},
+			{
+				"id": "sitemap",
+				"status": "pass",
+				"details": {
+					"url": "https://acme.example/sitemap.xml"
+				}
+			}
+		],
+		"site": {
+			"origin": "https://acme.example",
+			"sitemapUrls": ["https://acme.example/", "https://acme.example/services", "https://acme.example/blog/conseils"],
+			"pages": [
+				{
+					"url": "https://acme.example/",
+					"kind": "home",
+					"title": "Acme Nettoyage",
+					"phones": ["+225 01 99 88 77 66"],
+					"profileLinks": ["https://www.facebook.com/acme"]
+				},
+				{
+					"url": "https://acme.example/services",
+					"kind": "service",
+					"title": ""
+				},
+				{
+					"url": "https://acme.example/blog/conseils",
+					"kind": "article"
+				}
+			]
+		},
+		"citedDomains": [
+			{
+				"domain": "abidjan.net",
+				"count": 12
+			},
+			{
+				"domain": "trustpilot.com",
+				"count": 3
+			},
+			{
+				"domain": "brillant.example",
+				"count": 9
+			}
+		],
+		"citedSources": [
+			{
+				"url": "https://guide.example/top",
+				"domain": "guide.example",
+				"title": "Top",
+				"citations": 7,
+				"verdict": "absent",
+				"competitors": ["Brillant"]
+			}
+		],
+		"ownCitedPages": [],
+		"accuracyErrors": [
+			{
+				"factLabel": "Téléphone",
+				"stated": "+225 01 00 00 00",
+				"expected": "+225 07 11 22 33 44",
+				"occurrences": 3,
+				"sources": [
+					{
+						"domain": "annuaire.example",
+						"count": 2
+					}
+				]
+			}
+		],
+		"unindexedPages": [],
+		"linkGap": [],
+		"connections": {
+			"searchConsole": false,
+			"bing": false,
+			"indexNow": false,
+			"aiTraffic": false
+		},
+		"wikidata": false
+	},
+	"pricingPage": {
+		"url": "https://acme.example/tarifs",
+		"kind": "pricing",
+		"jsonLdTypes": ["Organization"]
+	},
+	"effect": {
+		"doneAt": "2026-03-01T00:00:00Z",
+		"early": "2026-03-03T00:00:00Z",
+		"later": "2026-03-20T00:00:00Z",
+		"before": {
+			"from": "",
+			"to": "",
+			"runs": 20,
+			"brandRuns": 2
+		},
+		"after": {
+			"from": "",
+			"to": "",
+			"runs": 20,
+			"brandRuns": 8
+		},
+		"thin": {
+			"from": "",
+			"to": "",
+			"runs": 2,
+			"brandRuns": 2
+		},
+		"expected": {
+			"state": "measured",
+			"before": 10,
+			"after": 40,
+			"delta": 30
+		}
+	},
+	"reviewsEnough": 80,
+	"zip": {
+		"endCount": 10,
+		"endOffset": 16,
+		"centralSize": 20,
+		"centralNameLength": 28,
+		"centralLocalOffset": 42,
+		"centralHeader": 46,
+		"localNameLength": 26,
+		"localHeader": 30
+	},
+	"pricingHtml": "<!doctype html>\n<html lang=\"fr\">\n<head>\n<title>Tarifs</title>\n<meta name=\"description\" content=\"Nos prix\">\n<meta property=\"article:modified_time\" content=\"2026-01-02\">\n<script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"FAQPage\"}</script>\n</head>\n<body>\n<h1>Tarifs</h1>\n<p>Nos prix sont publics et 87 % de nos clients renouvellent chaque année leur contrat avec nous.</p>\n<h2>Combien ça coûte ?</h2>\n<table><tr><td>A</td></tr></table>\n<blockquote>Très bien</blockquote>\n<a href=\"tel:+22507112233\">Appeler</a>\n<a href=\"https://www.linkedin.com/company/acme\">LinkedIn</a>\n<a href=\"https://stats.example/etude\">Étude</a>\n<img src=\"a.png\">\n</body>\n</html>\n"
+}
