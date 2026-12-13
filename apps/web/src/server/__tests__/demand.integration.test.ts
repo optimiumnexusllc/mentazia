@@ -8,7 +8,14 @@ import {
 	rollupCompetitorMentions,
 	rollupPromptRuns,
 } from "@workspace/lib/db/schema";
-import { demandBudget, demandPrompts, demandSerpFeatures, demandTopics } from "@workspace/lib/db/schema-demand";
+import { keywordVolumes } from "@workspace/lib/db/schema-content";
+import {
+	demandApiCache,
+	demandBudget,
+	demandPrompts,
+	demandSerpFeatures,
+	demandTopics,
+} from "@workspace/lib/db/schema-demand";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { brandDemandSchema } from "@/lib/api/schemas/demand";
@@ -99,6 +106,7 @@ const fetcher = (async (url: string, init: RequestInit) => {
 	);
 }) as unknown as typeof fetch;
 
+const BELGIUM = 2056;
 let brandId: string;
 const promptIds: string[] = [];
 
@@ -116,6 +124,7 @@ beforeAll(async () => {
 	brandId = await createBrand({ name: "Acme", website: "https://acme.example" });
 	// A market of its own: keyword volumes are cached per market for every brand, and other suites run alongside.
 	await db.update(brands).set({ aiCountry: "BE", aiLanguage: "fr" }).where(eq(brands.id, brandId));
+	await clearSharedCaches();
 	await db.insert(competitors).values({ brandId, name: "Rival", domains: ["rival.example"] });
 	const bank = await addPrompt("Quelle est la meilleure banque en ligne au Sénégal ?");
 	await addPrompt("Comment envoyer de l'argent par mobile money ?");
@@ -179,8 +188,14 @@ beforeEach(() => {
 	vi.stubEnv("DEMAND_MONTHLY_BUDGET_USD", "5");
 });
 
+async function clearSharedCaches() {
+	await db.delete(keywordVolumes).where(eq(keywordVolumes.locationCode, BELGIUM));
+	await db.delete(demandApiCache);
+}
+
 afterAll(async () => {
 	vi.unstubAllEnvs();
+	await clearSharedCaches();
 	await deleteBrand(brandId);
 });
 
