@@ -28,6 +28,8 @@ export interface RobotsReport {
 const CACHE_MS = 3_600_000;
 const MAX_ROBOTS_BYTES = 500_000;
 const MAX_PATHS = 50;
+/** The page waits for it on first load: short, and an unreachable file just means "nothing blocked". */
+const ROBOTS_TIMEOUT_MS = 4_000;
 const HTTP_OK = 200;
 const HTML_SNIFF_BYTES = 500;
 // An HTML error page served as robots.txt: "<!doctype html><HTML>" matches; "User-agent: *" does not.
@@ -69,6 +71,7 @@ export async function fetchRobots(website: string, now = Date.now()): Promise<Ro
 		const page = await safeFetch(new URL("/robots.txt", origin), {
 			accept: "text/plain,*/*",
 			maxBytes: MAX_ROBOTS_BYTES,
+			timeoutMs: ROBOTS_TIMEOUT_MS,
 		});
 		if (page?.status === HTTP_OK && !HTML_PAGE.test(page.body.slice(0, HTML_SNIFF_BYTES))) {
 			robots = parseRobots(page.body);
