@@ -27,6 +27,7 @@ const brandInput = z.object({ brandId: z.string() });
 const iso = (date: Date | null | undefined) => date?.toISOString() ?? null;
 const KEY_ROTATION_GAP_MS = 10_000;
 const MAX_PROPERTY_INPUT = 100;
+const PAUSED_UNTIL_VERIFIED = new Set(["unverified", "domain-mismatch"]);
 
 export interface AiTrafficSetup {
 	/** Keys and GA4 are for org admins; other members see the setup read-only. */
@@ -81,7 +82,8 @@ export const getAiTrafficFn = createServerFn({ method: "GET" })
 					checkedAt: iso(settings.ga4CheckedAt),
 				},
 			},
-			live,
+			// Figures read before the site was verified stay stored but are not shown.
+			live: PAUSED_UNTIL_VERIFIED.has(settings.ga4Error ?? "") ? { ...live, ga4: [] } : live,
 		};
 	});
 

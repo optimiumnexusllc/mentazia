@@ -196,16 +196,14 @@ describe("GA4 properties need a web stream on the verified site", () => {
 		const fresh = await createBrand({ name: "Legacy", website: "https://legacy.example" });
 		try {
 			await bots.setGa4Property(fresh, "987654321");
-			await db
-				.insert(aiGa4Daily)
-				.values({
-					brandId: fresh,
-					day: "2026-12-01",
-					assistant: "chatgpt",
-					sessions: LEGACY_SESSIONS,
-					keyEvents: 0,
-					revenue: 0,
-				});
+			await db.insert(aiGa4Daily).values({
+				brandId: fresh,
+				day: "2026-12-01",
+				assistant: "chatgpt",
+				sessions: LEGACY_SESSIONS,
+				keyEvents: 0,
+				revenue: 0,
+			});
 			const fetcher = vi.fn(streams("legacy.example"));
 			expect(await bots.syncGa4(fresh, account, { fetcher })).toEqual({ ok: false, code: "unverified" });
 			expect(fetcher).not.toHaveBeenCalled();
