@@ -20,6 +20,7 @@ import { tanstackStartCookies } from "better-auth/tanstack-start";
 import type { JWTPayload } from "jose";
 import { db } from "../db/db";
 import * as schema from "../db/schema";
+import { clientRoleGuard } from "./client-guard";
 import { nativeClientRegistrationDefault } from "./native-client-registration";
 import { ac, adminRole, clientRole, memberRole, ownerRole, userRole } from "./permissions";
 
@@ -162,6 +163,7 @@ export function createAuth(options?: CreateAuthOptions) {
 				invitationLimit: MAX_PENDING_INVITATIONS,
 				...options?.organizationOptions,
 			}),
+			clientRoleGuard(),
 			// `permissions` is server-only to the plugin, so scopes cannot be set
 			// from a browser.
 			apiKey({
