@@ -45,8 +45,16 @@ export interface ApplyEventView {
 	readonly createdAt: string;
 }
 
-export interface ApplyChannelsView extends ChannelInfo {
+export interface DriverStateView {
+	readonly id: string;
+	readonly label: string;
+	readonly ready: boolean;
+	readonly publishAllowed: boolean;
+}
+
+export interface ApplyChannelsView extends Omit<ChannelInfo, "drivers"> {
 	readonly canManage: boolean;
+	readonly drivers: readonly DriverStateView[];
 }
 
 export interface ApplyOutcomeView {
@@ -54,13 +62,19 @@ export interface ApplyOutcomeView {
 	readonly channel: ApplyChannel;
 	readonly liveStatus: "draft" | "live" | null;
 	readonly link: string | null;
+	readonly note: string | null;
 	readonly verification: Verification | null;
 	readonly auditScore: number | null;
 }
 
 const brandInput = z.object({ brandId: z.string().min(1) });
 const assetInput = brandInput.extend({ assetId: z.string().uuid() });
-const channelInput = z.enum(["wordpress", "hosted", "manual"]).optional();
+// A built-in channel or a registered driver's id. Matches "wordpress", "shopify", "edge"; rejects "Shopify", "a b".
+// https://regex101.com/?flavor=javascript&regex=%5E%5Ba-z%5D%5Ba-z0-9-%5D%7B1%2C30%7D%24&flags=gm&testString=wordpress%0Ashopify%0AShopify%0Aa%20b
+const channelInput = z
+	.string()
+	.regex(/^[a-z][a-z0-9-]{1,30}$/)
+	.optional();
 const CHECK_GAP_MS = 10_000;
 const PAIRING_GAP_MS = 5_000;
 const HISTORY_MAX = 200;
@@ -89,7 +103,8 @@ export const getApplyChannelsFn = createServerFn({ method: "GET" })
 			channelFor(data.brandId),
 			canManageBrand(session.user.id, data.brandId),
 		]);
-		return { ...channels, canManage };
+		const drivers = channels.drivers.map(({ id, label, ready, publishAllowed }) => ({ id, label, ready, publishAllowed }));
+		return { ...channels, drivers, canManage };
 	});
 
 export const getApplyHistoryFn = createServerFn({ method: "GET" })
@@ -176,6 +191,7 @@ export const applyAssetFn = createServerFn({ method: "POST" })
 			channel: result.channel,
 			liveStatus: result.liveStatus,
 			link: result.link,
+			note: result.note,
 			verification,
 			auditScore,
 		};

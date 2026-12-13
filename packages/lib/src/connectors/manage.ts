@@ -63,7 +63,8 @@ export interface ConnectorView {
 	readonly auth: ConnectorAuth;
 	readonly status: BrandConnector["status"];
 	readonly hint: string;
-	readonly settings: Record<string, unknown>;
+	/** Never secret: store, site, repository, folders, direct publishing. */
+	readonly settings: Record<string, string | boolean>;
 	readonly capabilities: ConnectorCapabilities | null;
 	readonly lastError: string | null;
 	readonly checkedAt: string | null;
@@ -77,7 +78,11 @@ function viewOf(row: BrandConnector): ConnectorView {
 		auth: row.auth,
 		status: row.status,
 		hint: row.credentialsHint,
-		settings: row.settings,
+		settings: Object.fromEntries(
+			Object.entries(row.settings).filter(
+				(entry): entry is [string, string | boolean] => typeof entry[1] === "string" || typeof entry[1] === "boolean",
+			),
+		),
 		capabilities: row.capabilities,
 		lastError: row.lastError,
 		checkedAt: row.checkedAt?.toISOString() ?? null,

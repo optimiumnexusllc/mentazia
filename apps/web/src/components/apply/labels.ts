@@ -2,7 +2,8 @@
 
 import { tl } from "@workspace/i18n";
 
-export type ApplyChannelName = "wordpress" | "hosted" | "manual";
+/** A built-in channel or a connector's id (shopify, webflow, ghost, github, webhook, edge…). */
+export type ApplyChannelName = string;
 export type KitStatus = "proposed" | "approved" | "applied" | "dismissed" | "failed" | "reverted";
 
 const KIND_LABELS: Readonly<Record<string, () => string>> = {
@@ -23,14 +24,19 @@ export function kindLabel(kind: string): string {
 	return KIND_LABELS[kind]?.() ?? kind;
 }
 
-const CHANNEL_LABELS: Readonly<Record<ApplyChannelName, () => string>> = {
+const CHANNEL_LABELS: Readonly<Record<string, () => string>> = {
 	wordpress: () => tl("Extension WordPress", "WordPress plugin"),
 	hosted: () => tl("Hébergé par Mentazia", "Hosted by Mentazia"),
 	manual: () => tl("À la main", "By hand"),
+	shopify: () => "Shopify",
+	webflow: () => "Webflow",
+	ghost: () => "Ghost",
+	github: () => tl("GitHub (demande de fusion)", "GitHub (pull request)"),
+	webhook: () => tl("Webhook signé", "Signed webhook"),
 };
 
 export function channelLabel(channel: ApplyChannelName): string {
-	return CHANNEL_LABELS[channel]();
+	return CHANNEL_LABELS[channel]?.() ?? channel;
 }
 
 const STATUS_LABELS: Readonly<Record<KitStatus, () => string>> = {

@@ -104,6 +104,8 @@ export interface ApplyResult {
 	readonly eventId: string;
 	readonly liveStatus: "draft" | "live" | null;
 	readonly link: string | null;
+	/** What the channel wants the person to know next (a pull request to merge, a site to publish). */
+	readonly note: string | null;
 }
 
 export interface ServiceDeps {
@@ -492,6 +494,10 @@ function liveStatusOf(answer: Record<string, unknown> | null): "draft" | "live" 
 	return status === "draft" || status === "live" ? status : null;
 }
 
+function noteOf(answer: Record<string, unknown> | null): string | null {
+	return typeof answer?.note === "string" ? answer.note : null;
+}
+
 function linkOf(answer: Record<string, unknown> | null): string | null {
 	const link = answer?.link ?? answer?.url ?? answer?.feed_url;
 	return typeof link === "string" ? link : null;
@@ -555,6 +561,7 @@ export async function applyAsset(
 				eventId,
 				liveStatus: liveStatusOf(previous.answer),
 				link: linkOf(previous.answer),
+				note: noteOf(previous.answer),
 			};
 		}
 		takeApplySlot(brandId);
@@ -592,6 +599,7 @@ export async function applyAsset(
 			eventId,
 			liveStatus: liveStatusOf(done.answer),
 			link: linkOf(done.answer),
+			note: noteOf(done.answer),
 		};
 	});
 }

@@ -99,6 +99,8 @@ import { Route as AuthedAppOrgOrgRouteImport } from './routes/_authed/app/org/$o
 import { Route as AuthedReportsRenderReportIdRouteImport } from './routes/_authed/reports/render/$reportId'
 import { Route as ApiCollectV1EventsRouteImport } from './routes/api/collect/v1/events'
 import { Route as ApiCollectV1LogsRouteImport } from './routes/api/collect/v1/logs'
+import { Route as ApiConnectorsShopifyCallbackRouteImport } from './routes/api/connectors/shopify/callback'
+import { Route as ApiConnectorsShopifyWebhooksRouteImport } from './routes/api/connectors/shopify/webhooks'
 import { Route as ApiFeedsTokenFileRouteImport } from './routes/api/feeds/$token/$file'
 import { Route as ApiHostedTokenSplatRouteImport } from './routes/api/hosted/$token/$'
 import { Route as ApiPlausibleEventIndexRouteImport } from './routes/api/plausible/event/index'
@@ -630,6 +632,18 @@ const ApiCollectV1LogsRoute = ApiCollectV1LogsRouteImport.update({
   path: '/api/collect/v1/logs',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiConnectorsShopifyCallbackRoute =
+  ApiConnectorsShopifyCallbackRouteImport.update({
+    id: '/api/connectors/shopify/callback',
+    path: '/api/connectors/shopify/callback',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiConnectorsShopifyWebhooksRoute =
+  ApiConnectorsShopifyWebhooksRouteImport.update({
+    id: '/api/connectors/shopify/webhooks',
+    path: '/api/connectors/shopify/webhooks',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiFeedsTokenFileRoute = ApiFeedsTokenFileRouteImport.update({
   id: '/api/feeds/$token/$file',
   path: '/api/feeds/$token/$file',
@@ -1142,6 +1156,8 @@ export interface FileRoutesByFullPath {
   '/reports/render/$reportId': typeof AuthedReportsRenderReportIdRoute
   '/api/collect/v1/events': typeof ApiCollectV1EventsRoute
   '/api/collect/v1/logs': typeof ApiCollectV1LogsRoute
+  '/api/connectors/shopify/callback': typeof ApiConnectorsShopifyCallbackRoute
+  '/api/connectors/shopify/webhooks': typeof ApiConnectorsShopifyWebhooksRoute
   '/api/feeds/$token/$file': typeof ApiFeedsTokenFileRoute
   '/api/hosted/$token/$': typeof ApiHostedTokenSplatRoute
   '/api/v1/brands/$brandId': typeof ApiV1BrandsBrandIdRouteWithChildren
@@ -1302,6 +1318,8 @@ export interface FileRoutesByTo {
   '/reports/render/$reportId': typeof AuthedReportsRenderReportIdRoute
   '/api/collect/v1/events': typeof ApiCollectV1EventsRoute
   '/api/collect/v1/logs': typeof ApiCollectV1LogsRoute
+  '/api/connectors/shopify/callback': typeof ApiConnectorsShopifyCallbackRoute
+  '/api/connectors/shopify/webhooks': typeof ApiConnectorsShopifyWebhooksRoute
   '/api/feeds/$token/$file': typeof ApiFeedsTokenFileRoute
   '/api/hosted/$token/$': typeof ApiHostedTokenSplatRoute
   '/api/v1/brands/$brandId': typeof ApiV1BrandsBrandIdRouteWithChildren
@@ -1466,6 +1484,8 @@ export interface FileRoutesById {
   '/_authed/reports/render/$reportId': typeof AuthedReportsRenderReportIdRoute
   '/api/collect/v1/events': typeof ApiCollectV1EventsRoute
   '/api/collect/v1/logs': typeof ApiCollectV1LogsRoute
+  '/api/connectors/shopify/callback': typeof ApiConnectorsShopifyCallbackRoute
+  '/api/connectors/shopify/webhooks': typeof ApiConnectorsShopifyWebhooksRoute
   '/api/feeds/$token/$file': typeof ApiFeedsTokenFileRoute
   '/api/hosted/$token/$': typeof ApiHostedTokenSplatRoute
   '/api/v1/brands/$brandId': typeof ApiV1BrandsBrandIdRouteWithChildren
@@ -1632,6 +1652,8 @@ export interface FileRouteTypes {
     | '/reports/render/$reportId'
     | '/api/collect/v1/events'
     | '/api/collect/v1/logs'
+    | '/api/connectors/shopify/callback'
+    | '/api/connectors/shopify/webhooks'
     | '/api/feeds/$token/$file'
     | '/api/hosted/$token/$'
     | '/api/v1/brands/$brandId'
@@ -1792,6 +1814,8 @@ export interface FileRouteTypes {
     | '/reports/render/$reportId'
     | '/api/collect/v1/events'
     | '/api/collect/v1/logs'
+    | '/api/connectors/shopify/callback'
+    | '/api/connectors/shopify/webhooks'
     | '/api/feeds/$token/$file'
     | '/api/hosted/$token/$'
     | '/api/v1/brands/$brandId'
@@ -1955,6 +1979,8 @@ export interface FileRouteTypes {
     | '/_authed/reports/render/$reportId'
     | '/api/collect/v1/events'
     | '/api/collect/v1/logs'
+    | '/api/connectors/shopify/callback'
+    | '/api/connectors/shopify/webhooks'
     | '/api/feeds/$token/$file'
     | '/api/hosted/$token/$'
     | '/api/v1/brands/$brandId'
@@ -2103,6 +2129,8 @@ export interface RootRouteChildren {
   EnLocationsIndexRoute: typeof EnLocationsIndexRoute
   ApiCollectV1EventsRoute: typeof ApiCollectV1EventsRoute
   ApiCollectV1LogsRoute: typeof ApiCollectV1LogsRoute
+  ApiConnectorsShopifyCallbackRoute: typeof ApiConnectorsShopifyCallbackRoute
+  ApiConnectorsShopifyWebhooksRoute: typeof ApiConnectorsShopifyWebhooksRoute
   ApiFeedsTokenFileRoute: typeof ApiFeedsTokenFileRoute
   ApiHostedTokenSplatRoute: typeof ApiHostedTokenSplatRoute
   ApiV1BrandsBrandIdRoute: typeof ApiV1BrandsBrandIdRouteWithChildren
@@ -2751,6 +2779,20 @@ declare module '@tanstack/react-router' {
       path: '/api/collect/v1/logs'
       fullPath: '/api/collect/v1/logs'
       preLoaderRoute: typeof ApiCollectV1LogsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/connectors/shopify/callback': {
+      id: '/api/connectors/shopify/callback'
+      path: '/api/connectors/shopify/callback'
+      fullPath: '/api/connectors/shopify/callback'
+      preLoaderRoute: typeof ApiConnectorsShopifyCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/connectors/shopify/webhooks': {
+      id: '/api/connectors/shopify/webhooks'
+      path: '/api/connectors/shopify/webhooks'
+      fullPath: '/api/connectors/shopify/webhooks'
+      preLoaderRoute: typeof ApiConnectorsShopifyWebhooksRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/feeds/$token/$file': {
@@ -3630,6 +3672,8 @@ const rootRouteChildren: RootRouteChildren = {
   EnLocationsIndexRoute: EnLocationsIndexRoute,
   ApiCollectV1EventsRoute: ApiCollectV1EventsRoute,
   ApiCollectV1LogsRoute: ApiCollectV1LogsRoute,
+  ApiConnectorsShopifyCallbackRoute: ApiConnectorsShopifyCallbackRoute,
+  ApiConnectorsShopifyWebhooksRoute: ApiConnectorsShopifyWebhooksRoute,
   ApiFeedsTokenFileRoute: ApiFeedsTokenFileRoute,
   ApiHostedTokenSplatRoute: ApiHostedTokenSplatRoute,
   ApiV1BrandsBrandIdRoute: ApiV1BrandsBrandIdRouteWithChildren,
