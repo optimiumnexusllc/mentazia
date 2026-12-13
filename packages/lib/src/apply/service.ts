@@ -17,7 +17,7 @@ import { type EdgeChannel, edgeChannel, touchEdge } from "../edge/state";
 import { verifiedDomain } from "../search-engines/site-ownership";
 import { siteDomain } from "../search-engines/site-verification";
 import { normalizeAuditUrl } from "../site-audit/safe-fetch";
-import { ApplyError } from "./errors";
+import { ApplyError, type ApplyErrorCode } from "./errors";
 import {
 	hostedFile,
 	hostedSupports,
@@ -293,15 +293,16 @@ const WORDPRESS_REFUSAL: Partial<Record<WordPressState, ApplyError["code"]>> = {
 
 function pickChannel(asset: ValidAsset, info: ChannelInfo, requested?: ApplyChannel): ApplyChannel {
 	const available = channelsFor(asset, info);
-	if (requested && !available.includes(requested)) {
-		const wordpress = WORDPRESS_REFUSAL[info.wordpress.state] ?? "not-paired";
-		if (requested === "edge") throw new ApplyError(info.verified ? "edge-unavailable" : "unverified");
-		if (requested === "wordpress") throw new ApplyError(wordpress);
-		if (!info.verified) throw new ApplyError("unverified");
-		const connected = info.drivers.some((state) => state.id === requested && state.ready);
-		throw new ApplyError(channelDriver(requested) && !connected ? "not-connected" : "unsupported");
-	}
+	if (requested && !available.includes(requested)) throw new ApplyError(refusalFor(requested, info));
 	return requested ?? (available[0] as ApplyChannel);
+}
+
+function refusalFor(requested: ApplyChannel, info: ChannelInfo): ApplyErrorCode {
+	if (requested === "edge") return info.verified ? "edge-unavailable" : "unverified";
+	if (requested === "wordpress") return WORDPRESS_REFUSAL[info.wordpress.state] ?? "not-paired";
+	if (!info.verified) return "unverified";
+	const connected = info.drivers.some((state) => state.id === requested && state.ready);
+	return channelDriver(requested) && !connected ? "not-connected" : "unsupported";
 }
 
 function revertDataOf(row: AssetRow): RevertData | null {
