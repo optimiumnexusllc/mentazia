@@ -92,7 +92,7 @@ function nodeTypes(node: Record<string, unknown>): string[] {
 }
 
 /** The page has a node of each expected type, with the same name when the expected one has one. */
-export function hasJsonLd(html: string, expected: Record<string, unknown>): boolean {
+export function hasJsonLd(html: string, expected: Record<string, unknown>, matchName = true): boolean {
 	const found = pageJsonLd(html);
 	const wanted = nodes(expected).filter((node) => nodeTypes(node).length);
 	return wanted.every((want) => {
@@ -100,7 +100,7 @@ export function hasJsonLd(html: string, expected: Record<string, unknown>): bool
 		return found.some(
 			(node) =>
 				nodeTypes(node).some((type) => types.includes(type)) &&
-				(typeof want.name !== "string" || normalize(String(node.name ?? "")) === normalize(want.name)),
+				(!matchName || typeof want.name !== "string" || normalize(String(node.name ?? "")) === normalize(want.name)),
 		);
 	});
 }
@@ -214,13 +214,18 @@ function judgeMeta(page: Pick<FetchedPage, "body">, title?: string, description?
 	];
 }
 
+/** Merged into Yoast's or Rank Math's node, the SEO plugin's own values (its name) win, so only the type is checked. */
+function mergedIntoSeoPlugin(ctx: VerifyContext): boolean {
+	return Boolean(ctx.answer?.merged_with);
+}
+
 function hostedSnippetPresent(page: Pick<FetchedPage, "body">, ctx: VerifyContext): boolean {
 	return Boolean(ctx.hostedToken) && page.body.includes(`/${ctx.hostedToken}/${SCHEMA_SCRIPT}`);
 }
 
 const JUDGES: { readonly [K in ValidAsset["kind"]]: Judge<K> } = {
-	jsonld: (asset, page) => [hasJsonLd(page.body, asset.payload.json)],
-	"local-business": (asset, page) => [hasJsonLd(page.body, asset.payload.json)],
+	jsonld: (asset, page, ctx) => [hasJsonLd(page.body, asset.payload.json, !mergedIntoSeoPlugin(ctx))],
+	"local-business": (asset, page, ctx) => [hasJsonLd(page.body, asset.payload.json, !mergedIntoSeoPlugin(ctx))],
 	faq: (asset, page, ctx) => {
 		const text = visibleText(page.body);
 		const schema = faqJsonLd(asset.payload.items);
