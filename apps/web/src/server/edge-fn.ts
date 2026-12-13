@@ -113,7 +113,7 @@ async function friendly<T>(work: () => Promise<T>): Promise<T> {
 	}
 }
 
-export function edgeApiUrl(): string {
+function edgeApiUrl(): string {
 	return `${appUrl()}/api/edge/v1`;
 }
 
