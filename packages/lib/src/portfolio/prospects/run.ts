@@ -5,7 +5,7 @@
  */
 
 import { PROSPECT_MAX_COMPETITORS, PROSPECT_MAX_MODELS, PROSPECT_PROMPTS } from "@workspace/config/plans";
-import { and, eq, lt } from "drizzle-orm";
+import { and, eq, isNull, lt } from "drizzle-orm";
 import { db } from "../../db/db";
 import { type ProspectAudit, type ProspectCompetitor, prospectAudits, prospectRuns } from "../../db/schema-portfolio";
 import { getOrgEntitlements } from "../../entitlements";
@@ -18,8 +18,12 @@ import { runLocaleColumns } from "../../providers/localization";
 import { extractRun } from "../../text-extraction";
 import { summarizeProspect } from "./summary";
 
-/** Longer than any audit takes; one still running then had its worker die. */
-const STALE_MS = 7_200_000;
+/** Past the queue's one-hour expiry: an audit still running then had its worker die. */
+const RUNNING_STALE_MS = 4_500_000;
+/** An audit no worker picked up within the hour was never queued, or its job was lost. */
+const PENDING_STALE_MS = 3_600_000;
+/** A conversion takes seconds; one held longer died half-way and is offered again. */
+const CONVERTING_STALE_MS = 1_800_000;
 const ERROR_CHARS = 300;
 
 export interface ProspectRunDeps {
@@ -49,7 +53,9 @@ async function claim(prospectId: string, now: Date): Promise<ProspectAudit | nul
 	const [row] = await db
 		.update(prospectAudits)
 		.set({ status: "running", startedAt: now, error: null })
-		.where(and(eq(prospectAudits.id, prospectId), eq(prospectAudits.status, "pending")))
+		.where(
+			and(eq(prospectAudits.id, prospectId), eq(prospectAudits.status, "pending"), isNull(prospectAudits.deletedAt)),
+		)
 		.returning();
 	return row ?? null;
 }
@@ -126,7 +132,8 @@ async function askOne(
 	});
 }
 
-async function fail(prospectId: string, error: unknown): Promise<void> {
+/** Failed gives the month's slot back. */
+export async function markProspectFailed(prospectId: string, error: unknown): Promise<void> {
 	const message = (error instanceof Error ? error.message : String(error)).slice(0, ERROR_CHARS);
 	await db.update(prospectAudits).set({ status: "failed", error: message }).where(eq(prospectAudits.id, prospectId));
 }
@@ -175,17 +182,35 @@ export async function runProspectAudit(
 			.where(eq(prospectAudits.id, prospect.id));
 		return "completed";
 	} catch (error) {
-		await fail(prospect.id, error);
+		await markProspectFailed(prospect.id, error);
 		return "failed";
 	}
 }
 
-/** Audits left running by a worker that died: failed, so their slot comes back. */
+const before = (now: Date, ms: number) => new Date(now.getTime() - ms);
+
+/**
+ * Audits a lost job or a dead worker left behind: failed, so their slot comes
+ * back, and a conversion that died half-way offered again.
+ */
 export async function failStaleProspects(now = new Date()): Promise<number> {
-	const rows = await db
-		.update(prospectAudits)
-		.set({ status: "failed", error: "The analysis stopped before finishing" })
-		.where(and(eq(prospectAudits.status, "running"), lt(prospectAudits.startedAt, new Date(now.getTime() - STALE_MS))))
-		.returning({ id: prospectAudits.id });
-	return rows.length;
+	const [running, pending] = await Promise.all([
+		db
+			.update(prospectAudits)
+			.set({ status: "failed", error: "The analysis stopped before finishing" })
+			.where(and(eq(prospectAudits.status, "running"), lt(prospectAudits.startedAt, before(now, RUNNING_STALE_MS))))
+			.returning({ id: prospectAudits.id }),
+		db
+			.update(prospectAudits)
+			.set({ status: "failed", error: "The analysis never started" })
+			.where(and(eq(prospectAudits.status, "pending"), lt(prospectAudits.createdAt, before(now, PENDING_STALE_MS))))
+			.returning({ id: prospectAudits.id }),
+		db
+			.update(prospectAudits)
+			.set({ status: "completed" })
+			.where(
+				and(eq(prospectAudits.status, "converting"), lt(prospectAudits.updatedAt, before(now, CONVERTING_STALE_MS))),
+			),
+	]);
+	return running.length + pending.length;
 }

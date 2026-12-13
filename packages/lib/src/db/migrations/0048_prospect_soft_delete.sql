@@ -1,0 +1,1 @@
+ALTER TABLE "prospect_audits" ADD COLUMN "deleted_at" timestamp with time zone;

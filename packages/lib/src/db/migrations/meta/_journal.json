@@ -337,6 +337,13 @@
       "when": 1797200527130,
       "tag": "0047_third_wave",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1797202128020,
+      "tag": "0048_prospect_soft_delete",
+      "breakpoints": true
     }
   ]
 }

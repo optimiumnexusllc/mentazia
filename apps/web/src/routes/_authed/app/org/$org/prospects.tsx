@@ -32,6 +32,7 @@ const STATUS_LABEL: Record<Status, () => string> = {
 	running: () => tl("Analyse en cours", "Analyzing"),
 	completed: () => tl("Prêt", "Ready"),
 	failed: () => tl("Échec", "Failed"),
+	converting: () => tl("Création de la marque", "Creating the Brand"),
 	converted: () => tl("Devenu client", "Now a Client"),
 };
 
@@ -45,7 +46,9 @@ function ProspectsPage() {
 		queryFn: () => getProspectsFn({ data: { organizationId: organization.id } }),
 		initialData: initial,
 		refetchInterval: (current) =>
-			current.state.data?.prospects.some((row) => row.status === "pending" || row.status === "running")
+			current.state.data?.prospects.some(
+				(row) => row.status === "pending" || row.status === "running" || row.status === "converting",
+			)
 				? POLL_MS
 				: false,
 	});

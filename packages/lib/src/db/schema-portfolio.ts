@@ -53,7 +53,8 @@ export const invitationBrandScopes = pgTable(
 	(table) => [primaryKey({ name: "invitation_brand_scopes_pk", columns: [table.invitationId, table.brandId] })],
 ).enableRLS();
 
-export type ProspectStatus = "pending" | "running" | "completed" | "failed" | "converted";
+/** "converting" is held while one request turns the audit into a brand, so a second one can't. */
+export type ProspectStatus = "pending" | "running" | "completed" | "failed" | "converting" | "converted";
 
 export interface ProspectCompetitor {
 	name: string;
@@ -106,6 +107,8 @@ export const prospectAudits = pgTable(
 		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 		startedAt: timestamp("started_at", { withTimezone: true }),
 		completedAt: timestamp("completed_at", { withTimezone: true }),
+		/** Hidden, but still counted against the month's allowance: deleting an audit doesn't give it back. */
+		deletedAt: timestamp("deleted_at", { withTimezone: true }),
 		updatedAt: timestamp("updated_at", { withTimezone: true })
 			.defaultNow()
 			.$onUpdate(() => new Date())
