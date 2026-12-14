@@ -17,13 +17,21 @@ import { l, MarketingShell } from "@/marketing/layout";
 import { APP_URL, PAGES } from "@/marketing/paths";
 import type { PublicToolView } from "@/server/public-tools-fn";
 import { AUDIT_FAQ } from "./audit-faq";
+import { CaptchaField } from "./captcha-field";
+import { ExpiredNotice } from "./expired-notice";
 import { fieldValue } from "./form-error";
 
 /**
  * The form posts to this page; the server runs the audit and sends the visitor back here with the outcome
  * (server/public-tools.ts), so it works with no JavaScript. The site script only shows that it is working.
  */
-export function PublicAuditPage({ outcome = null }: { outcome?: PublicToolView<SiteAuditResult> | null }) {
+export function PublicAuditPage({
+	outcome = null,
+	captchaSiteKey = null,
+}: {
+	outcome?: PublicToolView<SiteAuditResult> | null;
+	captchaSiteKey?: string | null;
+}) {
 	const error = outcome?.error;
 	const result = outcome?.result;
 	const value = (name: string) => fieldValue(outcome?.values, name);
@@ -52,7 +60,7 @@ export function PublicAuditPage({ outcome = null }: { outcome?: PublicToolView<S
 						<CardContent className="pt-6">
 							<form
 								method="post"
-								action={l(PAGES.audit)}
+								action={`${l(PAGES.audit)}#audit-error`}
 								data-pending
 								className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
 							>
@@ -88,6 +96,7 @@ export function PublicAuditPage({ outcome = null }: { outcome?: PublicToolView<S
 									<IconRobot />
 									{tl("Lancer l’audit", "Run the audit")}
 								</Button>
+								<CaptchaField siteKey={captchaSiteKey} />
 								<p
 									role="status"
 									className="sr-only sm:col-span-3"
@@ -101,6 +110,7 @@ export function PublicAuditPage({ outcome = null }: { outcome?: PublicToolView<S
 									"We’ll send you your report and a few GEO tips. Unsubscribe in one click.",
 								)}
 							</p>
+							{outcome?.expired && <ExpiredNotice className="mt-3" />}
 							{error && (
 								<p id="audit-error" role="alert" tabIndex={-1} className="mt-3 text-sm text-destructive">
 									{error.message}

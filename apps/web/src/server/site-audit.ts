@@ -4,6 +4,9 @@ import { db } from "@workspace/lib/db/db";
 import { auditLeads, brands } from "@workspace/lib/db/schema";
 import { type AuditOptions, auditSite, type SiteAuditResult, UnsafeUrlError } from "@workspace/lib/site-audit";
 import { desc, eq } from "drizzle-orm";
+import { addressGroup } from "./client-address";
+import { allHaveRoom, DAY_MS, emailLimitKey, HOUR_MS, type Limit, limitFromEnv, takeSlots } from "./public-limits";
+import { VisitorError } from "./visitor-error";
 
 const BRAND_CACHE_MS = 10 * 60_000;
 const brandCache = new Map<string, { at: number; result: SiteAuditResult }>();
@@ -25,7 +28,7 @@ async function runAudit(url: string, options: AuditOptions = {}): Promise<SiteAu
 		return await auditSite(url, options);
 	} catch (error) {
 		if (error instanceof UnsafeUrlError) {
-			throw new Error(
+			throw new VisitorError(
 				tl(
 					"Cette adresse ne peut pas être auditée. Saisissez le domaine public d’un site, par exemple exemple.com.",
 					"This address can’t be audited. Enter a public website domain, for example example.com.",
@@ -36,50 +39,139 @@ async function runAudit(url: string, options: AuditOptions = {}): Promise<SiteAu
 	}
 }
 
-// Anonymous audits cost outbound requests, so each visitor gets a handful per hour.
-const PUBLIC_LIMIT = 5;
-const PUBLIC_WINDOW_MS = 60 * 60_000;
-const publicHits = new Map<string, number[]>();
-
-export function takePublicAuditSlot(key: string, now = Date.now()): boolean {
-	const recent = (publicHits.get(key) ?? []).filter((at) => now - at < PUBLIC_WINDOW_MS);
-	if (recent.length >= PUBLIC_LIMIT) {
-		publicHits.set(key, recent);
-		return false;
-	}
-	recent.push(now);
-	publicHits.set(key, recent);
-	if (publicHits.size > 10_000) {
-		for (const [entry, hits] of publicHits)
-			if (hits.every((at) => now - at >= PUBLIC_WINDOW_MS)) publicHits.delete(entry);
-	}
-	return true;
+/** Anonymous audits cost about twenty outbound requests each, so they are limited per visitor and overall. */
+export interface PublicAuditLimits {
+	perClientPerHour: number;
+	perEmailPerHour: number;
+	perHour: number;
+	perDay: number;
+	/** Audits running at once on this server. */
+	concurrent: number;
+	timeoutMs: number;
 }
 
-export async function runPublicAudit(input: {
-	url: string;
-	email: string;
-	clientKey: string;
-}): Promise<SiteAuditResult> {
-	const email = input.email.trim().toLowerCase();
-	if (!takePublicAuditSlot(`ip:${input.clientKey}`) || !takePublicAuditSlot(`email:${email}`)) {
-		throw new Error(
+const PER_VISITOR_PER_HOUR = 5;
+const DEFAULT_PER_HOUR = 60;
+const DEFAULT_PER_DAY = 300;
+const CONCURRENT = 5;
+const TIMEOUT_MS = 45_000;
+
+function publicAuditLimits(): PublicAuditLimits {
+	return {
+		perClientPerHour: PER_VISITOR_PER_HOUR,
+		perEmailPerHour: PER_VISITOR_PER_HOUR,
+		perHour: limitFromEnv("PUBLIC_AUDIT_HOURLY_LIMIT", DEFAULT_PER_HOUR),
+		perDay: limitFromEnv("PUBLIC_AUDIT_DAILY_LIMIT", DEFAULT_PER_DAY),
+		concurrent: CONCURRENT,
+		timeoutMs: TIMEOUT_MS,
+	};
+}
+
+let runningAudits = 0;
+
+const busyNow = () =>
+	new VisitorError(
+		tl(
+			"Beaucoup d’audits sont en cours. Réessayez dans une minute.",
+			"Many audits are running right now. Try again in a minute.",
+		),
+		VisitorError.UNAVAILABLE,
+	);
+
+/** Runs `work` while holding one of the server's audit places; the place is freed when the work really ends. */
+async function withAuditPlace<T>(limits: PublicAuditLimits, work: () => Promise<T>): Promise<T> {
+	if (runningAudits >= limits.concurrent) throw busyNow();
+	runningAudits += 1;
+	const task = (async () => {
+		try {
+			return await work();
+		} finally {
+			runningAudits -= 1;
+		}
+	})();
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const timeout = new Promise<never>((_, reject) => {
+		timer = setTimeout(
+			() =>
+				reject(
+					new VisitorError(
+						tl(
+							"Ce site a mis trop de temps à répondre. Réessayez dans un instant.",
+							"This site took too long to answer. Try again in a moment.",
+						),
+						VisitorError.UNAVAILABLE,
+					),
+				),
+			limits.timeoutMs,
+		);
+	});
+	try {
+		return await Promise.race([task, timeout]);
+	} finally {
+		clearTimeout(timer);
+	}
+}
+
+async function takePublicAuditSlots(clientKey: string, email: string, limits: PublicAuditLimits): Promise<void> {
+	const overall: Limit[] = [
+		{ key: "audit:all:hour", max: limits.perHour, windowMs: HOUR_MS },
+		{ key: "audit:all:day", max: limits.perDay, windowMs: DAY_MS },
+	];
+	const busyToday = new VisitorError(
+		tl(
+			"L’audit gratuit est très demandé en ce moment. Réessayez plus tard ou créez un compte.",
+			"The free audit is in high demand right now. Try again later or create an account.",
+		),
+		VisitorError.UNAVAILABLE,
+	);
+	// The overall budget is checked first, so a visitor's own allowance is not spent when nobody can be served.
+	if (!(await allHaveRoom(overall))) throw busyToday;
+	const own = await takeSlots([
+		{ key: `audit:ip:${addressGroup(clientKey)}`, max: limits.perClientPerHour, windowMs: HOUR_MS },
+		{ key: `audit:email:${emailLimitKey(email)}`, max: limits.perEmailPerHour, windowMs: HOUR_MS },
+	]);
+	if (!own) {
+		throw new VisitorError(
 			tl(
 				"Vous avez atteint la limite d’audits gratuits pour cette heure. Réessayez plus tard ou créez un compte.",
 				"You’ve reached the free audit limit for this hour. Try again later or create an account.",
 			),
+			VisitorError.TOO_MANY,
 		);
 	}
+	if (!(await takeSlots(overall))) throw busyToday;
+}
+
+export interface PublicAuditDeps {
+	audit?: (url: string) => Promise<SiteAuditResult>;
+	limits?: Partial<PublicAuditLimits>;
+}
+
+export async function runPublicAudit(
+	input: { url: string; email: string; clientKey: string },
+	deps: PublicAuditDeps = {},
+): Promise<SiteAuditResult> {
+	const limits = { ...publicAuditLimits(), ...deps.limits };
 	// The free audit skips speed: PageSpeed takes up to a minute, too long for a visitor waiting.
-	const result = await runAudit(input.url);
-	await db.insert(auditLeads).values({
-		email,
-		url: result.finalUrl ?? result.url,
-		score: result.score,
-		grade: result.grade,
-		locale: getLocale(),
-		result,
+	const audit = deps.audit ?? ((url: string) => runAudit(url));
+	const email = input.email.trim().toLowerCase();
+	const result = await withAuditPlace(limits, async () => {
+		await takePublicAuditSlots(input.clientKey, email, limits);
+		return await audit(input.url);
 	});
+	// The visitor gets their result even when it cannot be kept as a lead.
+	try {
+		await db.insert(auditLeads).values({
+			email,
+			url: result.finalUrl ?? result.url,
+			score: result.score,
+			grade: result.grade,
+			locale: getLocale(),
+			result,
+		});
+	} catch (error) {
+		console.error("[audit] lead not saved", error);
+	}
 	return result;
 }
 

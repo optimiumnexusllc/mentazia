@@ -147,6 +147,8 @@
 	}
 
 	// Forms that post to the server: say it is working, and send once.
+	const idleLabels = new WeakMap();
+
 	function startForms() {
 		doc.addEventListener("submit", (event) => {
 			const form = event.target;
@@ -157,9 +159,23 @@
 			}
 			form.setAttribute("aria-busy", "true");
 			const button = form.querySelector("[data-pending-label]");
-			if (button) button.textContent = button.getAttribute("data-pending-label");
+			if (button) {
+				idleLabels.set(button, button.innerHTML);
+				button.textContent = button.getAttribute("data-pending-label");
+			}
 			const status = form.querySelector("[data-pending-status]");
 			if (status) status.textContent = status.getAttribute("data-pending-status");
+		});
+		// Back to a page kept in the browser's memory (bfcache): the form must not stay busy for good.
+		doc.defaultView?.addEventListener("pageshow", (event) => {
+			if (!event.persisted) return;
+			doc.querySelectorAll("form[data-pending][aria-busy]").forEach((form) => {
+				form.removeAttribute("aria-busy");
+				const button = form.querySelector("[data-pending-label]");
+				if (button && idleLabels.has(button)) button.innerHTML = idleLabels.get(button);
+				const status = form.querySelector("[data-pending-status]");
+				if (status) status.textContent = "";
+			});
 		});
 	}
 

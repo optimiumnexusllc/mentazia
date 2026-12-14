@@ -40,6 +40,16 @@ export class TtlCache<V> {
 		return entry.value;
 	}
 
+	/** Whether a live entry is kept, without counting as a use. */
+	has(key: string): boolean {
+		const entry = this.#entries.get(key);
+		return entry !== undefined && entry.expires > this.#now();
+	}
+
+	delete(key: string): void {
+		this.#entries.delete(key);
+	}
+
 	set(key: string, value: V): void {
 		this.#entries.delete(key);
 		this.#entries.set(key, { value, expires: this.#now() + this.#ttlMs });

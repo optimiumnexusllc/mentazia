@@ -16,6 +16,8 @@ import { ENGINE_COUNT } from "@/marketing/engines";
 import { l, MarketingShell } from "@/marketing/layout";
 import { APP_URL, PAGES } from "@/marketing/paths";
 import type { PublicToolView } from "@/server/public-tools-fn";
+import { CaptchaField } from "./captcha-field";
+import { ExpiredNotice } from "./expired-notice";
 import { fieldValue } from "./form-error";
 
 /**
@@ -25,9 +27,11 @@ import { fieldValue } from "./form-error";
 export function AiCheckPage({
 	available = true,
 	outcome = null,
+	captchaSiteKey = null,
 }: {
 	available?: boolean;
 	outcome?: PublicToolView<AiCheckResult> | null;
+	captchaSiteKey?: string | null;
 }) {
 	const error = outcome?.error;
 	const result = outcome?.result;
@@ -58,7 +62,12 @@ export function AiCheckPage({
 
 					<Card className="mx-auto max-w-3xl shadow-lg">
 						<CardContent className="pt-6">
-							<form method="post" action={l(PAGES.aiCheck)} data-pending className="grid gap-4 sm:grid-cols-2">
+							<form
+								method="post"
+								action={`${l(PAGES.aiCheck)}#check-error`}
+								data-pending
+								className="grid gap-4 sm:grid-cols-2"
+							>
 								<div className="grid gap-1.5">
 									<Label htmlFor="check-brand">{tl("Votre marque", "Your brand")}</Label>
 									<Input
@@ -127,6 +136,7 @@ export function AiCheckPage({
 									<IconMessageChatbot />
 									{tl("Interroger les IA", "Ask the AIs")}
 								</Button>
+								<CaptchaField siteKey={captchaSiteKey} />
 								<p
 									role="status"
 									className="text-sm text-muted-foreground empty:hidden sm:col-span-2"
@@ -151,6 +161,7 @@ export function AiCheckPage({
 									)}
 								</p>
 							)}
+							{outcome?.expired && <ExpiredNotice className="mt-3" />}
 							{error && (
 								<p id="check-error" role="alert" tabIndex={-1} className="mt-3 text-sm text-destructive">
 									{error.message}

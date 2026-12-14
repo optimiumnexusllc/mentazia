@@ -14,7 +14,7 @@ import { decideHost, hostsFromEnv, requestLocale } from "./lib/site-routing";
 import { markdownLocation, markdownRequestOf, markdownResponse, routingUrl } from "./marketing/brand/markdown";
 import { isOgPath, ogImageResponse, ogPageOf } from "./marketing/og-image";
 import { localeOfPath } from "./marketing/paths";
-import { servePublicPage, staticPagesEnabled } from "./marketing/static-html";
+import { servePublicPage, staticPagePolicy, staticPagesEnabled } from "./marketing/static-html";
 
 const HOSTS = hostsFromEnv();
 
@@ -67,8 +67,14 @@ const SECURITY_HEADERS: Record<string, string> = {
 	"Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()",
 };
 
+const CSP = "Content-Security-Policy";
+const STATIC_PAGE_POLICY = staticPagePolicy(SECURITY_HEADERS[CSP] ?? "");
+
 function addSecurityHeaders(response: Response): Response {
+	// A page sent without React keeps its stricter policy (no inline script but the site's own).
+	const keepPolicy = response.headers.get(CSP) === STATIC_PAGE_POLICY;
 	for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
+		if (key === CSP && keepPolicy) continue;
 		response.headers.set(key, value);
 	}
 	return response;
@@ -135,7 +141,11 @@ export default createServerEntry(
 					}
 					const response = await handler.fetch(request);
 					return addSecurityHeaders(
-						await servePublicPage(request, response, { servesSite, staticPages: STATIC_MARKETING_PAGES }),
+						await servePublicPage(request, response, {
+							servesSite,
+							staticPages: STATIC_MARKETING_PAGES,
+							staticPolicy: STATIC_PAGE_POLICY,
+						}),
 					);
 				});
 			}),

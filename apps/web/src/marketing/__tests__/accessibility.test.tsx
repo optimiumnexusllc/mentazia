@@ -139,16 +139,16 @@ describe("forms", () => {
 		expect(html).toContain("Les champs marqués d’un * sont obligatoires.");
 	});
 
-	it("post by themselves to their own page, so the free tools work with no JavaScript", async () => {
+	it("post by themselves to their own page, landing on the error a refused form shows, so the free tools work with no JavaScript", async () => {
 		const audit = await render("fr", () => <PublicAuditPage />);
-		expect(audit).toContain('action="/audit" method="post"');
+		expect(audit).toContain('action="/audit#audit-error" method="post"');
 		expect(audit).toContain('name="url"');
 		expect(audit).toContain('name="email"');
 		const check = await render("en", () => <AiCheckPage />);
-		expect(check).toContain('action="/en/ai-check" method="post"');
+		expect(check).toContain('action="/en/ai-check#check-error" method="post"');
 		expect(["brandName", "website", "need", "email"].filter((name) => !check.includes(`name="${name}"`))).toEqual([]);
 		const quote = await render("fr", () => <GeoServicesPage />);
-		expect(quote).toContain('action="/accompagnement-geo" method="post"');
+		expect(quote).toContain('action="/accompagnement-geo#q-error" method="post"');
 		expect(quote).toContain('name="interests"');
 	});
 
@@ -167,6 +167,17 @@ describe("forms", () => {
 		const html = await render("en", () => <GeoServicesPage outcome={{ values: {}, result: { ok: true } }} />);
 		expect(html).toContain("Request sent");
 		expect(html).not.toContain('action="/en/geo-services"');
+	});
+
+	it("say so when a result's link has expired, and offer the form again", async () => {
+		const expired = { values: {}, expired: true };
+		const audit = await render("fr", () => <PublicAuditPage outcome={expired} />);
+		expect(audit).toContain("Ce résultat a expiré");
+		expect(audit).toContain('action="/audit#audit-error"');
+		expect(await render("en", () => <AiCheckPage outcome={expired} />)).toContain("This result has expired");
+		const quote = await render("fr", () => <GeoServicesPage outcome={expired} />);
+		expect(quote).toContain("Une demande déjà envoyée reste bien enregistrée");
+		expect(quote).not.toContain("Demande envoyée");
 	});
 
 	it("say when the live check is unavailable and do not offer to run it", async () => {

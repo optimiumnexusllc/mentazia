@@ -10,6 +10,7 @@
  * addresses keep their streamed response untouched.
  */
 
+import { createHash } from "node:crypto";
 import { normalizePath } from "@workspace/lib/edge";
 import { withMarkdownAlternate } from "./brand/markdown";
 import { PRIVATE_MARKER, STATIC_MARKER } from "./delivery-meta";
@@ -19,6 +20,8 @@ import SITE_SCRIPT from "./site-script.js?raw";
 export { PRIVATE_MARKER, PRIVATE_META, STATIC_MARKER, STATIC_META } from "./delivery-meta";
 
 const SITE_SCRIPT_TAG = `<script>${SITE_SCRIPT}</script>`;
+/** The site script's CSP hash: the only inline script a page sent without React runs. */
+export const SITE_SCRIPT_HASH = `'sha256-${createHash("sha256").update(SITE_SCRIPT).digest("base64")}'`;
 
 // A module preload link: matches '<link rel="modulepreload" href="/assets/a.js"/>', not '<link rel="stylesheet" href="/a.css"/>'.
 // https://regex101.com/?flavor=javascript&regex=%3Clink%5Cb%5B%5E%3E%5D%2A%5Cbrel%3D%22modulepreload%22%5B%5E%3E%5D%2A%3E&flags=g&testString=%3Clink%20rel%3D%22modulepreload%22%20href%3D%22%2Fassets%2Fa.js%22%2F%3E%0A%3Clink%20rel%3D%22stylesheet%22%20href%3D%22%2Fa.css%22%2F%3E
@@ -84,26 +87,40 @@ export function staticPagesEnabled(env: StaticPagesEnv): boolean {
 	);
 }
 
+/**
+ * The policy for pages sent without React: inline scripts are refused but for the site script, by its hash.
+ * Structured data (JSON-LD) is not run, so it needs no permission; analytics come by URL.
+ */
+export function staticPagePolicy(policy: string): string {
+	return policy
+		.split("; ")
+		.map((directive) =>
+			directive.startsWith("script-src ") ? directive.replace(" 'unsafe-inline'", ` ${SITE_SCRIPT_HASH}`) : directive,
+		)
+		.join("; ");
+}
+
 export interface PublicPageOptions {
 	/** The request reached the public site (its own host, or a single-host install). */
 	servesSite: boolean;
 	/** Content pages are sent without the React runtime (see staticPagesEnabled). */
 	staticPages: boolean;
+	/** The Content-Security-Policy of a page sent without React (staticPagePolicy). */
+	staticPolicy?: string;
 }
 
 function isPage(request: Request, response: Response): boolean {
-	return (
-		(request.method === "GET" || request.method === "HEAD") &&
-		response.status === OK &&
-		Boolean(response.headers.get("content-type")?.includes("text/html"))
-	);
+	if (!response.headers.get("content-type")?.includes("text/html")) return false;
+	// A form's answer drawn at once (server/public-tools.ts), whatever its status.
+	if (request.method === "POST") return true;
+	return (request.method === "GET" || request.method === "HEAD") && response.status === OK;
 }
 
 /** A page of the public site as sent: maybe without React, with the site script, its Markdown link and cache rules. */
 export async function servePublicPage(
 	request: Request,
 	response: Response,
-	{ servesSite, staticPages }: PublicPageOptions,
+	{ servesSite, staticPages, staticPolicy }: PublicPageOptions,
 ): Promise<Response> {
 	if (!servesSite || !isPage(request, response)) return response;
 	if (!isKnownSitePage(normalizePath(new URL(request.url).pathname))) return response;
@@ -115,6 +132,7 @@ export async function servePublicPage(
 	if (personal || headers.has("set-cookie")) headers.set("cache-control", NOT_SHARED);
 	// The same HTML for every visitor: browsers may reuse it briefly, then revalidate in the background.
 	else if (stripped && !headers.has("cache-control")) headers.set("cache-control", STATIC_CACHE);
+	if (stripped && staticPolicy) headers.set("content-security-policy", staticPolicy);
 	// A page React will hydrate keeps its head as rendered, markers included, so hydration finds what it expects.
 	const body = withSiteScript(stripped ? stripped.replace(PRIVATE_MARKER, "") : html);
 	const page = new Response(request.method === "HEAD" ? null : body, {

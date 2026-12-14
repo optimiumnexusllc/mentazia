@@ -1,14 +1,26 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { TtlCache } from "../lru";
 import { cardTextFromHtml, ogImageResponse, ogPageOf, type Png } from "../og-image";
 import { parseInline } from "../resources/markdown";
 import { isKnownSitePage } from "../site-pages";
-import { PRIVATE_MARKER, STATIC_MARKER, servePublicPage, staticPagesEnabled, withSiteScript } from "../static-html";
+import {
+	PRIVATE_MARKER,
+	STATIC_MARKER,
+	servePublicPage,
+	staticPagePolicy,
+	staticPagesEnabled,
+	withSiteScript,
+} from "../static-html";
 
 const OK = 200;
 const NOT_FOUND = 404;
 const DAY_MS = 86_400_000;
+const MISS_MS = 60_000;
 const SITE = { servesSite: true, staticPages: true };
+// An inline script without attributes, capturing its code: matches "<script>a()</script>", not '<script type="module" src="/a.js"></script>'.
+// https://regex101.com/?flavor=javascript&regex=%3Cscript%3E%28%5B%5Cs%5CS%5D%2A%3F%29%3C%5C%2Fscript%3E&flags=g&testString=%3Cscript%3Ea%28%29%3C%2Fscript%3E%0A%3Cscript%20type%3D%22module%22%20src%3D%22%2Fa.js%22%3E%3C%2Fscript%3E
+const INLINE_SCRIPT = /<script>([\s\S]*?)<\/script>/g;
 
 const PNG: Png = new Uint8Array(new TextEncoder().encode("PNG"));
 const CACHED = 10;
@@ -78,6 +90,23 @@ describe("share images", () => {
 		expect(drawn).toEqual([]);
 	});
 
+	it("appear as soon as a page starts to exist, such as a case study just published", async () => {
+		const { drawn, render, cache } = recorder();
+		let published = false;
+		const page = async () =>
+			published ? htmlResponse(pageHtml("Étude de cas", "Résultats")) : htmlResponse("<html></html>", NOT_FOUND);
+		const request = new Request("https://www.mentazia.com/og/etudes-de-cas/acme-banque.png");
+		let now = 0;
+		const misses = new TtlCache<true>({ max: CACHED, ttlMs: MISS_MS, now: () => now });
+		const draw = () => ogImageResponse(request, "/etudes-de-cas/acme-banque", page, { render, cache, misses });
+		expect((await draw()).status).toBe(NOT_FOUND);
+		published = true;
+		expect((await draw()).status).toBe(NOT_FOUND);
+		now += MISS_MS;
+		expect((await draw()).status).toBe(OK);
+		expect(drawn).toHaveLength(1);
+	});
+
 	it("read the share text a page declares, decoding its entities", () => {
 		expect(cardTextFromHtml(pageHtml("Prix d&#x27;Acme · Mentazia", "Une &quot;offre&quot;"))).toEqual({
 			title: "Prix d'Acme",
@@ -127,8 +156,47 @@ describe("pages of the public site as served", () => {
 		expect(await servePublicPage(request("/secteurs/nope"), unknown, SITE)).toBe(unknown);
 		const appHost = htmlResponse(pageHtml("x", "y", STATIC_MARKER));
 		expect(await servePublicPage(request("/tarifs"), appHost, { ...SITE, servesSite: false })).toBe(appHost);
-		const post = htmlResponse(pageHtml("x", "y", STATIC_MARKER));
-		expect(await servePublicPage(request("/audit", { method: "POST" }), post, SITE)).toBe(post);
+	});
+
+	it("serve a refused form's answer like its page, keeping its status, never cached for others", async () => {
+		const UNPROCESSABLE = 422;
+		const answer = await servePublicPage(
+			request("/audit", { method: "POST" }),
+			htmlResponse(pageHtml("Audit", "x", `${STATIC_MARKER}${PRIVATE_MARKER}`), UNPROCESSABLE),
+			SITE,
+		);
+		expect(answer.status).toBe(UNPROCESSABLE);
+		expect(answer.headers.get("cache-control")).toBe("private, no-store");
+		expect(await answer.text()).not.toContain('type="module"');
+		const notHtml = new Response("Forbidden", { status: 403 });
+		expect(await servePublicPage(request("/audit", { method: "POST" }), notHtml, SITE)).toBe(notHtml);
+	});
+
+	it("allow no inline script on a page sent without React but the site script, by its hash", async () => {
+		const policy =
+			"default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'";
+		const strict = staticPagePolicy(policy);
+		const page = await servePublicPage(request("/tarifs"), htmlResponse(pageHtml("Tarifs", "Prix", STATIC_MARKER)), {
+			...SITE,
+			staticPolicy: strict,
+		});
+		const scriptSrc = (page.headers.get("content-security-policy") ?? "")
+			.split("; ")
+			.find((d) => d.startsWith("script-src"));
+		expect(scriptSrc).not.toContain("'unsafe-inline'");
+		expect(scriptSrc).toContain("https://challenges.cloudflare.com");
+		expect(strict).toContain("style-src 'self' 'unsafe-inline'");
+		const inline = [...(await page.text()).matchAll(INLINE_SCRIPT)].map((match) => match[1] ?? "");
+		expect(inline).toHaveLength(1);
+		const hash = `'sha256-${createHash("sha256")
+			.update(inline[0] ?? "")
+			.digest("base64")}'`;
+		expect(scriptSrc).toContain(hash);
+		const hydrated = await servePublicPage(request("/tarifs"), htmlResponse(pageHtml("Tarifs", "Prix")), {
+			...SITE,
+			staticPolicy: strict,
+		});
+		expect(hydrated.headers.get("content-security-policy")).toBeNull();
 	});
 
 	it("keep React when analytics, the chat or demo ad tags need it", () => {

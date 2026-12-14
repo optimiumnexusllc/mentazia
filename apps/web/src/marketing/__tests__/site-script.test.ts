@@ -35,7 +35,7 @@ function visit(body: string, { cookie = "", timeZone = "UTC", languages = ["en-U
 		target.dispatchEvent(event);
 		return event;
 	};
-	return { document, fire, cookies: () => jar };
+	return { document, window, fire, cookies: () => jar };
 }
 
 const PRICES = `<p><span data-price="usd" hidden>$29</span><span data-price="eur">29 €</span><span data-price="xof" hidden>15 000 FCFA</span><span data-price="xaf" hidden>15 000 FCFA</span></p>
@@ -119,6 +119,22 @@ describe("the site script", () => {
 		expect(document.querySelector("button")?.textContent).toBe("Analyse…");
 		expect(document.querySelector('[role="status"]')?.textContent).toBe("Audit en cours");
 		expect(fire(form, "submit").defaultPrevented).toBe(true);
+	});
+
+	it("makes a busy form usable again when the visitor comes back to it with the Back button", () => {
+		const { document, window, fire } =
+			visit(`<form data-pending method="post"><button data-pending-label="Analyse…"><svg></svg>Lancer</button>
+<p role="status" data-pending-status="Audit en cours"></p></form>`);
+		const form = document.querySelector("form") as Element;
+		const idle = document.querySelector("button")?.innerHTML;
+		fire(form, "submit");
+		fire(window as unknown as Element, "pageshow", { persisted: false });
+		expect(form.getAttribute("aria-busy")).toBe("true");
+		fire(window as unknown as Element, "pageshow", { persisted: true });
+		expect(form.hasAttribute("aria-busy")).toBe(false);
+		expect(document.querySelector("button")?.innerHTML).toBe(idle);
+		expect(document.querySelector('[role="status"]')?.textContent).toBe("");
+		expect(fire(form, "submit").defaultPrevented).toBe(false);
 	});
 
 	it("ticks the offer a card links to in the quote form", () => {
