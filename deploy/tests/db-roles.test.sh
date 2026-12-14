@@ -4,6 +4,7 @@
 #   MENTAZIA_TEST_PG_ADMIN_URL=postgres://postgres:postgres@localhost:5432/postgres bash deploy/tests/db-roles.test.sh
 # Skipped (exit 0) when that server is unreachable. Creates and drops its own
 # roles (mentazia_rt_owner, mentazia_rt_app) and databases (mentazia_rt_*).
+# shellcheck disable=SC2329 # helpers run through check/refuse
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"

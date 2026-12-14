@@ -2,6 +2,7 @@
 # Tests of deploy/lib/release.sh with doubles for docker, cosign and curl
 # (deploy/tests/release-doubles): no network, no registry, no root needed.
 #   bash deploy/tests/release.test.sh
+# shellcheck disable=SC2034 # digests are read indirectly (${!name}), settings by release.sh
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
