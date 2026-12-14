@@ -39,7 +39,7 @@ cmd_maintenance() {
 		;;
 	status)
 		local row
-		row="$(echo "SELECT enabled, scope, coalesce(nullif(regexp_replace(message_fr, '[|\r\n]+', ' ', 'g'), ''), '(message par défaut)'),
+		row="$(printf '%s\n' "SELECT enabled, scope, coalesce(nullif(regexp_replace(message_fr, '[|\r\n]+', ' ', 'g'), ''), '(message par défaut)'),
 			coalesce(to_char(starts_at, 'YYYY-MM-DD HH24:MI TZ'), '-'), coalesce(to_char(ends_at, 'YYYY-MM-DD HH24:MI TZ'), '-')
 			FROM site_maintenance WHERE id = 'global';" | sql -F '|')"
 		if [[ -z "$row" ]]; then

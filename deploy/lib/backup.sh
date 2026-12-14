@@ -6,7 +6,10 @@
 # Part of deploy/mentazia.sh — sourced, never run directly.
 #
 # Contract for the other modules:
-#   backup_now <label>   full backup; prints its id (YYYYMMDD-HHMMSS, UTC) on stdout, 0/1
+#   backup_now <label>   full backup; prints its id (YYYYMMDD-HHMMSS, UTC) as the last line of
+#                        stdout; 0 once the local copy is written (the off-site copy failing is
+#                        recorded in the state and alerted by the nightly run), 1 otherwise
+#   backup_restore <id>  cmd_restore without exiting the caller (honours ASSUME_YES / NONINTERACTIVE)
 #   backup_latest_ok     date (ISO 8601, UTC) of the last fully successful backup, 1 if none
 #   backup_verify [id]   restores the backup into a throwaway PostgreSQL and checks it, 0/1
 #
@@ -15,7 +18,6 @@
 RESTIC_PINNED_VERSION="0.19.0"
 RESTIC_MIN_VERSION="0.16.0"
 BACKUP_PASSWORD_FILE="${BACKUP_PASSWORD_FILE:-/etc/mentazia/backup-password}"
-BACKUP_CRON_FILE="${BACKUP_CRON_FILE:-/etc/cron.d/mentazia-backup}"
 BACKUP_LOG_FILE="${BACKUP_LOG_FILE:-/var/log/mentazia-backup.log}"
 BACKUP_LOGROTATE_FILE="${BACKUP_LOGROTATE_FILE:-/etc/logrotate.d/mentazia-backup}"
 BACKUP_DB_NAME="${BACKUP_DB_NAME:-mentazia}"
@@ -234,7 +236,7 @@ _bk_prepare() {
 	backup_install_restic || return 1
 	backup_ensure_password || return 1
 	_bk_init_repo local || return 1
-	if [[ ! -f "$BACKUP_CRON_FILE" ]] && [[ $EUID -eq 0 ]]; then
+	if ! grep -qs '^# >>> sauvegardes' "${CRON_FILE:-/etc/cron.d/mentazia}" && [[ $EUID -eq 0 ]]; then
 		backup_install_schedule >&2 || true
 	fi
 }
@@ -523,7 +525,7 @@ backup_now() {
 		_bk_record last-result "partial $(_bk_now_iso) $id copie hors site en échec"
 		_bk_write_status
 		printf '%s\n' "$id"
-		return 3
+		return 0
 	fi
 	_bk_record last-ok "$(_bk_now_iso) $id"
 	_bk_record last-result "ok $(_bk_now_iso) $id"
@@ -752,7 +754,7 @@ backup_verify() {
 # ── Restauration ────────────────────────────────────────────────────────────
 _bk_confirm() {
 	local yes="$1" word="$2" answer
-	[[ "$yes" == 1 ]] && return 0
+	[[ "$yes" == 1 || "${ASSUME_YES:-0}" == 1 ]] && return 0
 	if [[ "$NONINTERACTIVE" == 1 || ! -t 0 ]]; then
 		_bk_err "Confirmation requise : relancez avec --yes pour confirmer sans question."
 		return 1
@@ -916,6 +918,8 @@ _bk_restore_parse() {
 		shift
 	done
 }
+
+backup_restore() { (cmd_restore "$@"); }
 
 cmd_restore() {
 	require_root
@@ -1169,23 +1173,27 @@ _bk_cron_spec() {
 	printf '%s' "$value"
 }
 
+# The backup lines live in a marked block of the general cron file (install_cron), so other
+# modules keep their own lines and rerunning replaces the block instead of adding to it.
 backup_install_schedule() {
-	local nightly weekly
+	local nightly weekly cron="${CRON_FILE:-/etc/cron.d/mentazia}" kept=""
 	nightly="$(_bk_cron_spec BACKUP_SCHEDULE "17 3 * * *")"
 	weekly="$(_bk_cron_spec BACKUP_VERIFY_SCHEDULE "43 4 * * 0")"
-	cat >"$BACKUP_CRON_FILE" <<EOF || return 1
-# Mentazia : sauvegarde chiffrée chaque nuit, vérification par restauration chaque semaine.
-SHELL=/bin/bash
-PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-$nightly root $APP_DIR/deploy/mentazia.sh backup --scheduled >> $BACKUP_LOG_FILE 2>&1
-$weekly root $APP_DIR/deploy/mentazia.sh backup weekly >> $BACKUP_LOG_FILE 2>&1
-EOF
-	chmod 644 "$BACKUP_CRON_FILE"
-	# Earlier installs wrote the nightly dump into the general cron file.
-	if [[ -f "${CRON_FILE:-}" ]] && grep -q 'mentazia.sh backup' "$CRON_FILE"; then
-		sed -i '/mentazia.sh backup/d; /sauvegarde de la base chaque nuit/d' "$CRON_FILE"
-		grep -qE '^[^#A-Z]' "$CRON_FILE" || rm -f "$CRON_FILE"
+	if [[ -f "$cron" ]]; then
+		# Drops the previous block and the single nightly line written by earlier versions.
+		kept="$(awk '/^# >>> sauvegardes/ { skip = 1 } !skip && !/mentazia.sh backup/ && !/sauvegarde de la base chaque nuit/ { print }
+			/^# <<< sauvegardes/ { skip = 0 }' "$cron")"
 	fi
+	{
+		grep -q '^SHELL=' <<<"$kept" || echo "SHELL=/bin/bash"
+		grep -q '^PATH=' <<<"$kept" || echo "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+		[[ -z "$kept" ]] || printf '%s\n' "$kept"
+		echo "# >>> sauvegardes (deploy/lib/backup.sh) : chaque nuit, et vérification par restauration chaque semaine"
+		echo "$nightly root $APP_DIR/deploy/mentazia.sh backup --scheduled >> $BACKUP_LOG_FILE 2>&1"
+		echo "$weekly root $APP_DIR/deploy/mentazia.sh backup weekly >> $BACKUP_LOG_FILE 2>&1"
+		echo "# <<< sauvegardes"
+	} >"$cron.tmp" || return 1
+	mv "$cron.tmp" "$cron" && chmod 644 "$cron" || return 1
 	if [[ -d "$(dirname "$BACKUP_LOGROTATE_FILE")" ]]; then
 		printf '%s {\n\tweekly\n\trotate 8\n\tcompress\n\tmissingok\n\tnotifempty\n}\n' "$BACKUP_LOG_FILE" >"$BACKUP_LOGROTATE_FILE"
 	fi
@@ -1230,6 +1238,9 @@ backup_scheduled() {
 	rc=0
 	_bk_run_logged "$log" backup_now nocturne >/dev/null || rc=$?
 	sleep 0.2
+	if ((rc == 0)) && grep -q '^partial' "$(_bk_state last-result)" 2>/dev/null; then
+		rc=3
+	fi
 	case "$rc" in
 	0) ;;
 	3) _bk_alert "Sauvegarde Mentazia : copie hors site en échec" "La sauvegarde de cette nuit n'existe que sur le serveur. $(tail -n 12 "$log")" ;;
@@ -1305,7 +1316,7 @@ backup_status_report() {
 	esac
 	[[ -s "$BACKUP_PASSWORD_FILE" ]] && ! _bk_password_shown &&
 		warn "Mot de passe des sauvegardes jamais noté : « sudo ./deploy/mentazia.sh backup password » (dans un terminal)."
-	[[ -f "$BACKUP_CRON_FILE" ]] || warn "Sauvegardes automatiques non planifiées : « sudo ./deploy/mentazia.sh backup setup »."
+	grep -qs '^# >>> sauvegardes' "${CRON_FILE:-/etc/cron.d/mentazia}" || warn "Sauvegardes automatiques non planifiées : « sudo ./deploy/mentazia.sh backup setup »."
 	return 0
 }
 
@@ -1336,6 +1347,7 @@ cmd_backup() {
 		require_repo
 		local id rc=0
 		id="$(backup_now manuelle)" || rc=$?
+		((rc == 0)) && grep -q '^partial' "$(_bk_state last-result)" 2>/dev/null && rc=3
 		case "$rc" in
 		0) ok "Sauvegarde $id terminée" ;;
 		3) warn "Sauvegarde $id faite localement, mais la copie hors site a échoué." ;;

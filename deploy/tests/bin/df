@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/sda1 100000000 1000 %s 1%% /\n' "${FAKE_DF_KB:-52428800}"

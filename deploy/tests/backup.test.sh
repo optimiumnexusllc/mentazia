@@ -57,12 +57,15 @@ load() {
 	BACKUP_KEEP_DAYS=14
 	CRON_FILE="$T/cron-mentazia"
 	NONINTERACTIVE="${NONINTERACTIVE:-1}"
-	export BACKUP_PASSWORD_FILE="$T/etc/backup-password" BACKUP_CRON_FILE="$T/cron-backup"
+	export MENTAZIA_STATE_DIR="$T/state" MENTAZIA_CRON_FILE="$CRON_FILE"
+	export BACKUP_PASSWORD_FILE="$T/etc/backup-password"
 	export BACKUP_LOG_FILE="$T/backup.log" BACKUP_LOGROTATE_FILE="$T/logrotate"
 	local module
-	for module in common env host app backup admin; do
-		# shellcheck source=/dev/null
-		. "$ROOT/deploy/lib/$module.sh"
+	for module in common env host preflight app backup admin release; do
+		if [[ -f "$ROOT/deploy/lib/$module.sh" ]]; then
+			# shellcheck source=/dev/null
+			. "$ROOT/deploy/lib/$module.sh"
+		fi
 	done
 	require_root() { :; }
 	notify_operator() { printf '%s | %s\n' "$1" "$2" >>"$T/notifications"; }
@@ -182,6 +185,10 @@ t_remote_copy_and_secret_handling() {
 t_remote_failure_alerts() {
 	with_remote
 	load
+	local id
+	id="$(FAKE_REMOTE_FAIL=1 backup_now pre-update 2>/dev/null)" || fail "copie locale faite : backup_now doit réussir"
+	[[ "$id" =~ ^[0-9]{8}-[0-9]{6}$ ]] || fail "identifiant attendu en dernière ligne"
+	sleep 1
 	FAKE_REMOTE_FAIL=1 backup_scheduled >/dev/null 2>&1 && fail "un échec du distant doit être signalé"
 	assert_contains "$T/notifications" "copie hors site en échec"
 	assert_contains "$T/backups/state/last-result" "partial"
@@ -218,6 +225,7 @@ t_restore_refused_without_confirmation() {
 	id="$(backup_now manuelle 2>/dev/null)" || fail "sauvegarde"
 	: >"$T/calls.log"
 	(cmd_restore "$id") >"$T/out" 2>&1 && fail "restauration acceptée sans confirmation"
+	backup_restore "$id" >>"$T/out" 2>&1 && fail "backup_restore accepté sans confirmation"
 	assert_contains "$T/out" "Confirmation requise"
 	assert_not_contains "$T/calls.log" "stop web worker"
 	assert_not_contains "$T/calls.log" "label:avant-restauration"
@@ -242,7 +250,8 @@ t_restore_safety_backup_first() {
 	id="$(backup_now manuelle 2>/dev/null)" || fail "sauvegarde"
 	sleep 1
 	: >"$T/calls.log"
-	(cmd_restore "$id" --yes) >"$T/out" 2>&1 || fail "restauration : $(tail -n 5 "$T/out")"
+	# --yes is taken by mentazia.sh's option parser and reaches the modules as ASSUME_YES=1.
+	(ASSUME_YES=1 backup_restore "$id") >"$T/out" 2>&1 || fail "restauration : $(tail -n 5 "$T/out")"
 	local safety stop restore up
 	safety="$(line_of "$T/calls.log" "label:avant-restauration")"
 	stop="$(line_of "$T/calls.log" "stop web worker")"
@@ -340,13 +349,17 @@ t_password_shown_once_in_terminal() {
 
 t_schedule() {
 	load
-	printf '# Mentazia : sauvegarde de la base chaque nuit à 03:17, conservation 14 jours.\nSHELL=/bin/bash\n17 3 * * * root /x/deploy/mentazia.sh backup >> /var/log/mentazia-backup.log 2>&1\n' >"$CRON_FILE"
+	printf '# Mentazia : sauvegarde de la base chaque nuit à 03:17, conservation 14 jours.\nSHELL=/bin/bash\n17 3 * * * root /x/deploy/mentazia.sh backup >> /var/log/mentazia-backup.log 2>&1\n*/5 * * * * root /x/deploy/mentazia.sh health --cron\n' >"$CRON_FILE"
 	printf 'BACKUP_SCHEDULE=5 */6 * * *\nBACKUP_VERIFY_SCHEDULE=rm -rf /\n' >>"$T/app/.env"
 	backup_install_schedule >/dev/null 2>&1 || fail "planification"
-	assert_contains "$BACKUP_CRON_FILE" "5 */6 * * * root $T/app/deploy/mentazia.sh backup --scheduled"
-	assert_contains "$BACKUP_CRON_FILE" "43 4 * * 0 root $T/app/deploy/mentazia.sh backup weekly"
-	assert_not_contains "$BACKUP_CRON_FILE" "rm -rf"
-	[[ ! -f "$CRON_FILE" ]] || fail "ancienne ligne de sauvegarde laissée dans le cron général"
+	backup_install_schedule >/dev/null 2>&1 || fail "planification relancée"
+	assert_contains "$CRON_FILE" "5 */6 * * * root $T/app/deploy/mentazia.sh backup --scheduled"
+	assert_contains "$CRON_FILE" "43 4 * * 0 root $T/app/deploy/mentazia.sh backup weekly"
+	assert_contains "$CRON_FILE" "health --cron"
+	assert_not_contains "$CRON_FILE" "rm -rf"
+	assert_not_contains "$CRON_FILE" "/x/deploy/mentazia.sh backup >>"
+	[[ "$(grep -c 'backup --scheduled' "$CRON_FILE")" == 1 ]] || fail "bloc dupliqué"
+	[[ "$(grep -c '^SHELL=' "$CRON_FILE")" == 1 ]] || fail "SHELL dupliqué"
 	assert_contains "$BACKUP_LOGROTATE_FILE" "$T/backup.log"
 }
 
@@ -395,7 +408,7 @@ t_disaster_recovery_fake() {
 	[[ "$(stat -c %a "$T/app/.env")" == 600 ]] || fail ".env pas en 600"
 	assert_contains "$T/calls.log" "build_and_start"
 	assert_contains "$T/calls.log" 'ALTER DATABASE "mentazia_restore" RENAME TO "mentazia";'
-	[[ -f "$BACKUP_CRON_FILE" ]] || fail "planification non réinstallée"
+	assert_contains "$CRON_FILE" "backup --scheduled"
 	assert_not_contains "$T/out" "$password"
 	assert_not_contains "$T/calls.log" "SECRET-NEVER-IN-ARGV-42"
 	assert_contains "$T/out" "restauré depuis la sauvegarde $id"
@@ -413,8 +426,8 @@ real_available() {
 		echo "pg_dump/pg_restore absents"
 		return 1
 	fi
-	[[ "$(pg -d elmo_test -c 'SELECT 1' 2>/dev/null)" == 1 ]] || {
-		echo "PostgreSQL local ou base elmo_test indisponible"
+	[[ "$(pg -d postgres -c 'SELECT 1' 2>/dev/null)" == 1 ]] || {
+		echo "PostgreSQL local indisponible (localhost, mot de passe postgres)"
 		return 1
 	}
 }
@@ -426,6 +439,18 @@ drop_test_databases() {
 	done
 }
 
+# Applies every Drizzle migration in order and records it as drizzle-kit would.
+build_from_migrations() {
+	local db="$1" dir="$ROOT/packages/lib/src/db/migrations" tag when
+	pg -d "$db" -c "CREATE SCHEMA drizzle; CREATE TABLE drizzle.__drizzle_migrations (id serial PRIMARY KEY, hash text NOT NULL, created_at bigint)" >/dev/null || return 1
+	while read -r tag when; do
+		PGPASSWORD=postgres psql -h localhost -U postgres -d "$db" -q -v ON_ERROR_STOP=1 -f "$dir/$tag.sql" >/dev/null || return 1
+		pg -d "$db" -c "INSERT INTO drizzle.__drizzle_migrations (hash, created_at) VALUES ('$tag', $when)" >/dev/null || return 1
+	done < <(python3 -c 'import json, sys
+for e in json.load(open(sys.argv[1]))["entries"]: print(e["tag"], e["when"])' "$dir/meta/_journal.json")
+	pg -d "$db" -c "INSERT INTO organization (id, name, slug, created_at) VALUES ('org-backup', 'Test', 'test', now())" >/dev/null 2>&1 || true
+}
+
 t_real_round_trip() {
 	real_available || exit 77
 	rm -f "$T/bin/restic"
@@ -434,9 +459,13 @@ t_real_round_trip() {
 	trap drop_test_databases EXIT
 	drop_test_databases
 	pg -d postgres -c "CREATE DATABASE elmo_backup_test" >/dev/null
-	PGPASSWORD=postgres pg_dump -h localhost -U postgres -Fc elmo_test |
-		PGPASSWORD=postgres pg_restore -h localhost -U postgres -d elmo_backup_test --no-owner ||
-		fail "copie de elmo_test"
+	if [[ "$(pg -d elmo_test -c 'SELECT 1' 2>/dev/null)" == 1 ]]; then
+		PGPASSWORD=postgres pg_dump -h localhost -U postgres -Fc elmo_test |
+			PGPASSWORD=postgres pg_restore -h localhost -U postgres -d elmo_backup_test --no-owner ||
+			fail "copie de elmo_test"
+	else
+		build_from_migrations elmo_backup_test || fail "base créée par les migrations"
+	fi
 	printf 'BACKUP_RESTIC_REPOSITORY=%s\n' "$T/remote-repo" >>"$T/app/.env"
 	load
 	local brands migrations tables id
@@ -485,7 +514,7 @@ PY
 	pg -d postgres -c "CREATE DATABASE elmo_backup_test_dr" >/dev/null
 	(
 		APP_DIR="$T/app2" ENV_FILE="$T/app2/.env" COMPOSE_FILE="$T/app2/docker-compose.mentazia.yml"
-		BACKUP_DIR="$T/backups2" BACKUP_PASSWORD_FILE="$T/etc2/backup-password" BACKUP_CRON_FILE="$T/cron2"
+		BACKUP_DIR="$T/backups2" BACKUP_PASSWORD_FILE="$T/etc2/backup-password" CRON_FILE="$T/cron2"
 		BACKUP_DB_NAME=elmo_backup_test_dr FAKE_CADDY_DIR="$T/caddy2"
 		mkdir -p "$FAKE_CADDY_DIR"
 		build_and_start() { :; }

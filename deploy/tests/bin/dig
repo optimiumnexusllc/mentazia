@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Test double for dig: `dig +short TYPE host` answers from FAKE_DNS lines "TYPE host value".
+echo "dig $*" >>"${FAKE_LOG:-/dev/null}"
+type="$2" host="$3"
+[[ -f "${FAKE_DNS:-}" ]] || exit 0
+awk -v t="$type" -v h="$host" '$1 == t && $2 == h { print $3 }' "$FAKE_DNS"

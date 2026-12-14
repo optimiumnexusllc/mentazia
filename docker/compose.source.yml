@@ -1,0 +1,34 @@
+# Added to docker-compose.mentazia.yml by deploy/mentazia.sh when
+# MENTAZIA_VERSION=source (the default when no signed release is used): the
+# images are built on the server from the code next to the compose file.
+# They keep their historical local names (mentazia-web:latest…), which the
+# update and rollback commands tag as :previous; pull_policy: never in the main
+# file means compose never looks for them in a registry.
+x-build: &build
+  context: .
+  dockerfile: docker/Dockerfile
+  args:
+    VERSION: source
+    REVISION: ${MENTAZIA_SOURCE_REVISION:-unknown}
+
+services:
+  migrate:
+    image: mentazia-migrate:latest
+    build:
+      <<: *build
+      target: migrate
+  web:
+    image: mentazia-web:latest
+    build:
+      <<: *build
+      target: web
+  worker:
+    image: mentazia-worker:latest
+    build:
+      <<: *build
+      target: worker
+  tools:
+    image: mentazia-tools:latest
+    build:
+      <<: *build
+      target: tools

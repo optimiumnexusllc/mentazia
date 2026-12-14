@@ -4,18 +4,60 @@
 	email {$ACME_EMAIL}
 }
 
+# Security headers on every host. The app (apps/web/src/server.ts) already
+# sends its CSP, X-Frame-Options, nosniff, Referrer-Policy and Permissions-Policy
+# on the pages it renders; the "?" fields only fill in what a response lacks
+# (static assets, redirects, errors), so Caddy never contradicts the app's CSP.
+# HSTS is the exception: one value for every host, including the bare-domain
+# redirect, from MENTAZIA_HSTS (no "preload" by default: see
+# docs/exploitation/livraison.md before adding it).
+(security_headers) {
+	header {
+		Strict-Transport-Security "{$MENTAZIA_HSTS:max-age=63072000; includeSubDomains}"
+		-Server
+		-X-Powered-By
+		defer
+	}
+	header ?X-Content-Type-Options "nosniff"
+	header ?Referrer-Policy "strict-origin-when-cross-origin"
+	header ?X-Frame-Options "DENY"
+	header ?Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()"
+}
+
 # The app (sign-in, dashboards, API) and the public site (www) are served by
 # the same container; it keeps each page on its own host (see PUBLIC_SITE_URL).
 # Compression: Nitro already sends Brotli or gzip copies of /assets/*, which
 # Caddy passes through untouched; pages and feeds are compressed here.
 app.{$DOMAIN}, www.{$DOMAIN} {
+	import security_headers
 	encode zstd gzip
 	# The public site only receives small forms (the app checks its own uploads).
 	@site host www.{$DOMAIN}
 	request_body @site {
 		max_size 1MB
 	}
-	reverse_proxy web:3000
+	# The app's largest accepted body is an 8 MB AI-crawler log upload
+	# (packages/lib/src/ai-bots/batch.ts); MENTAZIA_MAX_BODY leaves headroom.
+	@app host app.{$DOMAIN}
+	request_body @app {
+		max_size {$MENTAZIA_MAX_BODY:16MB}
+	}
+	# During an update the old and new web containers overlap (deploy/lib/app.sh, rollout_web): a
+	# request that finds no container ready is retried for up to 15 s instead of failing.
+	reverse_proxy web:3000 {
+		lb_try_duration 15s
+		lb_try_interval 250ms
+	}
+	# If the app is still unreachable (long restart, failed update), visitors get a short notice.
+	handle_errors {
+		@unavailable expression `{err.status_code} in [502, 503, 504]`
+		handle @unavailable {
+			header Retry-After 30
+			header Cache-Control no-store
+			header Content-Type "text/html; charset=utf-8"
+			respond `<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mentazia : maintenance</title><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1rem;color:#1f2937;line-height:1.5"><h1 style="font-size:1.4rem">Mise à jour en cours</h1><p>Mentazia revient dans une minute. Rechargez la page dans un instant.</p><p lang="en" style="color:#4b5563">Mentazia is being updated and will be back in a minute.</p></body></html>` 503
+		}
+	}
 	# Access log (JSON) so "Trafic IA" can read which AI crawlers and assistants reach the site.
 	log {
 		output stdout
@@ -29,5 +71,6 @@ app.{$DOMAIN}, www.{$DOMAIN} {
 # the path and query. To make the bare domain canonical instead, change those
 # two values and swap the hosts here; never serve the same page on both.
 {$DOMAIN} {
+	import security_headers
 	redir https://www.{$DOMAIN}{uri} 301
 }
