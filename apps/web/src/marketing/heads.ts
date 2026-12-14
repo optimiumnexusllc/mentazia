@@ -375,7 +375,12 @@ export function servicesHead() {
 									},
 								}
 							: // Priced on quote: listed as the service itself, since an offer needs a price.
-								{ "@type": "Service", name: offer.name[locale], description: offer.tagline[locale] },
+								{
+									"@type": "Service",
+									name: offer.name[locale],
+									description: offer.tagline[locale],
+									provider: { "@id": ORG_ID },
+								},
 					),
 				},
 			},

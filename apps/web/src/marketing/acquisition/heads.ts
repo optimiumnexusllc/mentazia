@@ -3,7 +3,7 @@
 import { CURRENCY_LABELS, currencyForCountry } from "@workspace/config/currency";
 import { getLocale } from "@workspace/i18n";
 import { absolute, comparePath, countryPath, type Localized, PAGES, useCasePath } from "../paths";
-import { breadcrumbLd, faqLd, marketingHead } from "../seo";
+import { breadcrumbLd, faqLd, marketingHead, ORG_ID } from "../seo";
 import { BEST_FAQ, type ComparePage } from "./comparisons";
 import { COMPETITORS, VERIFIED_ON } from "./competitors";
 import type { Country } from "./countries";
@@ -165,6 +165,7 @@ export function countryHead(country: Country) {
 				"@type": "Service",
 				name: copy.h1[locale],
 				serviceType: "Generative Engine Optimization",
+				provider: { "@id": ORG_ID },
 				areaServed: { "@type": "Country", name: country.name[locale] },
 				url: absolute(path[locale]),
 			},
