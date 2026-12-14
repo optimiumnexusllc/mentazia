@@ -25,6 +25,7 @@ const NAV: Array<{ path: Localized; label: Localized }> = [
 	{ path: PAGES.pricing, label: { fr: "Tarifs", en: "Pricing" } },
 	{ path: PAGES.industries, label: { fr: "Secteurs", en: "Industries" } },
 	{ path: PAGES.guide, label: { fr: "Guide GEO", en: "GEO guide" } },
+	{ path: PAGES.resources, label: { fr: "Ressources", en: "Resources" } },
 ];
 
 /** Switching language opens the same page's other-language URL, so each version keeps its own address. */
@@ -159,6 +160,7 @@ function SiteFooter() {
 					title={l({ fr: "Ressources", en: "Resources" })}
 					links={[
 						{ href: l(PAGES.guide), label: l({ fr: "Guide du GEO", en: "GEO guide" }) },
+						{ href: l(PAGES.resources), label: l({ fr: "Articles et guides", en: "Articles and guides" }) },
 						{ href: l(PAGES.glossary), label: l({ fr: "Glossaire", en: "Glossary" }) },
 						{ href: l(PAGES.methodology), label: l({ fr: "Méthodologie", en: "Methodology" }) },
 						{ href: l(PAGES.caseStudies), label: l({ fr: "Études de cas", en: "Case studies" }) },

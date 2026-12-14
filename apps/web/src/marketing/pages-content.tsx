@@ -8,6 +8,7 @@ import { GUIDE_FAQ, GUIDE_INTRO, GUIDE_SECTIONS, GUIDE_TITLE, GUIDE_UPDATED } fr
 import { Breadcrumbs, CtaBand, l, MarketingShell, quote } from "./layout";
 import { FaqList } from "./pages-main";
 import { industryPath, locationPath, PAGES, termPath } from "./paths";
+import { GuideFurtherReading } from "./resources/pages";
 
 const home = () => ({ name: l({ fr: "Accueil", en: "Home" }), href: l(PAGES.home) });
 
@@ -86,6 +87,7 @@ export function GuidePage() {
 						<h2 className="text-2xl font-bold">{l({ fr: "Questions fréquentes sur le GEO", en: "GEO FAQ" })}</h2>
 						<FaqList faqs={GUIDE_FAQ} />
 					</section>
+					<GuideFurtherReading />
 				</article>
 			</div>
 			<CtaBand
