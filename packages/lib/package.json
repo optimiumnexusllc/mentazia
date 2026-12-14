@@ -51,6 +51,7 @@
 		"./billing/extract": "./src/billing/extract.ts",
 		"./billing/metrics": "./src/billing/metrics.ts",
 		"./db/schema-mobile-money": "./src/db/schema-mobile-money.ts",
+		"./mobile-money": "./src/mobile-money/index.ts",
 		"./db/schema-public-tools": "./src/db/schema-public-tools.ts",
 		"./lab": "./src/lab/index.ts",
 		"./lab/forecast": "./src/lab/forecast.ts",

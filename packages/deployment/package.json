@@ -28,7 +28,8 @@
 		"./email": "./src/email.ts",
 		"./service-email": "./src/service-email.ts",
 		"./integration-bench": "./src/integration-bench.ts",
-		"./integration-checks": "./src/integration-checks.ts"
+		"./integration-checks": "./src/integration-checks.ts",
+		"./mobile-money": "./src/mobile-money.ts"
 	},
 	"dependencies": {
 		"@better-auth/stripe": "catalog:",

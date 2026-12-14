@@ -23,6 +23,7 @@ import { trackAdConversion } from "@workspace/ui/lib/ad-tags";
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { LegalConsentNotice } from "@/components/legal-consent-notice";
+import { MobileMoneyPaywallLink } from "@/components/mobile-money/paywall-link";
 import { PlanComparison } from "@/components/plan-comparison";
 import { forgetPaywall } from "@/lib/billing/queries";
 import { pageHead } from "@/lib/route-head";
@@ -195,6 +196,8 @@ function PlanPicker({ paywall }: { paywall: PaywallRequired }) {
 					</Button>
 				)}
 			/>
+
+			<MobileMoneyPaywallLink organizationId={paywall.organizationId} disabled={!isAdmin || subscribing !== null} />
 
 			<FreePlanCard organizationId={paywall.organizationId} disabled={!isAdmin || subscribing !== null} />
 

@@ -12,6 +12,7 @@ import {
 	IconTimeline,
 	IconTool,
 	IconUsers,
+	IconWallet,
 } from "@tabler/icons-react";
 import type { NavItem } from "@/components/nav-main";
 
@@ -41,6 +42,7 @@ export function adminNavItems({
 		{ title: "Intégrations", link: { to: "/admin/integrations" }, icon: IconPlugConnected },
 		{ title: "Paiements › Configuration", link: { to: "/admin/billing" }, icon: IconCreditCard },
 		{ title: "Paiements › Suivi", link: { to: "/admin/billing/suivi" }, icon: IconReportMoney },
+		{ title: "Paiements › Mobile money", link: { to: "/admin/billing/mobile-money" }, icon: IconWallet },
 		{ title: "Maintenance", link: { to: "/admin/maintenance" }, icon: IconBarrierBlock },
 	];
 }

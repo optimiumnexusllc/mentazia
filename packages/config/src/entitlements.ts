@@ -4,6 +4,7 @@
  */
 
 import { z } from "zod";
+import { derivePrepaidStanding } from "./mobile-money";
 import {
 	isPlanKey,
 	MAX_STANDARD_RUNS_PER_DAY,
@@ -130,9 +131,30 @@ export function deriveSubscriptionStanding(subscription: SubscriptionSnapshot | 
 	}
 }
 
+/** A period paid in advance (mobile money), which counts like an active subscription until it ends. */
+export interface PrepaidSnapshot {
+	plan: string;
+	periodEnd: Date;
+}
+
+/**
+ * A live card subscription wins over a prepaid period; a prepaid period in its
+ * grace days keeps tracking on; once it has ended the organization is on Free.
+ */
+function prepaidBase(
+	prepaid: PrepaidSnapshot | null | undefined,
+	now: Date,
+): { plan: (typeof PLANS)[PlanKey] | null; standing: SubscriptionStanding } | null {
+	if (!prepaid || !isPlanKey(prepaid.plan)) return null;
+	const standing = derivePrepaidStanding(prepaid.periodEnd, now);
+	if (standing === "expired") return { plan: null, standing: "none" };
+	return { plan: PLANS[prepaid.plan], standing };
+}
+
 export interface ResolveEntitlementsInput {
 	mode: DeploymentMode;
 	subscription: SubscriptionSnapshot | null;
+	prepaid?: PrepaidSnapshot | null;
 	premiumAddonQuantity: number;
 	overrides: EntitlementOverrides | null;
 	now: Date;
@@ -150,12 +172,23 @@ function resolveBasePlan(
 	isCustom: boolean,
 	freePlan: boolean,
 	now: Date,
+	prepaid?: PrepaidSnapshot | null,
 ): { basePlan: (typeof PLANS)[PlanKey]; standing: SubscriptionStanding } | null {
-	const subscriptionStanding = deriveSubscriptionStanding(subscription, now);
-	const subscribedPlan =
-		subscription && subscriptionStanding !== "none" && isPlanKey(subscription.plan) ? PLANS[subscription.plan] : null;
+	const stripeStanding = deriveSubscriptionStanding(subscription, now);
+	const prepaidLive = prepaidBase(prepaid, now);
+	// A card subscription paused for non-payment yields to a running prepaid period.
+	const stripeYields = stripeStanding === "paused" && prepaidLive?.plan != null;
+	const stripePlan =
+		subscription && stripeStanding !== "none" && !stripeYields && isPlanKey(subscription.plan)
+			? PLANS[subscription.plan]
+			: null;
+	const prepaidState = stripePlan ? null : prepaidLive;
+	const subscribedPlan = stripePlan ?? prepaidState?.plan ?? null;
+	const subscriptionStanding = stripePlan ? stripeStanding : (prepaidState?.standing ?? stripeStanding);
+	// A prepaid period that has run out falls back to Free rather than to the paywall.
+	const onFree = freePlan || prepaidState?.standing === "none";
 
-	if (!subscribedPlan && !isCustom && freePlan) return { basePlan: PLANS.free, standing: "active" };
+	if (!subscribedPlan && !isCustom && onFree) return { basePlan: PLANS.free, standing: "active" };
 
 	const basePlan = subscribedPlan ?? (isCustom ? PLANS.business : null);
 	if (!basePlan) return null;
@@ -169,7 +202,7 @@ export function resolveEntitlements(input: ResolveEntitlementsInput): Entitlemen
 
 	const overrides = input.overrides ?? {};
 	const isCustom = overrides.planOverride === "custom";
-	const base = resolveBasePlan(input.subscription, isCustom, input.freePlan === true, input.now);
+	const base = resolveBasePlan(input.subscription, isCustom, input.freePlan === true, input.now, input.prepaid);
 	if (!base) return NO_PLAN_ENTITLEMENTS;
 	const { basePlan, standing } = base;
 

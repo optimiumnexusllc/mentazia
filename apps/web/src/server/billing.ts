@@ -25,6 +25,7 @@ import {
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { listUserOrganizations, requireAuthSession, requireOrganization } from "@/lib/auth/helpers";
+import { hasMobileMoney, type PrepaidSummary, prepaidSummary } from "./mobile-money-core";
 
 export type BillingState = {
 	billingEnabled: boolean;
@@ -44,6 +45,9 @@ export type BillingState = {
 	premiumAddonQuantity: number;
 	premiumAddonAvailable: boolean;
 	usage: { brands: number; enabledPrompts: number; premiumAssigned: number };
+	/** A period paid in advance by mobile money; in effect only while no card subscription is live. */
+	prepaid: PrepaidSummary | null;
+	mobileMoneyAvailable: boolean;
 };
 
 export type PaywallRequired = {
@@ -69,13 +73,14 @@ export const getBillingStateFn = createServerFn({ method: "GET" })
 		const org = await requireOrganization(session.user.id, data.organizationId);
 		const deployment = getDeployment();
 
-		const [state, [billingAccount]] = await Promise.all([
+		const [state, [billingAccount], mobileMoneyAvailable] = await Promise.all([
 			getOrgBillingState(org.id),
 			db
 				.select({ stripeCustomerId: organization.stripeCustomerId })
 				.from(organization)
 				.where(eq(organization.id, org.id))
 				.limit(1),
+			hasMobileMoney(),
 		]);
 		const subscription = liveSubscription(state.subscription);
 		const [brandsUsed, promptsUsed, premiumAssigned] = state.entitlements.unlimited
@@ -106,6 +111,8 @@ export const getBillingStateFn = createServerFn({ method: "GET" })
 			premiumAddonQuantity: state.settings?.premiumAddonQuantity ?? 0,
 			premiumAddonAvailable: isPremiumAddonAvailable(state.entitlements.planKey),
 			usage: { brands: brandsUsed, enabledPrompts: promptsUsed, premiumAssigned },
+			prepaid: prepaidSummary(state.prepaid),
+			mobileMoneyAvailable,
 		};
 	});
 

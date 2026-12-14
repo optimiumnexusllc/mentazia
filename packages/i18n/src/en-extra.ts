@@ -319,6 +319,16 @@ export const EN_EXTRA: Record<string, string> = {
 	Paiements: "Payments",
 	"Paiements › Configuration": "Payments › Setup",
 	"Connexion à Stripe, webhook et synchronisation des prix.": "Stripe connection, webhook and price synchronization.",
+	"Mobile money": "Mobile Money",
+	"Paiements › Mobile money": "Payments › Mobile Money",
+	Paiement: "Payment",
+	"Payer par mobile money": "Pay with Mobile Money",
+	"Payez votre offre Mentazia d’avance par mobile money, en francs CFA.":
+		"Pay for your Mentazia plan in advance with mobile money, in CFA francs.",
+	"Paiement mobile money": "Mobile Money Payment",
+	"Confirmation de votre paiement mobile money.": "Confirmation of your mobile money payment.",
+	"Prestataires mobile money, paiements, rapprochement et remboursements.":
+		"Mobile money providers, payments, reconciliation and refunds.",
 	"Études de cas": "Case Studies",
 	"Étude de cas": "Case Study",
 	Baromètre: "Barometer",
