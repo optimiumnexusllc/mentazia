@@ -134,6 +134,8 @@ export interface ToolForm<T> {
 	secret?: readonly string[];
 	/** Asks for the Turnstile check when it is configured. */
 	captcha?: boolean;
+	/** Fields kept with a result, to fill the form again: never personal ones (e-mail, name, phone). */
+	kept: readonly string[];
 	run: (data: T, clientKey: string) => Promise<unknown>;
 	fallback: () => string;
 }
@@ -216,7 +218,8 @@ async function answerOf<T>(
 	}
 	try {
 		const result = await form.run(parsed.data, clientKey);
-		return { outcome: { kind: form.kind, values: shown, result } };
+		const kept = Object.fromEntries(Object.entries(shown).filter(([name]) => form.kept.includes(name)));
+		return { outcome: { kind: form.kind, values: kept, result } };
 	} catch (cause) {
 		const safe = visitorSafe(cause);
 		if (!safe) console.error(`[public-tools] ${form.kind} failed`, cause);
@@ -327,6 +330,7 @@ export const AUDIT_FORM: ToolForm<{ url: string; email: string }> = {
 	captcha: true,
 	schema: z.object({ url: z.string().trim().min(LEN.urlMin).max(LEN.url), email }),
 	fields: { url: LEN.url, email: LEN.email },
+	kept: ["url"],
 	run: async (data, clientKey) => {
 		const { runPublicAudit } = await import("./site-audit");
 		return await runPublicAudit({ ...data, clientKey });
@@ -344,6 +348,7 @@ export const AI_CHECK_FORM: ToolForm<{ brandName: string; website: string; need:
 		email,
 	}),
 	fields: { brandName: LEN.brand, website: LEN.website, need: LEN.need, email: LEN.email },
+	kept: ["brandName", "website", "need"],
 	run: async (data, clientKey) => {
 		const { runPublicAiCheck } = await import("./ai-check");
 		return await runPublicAiCheck({ ...data, clientKey });
@@ -383,6 +388,7 @@ export const QUOTE_FORM: ToolForm<z.infer<typeof QUOTE_SCHEMA>> = {
 		hp: LEN.honeypot,
 	},
 	lists: { interests: LEN.short },
+	kept: [],
 	secret: ["hp"],
 	run: async (data, clientKey) => {
 		const { submitPublicQuote } = await import("./geo-services-public");

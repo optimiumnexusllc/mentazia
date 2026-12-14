@@ -57,6 +57,7 @@ function auditLike(run: ToolForm<{ url: string; email: string }>["run"]): ToolFo
 		kind: "audit",
 		schema: z.object({ url: z.string().min(URL_MIN), email: z.string().email() }),
 		fields: { url: 300, email: 254 },
+		kept: ["url"],
 		run,
 		fallback: () => "L’audit a échoué.",
 	};
@@ -96,6 +97,7 @@ describe("public tool forms", () => {
 		expect(response.headers.get("cache-control")).toBe("no-store");
 		const outcome = readOutcome("audit", tokenOf(response), store);
 		expect(outcome).toMatchObject({ result: { score: SCORE }, values: { url: "acme.example" } });
+		expect(outcome?.values).not.toHaveProperty("email");
 		expect(seen).toEqual(["acme.example|203.0.113.7"]);
 		expect(readOutcome("ai-check", tokenOf(response), store)).toBeNull();
 		expect(readOutcome("audit", "../../etc", store)).toBeNull();
@@ -284,5 +286,24 @@ describe("public tool forms", () => {
 		expect(html).toContain('class="cf-turnstile" data-sitekey="0x4AAAAAAA" data-language="en"');
 		expect(html).toContain('<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>');
 		expect(html).toContain("<noscript>");
+	});
+
+	it("keep no personal detail with a sent quote, only that it was sent", async () => {
+		const store = fresh();
+		const form = { ...QUOTE_FORM, captcha: false, run: async () => ({ ok: true as const }) };
+		const response = await handleToolPost(
+			post({
+				offer: "growth",
+				contactName: "Awa Diallo",
+				company: "Acme",
+				contactEmail: "awa@acme.example",
+				contactPhone: "+225 01 02 03 04",
+				message: "Notre projet",
+			}),
+			form,
+			{ page: "/accompagnement-geo", resultAnchor: "devis", render: pageRenderer("quote").render, store },
+		);
+		const outcome = readOutcome("quote", tokenOf(response), store);
+		expect(outcome).toEqual({ kind: "quote", values: {}, result: { ok: true } });
 	});
 });
