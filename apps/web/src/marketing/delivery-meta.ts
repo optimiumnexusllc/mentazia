@@ -10,3 +10,6 @@ export const STATIC_MARKER = `<meta name="${STATIC_META.name}" content="${STATIC
 /** The page shows one visitor's own data (a tool's result): it must never be cached for others. */
 export const PRIVATE_META = { name: "mentazia:private", content: "1" } as const;
 export const PRIVATE_MARKER = `<meta name="${PRIVATE_META.name}" content="${PRIVATE_META.content}"/>`;
+
+/** Response headers of a page showing one visitor's own data: never kept by a shared cache, never indexed. */
+export const NOT_KEPT_HEADERS = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" } as const;

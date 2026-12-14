@@ -3,7 +3,7 @@ import { aiCheckHead } from "@/marketing/heads";
 import { PAGES } from "@/marketing/paths";
 import { AiCheckPage } from "@/marketing/tools/ai-check-page";
 import { AI_CHECK_FORM, handleToolPost } from "@/server/public-tools";
-import { getAiCheckPageFn } from "@/server/public-tools-fn";
+import { getAiCheckPageFn, toolPageHeaders } from "@/server/public-tools-fn";
 
 export const Route = createFileRoute("/test-ia")({
 	validateSearch: (search: Record<string, unknown>): { r?: string } =>
@@ -11,6 +11,7 @@ export const Route = createFileRoute("/test-ia")({
 	loaderDeps: ({ search }) => ({ token: search.r }),
 	loader: ({ deps }) => getAiCheckPageFn({ data: { token: deps.token } }),
 	head: ({ loaderData }) => aiCheckHead({ personal: Boolean(loaderData?.outcome) }),
+	headers: ({ loaderData }) => toolPageHeaders(loaderData),
 	server: {
 		handlers: {
 			POST: ({ request, next }) =>

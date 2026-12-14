@@ -7,12 +7,18 @@ import { createServerFn } from "@tanstack/react-start";
 import type { AiCheckResult } from "@workspace/lib/ai-check";
 import type { SiteAuditResult } from "@workspace/lib/site-audit";
 import { z } from "zod";
+import { NOT_KEPT_HEADERS } from "@/marketing/delivery-meta";
 import type { FormError } from "@/marketing/tools/form-error";
 
 export interface PublicToolView<R> {
 	values: Record<string, string | string[]>;
 	error?: FormError;
 	result?: R;
+}
+
+/** The page's response headers (a route's `headers`): set whenever it shows a visitor's outcome. */
+export function toolPageHeaders(loaderData: { outcome: unknown } | undefined): Record<string, string> | undefined {
+	return loaderData?.outcome ? { ...NOT_KEPT_HEADERS } : undefined;
 }
 
 const TOKEN_MAX = 64;
@@ -33,7 +39,12 @@ export interface PublicToolPage<R> {
 
 async function page<R>(kind: "audit" | "ai-check" | "quote", token?: string): Promise<PublicToolPage<R>> {
 	const { publicCaptchaSiteKey } = await import("./turnstile");
-	return { outcome: await view<R>(kind, token), captchaSiteKey: publicCaptchaSiteKey() };
+	const outcome = await view<R>(kind, token);
+	if (outcome) {
+		const { setResponseHeaders } = await import("@tanstack/react-start/server");
+		setResponseHeaders({ ...NOT_KEPT_HEADERS });
+	}
+	return { outcome, captchaSiteKey: publicCaptchaSiteKey() };
 }
 
 export const getAuditOutcomeFn = createServerFn({ method: "GET" })

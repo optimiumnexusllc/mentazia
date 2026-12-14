@@ -11,9 +11,11 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { randomBytes } from "node:crypto";
 import { tl } from "@workspace/i18n";
 import { z } from "zod";
+import { NOT_KEPT_HEADERS } from "@/marketing/delivery-meta";
 import { TtlCache } from "@/marketing/lru";
 import { type FormError, formError } from "@/marketing/tools/form-error";
 import { clientAddress } from "./client-address";
+
 import { BodyTooLarge, readCapped } from "./read-capped";
 import { CAPTCHA_FIELD, verifyCaptcha } from "./turnstile";
 import { VisitorError } from "./visitor-error";
@@ -289,8 +291,6 @@ export interface ToolPostOptions {
 	store?: OutcomeStore;
 	checkCaptcha?: CaptchaCheck;
 }
-
-const NOT_KEPT_HEADERS = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" };
 
 function responseOf(rendered: unknown): Response | null {
 	if (rendered instanceof Response) return rendered;

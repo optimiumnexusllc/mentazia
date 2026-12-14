@@ -3,7 +3,7 @@ import { servicesHead } from "@/marketing/heads";
 import { GeoServicesPage } from "@/marketing/pages-services";
 import { PAGES } from "@/marketing/paths";
 import { handleToolPost, QUOTE_FORM } from "@/server/public-tools";
-import { getQuoteOutcomeFn } from "@/server/public-tools-fn";
+import { getQuoteOutcomeFn, toolPageHeaders } from "@/server/public-tools-fn";
 
 export const Route = createFileRoute("/en/geo-services")({
 	validateSearch: (search: Record<string, unknown>): { r?: string } =>
@@ -11,6 +11,7 @@ export const Route = createFileRoute("/en/geo-services")({
 	loaderDeps: ({ search }) => ({ token: search.r }),
 	loader: ({ deps }) => getQuoteOutcomeFn({ data: { token: deps.token } }),
 	head: ({ loaderData }) => servicesHead({ personal: Boolean(loaderData?.outcome) }),
+	headers: ({ loaderData }) => toolPageHeaders(loaderData),
 	server: {
 		handlers: {
 			POST: ({ request, next }) =>
