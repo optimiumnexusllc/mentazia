@@ -18,6 +18,8 @@ export default defineConfig({
 		"./src/db/schema-roi.ts",
 		"./src/db/schema-portfolio.ts",
 		"./src/db/schema-proof.ts",
+		"./src/db/schema-billing.ts",
+		"./src/db/schema-mobile-money.ts",
 		"./src/db/schema-public-tools.ts",
 	],
 	out: "./src/db/migrations",
