@@ -306,4 +306,24 @@ describe("public tool forms", () => {
 		const outcome = readOutcome("quote", tokenOf(response), store);
 		expect(outcome).toEqual({ kind: "quote", values: {}, result: { ok: true } });
 	});
+
+	it("refuse a post another site made, judged by its full origin, then Sec-Fetch-Site or Referer", async () => {
+		const form = auditLike(async () => ({}));
+		const options = { ...OPTIONS, store: fresh() };
+		const fields = { url: "a.example", email: "a@a.example" };
+		const status = async (headers: Record<string, string>, url = `${SITE}/audit`) => {
+			const request = post(fields, headers);
+			return (await handleToolPost(new Request(url, request), form, options)).status;
+		};
+		expect(await status({ origin: "http://www.mentazia.com" })).toBe(FORBIDDEN);
+		expect(await status({ origin: "null" })).toBe(FORBIDDEN);
+		expect(await status({ origin: "", "sec-fetch-site": "cross-site" })).toBe(FORBIDDEN);
+		expect(await status({ origin: "", "sec-fetch-site": "same-site" })).toBe(FORBIDDEN);
+		expect(await status({ origin: "", referer: "https://evil.example/page" })).toBe(FORBIDDEN);
+		expect(await status({ origin: "", referer: `${SITE}/audit` })).toBe(SEE_OTHER);
+		expect(await status({ origin: "", "sec-fetch-site": "same-origin" })).toBe(SEE_OTHER);
+		// Behind the proxy the server sees http; the browser's origin is https.
+		expect(await status({ "x-forwarded-proto": "https" }, "http://www.mentazia.com/audit")).toBe(SEE_OTHER);
+		expect(await status({}, "http://www.mentazia.com/audit")).toBe(FORBIDDEN);
+	});
 });

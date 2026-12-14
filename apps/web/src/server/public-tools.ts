@@ -159,15 +159,42 @@ function shownValues(values: FormValues, form: ToolForm<unknown>): FormValues {
 	);
 }
 
-/** A form sent from another site is refused: nobody may run a tool in a visitor's name. */
-function crossSite(request: Request): boolean {
-	const origin = request.headers.get("origin");
-	if (!origin || origin === "null") return origin === "null";
+function originOf(url: string | undefined): string | null {
 	try {
-		return new URL(origin).host !== new URL(request.url).host;
+		return url ? new URL(url).origin : null;
 	} catch {
-		return true;
+		return null;
 	}
+}
+
+/**
+ * The origins this request may come from: its own scheme and host (behind the proxy the server sees
+ * http, the browser https, so the proxy's X-Forwarded-Proto counts too) and the configured site and app.
+ */
+function ownOrigins(request: Request): Set<string> {
+	const url = new URL(request.url);
+	const forwarded = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+	const schemes = new Set([url.protocol, ...(forwarded === "https" || forwarded === "http" ? [`${forwarded}:`] : [])]);
+	const configured = [originOf(process.env.PUBLIC_SITE_URL), originOf(process.env.APP_URL)].filter(
+		(origin): origin is string => origin !== null && new URL(origin).host === url.host,
+	);
+	return new Set([...[...schemes].map((scheme) => `${scheme}//${url.host}`), ...configured]);
+}
+
+/**
+ * A form sent from another site is refused: nobody may run a tool in a visitor's name. Browsers send
+ * Origin with every form post; without it, Sec-Fetch-Site or the Referer must not name another site.
+ */
+function crossSite(request: Request): boolean {
+	const own = ownOrigins(request);
+	const origin = request.headers.get("origin");
+	if (origin) return !own.has(origin);
+	const fetchSite = request.headers.get("sec-fetch-site");
+	if (fetchSite === "cross-site" || fetchSite === "same-site") return true;
+	const referer = request.headers.get("referer");
+	if (!referer) return false;
+	const from = originOf(referer);
+	return from === null || !own.has(from);
 }
 
 /** The forms are sent URL-encoded (none has a file field), so multipart is refused before anything is parsed. */
