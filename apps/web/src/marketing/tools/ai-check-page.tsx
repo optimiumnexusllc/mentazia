@@ -6,8 +6,7 @@
 
 import { IconArrowRight, IconLoader2, IconLock, IconMessageChatbot, IconSparkles } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
-import { BRAND } from "@workspace/config/brand";
-import { getLocale, tl } from "@workspace/i18n";
+import { tl } from "@workspace/i18n";
 import type { AiCheckResult } from "@workspace/lib/ai-check";
 import { Button, buttonVariants } from "@workspace/ui/components/button";
 import { Card, CardContent } from "@workspace/ui/components/card";
@@ -17,23 +16,7 @@ import { type FormEvent, useState } from "react";
 import { AiCheckReport } from "@/components/ai-check/ai-check-report";
 import { l, MarketingShell } from "@/marketing/layout";
 import { APP_URL, PAGES } from "@/marketing/paths";
-import { marketingHead, softwareLd } from "@/marketing/seo";
 import { aiCheckAvailableFn, runPublicAiCheckFn } from "@/server/site-audit-fn";
-
-export function aiCheckHead() {
-	return marketingHead({
-		path: PAGES.aiCheck,
-		title: {
-			fr: "Les IA recommandent-elles votre marque ? Test IA gratuit · Mentazia",
-			en: "Does AI recommend your brand? Free AI check · Mentazia",
-		},
-		description: {
-			fr: "Test gratuit en direct : posez la question de vos clients à ChatGPT, Perplexity et Gemini, et voyez si votre marque est recommandée ou si ce sont vos concurrents.",
-			en: "Free live check: ask ChatGPT, Perplexity and Gemini your customers’ question and see whether they recommend your brand or your competitors.",
-		},
-		jsonLd: [softwareLd(getLocale())],
-	});
-}
 
 export function AiCheckPage() {
 	const [brandName, setBrandName] = useState("");

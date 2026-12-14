@@ -11,8 +11,8 @@ import { AI_CRAWLERS } from "@workspace/lib/site-audit/crawlers";
 import { LEGAL_CONTENT } from "@/lib/legal-content";
 import { CITIES, FEATURES, GLOSSARY, HOME_FAQ, INDUSTRIES } from "./content";
 import { GUIDE_FAQ, GUIDE_INTRO, GUIDE_SECTIONS, GUIDE_TITLE, GUIDE_UPDATED } from "./guide";
-import { PRICING_FAQ } from "./pages-main";
-import { APP_URL, absolute, industryPath, type Localized, locationPath, PAGES, termPath } from "./paths";
+import { APP_URL, absolute, industryPath, type Localized, locationPath, PAGES, type PageKey, termPath } from "./paths";
+import { PRICING_FAQ } from "./pricing-faq";
 import {
 	HOW_FAQ,
 	HOW_INTRO,
@@ -23,16 +23,51 @@ import {
 	SERVICES_TITLE,
 } from "./services-content";
 
-/** Bumped when the site's content changes; the sitemap's lastmod. */
+/** Bumped when the site's content changes; the lastmod of a page with no date of its own. */
 export const SITE_UPDATED = GUIDE_UPDATED;
+
+/**
+ * When each page's content last changed in substance (text, prices, data), as the
+ * sitemap's lastmod. Bump the date of a page when its content changes.
+ */
+export const PAGE_UPDATED: Partial<Record<PageKey, string>> = {
+	home: "2026-12-13",
+	features: "2026-12-13",
+	pricing: "2026-12-13",
+	guide: GUIDE_UPDATED,
+	industries: "2026-12-13",
+	locations: "2026-12-13",
+	glossary: "2026-12-13",
+	about: "2026-11-29",
+	howItWorks: "2026-12-02",
+	services: "2026-12-02",
+	audit: "2026-12-13",
+	aiCheck: "2026-11-29",
+	methodology: "2026-12-13",
+	caseStudies: "2026-12-13",
+	barometer: "2026-12-13",
+};
+
+export interface SitemapEntry {
+	path: Localized;
+	/** YYYY-MM-DD of the last change in substance. */
+	updated: string;
+}
 
 /** Every marketing page, as its French/English pair. */
 export function allPages(): Localized[] {
+	return sitemapEntries().map((entry) => entry.path);
+}
+
+export function sitemapEntries(): SitemapEntry[] {
+	const pages = Object.entries(PAGES) as Array<[PageKey, Localized]>;
+	// Pages under a section share its date: their text lives with it.
+	const section = (key: PageKey) => PAGE_UPDATED[key] ?? SITE_UPDATED;
 	return [
-		...Object.values(PAGES),
-		...INDUSTRIES.map((industry) => industryPath(industry.slug)),
-		...CITIES.map((city) => locationPath(city.slug)),
-		...GLOSSARY.map((term) => termPath(term.slug)),
+		...pages.map(([key, path]) => ({ path, updated: section(key) })),
+		...INDUSTRIES.map((industry) => ({ path: industryPath(industry.slug), updated: section("industries") })),
+		...CITIES.map((city) => ({ path: locationPath(city.slug), updated: section("locations") })),
+		...GLOSSARY.map((term) => ({ path: termPath(term.slug), updated: section("glossary") })),
 	];
 }
 
@@ -84,7 +119,7 @@ export function appRobots(siteUrl: string, appUrl: string): string {
 const xml = (value: string) =>
 	value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
-function urlEntry(loc: string, alternates: Localized | null, priority: string): string {
+function urlEntry(loc: string, alternates: Localized | null, priority: string, updated: string): string {
 	const links = alternates
 		? [
 				`<xhtml:link rel="alternate" hreflang="fr" href="${xml(absolute(alternates.fr))}"/>`,
@@ -92,7 +127,7 @@ function urlEntry(loc: string, alternates: Localized | null, priority: string): 
 				`<xhtml:link rel="alternate" hreflang="x-default" href="${xml(absolute(alternates.fr))}"/>`,
 			].join("")
 		: "";
-	return `<url><loc>${xml(loc)}</loc><lastmod>${SITE_UPDATED}</lastmod><priority>${priority}</priority>${links}</url>`;
+	return `<url><loc>${xml(loc)}</loc><lastmod>${updated}</lastmod><priority>${priority}</priority>${links}</url>`;
 }
 
 function priorityOf(path: string): string {
@@ -107,17 +142,23 @@ function priorityOf(path: string): string {
 	return "0.7";
 }
 
-export function siteSitemap(): string {
-	const entries = allPages().flatMap((pair) => [
-		urlEntry(absolute(pair.fr), pair, priorityOf(pair.fr)),
-		urlEntry(absolute(pair.en), pair, priorityOf(pair.en)),
+const SITEMAP_OPEN =
+	'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">';
+
+/** The public site's sitemap: both languages of each page, paired with hreflang. `extra` adds pages read from the database. */
+export function siteSitemap(extra: SitemapEntry[] = []): string {
+	const entries = [...sitemapEntries(), ...extra].flatMap(({ path, updated }) => [
+		urlEntry(absolute(path.fr), path, priorityOf(path.fr), updated),
+		urlEntry(absolute(path.en), path, priorityOf(path.en), updated),
 	]);
-	return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${entries.join("\n")}\n</urlset>\n`;
+	return `${SITEMAP_OPEN}\n${entries.join("\n")}\n</urlset>\n`;
 }
 
 export function appSitemap(appUrl: string): string {
-	const entries = Object.keys(LEGAL_CONTENT).map((slug) => urlEntry(`${appUrl}/legal/${slug}`, null, "0.3"));
-	return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${entries.join("\n")}\n</urlset>\n`;
+	const entries = Object.keys(LEGAL_CONTENT).map((slug) =>
+		urlEntry(`${appUrl}/legal/${slug}`, null, "0.3", SITE_UPDATED),
+	);
+	return `${SITEMAP_OPEN}\n${entries.join("\n")}\n</urlset>\n`;
 }
 
 const link = (title: string, path: string, note?: string) =>

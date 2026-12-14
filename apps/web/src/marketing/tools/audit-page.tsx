@@ -5,8 +5,7 @@
  */
 
 import { IconArrowRight, IconLoader2, IconLock, IconRobot, IconSparkles } from "@tabler/icons-react";
-import { BRAND } from "@workspace/config/brand";
-import { getLocale, tl } from "@workspace/i18n";
+import { tl } from "@workspace/i18n";
 import type { SiteAuditResult } from "@workspace/lib/site-audit";
 import { Button, buttonVariants } from "@workspace/ui/components/button";
 import { Card, CardContent } from "@workspace/ui/components/card";
@@ -17,106 +16,8 @@ import { type FormEvent, useState } from "react";
 import { SiteAuditReport } from "@/components/site-audit/site-audit-report";
 import { l, MarketingShell } from "@/marketing/layout";
 import { APP_URL, PAGES } from "@/marketing/paths";
-import { marketingHead, softwareLd } from "@/marketing/seo";
 import { runPublicSiteAuditFn } from "@/server/site-audit-fn";
-
-function faqItems(): Array<{ question: string; answer: string }> {
-	return [
-		{
-			question: tl("Qu’est-ce que le GEO ?", "What is GEO?"),
-			answer: tl(
-				"Le GEO (Generative Engine Optimization) consiste à rendre une marque visible et recommandée dans les réponses des IA comme ChatGPT, Gemini, Claude, Perplexity et Google AI Overviews. C’est le SEO de la recherche par IA.",
-				"GEO (Generative Engine Optimization) is the practice of making a brand visible and recommended in the answers of AI assistants such as ChatGPT, Gemini, Claude, Perplexity and Google AI Overviews. It is SEO for AI search.",
-			),
-		},
-		{
-			question: tl(
-				"Pourquoi les IA comme ChatGPT ne citent-elles pas mon site ?",
-				"Why don’t AI assistants like ChatGPT cite my website?",
-			),
-			answer: tl(
-				"Souvent pour des raisons techniques : robots des IA bloqués dans robots.txt, contenu affiché uniquement en JavaScript, absence de données structurées ou de sitemap. L’audit les détecte et fournit les corrections à copier.",
-				"Often for technical reasons: AI crawlers blocked in robots.txt, content rendered only with JavaScript, no structured data or sitemap. The audit detects them and gives you the fixes to paste.",
-			),
-		},
-		{
-			question: tl("L’audit est-il vraiment gratuit ?", "Is the audit really free?"),
-			answer: tl(
-				"Oui. L’audit technique est gratuit et ne demande pas de compte : il suffit de votre site et de votre e-mail.",
-				"Yes. The technical audit is free and needs no account: just your website and your email.",
-			),
-		},
-		{
-			question: tl("Que fait Mentazia en plus de l’audit ?", "What does Mentazia do beyond the audit?"),
-			answer: tl(
-				"Mentazia suit chaque jour ce que ChatGPT, Google AI Mode, Gemini, Claude, Perplexity et Copilot répondent sur votre marché : votre part de voix face aux concurrents, le sentiment, les sources citées et un plan d’action pour gagner des citations.",
-				"Mentazia tracks every day what ChatGPT, Google AI Mode, Gemini, Claude, Perplexity and Copilot answer about your market: your share of voice against competitors, sentiment, cited sources and an action plan to earn citations.",
-			),
-		},
-		{
-			question: tl("Quels moteurs d’IA sont couverts ?", "Which AI engines are covered?"),
-			answer: tl(
-				"ChatGPT, Google AI Mode, Google AI Overviews, Gemini, Microsoft Copilot (Bing), Claude, Perplexity, Mistral, DeepSeek, Qwen, Kimi et Grok.",
-				"ChatGPT, Google AI Mode, Google AI Overviews, Gemini, Microsoft Copilot (Bing), Claude, Perplexity, Mistral, DeepSeek, Qwen, Kimi and Grok.",
-			),
-		},
-	];
-}
-
-function structuredData(): string {
-	const organization = {
-		"@type": "Organization",
-		"@id": `${BRAND.appUrl}/#organization`,
-		name: BRAND.name,
-		legalName: BRAND.legalEntity,
-		url: BRAND.siteUrl,
-		logo: `${BRAND.appUrl}/icons/mentazia-icon-512.png`,
-		email: BRAND.supportEmail,
-	};
-	const application = {
-		"@type": "SoftwareApplication",
-		name: BRAND.name,
-		applicationCategory: "BusinessApplication",
-		operatingSystem: "Web",
-		url: BRAND.appUrl,
-		description: tl(
-			"Mesurez et améliorez la visibilité de votre marque dans ChatGPT, Gemini, Google AI et les autres IA.",
-			"Measure and grow your brand’s visibility in ChatGPT, Gemini, Google AI and other AI assistants.",
-		),
-		offers: {
-			"@type": "Offer",
-			price: "0",
-			priceCurrency: "USD",
-			description: tl("Audit GEO gratuit", "Free GEO audit"),
-		},
-		publisher: { "@id": `${BRAND.appUrl}/#organization` },
-	};
-	const faq = {
-		"@type": "FAQPage",
-		mainEntity: faqItems().map((item) => ({
-			"@type": "Question",
-			name: item.question,
-			acceptedAnswer: { "@type": "Answer", text: item.answer },
-		})),
-	};
-	return JSON.stringify({ "@context": "https://schema.org", "@graph": [organization, application, faq] });
-}
-
-export function auditHead() {
-	const locale = getLocale();
-	return marketingHead({
-		path: PAGES.audit,
-		title: {
-			fr: "Audit GEO gratuit : ChatGPT peut-il lire votre site ? · Mentazia",
-			en: "Free GEO audit: can ChatGPT read your website? · Mentazia",
-		},
-		description: {
-			fr: "Votre site est-il lisible par ChatGPT, Claude, Perplexity et Google AI ? Audit gratuit en 30 secondes, avec les corrections à copier.",
-			en: "Can ChatGPT, Claude, Perplexity and Google AI read your site? Free 30-second audit, with fixes ready to paste.",
-		},
-		jsonLd: [softwareLd(locale), JSON.parse(structuredData())["@graph"][2]],
-	});
-}
+import { AUDIT_FAQ } from "./audit-faq";
 
 export function PublicAuditPage() {
 	const [url, setUrl] = useState("");
@@ -263,7 +164,7 @@ function Faq() {
 		<section className="mt-16">
 			<h2 className="text-2xl font-bold tracking-tight">{tl("Questions fréquentes", "Frequently asked questions")}</h2>
 			<div className="mt-6 divide-y rounded-xl border bg-background">
-				{faqItems().map((item) => (
+				{AUDIT_FAQ.map((faq) => ({ question: l(faq.q), answer: l(faq.a) })).map((item) => (
 					<details key={item.question} className="group p-5">
 						<summary className="cursor-pointer list-none font-medium">
 							<span className="mr-2 inline-block text-primary transition-transform group-open:rotate-90">›</span>

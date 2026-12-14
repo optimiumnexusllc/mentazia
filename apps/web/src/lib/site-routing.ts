@@ -8,6 +8,7 @@
 
 import { type Locale, resolveLocale } from "@workspace/i18n";
 import { isMarketingPath, localeOfPath } from "@/marketing/paths";
+import { canonicalMarketingPath, isAppPath } from "@/marketing/routing";
 
 export interface Hosts {
 	site: URL;
@@ -26,7 +27,7 @@ export function hostsFromEnv(env: Record<string, string | undefined> = process.e
 }
 
 /** Files and endpoints the public site needs besides its pages. */
-const SITE_ASSET_PREFIXES = ["/_serverFn", "/assets/", "/icons/", "/.well-known/"];
+const SITE_ASSET_PREFIXES = ["/_serverFn", "/assets/", "/icons/", "/.well-known/", "/og/"];
 const SITE_ASSET_EXACT = new Set([
 	"/robots.txt",
 	"/sitemap.xml",
@@ -66,7 +67,12 @@ export function decideHost(url: URL, hosts: Hosts | null): HostDecision {
 		return { onSite: true, redirect: { location: `${hosts.site.origin}${pathname}${search}`, status: 301 } };
 	}
 	if (host === hosts.site.host) {
+		const canonical = canonicalMarketingPath(pathname);
+		if (canonical)
+			return { onSite: true, redirect: { location: `${hosts.site.origin}${canonical}${search}`, status: 301 } };
 		if (servedBySite(pathname)) return { onSite: true };
+		// Anything else that is not the app's is a missing page of the site: a real 404 here, not a redirect.
+		if (!isAppPath(pathname)) return { onSite: true };
 		// Sign-in, the app and its API live on the app host; temporary, so it can change.
 		return { onSite: true, redirect: { location: `${hosts.app.origin}${pathname}${search}`, status: 302 } };
 	}

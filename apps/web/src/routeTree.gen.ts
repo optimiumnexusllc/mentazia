@@ -56,6 +56,7 @@ import { Route as EtudesDeCasSlugRouteImport } from './routes/etudes-de-cas/$slu
 import { Route as GlossaireIndexRouteImport } from './routes/glossaire.index'
 import { Route as GlossaireSlugRouteImport } from './routes/glossaire.$slug'
 import { Route as LegalSlugRouteImport } from './routes/legal/$slug'
+import { Route as OgSplatRouteImport } from './routes/og.$'
 import { Route as PartageTokenRouteImport } from './routes/partage.$token'
 import { Route as PitchTokenRouteImport } from './routes/pitch.$token'
 import { Route as SecteursIndexRouteImport } from './routes/secteurs.index'
@@ -437,6 +438,11 @@ const GlossaireSlugRoute = GlossaireSlugRouteImport.update({
 const LegalSlugRoute = LegalSlugRouteImport.update({
   id: '/legal/$slug',
   path: '/legal/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OgSplatRoute = OgSplatRouteImport.update({
+  id: '/og/$',
+  path: '/og/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PartageTokenRoute = PartageTokenRouteImport.update({
@@ -1297,6 +1303,7 @@ export interface FileRoutesByFullPath {
   '/etudes-de-cas/$slug': typeof EtudesDeCasSlugRoute
   '/glossaire/$slug': typeof GlossaireSlugRoute
   '/legal/$slug': typeof LegalSlugRoute
+  '/og/$': typeof OgSplatRoute
   '/partage/$token': typeof PartageTokenRoute
   '/pitch/$token': typeof PitchTokenRoute
   '/secteurs/$slug': typeof SecteursSlugRoute
@@ -1489,6 +1496,7 @@ export interface FileRoutesByTo {
   '/etudes-de-cas/$slug': typeof EtudesDeCasSlugRoute
   '/glossaire/$slug': typeof GlossaireSlugRoute
   '/legal/$slug': typeof LegalSlugRoute
+  '/og/$': typeof OgSplatRoute
   '/partage/$token': typeof PartageTokenRoute
   '/pitch/$token': typeof PitchTokenRoute
   '/secteurs/$slug': typeof SecteursSlugRoute
@@ -1683,6 +1691,7 @@ export interface FileRoutesById {
   '/etudes-de-cas/$slug': typeof EtudesDeCasSlugRoute
   '/glossaire/$slug': typeof GlossaireSlugRoute
   '/legal/$slug': typeof LegalSlugRoute
+  '/og/$': typeof OgSplatRoute
   '/partage/$token': typeof PartageTokenRoute
   '/pitch/$token': typeof PitchTokenRoute
   '/secteurs/$slug': typeof SecteursSlugRoute
@@ -1880,6 +1889,7 @@ export interface FileRouteTypes {
     | '/etudes-de-cas/$slug'
     | '/glossaire/$slug'
     | '/legal/$slug'
+    | '/og/$'
     | '/partage/$token'
     | '/pitch/$token'
     | '/secteurs/$slug'
@@ -2072,6 +2082,7 @@ export interface FileRouteTypes {
     | '/etudes-de-cas/$slug'
     | '/glossaire/$slug'
     | '/legal/$slug'
+    | '/og/$'
     | '/partage/$token'
     | '/pitch/$token'
     | '/secteurs/$slug'
@@ -2265,6 +2276,7 @@ export interface FileRouteTypes {
     | '/etudes-de-cas/$slug'
     | '/glossaire/$slug'
     | '/legal/$slug'
+    | '/og/$'
     | '/partage/$token'
     | '/pitch/$token'
     | '/secteurs/$slug'
@@ -2457,6 +2469,7 @@ export interface RootRouteChildren {
   EtudesDeCasSlugRoute: typeof EtudesDeCasSlugRoute
   GlossaireSlugRoute: typeof GlossaireSlugRoute
   LegalSlugRoute: typeof LegalSlugRoute
+  OgSplatRoute: typeof OgSplatRoute
   PartageTokenRoute: typeof PartageTokenRoute
   PitchTokenRoute: typeof PitchTokenRoute
   SecteursSlugRoute: typeof SecteursSlugRoute
@@ -2853,6 +2866,13 @@ declare module '@tanstack/react-router' {
       path: '/legal/$slug'
       fullPath: '/legal/$slug'
       preLoaderRoute: typeof LegalSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/og/$': {
+      id: '/og/$'
+      path: '/og/$'
+      fullPath: '/og/$'
+      preLoaderRoute: typeof OgSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/partage/$token': {
@@ -4245,6 +4265,7 @@ const rootRouteChildren: RootRouteChildren = {
   EtudesDeCasSlugRoute: EtudesDeCasSlugRoute,
   GlossaireSlugRoute: GlossaireSlugRoute,
   LegalSlugRoute: LegalSlugRoute,
+  OgSplatRoute: OgSplatRoute,
   PartageTokenRoute: PartageTokenRoute,
   PitchTokenRoute: PitchTokenRoute,
   SecteursSlugRoute: SecteursSlugRoute,

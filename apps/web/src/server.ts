@@ -2,6 +2,8 @@ import "../instrument.server.mjs";
 import * as Sentry from "@sentry/tanstackstart-react";
 import handler, { createServerEntry } from "@tanstack/react-start/server-entry";
 import { BRAND } from "@workspace/config/brand";
+import { CRISP_WEBSITE_ID } from "@workspace/config/constants";
+import { getDeploymentModeFromEnv } from "@workspace/config/env";
 import { runWithLocale } from "@workspace/i18n/server";
 import { cachedMaintenance } from "@workspace/lib/maintenance/store";
 import { startCredentialRefresh } from "@workspace/lib/secrets";
@@ -9,8 +11,16 @@ import { AD_TAG_CSP } from "@workspace/ui/lib/ad-tags";
 import { auth } from "./lib/auth/server";
 import { maintenanceResponse } from "./lib/maintenance-gate";
 import { decideHost, hostsFromEnv, requestLocale } from "./lib/site-routing";
+import { serveStatic } from "./marketing/static-html";
 
 const HOSTS = hostsFromEnv();
+
+// Analytics and the chat widget start from the React root, so while one is configured every page keeps it.
+const STATIC_MARKETING_PAGES =
+	!import.meta.env.DEV &&
+	!(process.env.VITE_POSTHOG_KEY && !process.env.DISABLE_TELEMETRY) &&
+	!process.env.VITE_CLARITY_PROJECT_ID &&
+	!(["cloud", "demo"].includes(getDeploymentModeFromEnv()) && (process.env.VITE_CRISP_WEBSITE_ID || CRISP_WEBSITE_ID));
 
 // Not awaited: the app has to serve sign-in and settings whether or not the
 // credential store is reachable.
@@ -103,7 +113,7 @@ export default createServerEntry(
 					});
 					if (paused) return addSecurityHeaders(paused);
 					const response = await handler.fetch(request);
-					return addSecurityHeaders(response);
+					return addSecurityHeaders(STATIC_MARKETING_PAGES ? await serveStatic(response) : response);
 				});
 			}),
 	}),
