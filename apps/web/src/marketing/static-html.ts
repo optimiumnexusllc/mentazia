@@ -26,6 +26,7 @@ const HAS_SRC = /\ssrc="/;
 // An ES module script: matches ' type="module" async=""', not ' type="text/javascript"'.
 const MODULE_TYPE = /type="module"/;
 const OK = 200;
+const STATIC_CACHE = "public, max-age=300, stale-while-revalidate=86400";
 
 function keepsScript(attributes: string): boolean {
 	// Structured data and analytics loaded by URL (Plausible) stay; the app runtime and its hydration state go.
@@ -49,5 +50,7 @@ export async function serveStatic(response: Response): Promise<Response> {
 	const stripped = stripHydration(html);
 	const headers = new Headers(response.headers);
 	headers.delete("content-length");
+	// The same HTML for every visitor: browsers may reuse it briefly, then revalidate in the background.
+	if (stripped && !headers.has("cache-control")) headers.set("cache-control", STATIC_CACHE);
 	return new Response(stripped ?? html, { status: response.status, statusText: response.statusText, headers });
 }

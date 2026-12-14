@@ -6,6 +6,8 @@
 
 # The app (sign-in, dashboards, API) and the public site (www) are served by
 # the same container; it keeps each page on its own host (see PUBLIC_SITE_URL).
+# Compression: Nitro already sends Brotli or gzip copies of /assets/*, which
+# Caddy passes through untouched; pages and feeds are compressed here.
 app.{$DOMAIN}, www.{$DOMAIN} {
 	encode zstd gzip
 	reverse_proxy web:3000
@@ -16,7 +18,11 @@ app.{$DOMAIN}, www.{$DOMAIN} {
 	}
 }
 
-# One address per page for search engines: the bare domain goes to www.
+# One address per page for search engines. The public site's canonical host is
+# www (BRAND.siteUrl, PUBLIC_SITE_URL): canonical tags, hreflang and the sitemap
+# all name it, so the bare domain answers with a permanent redirect that keeps
+# the path and query. To make the bare domain canonical instead, change those
+# two values and swap the hosts here; never serve the same page on both.
 {$DOMAIN} {
 	redir https://www.{$DOMAIN}{uri} 301
 }

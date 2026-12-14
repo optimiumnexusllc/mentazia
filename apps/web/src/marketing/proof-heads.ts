@@ -50,6 +50,8 @@ export function caseStudyHead(study: PublicStudyView) {
 			en: fitDescription(study.data.summary[0]?.en ?? study.data.headline.en),
 		},
 		ogType: "article",
+		// The weekly chart answers hover and focus.
+		interactive: true,
 		...(study.publishedAt ? { article: { publishedTime: study.publishedAt } } : {}),
 		jsonLd: [
 			...(study.publishedAt
