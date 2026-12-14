@@ -16,6 +16,7 @@ import { ENGINE_COUNT } from "@/marketing/engines";
 import { l, MarketingShell } from "@/marketing/layout";
 import { APP_URL, PAGES } from "@/marketing/paths";
 import type { PublicToolView } from "@/server/public-tools-fn";
+import { CaptchaField } from "./captcha-field";
 import { fieldValue } from "./form-error";
 
 /**
@@ -25,9 +26,11 @@ import { fieldValue } from "./form-error";
 export function AiCheckPage({
 	available = true,
 	outcome = null,
+	captchaSiteKey = null,
 }: {
 	available?: boolean;
 	outcome?: PublicToolView<AiCheckResult> | null;
+	captchaSiteKey?: string | null;
 }) {
 	const error = outcome?.error;
 	const result = outcome?.result;
@@ -132,6 +135,7 @@ export function AiCheckPage({
 									<IconMessageChatbot />
 									{tl("Interroger les IA", "Ask the AIs")}
 								</Button>
+								<CaptchaField siteKey={captchaSiteKey} />
 								<p
 									role="status"
 									className="text-sm text-muted-foreground empty:hidden sm:col-span-2"

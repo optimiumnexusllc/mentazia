@@ -10,7 +10,7 @@ export const Route = createFileRoute("/en/audit")({
 		typeof search.r === "string" ? { r: search.r } : {},
 	loaderDeps: ({ search }) => ({ token: search.r }),
 	loader: ({ deps }) => getAuditOutcomeFn({ data: { token: deps.token } }),
-	head: ({ loaderData }) => auditHead({ personal: Boolean(loaderData) }),
+	head: ({ loaderData }) => auditHead({ personal: Boolean(loaderData?.outcome) }),
 	server: {
 		handlers: {
 			POST: ({ request, next }) =>
@@ -22,6 +22,7 @@ export const Route = createFileRoute("/en/audit")({
 		},
 	},
 	component: function Page() {
-		return <PublicAuditPage outcome={Route.useLoaderData()} />;
+		const { outcome, captchaSiteKey } = Route.useLoaderData();
+		return <PublicAuditPage outcome={outcome} captchaSiteKey={captchaSiteKey} />;
 	},
 });

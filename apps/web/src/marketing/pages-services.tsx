@@ -256,7 +256,13 @@ export function HowItWorksPage() {
 const PILLAR_ICONS = [IconFileText, IconSpeakerphone, IconTargetArrow, IconTool];
 const ENTERPRISE_ICONS = [IconUserCheck, IconHistory, IconBuildingSkyscraper, IconLock];
 
-export function GeoServicesPage({ outcome = null }: { outcome?: PublicToolView<{ ok: true }> | null }) {
+export function GeoServicesPage({
+	outcome = null,
+	captchaSiteKey = null,
+}: {
+	outcome?: PublicToolView<{ ok: true }> | null;
+	captchaSiteKey?: string | null;
+}) {
 	return (
 		<MarketingShell alternate={PAGES.services}>
 			<Hero
@@ -388,7 +394,7 @@ export function GeoServicesPage({ outcome = null }: { outcome?: PublicToolView<{
 					})}
 				/>
 				<div className="mt-10">
-					<ServicesQuoteForm outcome={outcome} />
+					<ServicesQuoteForm outcome={outcome} captchaSiteKey={captchaSiteKey} />
 				</div>
 				<p className="mt-4 text-center text-sm text-muted-foreground">
 					{l({ fr: "Déjà client ?", en: "Already a customer?" })}{" "}

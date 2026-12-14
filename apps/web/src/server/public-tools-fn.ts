@@ -25,17 +25,28 @@ async function view<R>(kind: "audit" | "ai-check" | "quote", token?: string): Pr
 	return { values: outcome.values, error: outcome.error, result: outcome.result as R | undefined };
 }
 
+export interface PublicToolPage<R> {
+	outcome: PublicToolView<R> | null;
+	/** Turnstile's public key while the forms ask for the check. */
+	captchaSiteKey: string | null;
+}
+
+async function page<R>(kind: "audit" | "ai-check" | "quote", token?: string): Promise<PublicToolPage<R>> {
+	const { publicCaptchaSiteKey } = await import("./turnstile");
+	return { outcome: await view<R>(kind, token), captchaSiteKey: publicCaptchaSiteKey() };
+}
+
 export const getAuditOutcomeFn = createServerFn({ method: "GET" })
 	.validator(input)
-	.handler(async ({ data }) => await view<SiteAuditResult>("audit", data.token));
+	.handler(async ({ data }) => await page<SiteAuditResult>("audit", data.token));
 
 export const getAiCheckPageFn = createServerFn({ method: "GET" })
 	.validator(input)
 	.handler(async ({ data }) => {
 		const { aiCheckAvailable } = await import("./ai-check");
-		return { available: aiCheckAvailable(), outcome: await view<AiCheckResult>("ai-check", data.token) };
+		return { available: aiCheckAvailable(), ...(await page<AiCheckResult>("ai-check", data.token)) };
 	});
 
 export const getQuoteOutcomeFn = createServerFn({ method: "GET" })
 	.validator(input)
-	.handler(async ({ data }) => await view<{ ok: true }>("quote", data.token));
+	.handler(async ({ data }) => await page<{ ok: true }>("quote", data.token));

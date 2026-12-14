@@ -15,6 +15,8 @@ import { TtlCache } from "@/marketing/lru";
 import { type FormError, formError } from "@/marketing/tools/form-error";
 import { clientAddress } from "./client-address";
 import { BodyTooLarge, readCapped } from "./read-capped";
+import { CAPTCHA_FIELD, verifyCaptcha } from "./turnstile";
+import { VisitorError } from "./visitor-error";
 
 export type ToolKind = "audit" | "ai-check" | "quote";
 
@@ -129,6 +131,8 @@ export interface ToolForm<T> {
 	lists?: Readonly<Record<string, number>>;
 	/** Fields never shown back (the honeypot). */
 	secret?: readonly string[];
+	/** Asks for the Turnstile check when it is configured. */
+	captcha?: boolean;
 	run: (data: T, clientKey: string) => Promise<unknown>;
 	fallback: () => string;
 }
@@ -183,7 +187,20 @@ interface Answer {
 	status?: number;
 }
 
-async function answerOf<T>(data: URLSearchParams, clientKey: string, form: ToolForm<T>): Promise<Answer> {
+type CaptchaCheck = (token: string | null, remoteIp: string) => Promise<boolean>;
+
+const captchaFailed = () =>
+	tl(
+		"La vérification anti-robot a échoué. Patientez un instant, puis renvoyez le formulaire.",
+		"The anti-robot check failed. Wait a moment, then send the form again.",
+	);
+
+async function answerOf<T>(
+	data: URLSearchParams,
+	clientKey: string,
+	form: ToolForm<T>,
+	checkCaptcha: CaptchaCheck,
+): Promise<Answer> {
 	const values = readValues(data, form as ToolForm<unknown>);
 	const shown = shownValues(values, form as ToolForm<unknown>);
 	const parsed = form.schema.safeParse(values);
@@ -193,13 +210,16 @@ async function answerOf<T>(data: URLSearchParams, clientKey: string, form: ToolF
 			status: UNPROCESSABLE,
 		};
 	}
+	if (form.captcha && !(await checkCaptcha(data.get(CAPTCHA_FIELD), clientKey))) {
+		return { outcome: { kind: form.kind, values: shown, error: { message: captchaFailed() } }, status: UNPROCESSABLE };
+	}
 	try {
 		const result = await form.run(parsed.data, clientKey);
 		return { outcome: { kind: form.kind, values: shown, result } };
 	} catch (cause) {
 		return {
 			outcome: { kind: form.kind, values: shown, error: formError(visitorSafe(cause), form.fallback()) },
-			status: UNPROCESSABLE,
+			status: cause instanceof VisitorError ? cause.status : UNPROCESSABLE,
 		};
 	}
 }
@@ -234,8 +254,9 @@ export interface ToolPostOptions {
 	/** Where on that page to land with a result. */
 	resultAnchor: string;
 	/** Draws the page for this request (the route handler's `next`); the loader reads postedOutcome(). */
-	render: () => Promise<unknown>;
+	render: () => unknown;
 	store?: OutcomeStore;
+	checkCaptcha?: CaptchaCheck;
 }
 
 const NOT_KEPT_HEADERS = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" };
@@ -247,7 +268,7 @@ function responseOf(rendered: unknown): Response | null {
 }
 
 /** The page drawn with this outcome, as the answer to the post itself. */
-async function drawn(outcome: ToolOutcome, status: number, render: () => Promise<unknown>): Promise<Response> {
+async function drawn(outcome: ToolOutcome, status: number, render: () => unknown): Promise<Response> {
 	const page = responseOf(await POSTED.run(outcome, render));
 	if (!page) return new Response("Internal Server Error", { status: 500 });
 	const headers = new Headers(page.headers);
@@ -271,7 +292,7 @@ export async function handleToolPost<T>(
 	if (typeof data === "number")
 		return new Response(data === TOO_LARGE ? "Payload Too Large" : "Bad Request", { status: data });
 	const clientKey = clientAddress(request.headers);
-	const { outcome, status } = await answerOf(data, clientKey, form);
+	const { outcome, status } = await answerOf(data, clientKey, form, options.checkCaptcha ?? verifyCaptcha);
 	if (status !== undefined || !fits(outcome)) return await drawn(outcome, status ?? 200, options.render);
 	const token = (options.store ?? OUTCOMES).save(outcome, clientKey);
 	return new Response(null, {
@@ -302,6 +323,7 @@ const email = z.string().trim().email().max(LEN.email);
 
 export const AUDIT_FORM: ToolForm<{ url: string; email: string }> = {
 	kind: "audit",
+	captcha: true,
 	schema: z.object({ url: z.string().trim().min(LEN.urlMin).max(LEN.url), email }),
 	fields: { url: LEN.url, email: LEN.email },
 	run: async (data, clientKey) => {
@@ -313,6 +335,7 @@ export const AUDIT_FORM: ToolForm<{ url: string; email: string }> = {
 
 export const AI_CHECK_FORM: ToolForm<{ brandName: string; website: string; need: string; email: string }> = {
 	kind: "ai-check",
+	captcha: true,
 	schema: z.object({
 		brandName: z.string().trim().min(LEN.nameMin).max(LEN.brand),
 		website: z.string().trim().max(LEN.website),
@@ -345,6 +368,7 @@ const QUOTE_SCHEMA = z.object({
 
 export const QUOTE_FORM: ToolForm<z.infer<typeof QUOTE_SCHEMA>> = {
 	kind: "quote",
+	captcha: true,
 	schema: QUOTE_SCHEMA,
 	fields: {
 		offer: LEN.short,

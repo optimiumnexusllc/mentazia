@@ -138,8 +138,14 @@ function cleanInterests(interests: readonly string[]): string[] {
 	return [...new Set(interests.filter(isDeliverableKind))];
 }
 
-/** A quote asked on the public site, before any account exists. */
-export async function createSiteRequest(input: NewRequest): Promise<{ id: string }> {
+/**
+ * A quote asked on the public site, before any account exists. `confirmToContact`: whether the
+ * address typed in the form gets an acknowledgement (the caller caps how many are sent).
+ */
+export async function createSiteRequest(
+	input: NewRequest,
+	{ confirmToContact = true }: { confirmToContact?: boolean } = {},
+): Promise<{ id: string }> {
 	const offer = serviceOffer(input.offer);
 	if (!offer) throw new ServiceError("offer");
 	const [row] = await db
@@ -160,7 +166,7 @@ export async function createSiteRequest(input: NewRequest): Promise<{ id: string
 			}),
 		),
 		deliver(
-			input.contactEmail,
+			confirmToContact ? input.contactEmail : [],
 			serviceRequestReceivedEmail({
 				name: input.contactName,
 				offerName: offer.name[input.locale],

@@ -22,7 +22,7 @@ export const Route = createFileRoute("/en/ai-check")({
 		},
 	},
 	component: function Page() {
-		const { available, outcome } = Route.useLoaderData();
-		return <AiCheckPage available={available} outcome={outcome} />;
+		const { available, outcome, captchaSiteKey } = Route.useLoaderData();
+		return <AiCheckPage available={available} outcome={outcome} captchaSiteKey={captchaSiteKey} />;
 	},
 });

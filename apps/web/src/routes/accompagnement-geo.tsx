@@ -10,7 +10,7 @@ export const Route = createFileRoute("/accompagnement-geo")({
 		typeof search.r === "string" ? { r: search.r } : {},
 	loaderDeps: ({ search }) => ({ token: search.r }),
 	loader: ({ deps }) => getQuoteOutcomeFn({ data: { token: deps.token } }),
-	head: ({ loaderData }) => servicesHead({ personal: Boolean(loaderData) }),
+	head: ({ loaderData }) => servicesHead({ personal: Boolean(loaderData?.outcome) }),
 	server: {
 		handlers: {
 			POST: ({ request, next }) =>
@@ -18,6 +18,7 @@ export const Route = createFileRoute("/accompagnement-geo")({
 		},
 	},
 	component: function Page() {
-		return <GeoServicesPage outcome={Route.useLoaderData()} />;
+		const { outcome, captchaSiteKey } = Route.useLoaderData();
+		return <GeoServicesPage outcome={outcome} captchaSiteKey={captchaSiteKey} />;
 	},
 });

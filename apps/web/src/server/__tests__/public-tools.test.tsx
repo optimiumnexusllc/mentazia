@@ -1,6 +1,8 @@
 import { runWithLocale } from "@workspace/i18n/server";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { CaptchaField } from "@/marketing/tools/captcha-field";
 import {
 	FORM_MAX_BYTES,
 	handleToolPost,
@@ -243,5 +245,43 @@ describe("public tool forms", () => {
 		const upload = new Request(`${SITE}/audit`, { method: "POST", body: multipart, headers: { origin: SITE } });
 		expect((await handleToolPost(upload, form, OPTIONS)).status).toBe(UNSUPPORTED);
 		expect(runs).toBe(0);
+	});
+
+	it("run nothing until the anti-robot check passes, when the form asks for it", async () => {
+		let runs = 0;
+		const form = { ...auditLike(async () => ({ runs: ++runs })), captcha: true };
+		const page = pageRenderer();
+		const tokens: (string | null)[] = [];
+		const checkCaptcha = async (token: string | null) => {
+			tokens.push(token);
+			return token === "solved";
+		};
+		const refused = await runWithLocale("fr", () =>
+			handleToolPost(post({ url: "a.example", email: "a@a.example" }), form, {
+				...OPTIONS,
+				render: page.render,
+				checkCaptcha,
+			}),
+		);
+		expect(refused.status).toBe(UNPROCESSABLE);
+		expect(page.drawn[0]?.error?.message).toContain("anti-robot");
+		expect(runs).toBe(0);
+		const passed = await handleToolPost(
+			post({ url: "a.example", email: "a@a.example", "cf-turnstile-response": "solved" }),
+			form,
+			{ ...OPTIONS, store: fresh(), checkCaptcha },
+		);
+		expect(passed.status).toBe(SEE_OTHER);
+		expect(tokens).toEqual([null, "solved"]);
+		expect(runs).toBe(1);
+	});
+
+	it("show Cloudflare's widget, which needs no React, only when a site key is configured", () => {
+		expect(renderToStaticMarkup(<CaptchaField siteKey={null} />)).toBe("");
+		expect(renderToStaticMarkup(<CaptchaField siteKey={'x"><script>'} />)).toBe("");
+		const html = runWithLocale("en", () => renderToStaticMarkup(<CaptchaField siteKey="0x4AAAAAAA" />));
+		expect(html).toContain('class="cf-turnstile" data-sitekey="0x4AAAAAAA" data-language="en"');
+		expect(html).toContain('<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>');
+		expect(html).toContain("<noscript>");
 	});
 });

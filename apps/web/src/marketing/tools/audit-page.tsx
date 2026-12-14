@@ -17,13 +17,20 @@ import { l, MarketingShell } from "@/marketing/layout";
 import { APP_URL, PAGES } from "@/marketing/paths";
 import type { PublicToolView } from "@/server/public-tools-fn";
 import { AUDIT_FAQ } from "./audit-faq";
+import { CaptchaField } from "./captcha-field";
 import { fieldValue } from "./form-error";
 
 /**
  * The form posts to this page; the server runs the audit and sends the visitor back here with the outcome
  * (server/public-tools.ts), so it works with no JavaScript. The site script only shows that it is working.
  */
-export function PublicAuditPage({ outcome = null }: { outcome?: PublicToolView<SiteAuditResult> | null }) {
+export function PublicAuditPage({
+	outcome = null,
+	captchaSiteKey = null,
+}: {
+	outcome?: PublicToolView<SiteAuditResult> | null;
+	captchaSiteKey?: string | null;
+}) {
 	const error = outcome?.error;
 	const result = outcome?.result;
 	const value = (name: string) => fieldValue(outcome?.values, name);
@@ -88,6 +95,7 @@ export function PublicAuditPage({ outcome = null }: { outcome?: PublicToolView<S
 									<IconRobot />
 									{tl("Lancer l’audit", "Run the audit")}
 								</Button>
+								<CaptchaField siteKey={captchaSiteKey} />
 								<p
 									role="status"
 									className="sr-only sm:col-span-3"

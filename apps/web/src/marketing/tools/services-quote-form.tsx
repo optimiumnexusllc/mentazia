@@ -9,6 +9,7 @@ import { Textarea } from "@workspace/ui/components/textarea";
 import type { PublicToolView } from "@/server/public-tools-fn";
 import { l } from "../layout";
 import { PAGES } from "../paths";
+import { CaptchaField } from "./captcha-field";
 import { fieldValue } from "./form-error";
 
 const DEFAULT_OFFER = "growth";
@@ -18,7 +19,13 @@ const DEFAULT_INTERESTS = ["page", "press", "listing"];
  * Posts to the services page itself; the server records the request and sends the visitor back
  * with the outcome (server/public-tools.ts), so it works with no JavaScript.
  */
-export function ServicesQuoteForm({ outcome = null }: { outcome?: PublicToolView<{ ok: true }> | null }) {
+export function ServicesQuoteForm({
+	outcome = null,
+	captchaSiteKey = null,
+}: {
+	outcome?: PublicToolView<{ ok: true }> | null;
+	captchaSiteKey?: string | null;
+}) {
 	const error = outcome?.error;
 	const value = (name: string) => fieldValue(outcome?.values, name);
 	const offer = value("offer") || DEFAULT_OFFER;
@@ -191,6 +198,7 @@ export function ServicesQuoteForm({ outcome = null }: { outcome?: PublicToolView
 				<label htmlFor="q-hp">Ne pas remplir</label>
 				<input id="q-hp" name="hp" tabIndex={-1} autoComplete="off" />
 			</div>
+			<CaptchaField siteKey={captchaSiteKey} />
 			{error && (
 				<p id="q-error" role="alert" tabIndex={-1} className="text-sm text-destructive">
 					{error.message}
