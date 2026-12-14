@@ -1,3 +1,141 @@
 /** Tables of the "mobile-money" feature. Kept apart from schema.ts so features can be built side by side. */
 
-export {};
+import { sql } from "drizzle-orm";
+import { boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { organization } from "./schema-auth";
+
+/**
+ * One row per aggregator. Credentials are sealed with secret-box and never leave
+ * the server; the hint is what the console shows. A provider takes payments only
+ * when enabled, which requires a successful connection test with these credentials.
+ */
+export const mobileMoneyProviders = pgTable("mobile_money_providers", {
+	provider: text("provider").primaryKey(),
+	mode: text("mode").notNull().default("test"),
+	enabled: boolean("enabled").notNull().default(false),
+	sealedCredentials: text("sealed_credentials").notNull(),
+	credentialHint: text("credential_hint").notNull(),
+	countries: text("countries").array().notNull().default(sql`'{}'::text[]`),
+	/** Part of the webhook address, so only the provider that was given it can reach the endpoint. */
+	webhookToken: text("webhook_token").notNull().unique(),
+	testedAt: timestamp("tested_at", { withTimezone: true }),
+	testOk: boolean("test_ok").notNull().default(false),
+	testMessage: text("test_message"),
+	updatedBy: text("updated_by"),
+	createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+	updatedAt: timestamp("updated_at", { withTimezone: true })
+		.defaultNow()
+		.$onUpdate(() => new Date())
+		.notNull(),
+}).enableRLS();
+
+/**
+ * A payment Mentazia asked a provider to collect. `reference` is the id sent to
+ * the provider (Flutterwave tx_ref, CinetPay transaction_id); a payment changes an
+ * organization's plan only after the provider confirms it to the server.
+ * Test payments (no organization) check a provider end to end and grant nothing.
+ */
+export const mobileMoneyPayments = pgTable(
+	"mobile_money_payments",
+	{
+		id: uuid("id").defaultRandom().primaryKey().notNull(),
+		reference: text("reference").notNull().unique(),
+		organizationId: text("organization_id").references(() => organization.id, { onDelete: "cascade" }),
+		createdByUserId: text("created_by_user_id"),
+		purpose: text("purpose").notNull().default("subscription"),
+		provider: text("provider").notNull(),
+		mode: text("mode").notNull(),
+		plan: text("plan"),
+		months: integer("months"),
+		/** Whole CFA francs. */
+		amount: integer("amount").notNull(),
+		currency: text("currency").notNull(),
+		country: text("country").notNull(),
+		/** pending, succeeded, failed, expired, review (provider answer did not match), refunded, refund_pending */
+		status: text("status").notNull().default("pending"),
+		providerTransactionId: text("provider_transaction_id"),
+		paymentUrl: text("payment_url"),
+		paymentMethod: text("payment_method"),
+		payerPhoneMasked: text("payer_phone_masked"),
+		failureReason: text("failure_reason"),
+		/** What this payment granted, once activated. */
+		periodStart: timestamp("period_start", { withTimezone: true }),
+		periodEnd: timestamp("period_end", { withTimezone: true }),
+		activatedAt: timestamp("activated_at", { withTimezone: true }),
+		lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }),
+		checkCount: integer("check_count").notNull().default(0),
+		receiptSentAt: timestamp("receipt_sent_at", { withTimezone: true }),
+		refundedAt: timestamp("refunded_at", { withTimezone: true }),
+		refundReference: text("refund_reference"),
+		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+		updatedAt: timestamp("updated_at", { withTimezone: true })
+			.defaultNow()
+			.$onUpdate(() => new Date())
+			.notNull(),
+	},
+	(table) => [
+		index("mobile_money_payments_org_idx").on(table.organizationId, table.createdAt),
+		index("mobile_money_payments_status_idx").on(table.status, table.createdAt),
+		uniqueIndex("mobile_money_payments_provider_tx_idx")
+			.on(table.provider, table.providerTransactionId)
+			.where(sql`${table.providerTransactionId} is not null`),
+	],
+).enableRLS();
+
+/** The period an organization has paid for in advance. One row per organization, extended by each payment. */
+export const prepaidPlans = pgTable("prepaid_plans", {
+	organizationId: text("organization_id")
+		.primaryKey()
+		.notNull()
+		.references(() => organization.id, { onDelete: "cascade" }),
+	plan: text("plan").notNull(),
+	periodStart: timestamp("period_start", { withTimezone: true }).notNull(),
+	periodEnd: timestamp("period_end", { withTimezone: true }).notNull(),
+	lastPaymentId: uuid("last_payment_id"),
+	/** The period end each notice was sent for: extending the period makes the reminders due again. */
+	reminder7SentFor: timestamp("reminder_7_sent_for", { withTimezone: true }),
+	reminder1SentFor: timestamp("reminder_1_sent_for", { withTimezone: true }),
+	endedNoticeSentFor: timestamp("ended_notice_sent_for", { withTimezone: true }),
+	createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+	updatedAt: timestamp("updated_at", { withTimezone: true })
+		.defaultNow()
+		.$onUpdate(() => new Date())
+		.notNull(),
+}).enableRLS();
+
+/** Every delivery already processed, by provider and digest of its raw body, so a replay does nothing. */
+export const mobileMoneyWebhookReceipts = pgTable(
+	"mobile_money_webhook_receipts",
+	{
+		provider: text("provider").notNull(),
+		digest: text("digest").notNull(),
+		reference: text("reference"),
+		receivedAt: timestamp("received_at", { withTimezone: true }).defaultNow().notNull(),
+	},
+	(table) => [
+		uniqueIndex("mobile_money_webhook_receipts_digest_idx").on(table.provider, table.digest),
+		index("mobile_money_webhook_receipts_received_idx").on(table.receivedAt),
+	],
+).enableRLS();
+
+/**
+ * The journal: webhooks, verifications, activations, mismatches, and every console
+ * action with who did it and what changed. Details never hold a secret or a full phone number.
+ */
+export const mobileMoneyEvents = pgTable(
+	"mobile_money_events",
+	{
+		id: uuid("id").defaultRandom().primaryKey().notNull(),
+		at: timestamp("at", { withTimezone: true }).defaultNow().notNull(),
+		kind: text("kind").notNull(),
+		provider: text("provider"),
+		paymentId: uuid("payment_id"),
+		organizationId: text("organization_id"),
+		actor: text("actor").notNull(),
+		detail: jsonb("detail").$type<Record<string, unknown>>().notNull().default({}),
+	},
+	(table) => [
+		index("mobile_money_events_payment_idx").on(table.paymentId, table.at),
+		index("mobile_money_events_at_idx").on(table.at),
+	],
+).enableRLS();
