@@ -122,7 +122,11 @@ cmd_security() {
 	check)
 		step "Réglages de sécurité de l'application"
 		security_tool check || code=$?
-		((code == 0)) && ok "Aucun réglage bloquant" || warn "Au moins un réglage bloque la mise en ligne : corrigez le .env (« config »), puis relancez."
+		if ((code == 0)); then
+			ok "Aucun réglage bloquant"
+		else
+			warn "Au moins un réglage bloque la mise en ligne : corrigez le .env (« config »), puis relancez."
+		fi
 		return "$code"
 		;;
 	reset-2fa)
