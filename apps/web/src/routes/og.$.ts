@@ -1,23 +1,9 @@
-import { readFileSync } from "node:fs";
 import { createFileRoute } from "@tanstack/react-router";
 import { OG_FONTS } from "@workspace/og/fonts";
 import { renderOgPng } from "@workspace/og/rasterize";
 import { OG_HEIGHT, OG_WIDTH } from "@workspace/og/render";
 import { cardPath, ogCard } from "@/marketing/og-card";
-
-const ICON_FILE = new URL("../../public/icons/mentazia-icon-192.png", import.meta.url);
-const NOT_FOUND = 404;
-
-let icon: string | undefined;
-function iconDataUri(): string | undefined {
-	if (icon !== undefined) return icon;
-	try {
-		icon = `data:image/png;base64,${readFileSync(ICON_FILE).toString("base64")}`;
-	} catch {
-		icon = "";
-	}
-	return icon || undefined;
-}
+import { iconDataUri, NOT_FOUND } from "@/server/og-icon";
 
 export const Route = createFileRoute("/og/$")({
 	server: {
