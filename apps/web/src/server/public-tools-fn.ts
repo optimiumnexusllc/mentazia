@@ -44,7 +44,7 @@ async function page<R>(kind: "audit" | "ai-check" | "quote", token?: string): Pr
 	const outcome = await view<R>(kind, token);
 	if (outcome) {
 		const { setResponseHeaders } = await import("@tanstack/react-start/server");
-		setResponseHeaders({ ...NOT_KEPT_HEADERS });
+		setResponseHeaders(new Headers(NOT_KEPT_HEADERS));
 	}
 	return { outcome, captchaSiteKey: publicCaptchaSiteKey() };
 }
