@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Test double for docker: answers from files under $FAKE_DIR (see ../monitor-testlib.sh).
+printf '%s\n' "$*" >>"$FAKE_DIR/docker.log"
+
+container_file() { printf '%s/containers/%s' "$FAKE_DIR" "$1"; }
+
+if [[ "$1" == inspect ]]; then
+	id="${*: -1}"
+	file="$(container_file "${id#cid_}")"
+	[[ -f "$file" ]] || exit 1
+	cat "$file"
+	exit 0
+fi
+
+[[ "$1" == compose ]] || exit 0
+shift
+while (($#)); do
+	case "$1" in
+	--project-directory | -f | --profile) shift 2 ;;
+	*) break ;;
+	esac
+done
+sub="$1"
+shift
+
+answer_sql() {
+	local sql key
+	sql="$(cat)"
+	printf '%s\n' "$sql" >>"$FAKE_DIR/sql.log"
+	[[ -f "$FAKE_DIR/db_down" ]] && exit 2
+	for key in $(grep -oE "'[a-z_]+\|" <<<"$sql" | tr -d "'|" | sort -u); do
+		[[ -f "$FAKE_DIR/sql/$key" ]] && sed "s/^/$key|/" "$FAKE_DIR/sql/$key"
+	done
+	exit 0
+}
+
+case "$sub" in
+ps)
+	service="${*: -1}"
+	[[ -f "$(container_file "$service")" ]] && echo "cid_$service"
+	exit 0
+	;;
+exec)
+	[[ "$1" == -T ]] && shift
+	service="$1"
+	if [[ "$service" == postgres ]]; then
+		answer_sql
+	elif [[ "$service" == web && -f "$FAKE_DIR/app_health" ]]; then
+		cat "$FAKE_DIR/app_health"
+		exit 0
+	fi
+	exit 1
+	;;
+run)
+	case "$*" in
+	*smoke*) name=smoke ;;
+	*bootstrap-stripe*) name=stripe-setup ;;
+	*stripe:verify*) name=stripe-verify ;;
+	*) name=other ;;
+	esac
+	printf '%s\n' "$name" >>"$FAKE_DIR/tools.log"
+	[[ -f "$FAKE_DIR/tools/$name.out" ]] && cat "$FAKE_DIR/tools/$name.out"
+	exit "$(cat "$FAKE_DIR/tools/$name.code" 2>/dev/null || echo 0)"
+	;;
+esac
+exit 0

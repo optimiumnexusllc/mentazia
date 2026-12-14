@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Test double for df: "df -P" answers from $FAKE_DIR/df, "df -Pi" from $FAKE_DIR/df_i.
+file="$FAKE_DIR/df"
+[[ "$1" == -Pi ]] && file="$FAKE_DIR/df_i"
+echo "Filesystem 1024-blocks Used Available Capacity Mounted on"
+cat "$file"

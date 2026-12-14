@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+cat "$FAKE_DIR/ntp" 2>/dev/null || echo yes

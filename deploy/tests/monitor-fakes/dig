@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Test double for dig: "dig +short <type> <host>" answers from $FAKE_DIR/dns/<type>_<host>.
+cat "$FAKE_DIR/dns/${2}_${3}" 2>/dev/null
+exit 0

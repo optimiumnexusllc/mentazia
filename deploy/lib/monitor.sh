@@ -142,7 +142,8 @@ hc_services() {
 		elif [[ "$health" == starting ]]; then
 			hc_add "service.$service" warn "$label" "en cours de démarrage"
 		else
-			hc_add "service.$service" ok "$label" "en marche${restarts:+, $restarts redémarrage(s)}"
+			[[ "$restarts" =~ ^[1-9][0-9]*$ ]] || restarts=""
+			hc_add "service.$service" ok "$label" "en marche${restarts:+, redémarré $restarts fois}"
 		fi
 	done
 }
@@ -462,9 +463,10 @@ status_mark() {
 }
 
 monitor_print() {
-	local i overall
+	local i overall label
 	for i in "${!HC_IDS[@]}"; do
-		printf '  %s %-28s %s\n' "$(status_mark "${HC_STATUS[$i]}")" "${HC_LABELS[$i]}" "${HC_DETAILS[$i]}"
+		label="${HC_LABELS[$i]}"
+		printf '  %s %s%*s %s\n' "$(status_mark "${HC_STATUS[$i]}")" "$label" "$((${#label} < 30 ? 30 - ${#label} : 0))" "" "${HC_DETAILS[$i]}"
 	done
 	overall="$(hc_overall)"
 	echo
@@ -583,7 +585,7 @@ notify_operator() {
 monitor_state_file() { printf '%s/monitor.state' "$MENTAZIA_STATE_DIR"; }
 
 # The alerting memory: what was last reported, what is waiting for confirmation, and the last ping.
-declare -A MON=()
+declare -gA MON=()
 
 monitor_state_load() {
 	local key value file

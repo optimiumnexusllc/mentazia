@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Test double for openssl: certificate expiry from $FAKE_DIR/certs/<host>; anything else goes to the real binary.
+case "$1" in
+s_client)
+	while (($#)); do
+		[[ "$1" == -servername ]] && host="$2"
+		shift
+	done
+	printf 'FAKECERT %s\n' "${host:-}"
+	;;
+x509)
+	read -r _ host
+	[[ -f "$FAKE_DIR/certs/$host" ]] || exit 1
+	printf 'notAfter=%s\n' "$(cat "$FAKE_DIR/certs/$host")"
+	;;
+*) exec "$REAL_OPENSSL" "$@" ;;
+esac
