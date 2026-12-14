@@ -50,7 +50,15 @@ cat >"$WORK/app.py" <<'EOF'
 import http.server, sys
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
+        if self.path.startswith("/api/auth/reset-password/"):
+            # Better Auth answers the e-mailed link with a redirect that repeats the token.
+            self.send_response(302)
+            self.send_header("Location", "/auth/reset-password?token=" + self.path.rsplit("/", 1)[1].split("?")[0])
+            self.end_headers()
+            return
         self.send_response(200)
+        if self.path.startswith("/auth/reset-password"):
+            self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
         if self.path == "/page":
             self.send_header("X-Frame-Options", "SAMEORIGIN")
             self.send_header("Content-Security-Policy", "default-src 'self'")
@@ -89,16 +97,31 @@ verdict "Permissions-Policy" "Permissions-Policy absent" has "$asset" "Permissio
 verdict "HSTS sans preload par défaut" "HSTS" has "$asset" "Strict-Transport-Security: max-age=63072000; includeSubDomains"
 if has "$asset" "Server:" || has "$asset" "X-Powered-By:"; then fail "Server ou X-Powered-By divulgué"; else pass "ni Server ni X-Powered-By"; fi
 
-# Tokens never reach the access log.
+reset="$(curl -sS -D - -o /dev/null "http://127.0.0.1:$port_proxy/auth/reset-password?token=x" | tr -d '\r')"
+verdict "page à jeton : Referrer-Policy no-referrer" "le jeton de la page peut partir dans Referer" has "$reset" "Referrer-Policy: no-referrer"
+verdict "autres pages : Referrer-Policy inchangée" "Referrer-Policy changée ailleurs" has "$asset" "Referrer-Policy: strict-origin-when-cross-origin"
+
+# Tokens never reach the access log: request URI, Referer (a full URL) and the response's Location.
+requests=0
 for path in "/partage/s3cr3tShare?tab=1" "/api/mobile-money/webhook/pawapay/s3cr3tHook" "/x/mzw_s3cr3tKey" \
-	"/cb?code=s3cr3tCode&state=s3cr3tState&page=2" "/api/auth/reset-password/s3cr3tReset?callbackURL=/a"; do
-	curl -fsS -o /dev/null -H "Authorization: Bearer s3cr3tBearer" -H "Cookie: s=s3cr3tCookie" "http://127.0.0.1:$port_proxy$path" || true
+	"/cb?code=s3cr3tCode&state=s3cr3tState&page=2" "/api/auth/reset-password/s3cr3tReset?callbackURL=/a" \
+	"/cb?t%6Fken=s3cr3tEncoded&page=3" "/cb?token=s3cr3tA/s3cr3tB&page=4"; do
+	curl -sS -o /dev/null -H "Authorization: Bearer s3cr3tBearer" -H "Cookie: s=s3cr3tCookie" "http://127.0.0.1:$port_proxy$path" || true
+	requests=$((requests + 1))
 done
-for _ in $(seq 1 25); do [[ "$(grep -c . "$WORK/access.log" 2>/dev/null)" -ge 5 ]] && break; sleep 0.2; done
+for referer in "https://app.example.com/auth/reset-password?token=s3cr3tReferer" "https://app.example.com/partage/s3cr3tRefPath" \
+	"https://app.example.com/accept-invitation/s3cr3tInvite"; do
+	curl -sS -o /dev/null -H "Referer: $referer" "http://127.0.0.1:$port_proxy/asset" || true
+	requests=$((requests + 1))
+done
+for _ in $(seq 1 25); do [[ "$(grep -c . "$WORK/access.log" 2>/dev/null)" -ge "$requests" ]] && break; sleep 0.2; done
 if [[ -s "$WORK/access.log" ]] && ! grep -q 's3cr3t' "$WORK/access.log"; then pass "jetons masqués dans le journal d'accès"; else
 	fail "jeton présent dans le journal d'accès"
-	grep -o '"uri":"[^"]*"' "$WORK/access.log" 2>/dev/null || true
+	grep -oE '"(uri|Referer|Location)":[^,]*s3cr3t[^,]*' "$WORK/access.log" 2>/dev/null || true
 fi
 verdict "page conservée dans le journal" "paramètres ordinaires perdus" grep -q 'page=2' "$WORK/access.log"
+verdict "paramètre suivant un jeton conservé" "paramètres après un jeton perdus" grep -q 'page=4' "$WORK/access.log"
 verdict "chemin lisible dans le journal" "chemin illisible" grep -q '/partage/\[token\]' "$WORK/access.log"
+verdict "Location masquée mais lisible" "Location illisible" grep -q '"Location":\["/auth/reset-password?token=\[token\]"\]' "$WORK/access.log"
+verdict "Referer masqué mais lisible" "Referer illisible" grep -q 'https://app.example.com/partage/\[token\]' "$WORK/access.log"
 exit "$failed"
