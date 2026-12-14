@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Test double for docker / docker compose. Web containers, image labels and health live in
-# $FAKE_STATE; images whose label matches a glob of FAKE_BROKEN start unhealthy.
+# $FAKE_STATE; images whose label matches a glob of FAKE_BROKEN start unhealthy. One worker container
+# (worker1) answers FAKE_WORKER_HEALTH (healthy by default); FAKE_WORKER_UP_RC fails its start.
 echo "docker $*" >>"${FAKE_LOG:-/dev/null}"
 S="${FAKE_STATE:?FAKE_STATE not set}"
 mkdir -p "$S"
@@ -22,6 +23,7 @@ new_web() {
 }
 health_of() {
 	local id="$1" label pattern
+	[[ "$id" == worker1 ]] && { echo "${FAKE_WORKER_HEALTH:-healthy}"; return; }
 	grep -qx "$id" "$S/web.list" || { echo missing; return; }
 	label="$(cat "$S/c_$id")"
 	for pattern in ${FAKE_BROKEN:-}; do
@@ -46,6 +48,7 @@ compose() {
 	version) [[ "${1:-}" == --short ]] && echo "${FAKE_COMPOSE_VERSION:-2.29.0}" || echo "Docker Compose version v${FAKE_COMPOSE_VERSION:-2.29.0}" ;;
 	ps)
 		if [[ "${1:-}" != -q || "${2:-web}" == web ]]; then cat "$S/web.list"; fi
+		[[ "${1:-}" == -q && "${2:-}" == worker ]] && echo worker1
 		;;
 	build)
 		n=$(($(cat "$S/builds" 2>/dev/null || echo 0) + 1))
@@ -62,6 +65,7 @@ compose() {
 			esac
 			shift
 		done
+		[[ " ${services[*]} " == *" worker "* ]] && exit "${FAKE_WORKER_UP_RC:-0}"
 		if ((${#services[@]} == 0)) || [[ " ${services[*]} " == *" web "* ]]; then
 			if [[ -n "$scale" ]]; then
 				while (($(wc -l <"$S/web.list") < scale)); do new_web; done

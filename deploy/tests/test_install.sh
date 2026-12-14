@@ -26,7 +26,7 @@ assert_contains "$out" "Contrôles préalables" && assert_contains "$out" "Réca
 	assert_contains "$out" "Invitation envoyée à owner@example.org" &&
 	assert_contains "$out" "Sauvegarde initiale : backup-initial" && assert_contains "$out" "go-live" &&
 	assert_file_contains "$FAKE_LOG" "create-admin.ts --email owner@example.org --delivery email" &&
-	assert_file_contains "$MENTAZIA_CRON_FILE" "deploy/mentazia.sh backup" &&
+	assert_file_contains "$MENTAZIA_CRON_FILE" "deploy/mentazia.sh\" backup --scheduled" &&
 	assert_file_contains "$MENTAZIA_STATE_DIR/history.log" "|install|-|source|ok" &&
 	assert_not_contains "$out" "re_abcdefgh12345" && pass
 

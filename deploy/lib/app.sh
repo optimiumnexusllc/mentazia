@@ -16,14 +16,52 @@ current_version() {
 	printf '%s' "${version:-source}"
 }
 
+# Returns 1 when the version cannot be determined (GitHub unreachable…): callers stop there rather
+# than fall back to building from source, which would silently drop the signed-images policy.
+# release_target itself answers "source" when no release repository is configured.
 target_version() {
-	local version=""
-	has_fn release_target && version="$(release_target "$@" 2>/dev/null || true)"
-	printf '%s' "${version:-${1:-source}}"
+	local version requested="${1:-}"
+	if ! has_fn release_target; then
+		printf '%s' "${requested:-source}"
+		return 0
+	fi
+	version="$(release_target "$requested")" || return 1
+	[[ -n "$version" ]] || return 1
+	printf '%s' "$version"
 }
 
 # Version of the deployment files themselves (scripts, compose file) when installed from an archive.
-bundle_version() { cat "$APP_DIR/VERSION" 2>/dev/null || echo source; }
+bundle_version() {
+	local version
+	version="$(cat "$APP_DIR/VERSION" 2>/dev/null || echo source)"
+	printf '%s\n' "${version#v}"
+}
+
+# ── Fichiers de déploiement d'une version (installations par archive) ───────
+# get.sh --update keeps the files it replaces in .bundles/<version>.tar.gz; older get.sh named them
+# after the tag (v1.2.3).
+bundle_archive() {
+	local version="${1#v}" file
+	for file in "$APP_DIR/.bundles/$version.tar.gz" "$APP_DIR/.bundles/v$version.tar.gz"; do
+		[[ -f "$file" ]] && { printf '%s' "$file"; return 0; }
+	done
+	return 1
+}
+
+# Same contents as get.sh's copy: code only, never .env, backups or local state.
+save_bundle() {
+	local version="${1#v}"
+	install -d -m 700 "$APP_DIR/.bundles"
+	tar -czf "$APP_DIR/.bundles/$version.tar.gz" -C "$APP_DIR" --exclude=./.env --exclude=./.env.app \
+		--exclude='./.env.avant-restauration-*' --exclude=./backups --exclude=./.bundles --exclude='./.staging-*' .
+}
+
+restore_bundle() {
+	local archive
+	archive="$(bundle_archive "$1")" || return 1
+	tar -xzf "$archive" -C "$APP_DIR" --no-same-owner || return 1
+	chmod -R go-w "$APP_DIR"
+}
 
 # Keeps the running images as :previous so a source build can be rolled back.
 tag_previous_images() {
@@ -90,6 +128,27 @@ wait_containers_healthy() {
 		sleep "$HEALTH_POLL_INTERVAL"
 	done
 	return 1
+}
+
+# The application's own probe, from inside the web container: /api/health answers 200 once the
+# server runs and reaches the database. Inline so it also works with images older than healthcheck.mjs.
+APP_READY_PROBE='fetch("http://127.0.0.1:" + (process.env.PORT || "3000") + "/api/health", { signal: AbortSignal.timeout(8000) })
+	.then((response) => process.exit(response.ok ? 0 : 1), () => process.exit(1));'
+
+# Web and worker containers healthy (a container without a healthcheck counts once running) and
+# /api/health answering inside the web container. What restore and disaster recovery wait for:
+# DNS, certificates, disk or optional keys say nothing about whether the data came back.
+app_ready() {
+	local service id ids status
+	for service in web worker; do
+		ids="$(compose ps -q "$service" 2>/dev/null)" || return 1
+		[[ -n "$ids" ]] || return 1
+		for id in $ids; do
+			status="$(container_health "$id")"
+			[[ "$status" == healthy || ("$service" == worker && "$status" == running) ]] || return 1
+		done
+	done
+	compose exec -T web node -e "$APP_READY_PROBE" >/dev/null 2>&1
 }
 
 # The external check (deploy/lib/monitor.sh) when it worked before the change, else the containers' own
@@ -171,11 +230,39 @@ run_migrations() {
 	compose run --rm migrate
 }
 
+# Workers have no traffic to hand over: recreated in place, then they must report healthy (or run, for
+# images whose compose file gives them no healthcheck).
+wait_workers_ready() {
+	local deadline=$((SECONDS + WEB_READY_TIMEOUT)) ids id status all
+	while ((SECONDS < deadline)); do
+		ids="$(compose ps -q worker 2>/dev/null)"
+		[[ -n "$ids" ]] || return 1
+		all=1
+		for id in $ids; do
+			status="$(container_health "$id")"
+			case "$status" in
+			healthy | running) ;;
+			unhealthy | exited | dead | missing) return 1 ;;
+			*) all=0 ;;
+			esac
+		done
+		((all)) && return 0
+		sleep "$HEALTH_POLL_INTERVAL"
+	done
+	return 1
+}
+
+# Returns 1 when the new web container never took over (the old one still serves), 2 when the switch
+# went further (web, then worker or Caddy) before failing.
 switch_to_current_images() {
 	rollout_web || return 1
-	compose up -d --no-deps worker
-	compose up -d --no-deps caddy
+	compose up -d --no-deps worker || return 2
+	compose up -d --no-deps caddy || return 2
 	compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1 || true
+	wait_workers_ready || {
+		warn "Le worker ne devient pas sain : « sudo $APP_DIR/deploy/mentazia.sh logs worker »."
+		return 2
+	}
 }
 
 # ── Mesure de la coupure ─────────────────────────────────────────────────────
@@ -189,18 +276,22 @@ start_probe() {
 	PROBE_FILE=""
 	[[ -n "$(get_env DOMAIN)" ]] && probe_once || return 0
 	PROBE_FILE="$(mktemp)"
+	# 9>&-: the probe must never hold the operations lock, whatever happens to this script.
 	(
 		trap - ERR
 		while :; do
 			if probe_once; then echo "1 $(date +%s.%N)"; else echo "0 $(date +%s.%N)"; fi
 			sleep 0.5
 		done
-	) >"$PROBE_FILE" 2>/dev/null &
+	) >"$PROBE_FILE" 2>/dev/null 9>&- &
 	PROBE_PID=$!
+	# A die() between here and stop_probe would otherwise leave the probe running for ever.
+	trap stop_probe EXIT
 }
 
 stop_probe() {
 	[[ -n "$PROBE_PID" ]] || return 0
+	trap - EXIT
 	kill "$PROBE_PID" 2>/dev/null || true
 	wait "$PROBE_PID" 2>/dev/null || true
 	PROBE_PID=""
@@ -253,6 +344,29 @@ ensure_db_roles() {
 	step "Rôles de la base de données"
 	ensure_secret POSTGRES_APP_PASSWORD hex
 	ok "Rôle applicatif « mentazia_app » préparé (créé par les migrations)"
+}
+
+# The app role may create schemas only until pg-boss has installed itself (docker/db-roles.mjs):
+# once the worker did, running the roles script again takes that right back, instead of leaving it
+# until the next update.
+close_boss_install_window() {
+	[[ -n "$(get_env POSTGRES_APP_PASSWORD)" ]] || return 0
+	local deadline=$((SECONDS + WEB_READY_TIMEOUT)) installed=""
+	while ((SECONDS < deadline)); do
+		installed="$(echo "SELECT to_regclass('pgboss.version') IS NOT NULL;" |
+			compose exec -T postgres psql -U mentazia -d mentazia -tAq 2>/dev/null || true)"
+		[[ "${installed//[[:space:]]/}" == t ]] && break
+		sleep "$HEALTH_POLL_INTERVAL"
+	done
+	if [[ "${installed//[[:space:]]/}" != t ]]; then
+		warn "File de tâches pas encore installée par le worker : le droit de créer des schémas sera retiré au rôle applicatif à la prochaine mise à jour."
+		return 0
+	fi
+	if compose run --rm migrate >/dev/null 2>&1; then
+		ok "Rôle applicatif : droit de créer des schémas retiré (file de tâches installée)"
+	else
+		warn "Droits du rôle applicatif non resserrés : relancez « sudo $APP_DIR/deploy/mentazia.sh update --force »."
+	fi
 }
 
 notify() { has_fn notify_operator && { notify_operator "$1" "$2" >/dev/null 2>&1 || true; }; return 0; }
@@ -364,6 +478,8 @@ cmd_install() {
 	done
 	FIX_OWNERSHIP=1 require_root
 	require_repo
+	# cron reads « % » as a line break and the scheduled lines name this folder.
+	[[ "$APP_DIR" != *[%[:space:]]* ]] || die "Le dossier d'installation ne doit contenir ni espace ni « % » : $APP_DIR (installez dans /opt/mentazia)."
 	acquire_lock
 	step "Installation de Mentazia dans $APP_DIR"
 	PREFLIGHT_FORCE="$force" preflight_gate install
@@ -386,7 +502,8 @@ cmd_install() {
 	check_dns
 
 	local target
-	target="$(target_version "$version")"
+	target="$(target_version "$version")" ||
+		die "Version à installer inconnue (GitHub injoignable ?) : précisez-la avec --version X.Y.Z."
 	prepare_version "$target"
 	activate_version "$target"
 	# Supervision before the first start, so the web container already gets MONITOR_HEALTH_TOKEN.
@@ -396,6 +513,7 @@ cmd_install() {
 	ensure_db_roles
 	compose up -d --remove-orphans
 	wait_healthy
+	close_boss_install_window
 	install_cron
 	invite_admin "$(get_env ADMIN_EMAIL)"
 	step "Sauvegarde initiale"
@@ -410,24 +528,88 @@ cmd_install() {
 	print_summary
 }
 
+is_git_checkout() { [[ -d "$APP_DIR/.git" ]] && git -C "$APP_DIR" remote get-url origin >/dev/null 2>&1; }
+
+# Source mode: new code, then the new scripts take over (as refresh_bundle does for archives), so that
+# the rest of the update never runs old functions against new compose files.
 update_code_from_git() {
-	if [[ -d "$APP_DIR/.git" ]] && git -C "$APP_DIR" remote get-url origin >/dev/null 2>&1; then
-		step "Récupération du code (git pull)"
-		git -C "$APP_DIR" pull --ff-only
-	fi
+	is_git_checkout || return 0
+	local before
+	before="$(git -C "$APP_DIR" rev-parse HEAD)"
+	step "Récupération du code (git pull)"
+	git -C "$APP_DIR" pull --ff-only
+	[[ "$(git -C "$APP_DIR" rev-parse HEAD)" != "$before" ]] || return 0
+	exec "$APP_DIR/deploy/mentazia.sh" update "$@" --resumed
 }
 
 # In archive installs the scripts update themselves first (get.sh --update), then hand over to the
 # new ones so the new version's own update logic runs.
 refresh_bundle() {
-	local target="$1"
+	local target="$1" repo cosign=""
 	shift
 	[[ "$target" != source && "$(bundle_version)" != source && "$(bundle_version)" != "$target" ]] || return 0
-	[[ -x "$APP_DIR/deploy/get.sh" ]] || return 0
+	[[ -f "$APP_DIR/deploy/get.sh" ]] || return 0
 	step "Fichiers de déploiement de la version $target"
-	MENTAZIA_DIR="$APP_DIR" bash "$APP_DIR/deploy/get.sh" --update --no-run --version "$target" ||
+	repo="$(get_env MENTAZIA_RELEASE_REPO)"
+	repo="${MENTAZIA_RELEASE_REPO:-$repo}"
+	[[ -n "$repo" ]] || die "MENTAZIA_RELEASE_REPO absent du .env : dépôt des versions inconnu, rien n'a été changé."
+	# The same pinned, checksummed cosign as the images' verification.
+	has_fn _release_cosign && cosign="$(_release_cosign 2>/dev/null || true)"
+	MENTAZIA_DIR="$APP_DIR" MENTAZIA_COSIGN="${cosign:-${MENTAZIA_COSIGN:-}}" \
+		bash "$APP_DIR/deploy/get.sh" --update --no-run --version "$target" --repo "$repo" ||
 		die "Archive de la version $target non récupérée ou non vérifiée : rien n'a été changé."
 	exec "$APP_DIR/deploy/mentazia.sh" update "$target" --resumed "$@"
+}
+
+# ── Retour des fichiers et du .env après une mise à jour ratée ──────────────
+# Taken before the code or the .env change. The deployment files (compose file, Caddyfile, scripts)
+# and the .env must go back with the images: the new compose file names a database role and a
+# healthcheck that the previous version may not have.
+UPDATE_SNAPSHOT="${MENTAZIA_UPDATE_SNAPSHOT:-}"
+
+# save_update_snapshot [bundle]: with a bundle name, the files were already replaced by an older
+# script (its get.sh archived them under that name); only the .env is still untouched.
+save_update_snapshot() {
+	local bundle="${1:-}"
+	UPDATE_SNAPSHOT="$STATE_DIR/update-rollback"
+	rm -rf "$UPDATE_SNAPSHOT"
+	install -d -m 700 "$STATE_DIR" "$UPDATE_SNAPSHOT"
+	install -m 600 "$ENV_FILE" "$UPDATE_SNAPSHOT/env"
+	if [[ -n "$bundle" ]]; then
+		printf '%s\n' "$bundle" >"$UPDATE_SNAPSHOT/bundle"
+	elif is_git_checkout; then
+		git -C "$APP_DIR" rev-parse HEAD >"$UPDATE_SNAPSHOT/git"
+	else
+		bundle_version >"$UPDATE_SNAPSHOT/bundle"
+		[[ "$(bundle_version)" == source ]] || save_bundle "$(bundle_version)"
+	fi
+	export MENTAZIA_UPDATE_SNAPSHOT="$UPDATE_SNAPSHOT"
+}
+
+restore_update_snapshot() {
+	local snap="$UPDATE_SNAPSHOT" bundle sha
+	[[ -n "$snap" && -f "$snap/env" ]] || return 0
+	if [[ -f "$snap/git" ]]; then
+		sha="$(cat "$snap/git")"
+		if [[ "$(git -C "$APP_DIR" rev-parse HEAD 2>/dev/null)" != "$sha" ]]; then
+			if git -C "$APP_DIR" reset -q --keep "$sha"; then
+				ok "Code remis à la version d'avant la mise à jour (${sha:0:12})"
+			else
+				warn "Code non remis à ${sha:0:12} (modifications locales ?) : « git -C $APP_DIR reset --keep $sha »."
+			fi
+		fi
+	else
+		bundle="$(cat "$snap/bundle" 2>/dev/null || echo source)"
+		if [[ "$bundle" != source && "$bundle" != "$(bundle_version)" ]]; then
+			if restore_bundle "$bundle"; then
+				ok "Fichiers de déploiement de la version $bundle remis en place"
+			else
+				warn "Fichiers de déploiement de la version $bundle introuvables dans $APP_DIR/.bundles : remettez-les avant tout « restart »."
+			fi
+		fi
+	fi
+	install -m 600 "$snap/env" "$ENV_FILE"
+	ok ".env d'avant la mise à jour remis en place"
 }
 
 apply_env_defaults() {
@@ -464,12 +646,27 @@ cmd_update() {
 
 	local from target
 	from="$(current_version)"
-	[[ "$from" == source ]] && update_code_from_git
-	target="$(target_version "$version")"
-	((resumed)) || refresh_bundle "$target" "${passthrough[@]}"
+	target="$(target_version "$version")" ||
+		die "Version publiée inconnue (GitHub injoignable, limite d'appels atteinte ?) : rien n'a été changé. Précisez la version : sudo $APP_DIR/deploy/mentazia.sh update X.Y.Z"
+	local from_source=0 target_source=0
+	[[ "$from" == source ]] && from_source=1
+	[[ "$target" == source ]] && target_source=1
+	if [[ "$force" != 1 ]] && ((from_source != target_source)); then
+		die "La mise à jour changerait de mode ($from → $target : $([[ "$target" == source ]] && echo "images construites sur ce serveur" || echo "images signées publiées")). Relancez avec --force si c'est voulu ; rien n'a été changé."
+	fi
 	if [[ "$target" == "$from" && "$target" != source && "$force" != 1 ]]; then
 		ok "Déjà à jour : version $from en service (--force pour réinstaller la même version)."
 		return 0
+	fi
+	if ((!resumed)); then
+		save_update_snapshot
+		local again=("${passthrough[@]}")
+		[[ -n "$version" ]] && again=("$version" "${passthrough[@]}")
+		[[ "$from" == source ]] && update_code_from_git "${again[@]}"
+		refresh_bundle "$target" "${passthrough[@]}"
+	elif [[ -z "$UPDATE_SNAPSHOT" ]] && bundle_archive "$from" >/dev/null; then
+		# Handed over by an older script, which kept no snapshot.
+		save_update_snapshot "$from"
 	fi
 	step "Mise à jour : $from → $target"
 	apply_env_defaults
@@ -490,9 +687,14 @@ cmd_update() {
 		auto_rollback "$from" "$target" "$backup_id" "$restore_db" "les migrations de la base ont échoué" 0
 	fi
 	step "Bascule vers la nouvelle version"
-	if ! switch_to_current_images; then
+	local switch_rc=0
+	switch_to_current_images || switch_rc=$?
+	if ((switch_rc == 1)); then
 		stop_probe
 		auto_rollback "$from" "$target" "$backup_id" "$restore_db" "le nouveau conteneur web ne devient pas sain" 0
+	elif ((switch_rc)); then
+		stop_probe
+		auto_rollback "$from" "$target" "$backup_id" "$restore_db" "le worker de la nouvelle version ne démarre pas correctement" 1
 	fi
 	step "Contrôle de santé (jusqu'à $UPDATE_HEALTH_TIMEOUT s)"
 	if ! wait_app_healthy "$UPDATE_HEALTH_TIMEOUT" "$external"; then
@@ -517,6 +719,7 @@ auto_rollback() {
 	if [[ "$from" == source || -z "$from" ]]; then
 		restore_previous_images || warn "Aucune image précédente conservée : reconstruction nécessaire."
 	fi
+	restore_update_snapshot
 	activate_version "$from"
 	# Before the switch the old containers never stopped serving: only the records go back.
 	if [[ "$switched" == 0 ]]; then
@@ -530,8 +733,13 @@ auto_rollback() {
 	info "Si l'ancienne version fonctionne mal avec la base, restaurez la sauvegarde d'avant la mise à jour :"
 	info "  $backup_id (les données écrites depuis seraient perdues)."
 	if [[ "$restore_db" == 1 ]] || confirm_word RESTAURER "Restaurer maintenant la base depuis $backup_id ?"; then
-		ASSUME_YES=1 restore_backup "$backup_id" && ok "Base restaurée depuis $backup_id"
-		record_history update "$from" "$target" "rolled-back+db-restored"
+		if ASSUME_YES=1 restore_backup "$backup_id"; then
+			ok "Base restaurée depuis $backup_id"
+			record_history update "$from" "$target" "rolled-back+db-restored"
+		else
+			warn "Restauration de la base depuis $backup_id en échec : « sudo $APP_DIR/deploy/mentazia.sh restore $backup_id »."
+			record_history update "$from" "$target" "rolled-back+db-restore-failed"
+		fi
 	else
 		info "Base laissée telle quelle. Plus tard : sudo $APP_DIR/deploy/mentazia.sh restore $backup_id"
 		record_history update "$from" "$target" rolled-back
@@ -557,34 +765,55 @@ cmd_rollback() {
 	if ! confirm "Revenir de $from à $target ? (la base de données n'est pas modifiée)"; then
 		[[ "$NONINTERACTIVE" == 1 ]] || die "Retour arrière annulé."
 	fi
+	local env_before files_from=""
+	env_before="$(mktemp "$ENV_FILE.rollback.XXXXXX")"
+	install -m 600 "$ENV_FILE" "$env_before"
 	if [[ "$target" == source && "$from" == source ]]; then
 		step "Retour aux images construites avant la dernière mise à jour"
 		restore_previous_images || die "Aucune image précédente conservée sur ce serveur."
 	else
 		step "Retour arrière : $from → $target"
 		prepare_version "$target"
+		# Archive installs: the target's own compose file and scripts go back with its images.
+		if [[ "$target" != source && "$(bundle_version)" != source && "$(bundle_version)" != "$target" ]] && bundle_archive "$target" >/dev/null; then
+			files_from="$(bundle_version)"
+			save_bundle "$files_from"
+			restore_bundle "$target" && ok "Fichiers de déploiement de la version $target remis en place"
+		fi
 		activate_version "$target"
 	fi
 	start_probe
-	switch_to_current_images || {
+	if ! switch_to_current_images || ! wait_app_healthy "$UPDATE_HEALTH_TIMEOUT" 0; then
 		stop_probe
-		die "La version $target ne démarre pas : l'ancienne reste en service."
-	}
+		# Back to what ran before: its records, files and images, or the next restart would start
+		# the version that just failed.
+		[[ -z "$files_from" ]] || restore_bundle "$files_from" || true
+		install -m 600 "$env_before" "$ENV_FILE"
+		rm -f "$env_before"
+		if [[ "$from" == source ]]; then
+			warn "Les images de la version $target restent marquées « latest » : « update » reconstruit la version du code."
+		else
+			activate_version "$from"
+			switch_to_current_images && wait_app_healthy "$UPDATE_HEALTH_TIMEOUT" 0 || true
+		fi
+		record_history rollback "$from" "$target" failed
+		die "La version $target ne démarre pas ou ne répond pas : la version $from reste enregistrée et en service (« logs web »)."
+	fi
+	rm -f "$env_before"
 	stop_probe
-	wait_app_healthy "$UPDATE_HEALTH_TIMEOUT" 0 || die "La version $target ne répond pas correctement : « logs web »."
 	record_history rollback "$from" "$target" ok
 	notify "Retour arrière effectué" "Mentazia est revenu de $from à $target sur $(hostname)."
 	ok "Version $target en service."
 	info "La base n'a pas été touchée. Si besoin : « sudo $APP_DIR/deploy/mentazia.sh restore <sauvegarde> »."
 }
 
-last_history() { grep "|$1|" "$STATE_DIR/history.log" 2>/dev/null | grep -E '\|ok$' | tail -n 1 | cut -d'|' -f1; }
+last_history() { { grep "|$1|" "$STATE_DIR/history.log" 2>/dev/null || true; } | { grep -E '\|ok$' || true; } | tail -n 1 | cut -d'|' -f1; }
 
 cmd_version() {
 	local json=0 current available last_update last_backup=""
 	[[ "${1:-}" == --json ]] && json=1
 	current="$(current_version)"
-	available="$(target_version 2>/dev/null)"
+	available="$(target_version 2>/dev/null || true)"
 	[[ "$current" == source && -d "$APP_DIR/.git" ]] && current="source ($(git -C "$APP_DIR" log -1 --format='%h du %cs' 2>/dev/null || echo '?'))"
 	last_update="$(last_history update)"
 	[[ -n "$last_update" ]] || last_update="$(last_history install)"
