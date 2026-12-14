@@ -36,7 +36,7 @@ x-logging: &logging
 # owner role, so a server updated from an older version never loses its database.
 x-app-env: &app-env
   DATABASE_URL: postgres://mentazia${POSTGRES_APP_PASSWORD:+_app}:${POSTGRES_APP_PASSWORD:-${POSTGRES_PASSWORD:?POSTGRES_PASSWORD missing from .env}}@postgres:5432/mentazia
-  # env_file passes the whole .env: the app never needs the raw database passwords.
+  # Also left out of .env.app: the app never needs the raw database passwords.
   POSTGRES_PASSWORD: ""
   POSTGRES_APP_PASSWORD: ""
 
@@ -54,12 +54,20 @@ x-hardened: &hardened
     - ALL
   logging: *logging
 
+# The app containers' settings: .env.app, which deploy/mentazia.sh rewrites from
+# .env before every compose call, without the host's own secrets (BACKUP_*,
+# POSTGRES_*, MENTAZIA_* registry and GitHub tokens…): a compromised web
+# container must not hold the keys that could erase the off-site backups.
+# MENTAZIA_APP_ENV_FILE (set in .env) names it; scripts older than this file
+# never set it and keep passing the whole .env.
+x-app-env-file: &app-env-file ${MENTAZIA_APP_ENV_FILE:-.env}
+
 # Node containers (web, worker, migrate): read-only root filesystem, scratch
 # space in memory only. MENTAZIA_READ_ONLY=false is an escape hatch if a future
 # version writes somewhere unexpected; report it rather than leaving it off.
 x-node-app: &node-app
   <<: *hardened
-  env_file: .env
+  env_file: *app-env-file
   environment: *app-env
   read_only: ${MENTAZIA_READ_ONLY:-true}
   tmpfs:
@@ -204,7 +212,7 @@ services:
     <<: *hardened
     image: ${MENTAZIA_IMAGE_REPO:-mentazia.local}/mentazia-tools:${MENTAZIA_VERSION:-source}${MENTAZIA_TOOLS_DIGEST:+@${MENTAZIA_TOOLS_DIGEST}}
     pull_policy: never
-    env_file: .env
+    env_file: *app-env-file
     environment: *app-env
     profiles: ["tools"]
     networks:

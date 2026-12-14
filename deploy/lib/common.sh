@@ -31,7 +31,48 @@ compose() {
 	if declare -F release_compose_files >/dev/null; then
 		mapfile -t files < <(release_compose_files)
 	fi
-	docker compose --project-directory "$APP_DIR" "${files[@]}" "$@"
+	write_app_env || die "Impossible d'écrire $APP_DIR/.env.app (environnement des conteneurs)."
+	MENTAZIA_APP_ENV_FILE=.env.app docker compose --project-directory "$APP_DIR" "${files[@]}" "$@"
+}
+
+# ── Environnement des conteneurs ─────────────────────────────────────────────
+# web, worker, migrate and tools read .env.app, never .env: the host's own secrets (off-site backup
+# keys, registry and GitHub tokens, raw database passwords) must not reach a container exposed to the
+# Internet. Rewritten from .env before every docker compose call, so it can never lag behind.
+# Prefixes kept on the host, and the few keys under them that the application does read.
+APP_ENV_HOST_PREFIXES="BACKUP_ POSTGRES_ MENTAZIA_ MONITOR_ RESTIC_ AWS_"
+APP_ENV_APP_KEYS="MENTAZIA_LAUNCH_DATE MONITOR_HEALTH_TOKEN"
+
+app_env_filter() {
+	HOST_PREFIXES="$APP_ENV_HOST_PREFIXES" APP_KEYS="$APP_ENV_APP_KEYS" awk '
+		BEGIN { n = split(ENVIRON["HOST_PREFIXES"], prefixes, " "); split(ENVIRON["APP_KEYS"], list, " "); for (i in list) keep[list[i]] = 1 }
+		/^[[:space:]]*(#|$)/ { next }
+		{
+			line = $0
+			sub(/^[[:space:]]*export[[:space:]]+/, "", line)
+			key = line
+			sub(/[[:space:]]*=.*/, "", key)
+			if (!(key in keep)) for (i = 1; i <= n; i++) if (index(key, prefixes[i]) == 1) next
+			print line
+		}' "$1"
+}
+
+write_app_env() {
+	[[ -f "$ENV_FILE" ]] || return 0
+	# Read by compose itself, so that a hand-run « docker compose » also uses .env.app; a .env that
+	# lacks it (scripts older than this file) falls back to the whole .env.
+	[[ -n "$(get_env MENTAZIA_APP_ENV_FILE)" ]] || set_env MENTAZIA_APP_ENV_FILE .env.app || return 1
+	local target="$APP_DIR/.env.app"
+	(
+		umask 077
+		local tmp
+		tmp="$(mktemp "$target.XXXXXX")" || exit 1
+		if ! app_env_filter "$ENV_FILE" >"$tmp"; then
+			rm -f "$tmp"
+			exit 1
+		fi
+		chmod 600 "$tmp" && mv -f "$tmp" "$target"
+	)
 }
 
 has_fn() { declare -F "$1" >/dev/null; }
