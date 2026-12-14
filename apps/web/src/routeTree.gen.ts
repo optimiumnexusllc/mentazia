@@ -90,6 +90,8 @@ import { Route as AuthedAdminUsersRouteImport } from './routes/_authed/admin/use
 import { Route as AuthedAdminWorkflowsRouteImport } from './routes/_authed/admin/workflows'
 import { Route as AuthedAppIndexRouteImport } from './routes/_authed/app/index'
 import { Route as AuthedAppNewRouteImport } from './routes/_authed/app/new'
+import { Route as AuthedMobileMoneyIndexRouteImport } from './routes/_authed/mobile-money.index'
+import { Route as AuthedMobileMoneyPaymentRouteImport } from './routes/_authed/mobile-money.$payment'
 import { Route as AuthedReportsIndexRouteImport } from './routes/_authed/reports/index'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiBadgeQrTokenRouteImport } from './routes/api/badge-qr/$token'
@@ -128,6 +130,7 @@ import { Route as EnResourcesSlugRouteImport } from './routes/en/resources/$slug
 import { Route as EnResourcesRssDotxmlRouteImport } from './routes/en/resources/rss[.]xml'
 import { Route as EnUseCasesIndexRouteImport } from './routes/en/use-cases/index'
 import { Route as EnUseCasesSlugRouteImport } from './routes/en/use-cases/$slug'
+import { Route as AuthedAdminBillingMobileMoneyRouteImport } from './routes/_authed/admin/billing_.mobile-money'
 import { Route as AuthedAdminServicesIndexRouteImport } from './routes/_authed/admin/services.index'
 import { Route as AuthedAdminServicesIdRouteImport } from './routes/_authed/admin/services.$id'
 import { Route as AuthedAppOrgOrgRouteImport } from './routes/_authed/app/org/$org'
@@ -141,6 +144,7 @@ import { Route as ApiConnectorsShopifyWebhooksRouteImport } from './routes/api/c
 import { Route as ApiEdgeV1SplatRouteImport } from './routes/api/edge/v1/$'
 import { Route as ApiFeedsTokenFileRouteImport } from './routes/api/feeds/$token/$file'
 import { Route as ApiHostedTokenSplatRouteImport } from './routes/api/hosted/$token/$'
+import { Route as ApiMobileMoneyReturnPaymentRouteImport } from './routes/api/mobile-money/return/$payment'
 import { Route as ApiPlausibleEventIndexRouteImport } from './routes/api/plausible/event/index'
 import { Route as ApiRevenueShopifyTokenRouteImport } from './routes/api/revenue/shopify/$token'
 import { Route as ApiV1BrandsIndexRouteImport } from './routes/api/v1/brands/index'
@@ -160,6 +164,7 @@ import { Route as AuthedAppOrgOrgNewRouteImport } from './routes/_authed/app/org
 import { Route as AuthedAppOrgOrgPortfolioRouteImport } from './routes/_authed/app/org/$org/portfolio'
 import { Route as AuthedAppOrgOrgProspectsRouteImport } from './routes/_authed/app/org/$org/prospects'
 import { Route as AuthedAppOrgOrgSettingsRouteImport } from './routes/_authed/app/org/$org/settings'
+import { Route as ApiMobileMoneyWebhookProviderTokenRouteImport } from './routes/api/mobile-money/webhook/$provider/$token'
 import { Route as ApiPlausibleJsScriptIndexRouteImport } from './routes/api/plausible/js/script/index'
 import { Route as ApiV1BrandsBrandIdAccuracyErrorsRouteImport } from './routes/api/v1/brands/$brandId/accuracy-errors'
 import { Route as ApiV1BrandsBrandIdAnalyticsRouteImport } from './routes/api/v1/brands/$brandId/analytics'
@@ -635,6 +640,17 @@ const AuthedAppNewRoute = AuthedAppNewRouteImport.update({
   path: '/new',
   getParentRoute: () => AuthedAppRoute,
 } as any)
+const AuthedMobileMoneyIndexRoute = AuthedMobileMoneyIndexRouteImport.update({
+  id: '/mobile-money/',
+  path: '/mobile-money/',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedMobileMoneyPaymentRoute =
+  AuthedMobileMoneyPaymentRouteImport.update({
+    id: '/mobile-money/$payment',
+    path: '/mobile-money/$payment',
+    getParentRoute: () => AuthedRoute,
+  } as any)
 const AuthedReportsIndexRoute = AuthedReportsIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -825,6 +841,12 @@ const EnUseCasesSlugRoute = EnUseCasesSlugRouteImport.update({
   path: '/en/use-cases/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthedAdminBillingMobileMoneyRoute =
+  AuthedAdminBillingMobileMoneyRouteImport.update({
+    id: '/billing_/mobile-money',
+    path: '/billing/mobile-money',
+    getParentRoute: () => AuthedAdminRoute,
+  } as any)
 const AuthedAdminServicesIndexRoute =
   AuthedAdminServicesIndexRouteImport.update({
     id: '/services/',
@@ -895,6 +917,12 @@ const ApiHostedTokenSplatRoute = ApiHostedTokenSplatRouteImport.update({
   path: '/api/hosted/$token/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMobileMoneyReturnPaymentRoute =
+  ApiMobileMoneyReturnPaymentRouteImport.update({
+    id: '/api/mobile-money/return/$payment',
+    path: '/api/mobile-money/return/$payment',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPlausibleEventIndexRoute = ApiPlausibleEventIndexRouteImport.update({
   id: '/api/plausible/event/',
   path: '/api/plausible/event/',
@@ -994,6 +1022,12 @@ const AuthedAppOrgOrgSettingsRoute = AuthedAppOrgOrgSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AuthedAppOrgOrgRoute,
 } as any)
+const ApiMobileMoneyWebhookProviderTokenRoute =
+  ApiMobileMoneyWebhookProviderTokenRouteImport.update({
+    id: '/api/mobile-money/webhook/$provider/$token',
+    path: '/api/mobile-money/webhook/$provider/$token',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPlausibleJsScriptIndexRoute =
   ApiPlausibleJsScriptIndexRouteImport.update({
     id: '/api/plausible/js/script/',
@@ -1456,6 +1490,7 @@ export interface FileRoutesByFullPath {
   '/admin/users': typeof AuthedAdminUsersRoute
   '/admin/workflows': typeof AuthedAdminWorkflowsRoute
   '/app/new': typeof AuthedAppNewRoute
+  '/mobile-money/$payment': typeof AuthedMobileMoneyPaymentRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/badge-qr/$token': typeof ApiBadgeQrTokenRoute
   '/api/badge-sticker/$token': typeof ApiBadgeStickerTokenRoute
@@ -1483,6 +1518,7 @@ export interface FileRoutesByFullPath {
   '/.well-known/oauth-protected-resource/': typeof DotwellKnownOauthProtectedResourceIndexRoute
   '/admin/': typeof AuthedAdminIndexRoute
   '/app/': typeof AuthedAppIndexRoute
+  '/mobile-money/': typeof AuthedMobileMoneyIndexRoute
   '/reports/': typeof AuthedReportsIndexRoute
   '/api/health/': typeof ApiHealthIndexRoute
   '/api/manifest/': typeof ApiManifestIndexRoute
@@ -1498,6 +1534,7 @@ export interface FileRoutesByFullPath {
   '/en/locations/': typeof EnLocationsIndexRoute
   '/en/resources/': typeof EnResourcesIndexRoute
   '/en/use-cases/': typeof EnUseCasesIndexRoute
+  '/admin/billing/mobile-money': typeof AuthedAdminBillingMobileMoneyRoute
   '/admin/services/$id': typeof AuthedAdminServicesIdRoute
   '/app/org/$org': typeof AuthedAppOrgOrgRouteWithChildren
   '/reports/render/$reportId': typeof AuthedReportsRenderReportIdRoute
@@ -1510,6 +1547,7 @@ export interface FileRoutesByFullPath {
   '/api/edge/v1/$': typeof ApiEdgeV1SplatRoute
   '/api/feeds/$token/$file': typeof ApiFeedsTokenFileRoute
   '/api/hosted/$token/$': typeof ApiHostedTokenSplatRoute
+  '/api/mobile-money/return/$payment': typeof ApiMobileMoneyReturnPaymentRoute
   '/api/revenue/shopify/$token': typeof ApiRevenueShopifyTokenRoute
   '/api/v1/brands/$brandId': typeof ApiV1BrandsBrandIdRouteWithChildren
   '/api/v1/competitors/$competitorId': typeof ApiV1CompetitorsCompetitorIdRoute
@@ -1529,6 +1567,7 @@ export interface FileRoutesByFullPath {
   '/app/org/$org/portfolio': typeof AuthedAppOrgOrgPortfolioRoute
   '/app/org/$org/prospects': typeof AuthedAppOrgOrgProspectsRoute
   '/app/org/$org/settings': typeof AuthedAppOrgOrgSettingsRouteWithChildren
+  '/api/mobile-money/webhook/$provider/$token': typeof ApiMobileMoneyWebhookProviderTokenRoute
   '/api/v1/brands/$brandId/accuracy-errors': typeof ApiV1BrandsBrandIdAccuracyErrorsRoute
   '/api/v1/brands/$brandId/analytics': typeof ApiV1BrandsBrandIdAnalyticsRoute
   '/api/v1/brands/$brandId/demand': typeof ApiV1BrandsBrandIdDemandRoute
@@ -1669,6 +1708,7 @@ export interface FileRoutesByTo {
   '/admin/users': typeof AuthedAdminUsersRoute
   '/admin/workflows': typeof AuthedAdminWorkflowsRoute
   '/app/new': typeof AuthedAppNewRoute
+  '/mobile-money/$payment': typeof AuthedMobileMoneyPaymentRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/badge-qr/$token': typeof ApiBadgeQrTokenRoute
   '/api/badge-sticker/$token': typeof ApiBadgeStickerTokenRoute
@@ -1696,6 +1736,7 @@ export interface FileRoutesByTo {
   '/.well-known/oauth-protected-resource': typeof DotwellKnownOauthProtectedResourceIndexRoute
   '/admin': typeof AuthedAdminIndexRoute
   '/app': typeof AuthedAppIndexRoute
+  '/mobile-money': typeof AuthedMobileMoneyIndexRoute
   '/reports': typeof AuthedReportsIndexRoute
   '/api/health': typeof ApiHealthIndexRoute
   '/api/manifest': typeof ApiManifestIndexRoute
@@ -1711,6 +1752,7 @@ export interface FileRoutesByTo {
   '/en/locations': typeof EnLocationsIndexRoute
   '/en/resources': typeof EnResourcesIndexRoute
   '/en/use-cases': typeof EnUseCasesIndexRoute
+  '/admin/billing/mobile-money': typeof AuthedAdminBillingMobileMoneyRoute
   '/admin/services/$id': typeof AuthedAdminServicesIdRoute
   '/reports/render/$reportId': typeof AuthedReportsRenderReportIdRoute
   '/api/case-studies/public/$slug': typeof ApiCaseStudiesPublicSlugRoute
@@ -1722,6 +1764,7 @@ export interface FileRoutesByTo {
   '/api/edge/v1/$': typeof ApiEdgeV1SplatRoute
   '/api/feeds/$token/$file': typeof ApiFeedsTokenFileRoute
   '/api/hosted/$token/$': typeof ApiHostedTokenSplatRoute
+  '/api/mobile-money/return/$payment': typeof ApiMobileMoneyReturnPaymentRoute
   '/api/revenue/shopify/$token': typeof ApiRevenueShopifyTokenRoute
   '/api/v1/brands/$brandId': typeof ApiV1BrandsBrandIdRouteWithChildren
   '/api/v1/competitors/$competitorId': typeof ApiV1CompetitorsCompetitorIdRoute
@@ -1740,6 +1783,7 @@ export interface FileRoutesByTo {
   '/app/org/$org/new': typeof AuthedAppOrgOrgNewRoute
   '/app/org/$org/portfolio': typeof AuthedAppOrgOrgPortfolioRoute
   '/app/org/$org/prospects': typeof AuthedAppOrgOrgProspectsRoute
+  '/api/mobile-money/webhook/$provider/$token': typeof ApiMobileMoneyWebhookProviderTokenRoute
   '/api/v1/brands/$brandId/accuracy-errors': typeof ApiV1BrandsBrandIdAccuracyErrorsRoute
   '/api/v1/brands/$brandId/analytics': typeof ApiV1BrandsBrandIdAnalyticsRoute
   '/api/v1/brands/$brandId/demand': typeof ApiV1BrandsBrandIdDemandRoute
@@ -1884,6 +1928,7 @@ export interface FileRoutesById {
   '/_authed/admin/users': typeof AuthedAdminUsersRoute
   '/_authed/admin/workflows': typeof AuthedAdminWorkflowsRoute
   '/_authed/app/new': typeof AuthedAppNewRoute
+  '/_authed/mobile-money/$payment': typeof AuthedMobileMoneyPaymentRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/badge-qr/$token': typeof ApiBadgeQrTokenRoute
   '/api/badge-sticker/$token': typeof ApiBadgeStickerTokenRoute
@@ -1911,6 +1956,7 @@ export interface FileRoutesById {
   '/.well-known/oauth-protected-resource/': typeof DotwellKnownOauthProtectedResourceIndexRoute
   '/_authed/admin/': typeof AuthedAdminIndexRoute
   '/_authed/app/': typeof AuthedAppIndexRoute
+  '/_authed/mobile-money/': typeof AuthedMobileMoneyIndexRoute
   '/_authed/reports/': typeof AuthedReportsIndexRoute
   '/api/health/': typeof ApiHealthIndexRoute
   '/api/manifest/': typeof ApiManifestIndexRoute
@@ -1926,6 +1972,7 @@ export interface FileRoutesById {
   '/en/locations/': typeof EnLocationsIndexRoute
   '/en/resources/': typeof EnResourcesIndexRoute
   '/en/use-cases/': typeof EnUseCasesIndexRoute
+  '/_authed/admin/billing_/mobile-money': typeof AuthedAdminBillingMobileMoneyRoute
   '/_authed/admin/services/$id': typeof AuthedAdminServicesIdRoute
   '/_authed/app/org/$org': typeof AuthedAppOrgOrgRouteWithChildren
   '/_authed/reports/render/$reportId': typeof AuthedReportsRenderReportIdRoute
@@ -1938,6 +1985,7 @@ export interface FileRoutesById {
   '/api/edge/v1/$': typeof ApiEdgeV1SplatRoute
   '/api/feeds/$token/$file': typeof ApiFeedsTokenFileRoute
   '/api/hosted/$token/$': typeof ApiHostedTokenSplatRoute
+  '/api/mobile-money/return/$payment': typeof ApiMobileMoneyReturnPaymentRoute
   '/api/revenue/shopify/$token': typeof ApiRevenueShopifyTokenRoute
   '/api/v1/brands/$brandId': typeof ApiV1BrandsBrandIdRouteWithChildren
   '/api/v1/competitors/$competitorId': typeof ApiV1CompetitorsCompetitorIdRoute
@@ -1957,6 +2005,7 @@ export interface FileRoutesById {
   '/_authed/app/org/$org/portfolio': typeof AuthedAppOrgOrgPortfolioRoute
   '/_authed/app/org/$org/prospects': typeof AuthedAppOrgOrgProspectsRoute
   '/_authed/app/org/$org/settings': typeof AuthedAppOrgOrgSettingsRouteWithChildren
+  '/api/mobile-money/webhook/$provider/$token': typeof ApiMobileMoneyWebhookProviderTokenRoute
   '/api/v1/brands/$brandId/accuracy-errors': typeof ApiV1BrandsBrandIdAccuracyErrorsRoute
   '/api/v1/brands/$brandId/analytics': typeof ApiV1BrandsBrandIdAnalyticsRoute
   '/api/v1/brands/$brandId/demand': typeof ApiV1BrandsBrandIdDemandRoute
@@ -2102,6 +2151,7 @@ export interface FileRouteTypes {
     | '/admin/users'
     | '/admin/workflows'
     | '/app/new'
+    | '/mobile-money/$payment'
     | '/api/auth/$'
     | '/api/badge-qr/$token'
     | '/api/badge-sticker/$token'
@@ -2129,6 +2179,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource/'
     | '/admin/'
     | '/app/'
+    | '/mobile-money/'
     | '/reports/'
     | '/api/health/'
     | '/api/manifest/'
@@ -2144,6 +2195,7 @@ export interface FileRouteTypes {
     | '/en/locations/'
     | '/en/resources/'
     | '/en/use-cases/'
+    | '/admin/billing/mobile-money'
     | '/admin/services/$id'
     | '/app/org/$org'
     | '/reports/render/$reportId'
@@ -2156,6 +2208,7 @@ export interface FileRouteTypes {
     | '/api/edge/v1/$'
     | '/api/feeds/$token/$file'
     | '/api/hosted/$token/$'
+    | '/api/mobile-money/return/$payment'
     | '/api/revenue/shopify/$token'
     | '/api/v1/brands/$brandId'
     | '/api/v1/competitors/$competitorId'
@@ -2175,6 +2228,7 @@ export interface FileRouteTypes {
     | '/app/org/$org/portfolio'
     | '/app/org/$org/prospects'
     | '/app/org/$org/settings'
+    | '/api/mobile-money/webhook/$provider/$token'
     | '/api/v1/brands/$brandId/accuracy-errors'
     | '/api/v1/brands/$brandId/analytics'
     | '/api/v1/brands/$brandId/demand'
@@ -2315,6 +2369,7 @@ export interface FileRouteTypes {
     | '/admin/users'
     | '/admin/workflows'
     | '/app/new'
+    | '/mobile-money/$payment'
     | '/api/auth/$'
     | '/api/badge-qr/$token'
     | '/api/badge-sticker/$token'
@@ -2342,6 +2397,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/admin'
     | '/app'
+    | '/mobile-money'
     | '/reports'
     | '/api/health'
     | '/api/manifest'
@@ -2357,6 +2413,7 @@ export interface FileRouteTypes {
     | '/en/locations'
     | '/en/resources'
     | '/en/use-cases'
+    | '/admin/billing/mobile-money'
     | '/admin/services/$id'
     | '/reports/render/$reportId'
     | '/api/case-studies/public/$slug'
@@ -2368,6 +2425,7 @@ export interface FileRouteTypes {
     | '/api/edge/v1/$'
     | '/api/feeds/$token/$file'
     | '/api/hosted/$token/$'
+    | '/api/mobile-money/return/$payment'
     | '/api/revenue/shopify/$token'
     | '/api/v1/brands/$brandId'
     | '/api/v1/competitors/$competitorId'
@@ -2386,6 +2444,7 @@ export interface FileRouteTypes {
     | '/app/org/$org/new'
     | '/app/org/$org/portfolio'
     | '/app/org/$org/prospects'
+    | '/api/mobile-money/webhook/$provider/$token'
     | '/api/v1/brands/$brandId/accuracy-errors'
     | '/api/v1/brands/$brandId/analytics'
     | '/api/v1/brands/$brandId/demand'
@@ -2529,6 +2588,7 @@ export interface FileRouteTypes {
     | '/_authed/admin/users'
     | '/_authed/admin/workflows'
     | '/_authed/app/new'
+    | '/_authed/mobile-money/$payment'
     | '/api/auth/$'
     | '/api/badge-qr/$token'
     | '/api/badge-sticker/$token'
@@ -2556,6 +2616,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource/'
     | '/_authed/admin/'
     | '/_authed/app/'
+    | '/_authed/mobile-money/'
     | '/_authed/reports/'
     | '/api/health/'
     | '/api/manifest/'
@@ -2571,6 +2632,7 @@ export interface FileRouteTypes {
     | '/en/locations/'
     | '/en/resources/'
     | '/en/use-cases/'
+    | '/_authed/admin/billing_/mobile-money'
     | '/_authed/admin/services/$id'
     | '/_authed/app/org/$org'
     | '/_authed/reports/render/$reportId'
@@ -2583,6 +2645,7 @@ export interface FileRouteTypes {
     | '/api/edge/v1/$'
     | '/api/feeds/$token/$file'
     | '/api/hosted/$token/$'
+    | '/api/mobile-money/return/$payment'
     | '/api/revenue/shopify/$token'
     | '/api/v1/brands/$brandId'
     | '/api/v1/competitors/$competitorId'
@@ -2602,6 +2665,7 @@ export interface FileRouteTypes {
     | '/_authed/app/org/$org/portfolio'
     | '/_authed/app/org/$org/prospects'
     | '/_authed/app/org/$org/settings'
+    | '/api/mobile-money/webhook/$provider/$token'
     | '/api/v1/brands/$brandId/accuracy-errors'
     | '/api/v1/brands/$brandId/analytics'
     | '/api/v1/brands/$brandId/demand'
@@ -2780,6 +2844,7 @@ export interface RootRouteChildren {
   ApiEdgeV1SplatRoute: typeof ApiEdgeV1SplatRoute
   ApiFeedsTokenFileRoute: typeof ApiFeedsTokenFileRoute
   ApiHostedTokenSplatRoute: typeof ApiHostedTokenSplatRoute
+  ApiMobileMoneyReturnPaymentRoute: typeof ApiMobileMoneyReturnPaymentRoute
   ApiRevenueShopifyTokenRoute: typeof ApiRevenueShopifyTokenRoute
   ApiV1BrandsBrandIdRoute: typeof ApiV1BrandsBrandIdRouteWithChildren
   ApiV1CompetitorsCompetitorIdRoute: typeof ApiV1CompetitorsCompetitorIdRoute
@@ -2794,6 +2859,7 @@ export interface RootRouteChildren {
   ApiV1OrganizationsIndexRoute: typeof ApiV1OrganizationsIndexRoute
   ApiV1PromptsIndexRoute: typeof ApiV1PromptsIndexRoute
   ApiV1ReportsIndexRoute: typeof ApiV1ReportsIndexRoute
+  ApiMobileMoneyWebhookProviderTokenRoute: typeof ApiMobileMoneyWebhookProviderTokenRoute
   ApiPlausibleJsScriptIndexRoute: typeof ApiPlausibleJsScriptIndexRoute
 }
 
@@ -3366,6 +3432,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedAppNewRouteImport
       parentRoute: typeof AuthedAppRoute
     }
+    '/_authed/mobile-money/': {
+      id: '/_authed/mobile-money/'
+      path: '/mobile-money'
+      fullPath: '/mobile-money/'
+      preLoaderRoute: typeof AuthedMobileMoneyIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/mobile-money/$payment': {
+      id: '/_authed/mobile-money/$payment'
+      path: '/mobile-money/$payment'
+      fullPath: '/mobile-money/$payment'
+      preLoaderRoute: typeof AuthedMobileMoneyPaymentRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/reports/': {
       id: '/_authed/reports/'
       path: '/'
@@ -3632,6 +3712,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EnUseCasesSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authed/admin/billing_/mobile-money': {
+      id: '/_authed/admin/billing_/mobile-money'
+      path: '/billing/mobile-money'
+      fullPath: '/admin/billing/mobile-money'
+      preLoaderRoute: typeof AuthedAdminBillingMobileMoneyRouteImport
+      parentRoute: typeof AuthedAdminRoute
+    }
     '/_authed/admin/services/': {
       id: '/_authed/admin/services/'
       path: '/services'
@@ -3721,6 +3808,13 @@ declare module '@tanstack/react-router' {
       path: '/api/hosted/$token/$'
       fullPath: '/api/hosted/$token/$'
       preLoaderRoute: typeof ApiHostedTokenSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/mobile-money/return/$payment': {
+      id: '/api/mobile-money/return/$payment'
+      path: '/api/mobile-money/return/$payment'
+      fullPath: '/api/mobile-money/return/$payment'
+      preLoaderRoute: typeof ApiMobileMoneyReturnPaymentRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/plausible/event/': {
@@ -3855,6 +3949,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/app/org/$org/settings'
       preLoaderRoute: typeof AuthedAppOrgOrgSettingsRouteImport
       parentRoute: typeof AuthedAppOrgOrgRoute
+    }
+    '/api/mobile-money/webhook/$provider/$token': {
+      id: '/api/mobile-money/webhook/$provider/$token'
+      path: '/api/mobile-money/webhook/$provider/$token'
+      fullPath: '/api/mobile-money/webhook/$provider/$token'
+      preLoaderRoute: typeof ApiMobileMoneyWebhookProviderTokenRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/plausible/js/script/': {
       id: '/api/plausible/js/script/'
@@ -4317,6 +4418,7 @@ interface AuthedAdminRouteChildren {
   AuthedAdminUsersRoute: typeof AuthedAdminUsersRoute
   AuthedAdminWorkflowsRoute: typeof AuthedAdminWorkflowsRoute
   AuthedAdminIndexRoute: typeof AuthedAdminIndexRoute
+  AuthedAdminBillingMobileMoneyRoute: typeof AuthedAdminBillingMobileMoneyRoute
   AuthedAdminServicesIdRoute: typeof AuthedAdminServicesIdRoute
   AuthedAdminServicesIndexRoute: typeof AuthedAdminServicesIndexRoute
 }
@@ -4331,6 +4433,7 @@ const AuthedAdminRouteChildren: AuthedAdminRouteChildren = {
   AuthedAdminUsersRoute: AuthedAdminUsersRoute,
   AuthedAdminWorkflowsRoute: AuthedAdminWorkflowsRoute,
   AuthedAdminIndexRoute: AuthedAdminIndexRoute,
+  AuthedAdminBillingMobileMoneyRoute: AuthedAdminBillingMobileMoneyRoute,
   AuthedAdminServicesIdRoute: AuthedAdminServicesIdRoute,
   AuthedAdminServicesIndexRoute: AuthedAdminServicesIndexRoute,
 }
@@ -4545,6 +4648,8 @@ interface AuthedRouteChildren {
   AuthedChoosePlanRoute: typeof AuthedChoosePlanRoute
   AuthedReportsRoute: typeof AuthedReportsRouteWithChildren
   AuthedAcceptInvitationInvitationIdRoute: typeof AuthedAcceptInvitationInvitationIdRoute
+  AuthedMobileMoneyPaymentRoute: typeof AuthedMobileMoneyPaymentRoute
+  AuthedMobileMoneyIndexRoute: typeof AuthedMobileMoneyIndexRoute
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
@@ -4555,6 +4660,8 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedReportsRoute: AuthedReportsRouteWithChildren,
   AuthedAcceptInvitationInvitationIdRoute:
     AuthedAcceptInvitationInvitationIdRoute,
+  AuthedMobileMoneyPaymentRoute: AuthedMobileMoneyPaymentRoute,
+  AuthedMobileMoneyIndexRoute: AuthedMobileMoneyIndexRoute,
 }
 
 const AuthedRouteWithChildren =
@@ -4740,6 +4847,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiEdgeV1SplatRoute: ApiEdgeV1SplatRoute,
   ApiFeedsTokenFileRoute: ApiFeedsTokenFileRoute,
   ApiHostedTokenSplatRoute: ApiHostedTokenSplatRoute,
+  ApiMobileMoneyReturnPaymentRoute: ApiMobileMoneyReturnPaymentRoute,
   ApiRevenueShopifyTokenRoute: ApiRevenueShopifyTokenRoute,
   ApiV1BrandsBrandIdRoute: ApiV1BrandsBrandIdRouteWithChildren,
   ApiV1CompetitorsCompetitorIdRoute: ApiV1CompetitorsCompetitorIdRoute,
@@ -4755,6 +4863,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1OrganizationsIndexRoute: ApiV1OrganizationsIndexRoute,
   ApiV1PromptsIndexRoute: ApiV1PromptsIndexRoute,
   ApiV1ReportsIndexRoute: ApiV1ReportsIndexRoute,
+  ApiMobileMoneyWebhookProviderTokenRoute:
+    ApiMobileMoneyWebhookProviderTokenRoute,
   ApiPlausibleJsScriptIndexRoute: ApiPlausibleJsScriptIndexRoute,
 }
 export const routeTree = rootRouteImport

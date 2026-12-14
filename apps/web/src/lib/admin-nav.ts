@@ -10,6 +10,7 @@ import {
 	IconTimeline,
 	IconTool,
 	IconUsers,
+	IconWallet,
 } from "@tabler/icons-react";
 import type { NavItem } from "@/components/nav-main";
 
@@ -37,6 +38,7 @@ export function adminNavItems({
 		{ title: "Études de cas", link: { to: "/admin/case-studies" }, icon: IconCertificate },
 		{ title: "Baromètre", link: { to: "/admin/barometer" }, icon: IconChartBar },
 		{ title: "Intégrations", link: { to: "/admin/integrations" }, icon: IconPlugConnected },
+		{ title: "Mobile money", link: { to: "/admin/billing/mobile-money" }, icon: IconWallet },
 		{ title: "Maintenance", link: { to: "/admin/maintenance" }, icon: IconBarrierBlock },
 	];
 }

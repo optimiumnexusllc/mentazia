@@ -88,7 +88,8 @@ export interface JournalItem {
 	at: string;
 	kind: string;
 	actor: string;
-	detail: Record<string, unknown>;
+	/** As JSON: the details vary by kind, and the console shows them as they are. */
+	detail: string;
 }
 
 export async function paymentJournal(paymentId: string): Promise<JournalItem[]> {
@@ -98,7 +99,12 @@ export async function paymentJournal(paymentId: string): Promise<JournalItem[]> 
 		.where(eq(mobileMoneyEvents.paymentId, paymentId))
 		.orderBy(desc(mobileMoneyEvents.at))
 		.limit(EVENTS_LIMIT);
-	return rows.map((row) => ({ at: row.at.toISOString(), kind: row.kind, actor: row.actor, detail: row.detail }));
+	return rows.map((row) => ({
+		at: row.at.toISOString(),
+		kind: row.kind,
+		actor: row.actor,
+		detail: JSON.stringify(row.detail),
+	}));
 }
 
 export async function recentJournal(): Promise<(JournalItem & { provider: string | null })[]> {
@@ -108,7 +114,7 @@ export async function recentJournal(): Promise<(JournalItem & { provider: string
 		kind: row.kind,
 		actor: row.actor,
 		provider: row.provider,
-		detail: row.detail,
+		detail: JSON.stringify(row.detail),
 	}));
 }
 
@@ -164,6 +170,10 @@ export function refundSupported(provider: string): boolean {
 
 export type RefundOutcome = { ok: true; status: string } | { ok: false; error: string };
 
+/**
+ * The local claim (succeeded → refund_pending) is the idempotency guard: a double
+ * click or a second administrator gets "not_refundable" instead of a second refund.
+ */
 export async function refundPayment(input: {
 	paymentId: string;
 	actor: string;
@@ -171,10 +181,15 @@ export async function refundPayment(input: {
 	fetchImpl?: FetchLike;
 }): Promise<RefundOutcome> {
 	const row = await payment(input.paymentId);
-	if (row.status !== "succeeded") return { ok: false, error: "not_refundable" };
 	if (!refundSupported(row.provider) || !row.providerTransactionId) return { ok: false, error: "no_refund_api" };
 	const loaded = await providerClient(row.provider as MobileMoneyProviderId, input.fetchImpl);
 	if (!loaded?.client.refund) return { ok: false, error: "no_refund_api" };
+	const [claimed] = await db
+		.update(mobileMoneyPayments)
+		.set({ status: "refund_pending" })
+		.where(and(eq(mobileMoneyPayments.id, row.id), eq(mobileMoneyPayments.status, "succeeded")))
+		.returning();
+	if (!claimed) return { ok: false, error: "not_refundable" };
 	await journal({ kind: "refund_requested", actor: input.actor, provider: row.provider, paymentId: row.id });
 	try {
 		const result = await loaded.client.refund({ providerTransactionId: row.providerTransactionId, amount: row.amount });
@@ -187,6 +202,7 @@ export async function refundPayment(input: {
 		return { ok: true, status: result.status };
 	} catch (error) {
 		const message = error instanceof Error ? error.message : "refund_failed";
+		await db.update(mobileMoneyPayments).set({ status: "succeeded" }).where(eq(mobileMoneyPayments.id, row.id));
 		await journal({
 			kind: "refund_failed",
 			actor: input.actor,

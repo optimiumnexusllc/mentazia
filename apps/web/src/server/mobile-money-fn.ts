@@ -16,7 +16,7 @@ import { notifyActivated } from "@workspace/deployment/mobile-money";
 import { getLocale, tl } from "@workspace/i18n";
 import { confirmPayment, startCheckout } from "@workspace/lib/mobile-money";
 import { z } from "zod";
-import { requireAuthSession, requireOrganization } from "@/lib/auth/helpers";
+import { isAdmin, requireAuthSession, requireOrganization } from "@/lib/auth/helpers";
 import {
 	type MobileMoneyOptions,
 	mobileMoneyOptions,
@@ -63,8 +63,7 @@ export const getMobileMoneyOptionsFn = createServerFn({ method: "GET" })
 	});
 
 const CHECKOUT_ERRORS: Record<string, () => string> = {
-	custom_plan: () =>
-		tl("Votre contrat sur mesure est facturé à part.", "Your custom agreement is billed separately."),
+	custom_plan: () => tl("Votre contrat sur mesure est facturé à part.", "Your custom agreement is billed separately."),
 	stripe_active: () =>
 		tl(
 			"Un abonnement par carte est en cours : résiliez-le dans le portail de facturation avant de payer par mobile money.",
@@ -72,10 +71,12 @@ const CHECKOUT_ERRORS: Record<string, () => string> = {
 		),
 	no_provider: () =>
 		tl("Le paiement mobile money n’est pas disponible dans ce pays.", "Mobile money isn’t available in this country."),
-	unsupported_country: () =>
-		tl("Ce pays ne paie pas en francs CFA.", "This country doesn’t pay in CFA francs."),
+	unsupported_country: () => tl("Ce pays ne paie pas en francs CFA.", "This country doesn’t pay in CFA francs."),
 	too_many: () =>
-		tl("Trop de paiements commencés en une heure. Réessayez plus tard.", "Too many payments started within an hour. Try again later."),
+		tl(
+			"Trop de paiements commencés en une heure. Réessayez plus tard.",
+			"Too many payments started within an hour. Try again later.",
+		),
 	invalid_offer: () => tl("Offre inconnue.", "Unknown plan."),
 };
 
@@ -84,7 +85,10 @@ export const startMobileMoneyCheckoutFn = createServerFn({ method: "POST" })
 		z.object({
 			organizationId,
 			plan: z.enum(PLAN_KEYS as [string, ...string[]]),
-			months: z.number().int().refine(isPrepaidMonths, { message: `One of ${PREPAID_MONTHS.join(", ")}` }),
+			months: z
+				.number()
+				.int()
+				.refine(isPrepaidMonths, { message: `One of ${PREPAID_MONTHS.join(", ")}` }),
 			country: z.string().length(COUNTRY_CODE_LENGTH),
 			provider: z.string().max(MAX_PROVIDER).nullable().optional(),
 		}),
@@ -94,7 +98,9 @@ export const startMobileMoneyCheckoutFn = createServerFn({ method: "POST" })
 		const session = await requireAuthSession();
 		const org = await requireOrganization(session.user.id, data.organizationId);
 		if (!isOrgAdminRole(org.role)) {
-			throw new Error(tl("Seuls les administrateurs de l’organisation peuvent payer.", "Only organization admins can pay."));
+			throw new Error(
+				tl("Seuls les administrateurs de l’organisation peuvent payer.", "Only organization admins can pay."),
+			);
 		}
 		if (session.user.emailVerified !== true) {
 			throw new Error(tl("Vérifiez d’abord votre adresse e-mail.", "Verify your email address first."));
@@ -111,17 +117,31 @@ export const startMobileMoneyCheckoutFn = createServerFn({ method: "POST" })
 			locale: getLocale(),
 		});
 		if (!result.ok) {
-			const message = CHECKOUT_ERRORS[result.error]?.() ?? tl(
-				"Le prestataire de paiement n’a pas pu ouvrir la page de paiement. Réessayez dans un instant.",
-				"The payment provider couldn’t open the payment page. Try again in a moment.",
-			);
+			const message =
+				CHECKOUT_ERRORS[result.error]?.() ??
+				tl(
+					"Le prestataire de paiement n’a pas pu ouvrir la page de paiement. Réessayez dans un instant.",
+					"The payment provider couldn’t open the payment page. Try again in a moment.",
+				);
 			throw new Error(message);
 		}
 		return { url: result.url, paymentId: result.paymentId };
 	});
 
 export interface PaymentStatusView extends PaymentView {
-	organizationSlug: string;
+	/** Null for an administrator's test payment, which belongs to no organization. */
+	organizationSlug: string | null;
+}
+
+async function paymentAccess(
+	session: Awaited<ReturnType<typeof requireAuthSession>>,
+	organizationId: string | null,
+): Promise<string | null> {
+	if (!organizationId) {
+		if (!isAdmin(session)) throw new Error("Payment not found");
+		return null;
+	}
+	return (await requireOrganization(session.user.id, organizationId)).slug;
 }
 
 export const getMobileMoneyPaymentFn = createServerFn({ method: "GET" })
@@ -130,15 +150,15 @@ export const getMobileMoneyPaymentFn = createServerFn({ method: "GET" })
 		requireBilling();
 		const session = await requireAuthSession();
 		const payment = await paymentForOrganization(data.paymentId);
-		if (!payment?.organizationId) throw new Error("Payment not found");
-		const org = await requireOrganization(session.user.id, payment.organizationId);
+		if (!payment) throw new Error("Payment not found");
+		const organizationSlug = await paymentAccess(session, payment.organizationId);
 		const now = Date.now();
 		const due =
 			payment.status === "pending" &&
 			now - payment.createdAt.getTime() < POLL_WINDOW_MS &&
 			(!payment.lastCheckedAt || now - payment.lastCheckedAt.getTime() >= RECHECK_MS);
-		if (!due) return { ...paymentView(payment), organizationSlug: org.slug };
+		if (!due) return { ...paymentView(payment), organizationSlug };
 		const outcome = await confirmPayment(payment.id, { actor: `poll:${session.user.id}` });
 		if (outcome?.state === "activated") await notifyActivated(payment.id);
-		return { ...paymentView(outcome?.payment ?? payment), organizationSlug: org.slug };
+		return { ...paymentView(outcome?.payment ?? payment), organizationSlug };
 	});

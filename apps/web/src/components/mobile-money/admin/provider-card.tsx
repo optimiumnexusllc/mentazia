@@ -1,0 +1,436 @@
+import {
+	COUNTRY_NAMES,
+	MOBILE_MONEY_PROVIDER_LABELS,
+	type MobileMoneyProviderId,
+} from "@workspace/config/mobile-money";
+import { getLocale, tl } from "@workspace/i18n";
+import { Alert, AlertDescription } from "@workspace/ui/components/alert";
+import { Badge } from "@workspace/ui/components/badge";
+import { Button } from "@workspace/ui/components/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@workspace/ui/components/card";
+import { Input } from "@workspace/ui/components/input";
+import { Label } from "@workspace/ui/components/label";
+import { Spinner } from "@workspace/ui/components/spinner";
+import { useId, useState } from "react";
+import { CopyButton } from "@/components/copy-button";
+import {
+	type AdminProviderView,
+	rotateMobileMoneyWebhookFn,
+	saveMobileMoneyProviderFn,
+	setMobileMoneyProviderEnabledFn,
+	startMobileMoneyTestPaymentFn,
+	testMobileMoneyProviderFn,
+} from "@/server/mobile-money-admin-fn";
+import { ConfirmDialog } from "./confirm-dialog";
+
+const FIELDS: Record<MobileMoneyProviderId, { key: string; label: () => string; help: () => string }[]> = {
+	flutterwave: [
+		{
+			key: "secretKey",
+			label: () => tl("Clé secrète", "Secret Key"),
+			help: () => tl("FLWSECK_TEST-… en test, FLWSECK-… en live.", "FLWSECK_TEST-… for test, FLWSECK-… for live."),
+		},
+		{
+			key: "secretHash",
+			label: () => tl("Secret hash des webhooks", "Webhook Secret Hash"),
+			help: () =>
+				tl(
+					"Une valeur longue et aléatoire, saisie à l’identique dans Paramètres › Webhooks de Flutterwave.",
+					"A long random value, entered identically under Settings › Webhooks in Flutterwave.",
+				),
+		},
+	],
+	cinetpay: [
+		{
+			key: "apiKey",
+			label: () => tl("Clé API (apikey)", "API Key"),
+			help: () => tl("Menu Intégrations de CinetPay.", "CinetPay Integrations menu."),
+		},
+		{
+			key: "siteId",
+			label: () => tl("Identifiant du site (site_id)", "Site ID"),
+			help: () => tl("Menu Intégrations de CinetPay.", "CinetPay Integrations menu."),
+		},
+		{
+			key: "secretKey",
+			label: () => tl("Clé secrète (HMAC)", "Secret Key (HMAC)"),
+			help: () => tl("Signe les notifications (en-tête x-token).", "Signs notifications (x-token header)."),
+		},
+	],
+};
+
+const TEST_AMOUNT = 100;
+
+function countryName(code: string): string {
+	const name = COUNTRY_NAMES[code];
+	if (!name) return code;
+	return getLocale() === "en" ? name.en : name.fr;
+}
+
+export function ProviderCard({ config, onChange }: { config: AdminProviderView; onChange: () => void }) {
+	const label = MOBILE_MONEY_PROVIDER_LABELS[config.provider];
+	return (
+		<Card>
+			<CardHeader>
+				<CardTitle className="flex flex-wrap items-center gap-2">
+					{label}
+					<Badge variant={config.mode === "live" ? "destructive" : "outline"}>
+						{config.mode === "live" ? "Live" : "Test"}
+					</Badge>
+					<Badge variant={config.enabled ? "secondary" : "outline"}>
+						{config.enabled ? tl("Actif", "Active") : tl("Inactif", "Inactive")}
+					</Badge>
+				</CardTitle>
+				<CardDescription>
+					{config.configured
+						? tl(`Clés enregistrées : ${config.credentialHint}`, `Stored keys: ${config.credentialHint}`)
+						: tl("Aucune clé enregistrée.", "No keys stored.")}
+				</CardDescription>
+			</CardHeader>
+			<CardContent className="space-y-5">
+				<ProviderForm config={config} onChange={onChange} />
+				<ConnectionControls config={config} onChange={onChange} />
+				{config.webhookUrl && <WebhookSection config={config} webhookUrl={config.webhookUrl} onChange={onChange} />}
+				{config.configured && <TestPayment provider={config.provider} countries={config.countries} />}
+			</CardContent>
+		</Card>
+	);
+}
+
+function ProviderForm({ config, onChange }: { config: AdminProviderView; onChange: () => void }) {
+	const formId = useId();
+	const [credentials, setCredentials] = useState<Record<string, string>>({});
+	const [countries, setCountries] = useState<string[]>(config.countries);
+	const [mode, setMode] = useState(config.mode);
+	const [confirming, setConfirming] = useState(false);
+	const typedCredentials = Object.values(credentials).some((value) => value.trim());
+	const label = MOBILE_MONEY_PROVIDER_LABELS[config.provider];
+
+	const save = async (confirmText: string) => {
+		await saveMobileMoneyProviderFn({
+			data: {
+				provider: config.provider,
+				mode,
+				countries,
+				credentials: typedCredentials ? credentials : null,
+				confirmText,
+			},
+		});
+		setCredentials({});
+		onChange();
+	};
+
+	return (
+		<form
+			id={formId}
+			className="space-y-4"
+			autoComplete="off"
+			onSubmit={(event) => {
+				event.preventDefault();
+				setConfirming(true);
+			}}
+		>
+			{FIELDS[config.provider].map((field) => (
+				<div key={field.key} className="space-y-1">
+					<Label htmlFor={`${formId}-${field.key}`}>{field.label()}</Label>
+					<Input
+						id={`${formId}-${field.key}`}
+						type={field.key === "siteId" ? "text" : "password"}
+						autoComplete="off"
+						placeholder={config.configured ? tl("Inchangé si vide", "Unchanged if empty") : ""}
+						value={credentials[field.key] ?? ""}
+						onChange={(event) => setCredentials({ ...credentials, [field.key]: event.target.value })}
+					/>
+					<p className="text-xs text-muted-foreground">{field.help()}</p>
+				</div>
+			))}
+			{config.provider === "cinetpay" && <ModeChoice name={`${formId}-mode`} mode={mode} onChange={setMode} />}
+			<CountryChoice supported={config.supportedCountries} countries={countries} onChange={setCountries} />
+			<Button type="submit" size="sm">
+				{tl("Enregistrer", "Save")}
+			</Button>
+			<ConfirmDialog
+				open={confirming}
+				title={tl(`Enregistrer ${label}`, `Save ${label}`)}
+				description={tl(
+					"Changer les clés ou le mode désactive le prestataire jusqu’à un nouveau test réussi.",
+					"Changing the keys or the mode disables the provider until a new test passes.",
+				)}
+				subject={config.provider}
+				live={mode === "live"}
+				actionLabel={tl("Enregistrer", "Save")}
+				onConfirm={save}
+				onClose={() => setConfirming(false)}
+			/>
+		</form>
+	);
+}
+
+function ModeChoice({
+	name,
+	mode,
+	onChange,
+}: {
+	name: string;
+	mode: "test" | "live";
+	onChange: (mode: "test" | "live") => void;
+}) {
+	return (
+		<fieldset className="space-y-1">
+			<legend className="text-sm font-medium">{tl("Mode du compte", "Account Mode")}</legend>
+			{(["test", "live"] as const).map((value) => (
+				<label key={value} className="mr-4 inline-flex items-center gap-2 text-sm">
+					<input type="radio" name={name} checked={mode === value} onChange={() => onChange(value)} />
+					{value === "live" ? tl("Live (argent réel)", "Live (real money)") : tl("Test", "Test")}
+				</label>
+			))}
+		</fieldset>
+	);
+}
+
+function CountryChoice({
+	supported,
+	countries,
+	onChange,
+}: {
+	supported: string[];
+	countries: string[];
+	onChange: (countries: string[]) => void;
+}) {
+	return (
+		<fieldset className="space-y-1">
+			<legend className="text-sm font-medium">
+				{tl("Pays ouverts sur votre compte", "Countries Open on Your Account")}
+			</legend>
+			<div className="flex flex-wrap gap-x-4 gap-y-1">
+				{supported.map((code) => (
+					<label key={code} className="inline-flex items-center gap-2 text-sm">
+						<input
+							type="checkbox"
+							checked={countries.includes(code)}
+							onChange={(event) =>
+								onChange(event.target.checked ? [...countries, code] : countries.filter((entry) => entry !== code))
+							}
+						/>
+						{countryName(code)}
+					</label>
+				))}
+			</div>
+		</fieldset>
+	);
+}
+
+function testSummary(config: AdminProviderView): string {
+	if (!config.testedAt) {
+		return tl(
+			"Jamais testé : un prestataire ne peut être activé qu’après un test réussi.",
+			"Never tested: a provider can be enabled only after a successful test.",
+		);
+	}
+	const when = new Date(config.testedAt).toLocaleString(getLocale() === "en" ? "en-GB" : "fr-FR");
+	return config.testOk
+		? tl(`Dernier test réussi (${when})`, `Last test passed (${when})`)
+		: tl(`Dernier test échoué (${when})`, `Last test failed (${when})`);
+}
+
+function ConnectionControls({ config, onChange }: { config: AdminProviderView; onChange: () => void }) {
+	const label = MOBILE_MONEY_PROVIDER_LABELS[config.provider];
+	const [testing, setTesting] = useState(false);
+	const [confirming, setConfirming] = useState(false);
+	const [message, setMessage] = useState<string | null>(null);
+	const shown = message ?? config.testMessage;
+
+	const test = async () => {
+		setTesting(true);
+		setMessage(null);
+		try {
+			const result = await testMobileMoneyProviderFn({ data: { provider: config.provider } });
+			setMessage(result.testMessage);
+			onChange();
+		} catch (cause) {
+			setMessage(cause instanceof Error ? cause.message : String(cause));
+		} finally {
+			setTesting(false);
+		}
+	};
+
+	const toggle = async (confirmText: string) => {
+		await setMobileMoneyProviderEnabledFn({
+			data: { provider: config.provider, enabled: !config.enabled, confirmText },
+		});
+		onChange();
+	};
+
+	return (
+		<div className="space-y-3 border-t pt-4">
+			<div className="flex flex-wrap items-center gap-2">
+				<Button size="sm" variant="outline" disabled={!config.configured || testing} onClick={() => void test()}>
+					{testing ? <Spinner /> : null}
+					{tl("Tester la connexion", "Test Connection")}
+				</Button>
+				<Button
+					size="sm"
+					variant={config.enabled ? "outline" : "default"}
+					disabled={!config.configured || (!config.enabled && !config.testOk)}
+					onClick={() => setConfirming(true)}
+				>
+					{config.enabled ? tl("Désactiver", "Disable") : tl("Activer", "Enable")}
+				</Button>
+				<span className="text-sm text-muted-foreground">{testSummary(config)}</span>
+			</div>
+			{shown && (
+				<Alert variant={config.testOk ? "default" : "destructive"}>
+					<AlertDescription>{shown}</AlertDescription>
+				</Alert>
+			)}
+			<ConfirmDialog
+				open={confirming}
+				title={
+					config.enabled ? tl(`Désactiver ${label}`, `Disable ${label}`) : tl(`Activer ${label}`, `Enable ${label}`)
+				}
+				description={
+					config.enabled
+						? tl(
+								"Les clients ne pourront plus payer avec ce prestataire.",
+								"Customers will no longer be able to pay with this provider.",
+							)
+						: tl(
+								"Les clients des pays cochés pourront payer avec ce prestataire.",
+								"Customers in the ticked countries will be able to pay with this provider.",
+							)
+				}
+				subject={config.provider}
+				live={config.mode === "live" && !config.enabled}
+				actionLabel={config.enabled ? tl("Désactiver", "Disable") : tl("Activer", "Enable")}
+				destructive={config.enabled}
+				onConfirm={toggle}
+				onClose={() => setConfirming(false)}
+			/>
+		</div>
+	);
+}
+
+function WebhookSection({
+	config,
+	webhookUrl,
+	onChange,
+}: {
+	config: AdminProviderView;
+	webhookUrl: string;
+	onChange: () => void;
+}) {
+	const [confirming, setConfirming] = useState(false);
+	const rotate = async (confirmText: string) => {
+		await rotateMobileMoneyWebhookFn({ data: { provider: config.provider, confirmText } });
+		onChange();
+	};
+	return (
+		<div className="space-y-2 border-t pt-4">
+			<p className="text-sm font-medium">{tl("Adresse des webhooks", "Webhook URL")}</p>
+			<div className="flex items-center gap-2">
+				<code className="min-w-0 flex-1 truncate rounded bg-muted px-2 py-1 text-xs">{webhookUrl}</code>
+				<CopyButton value={webhookUrl} label={tl("Copier l’adresse", "Copy URL")} />
+				<Button size="sm" variant="ghost" onClick={() => setConfirming(true)}>
+					{tl("Changer l’adresse", "Rotate URL")}
+				</Button>
+			</div>
+			<p className="text-xs text-muted-foreground">
+				{config.provider === "flutterwave"
+					? tl(
+							"À coller dans Paramètres › Webhooks de Flutterwave.",
+							"Paste it under Settings › Webhooks in Flutterwave.",
+						)
+					: tl(
+							"Envoyée automatiquement à CinetPay avec chaque paiement (notify_url).",
+							"Sent to CinetPay automatically with each payment (notify_url).",
+						)}
+			</p>
+			<ConfirmDialog
+				open={confirming}
+				title={tl("Changer l’adresse des webhooks", "Rotate the Webhook URL")}
+				description={tl(
+					"L’ancienne adresse cessera aussitôt de fonctionner : mettez la nouvelle dans le tableau de bord du prestataire.",
+					"The old address stops working at once: put the new one in the provider’s dashboard.",
+				)}
+				subject={config.provider}
+				live={false}
+				actionLabel={tl("Changer", "Rotate")}
+				onConfirm={rotate}
+				onClose={() => setConfirming(false)}
+			/>
+		</div>
+	);
+}
+
+/** A small real payment through the provider, end to end; it grants no plan. */
+function TestPayment({ provider, countries }: { provider: MobileMoneyProviderId; countries: string[] }) {
+	const id = useId();
+	const [country, setCountry] = useState(countries[0] ?? "");
+	const [amount, setAmount] = useState(String(TEST_AMOUNT));
+	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState<string | null>(null);
+	if (countries.length === 0) return null;
+
+	const start = async () => {
+		setBusy(true);
+		setError(null);
+		try {
+			const { url } = await startMobileMoneyTestPaymentFn({ data: { provider, country, amount: Number(amount) } });
+			window.open(url, "_blank", "noopener");
+		} catch (cause) {
+			setError(cause instanceof Error ? cause.message : String(cause));
+		} finally {
+			setBusy(false);
+		}
+	};
+
+	return (
+		<div className="space-y-2 border-t pt-4">
+			<p className="text-sm font-medium">{tl("Paiement d’essai", "Test Payment")}</p>
+			<p className="text-xs text-muted-foreground">
+				{tl(
+					"Ouvre la page de paiement du prestataire pour un petit montant, sans offre à la clé, et suit sa confirmation dans le tableau ci-dessous.",
+					"Opens the provider’s payment page for a small amount, with no plan attached, and tracks its confirmation in the table below.",
+				)}
+			</p>
+			<div className="flex flex-wrap items-end gap-2">
+				<div className="space-y-1">
+					<Label htmlFor={`${id}-country`}>{tl("Pays", "Country")}</Label>
+					<select
+						id={`${id}-country`}
+						className="h-9 rounded-md border border-input bg-transparent px-2 text-sm"
+						value={country}
+						onChange={(event) => setCountry(event.target.value)}
+					>
+						{countries.map((code) => (
+							<option key={code} value={code}>
+								{countryName(code)}
+							</option>
+						))}
+					</select>
+				</div>
+				<div className="space-y-1">
+					<Label htmlFor={`${id}-amount`}>{tl("Montant (FCFA)", "Amount (CFA)")}</Label>
+					<Input
+						id={`${id}-amount`}
+						className="w-28"
+						type="number"
+						min={TEST_AMOUNT}
+						step={5}
+						value={amount}
+						onChange={(event) => setAmount(event.target.value)}
+					/>
+				</div>
+				<Button size="sm" variant="outline" disabled={busy} onClick={() => void start()}>
+					{busy ? <Spinner /> : null}
+					{tl("Ouvrir le paiement d’essai", "Open Test Payment")}
+				</Button>
+			</div>
+			{error && (
+				<p role="alert" className="text-sm text-destructive">
+					{error}
+				</p>
+			)}
+		</div>
+	);
+}

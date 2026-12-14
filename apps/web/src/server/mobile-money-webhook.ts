@@ -68,5 +68,8 @@ export async function handleMobileMoneyWebhook(request: Request, provider: strin
  */
 export function handleMobileMoneyReturn(paymentId: string): Response {
 	const safe = encodeURIComponent(paymentId);
-	return new Response(null, { status: SEE_OTHER, headers: { Location: `/mobile-money/${safe}`, "Cache-Control": "no-store" } });
+	return new Response(null, {
+		status: SEE_OTHER,
+		headers: { Location: `/mobile-money/${safe}`, "Cache-Control": "no-store" },
+	});
 }

@@ -130,7 +130,9 @@ export async function mobileMoneyOptions(
 		db
 			.select()
 			.from(mobileMoneyPayments)
-			.where(and(eq(mobileMoneyPayments.organizationId, organizationId), eq(mobileMoneyPayments.purpose, "subscription")))
+			.where(
+				and(eq(mobileMoneyPayments.organizationId, organizationId), eq(mobileMoneyPayments.purpose, "subscription")),
+			)
 			.orderBy(desc(mobileMoneyPayments.createdAt))
 			.limit(RECENT_PAYMENTS),
 	]);
