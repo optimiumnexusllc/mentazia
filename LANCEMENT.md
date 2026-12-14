@@ -453,3 +453,11 @@ Détails : `docs/features/seo-du-site.md` (technique, contrôles automatiques) e
 **Garde-fous** — `pnpm check:seo` dans la CI bloque toute régression (titres, descriptions, liens cassés, hreflang, JSON-LD, sitemap, pages statiques dépendant du visiteur) ; un hook Claude Code vérifie les contenus du site à chaque modification ; un test refuse toute annonce d’un moteur d’IA non suivi ou d’un nombre de moteurs différent du code.
 
 **Avant la mise en ligne** — revérifier les pages des concurrents et archiver des captures datées (section 9 de `docs/lancement-seo.md`) ; renseigner `BRAND_SAME_AS` dès que les profils existent ; jour J : Search Console et Bing Webmaster, envoi du sitemap, IndexNow.
+
+## Paiements : console Stripe, suivi et mobile money (décembre 2026)
+
+Détails : `docs/features/paiements.md` (Stripe : configuration et suivi) et `docs/features/paiements-mobile-money.md` (Flutterwave, CinetPay). Migrations `0049` à `0054`, appliquées avec la mise à jour habituelle.
+
+**Stripe, en 4 étapes** — 1) créer une clé **restreinte** avec les droits listés sur `/admin/billing` et la mettre dans `STRIPE_SECRET_KEY` (`sudo ./deploy/mentazia.sh config`) ; 2) ouvrir `/admin/billing`, cliquer « Créer le webhook » puis « Synchroniser les prix » ; 3) en clé de test, lancer `sudo ./deploy/mentazia.sh stripe-verify --wait` puis `stripe trigger customer.subscription.updated` ; 4) passer à la clé live et refaire l'étape 2 (le mode live demande « LIVE », une session récente et le mot de passe). `STRIPE_WEBHOOK_SECRET` peut ensuite être vidée. Après le premier déploiement, cliquer une fois « Rattraper depuis Stripe » sur `/admin/billing/suivi`. Resend doit être configuré, sinon ni les alertes ni les e-mails d'impayé ne partent (un bandeau le signale).
+
+**Mobile money** — avant tout, demander **par écrit** à Flutterwave et à CinetPay si Optimium Nexus, LLC (société américaine) peut ouvrir un compte marchand, quels pays et portefeuilles sont ouverts, les frais et le délai de versement. Ensuite : clés dans `/admin/billing/mobile-money`, pays cochés selon le contrat, « Tester la connexion », essais avec les organisations de test (un compte de test ne peut jamais être activé pour les clients), puis clés live et « Activer ». Le site public continue d'annoncer « mobile money sur demande » tant qu'aucun prestataire n'est actif.
