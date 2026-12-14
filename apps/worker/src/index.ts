@@ -25,6 +25,7 @@ import { DERIVE_SHOPPING_CRON, DERIVE_SHOPPING_QUEUE } from "./jobs/derive-shopp
 import { EDGE_REFRESH_CRON, EDGE_REFRESH_QUEUE } from "./jobs/edge-refresh";
 import { INTEGRATION_CHECKS_CRON, INTEGRATION_CHECKS_QUEUE, integrationChecksEnabled } from "./jobs/integration-checks";
 import { LAB_ALERTS_CRON, LAB_ALERTS_QUEUE, LAB_SIMULATION_QUEUE } from "./jobs/lab";
+import { MOBILE_MONEY_CRON, MOBILE_MONEY_QUEUE } from "./jobs/mobile-money";
 import { PORTFOLIO_WEBHOOKS_CRON, PORTFOLIO_WEBHOOKS_QUEUE, PROSPECT_AUDIT_QUEUE } from "./jobs/portfolio";
 import {
 	adoptCurrentStamps,
@@ -204,6 +205,8 @@ async function main() {
 	await boss.createQueue(EDGE_REFRESH_QUEUE, { retryLimit: 0, expireInSeconds: 60 * 60 * 2 });
 	await boss.createQueue(BAROMETER_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 60 * 3 });
 	await boss.createQueue(INTEGRATION_CHECKS_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 10 });
+	// The next pass, ten minutes later, redoes whatever this one missed; claims keep e-mails from repeating.
+	await boss.createQueue(MOBILE_MONEY_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 9 });
 	console.log("Queues created");
 
 	await boss.schedule("schedule-maintenance", MAINTENANCE_CRON, { source: "scheduled" }, { tz: "UTC" });
@@ -254,6 +257,7 @@ async function main() {
 	await boss.schedule(AGENT_FEEDS_QUEUE, AGENT_FEEDS_CRON, { source: "scheduled" }, { tz: "UTC" });
 	await scheduleIf(boss, barometerEnabled(), BAROMETER_QUEUE, BAROMETER_CRON);
 	await scheduleIf(boss, integrationChecksEnabled(), INTEGRATION_CHECKS_QUEUE, INTEGRATION_CHECKS_CRON);
+	await boss.schedule(MOBILE_MONEY_QUEUE, MOBILE_MONEY_CRON, { source: "scheduled" }, { tz: "UTC" });
 	console.log("Scheduled product feed refresh (nightly 04:17 UTC)");
 	await boss.schedule(EDGE_REFRESH_QUEUE, EDGE_REFRESH_CRON, { source: "scheduled" }, { tz: "UTC" });
 	console.log("Scheduled Edge AI page refresh (nightly 03:41 UTC)");

@@ -11,6 +11,7 @@ import { PLAN_KEYS, stripePlanLookupKey } from "@workspace/config/plans";
 import { isOrgAdminRole } from "@workspace/config/roles";
 import { db } from "@workspace/lib/db/db";
 import { member } from "@workspace/lib/db/schema";
+import { prepaidPeriodRunning } from "@workspace/lib/mobile-money";
 import { and, eq } from "drizzle-orm";
 import { savePremiumAddonQuantity, syncPremiumAddonFromSubscription } from "./addon";
 import { checkoutCurrency } from "./checkout-currency";
@@ -55,7 +56,11 @@ export function createStripeBillingPlugin() {
 			enabled: true,
 			plans: buildStripePlans,
 			requireEmailVerification: true,
-			authorizeReference: async ({ user, referenceId }) => isOrgBillingAdmin(user.id, referenceId),
+			authorizeReference: async ({ user, referenceId, action }) => {
+				// A running mobile money period is already paid for: no card checkout on top of it.
+				if (action === "upgrade-subscription" && (await prepaidPeriodRunning(referenceId))) return false;
+				return isOrgBillingAdmin(user.id, referenceId);
+			},
 			getCheckoutSessionParams: async ({ plan }, request) => {
 				const currency = await checkoutCurrency(getStripeClient(), request?.headers.get("cookie"), plan);
 				return { params: currency ? { ...CHECKOUT_SESSION_PARAMS, currency } : CHECKOUT_SESSION_PARAMS };

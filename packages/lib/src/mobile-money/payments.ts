@@ -190,7 +190,7 @@ async function openCheckout(
 	}
 }
 
-function withoutTrailingSlashes(url: string): string {
+export function withoutTrailingSlashes(url: string): string {
 	return url.endsWith("/") ? withoutTrailingSlashes(url.slice(0, -1)) : url;
 }
 
@@ -467,4 +467,17 @@ async function grantPeriod(tx: DbConnection, payment: PaymentRow, now: Date): Pr
 		.where(eq(mobileMoneyPayments.id, payment.id))
 		.returning();
 	return updated;
+}
+
+/**
+ * The other half of "one way to pay at a time": while a prepaid period runs, a
+ * card checkout would charge for days already paid, so it is refused until the
+ * period ends (the grace days are free, and a card may take over during them).
+ */
+export async function prepaidPeriodRunning(organizationId: string, now = new Date()): Promise<Date | null> {
+	const [row] = await db
+		.select({ periodEnd: prepaidPlans.periodEnd })
+		.from(prepaidPlans)
+		.where(eq(prepaidPlans.organizationId, organizationId));
+	return row && row.periodEnd.getTime() > now.getTime() ? row.periodEnd : null;
 }

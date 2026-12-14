@@ -32,6 +32,7 @@ import {
 	labAlertsJob,
 	labSimulationJob,
 } from "./jobs/lab";
+import { MOBILE_MONEY_QUEUE, type MobileMoneyJobData, mobileMoneyJob } from "./jobs/mobile-money";
 import {
 	PORTFOLIO_WEBHOOKS_QUEUE,
 	type PortfolioWebhooksData,
@@ -283,6 +284,12 @@ export async function registerHandlers(boss: PgBoss): Promise<void> {
 		);
 		console.log(`Registered handler: ${BAROMETER_QUEUE}`);
 	}
+	await boss.work<MobileMoneyJobData>(
+		MOBILE_MONEY_QUEUE,
+		{ localConcurrency: 1 },
+		withSentry(MOBILE_MONEY_QUEUE, mobileMoneyJob, { sampleRate: JOB_TRACE_RATE.rare }),
+	);
+	console.log(`Registered handler: ${MOBILE_MONEY_QUEUE}`);
 	if (integrationChecksEnabled()) {
 		await boss.work<IntegrationChecksData>(
 			INTEGRATION_CHECKS_QUEUE,
