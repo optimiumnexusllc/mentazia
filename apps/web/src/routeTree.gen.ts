@@ -15,12 +15,14 @@ import { Route as AProposRouteImport } from './routes/a-propos'
 import { Route as AccompagnementGeoRouteImport } from './routes/accompagnement-geo'
 import { Route as AuditRouteImport } from './routes/audit'
 import { Route as BarometreRouteImport } from './routes/barometre'
+import { Route as BrandFactsDotjsonRouteImport } from './routes/brand-facts[.]json'
 import { Route as CommentCaMarcheRouteImport } from './routes/comment-ca-marche'
 import { Route as FonctionnalitesRouteImport } from './routes/fonctionnalites'
 import { Route as GeoRouteImport } from './routes/geo'
 import { Route as LlmsFullDottxtRouteImport } from './routes/llms-full[.]txt'
 import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
 import { Route as MethodologieRouteImport } from './routes/methodologie'
+import { Route as PresseRouteImport } from './routes/presse'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TDotjsRouteImport } from './routes/t[.]js'
@@ -50,6 +52,7 @@ import { Route as EnGeoRouteImport } from './routes/en/geo'
 import { Route as EnGeoServicesRouteImport } from './routes/en/geo-services'
 import { Route as EnHowItWorksRouteImport } from './routes/en/how-it-works'
 import { Route as EnMethodologyRouteImport } from './routes/en/methodology'
+import { Route as EnPressRouteImport } from './routes/en/press'
 import { Route as EnPricingRouteImport } from './routes/en/pricing'
 import { Route as EtudesDeCasIndexRouteImport } from './routes/etudes-de-cas/index'
 import { Route as EtudesDeCasSlugRouteImport } from './routes/etudes-de-cas/$slug'
@@ -233,6 +236,11 @@ const BarometreRoute = BarometreRouteImport.update({
   path: '/barometre',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BrandFactsDotjsonRoute = BrandFactsDotjsonRouteImport.update({
+  id: '/brand-facts.json',
+  path: '/brand-facts.json',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CommentCaMarcheRoute = CommentCaMarcheRouteImport.update({
   id: '/comment-ca-marche',
   path: '/comment-ca-marche',
@@ -261,6 +269,11 @@ const LlmsDottxtRoute = LlmsDottxtRouteImport.update({
 const MethodologieRoute = MethodologieRouteImport.update({
   id: '/methodologie',
   path: '/methodologie',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PresseRoute = PresseRouteImport.update({
+  id: '/presse',
+  path: '/presse',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
@@ -407,6 +420,11 @@ const EnHowItWorksRoute = EnHowItWorksRouteImport.update({
 const EnMethodologyRoute = EnMethodologyRouteImport.update({
   id: '/en/methodology',
   path: '/en/methodology',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnPressRoute = EnPressRouteImport.update({
+  id: '/en/press',
+  path: '/en/press',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EnPricingRoute = EnPricingRouteImport.update({
@@ -1259,12 +1277,14 @@ export interface FileRoutesByFullPath {
   '/accompagnement-geo': typeof AccompagnementGeoRoute
   '/audit': typeof AuditRoute
   '/barometre': typeof BarometreRoute
+  '/brand-facts.json': typeof BrandFactsDotjsonRoute
   '/comment-ca-marche': typeof CommentCaMarcheRoute
   '/fonctionnalites': typeof FonctionnalitesRoute
   '/geo': typeof GeoRoute
   '/llms-full.txt': typeof LlmsFullDottxtRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/methodologie': typeof MethodologieRoute
+  '/presse': typeof PresseRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/t.js': typeof TDotjsRoute
@@ -1293,6 +1313,7 @@ export interface FileRoutesByFullPath {
   '/en/geo-services': typeof EnGeoServicesRoute
   '/en/how-it-works': typeof EnHowItWorksRoute
   '/en/methodology': typeof EnMethodologyRoute
+  '/en/press': typeof EnPressRoute
   '/en/pricing': typeof EnPricingRoute
   '/etudes-de-cas/$slug': typeof EtudesDeCasSlugRoute
   '/glossaire/$slug': typeof GlossaireSlugRoute
@@ -1454,12 +1475,14 @@ export interface FileRoutesByTo {
   '/accompagnement-geo': typeof AccompagnementGeoRoute
   '/audit': typeof AuditRoute
   '/barometre': typeof BarometreRoute
+  '/brand-facts.json': typeof BrandFactsDotjsonRoute
   '/comment-ca-marche': typeof CommentCaMarcheRoute
   '/fonctionnalites': typeof FonctionnalitesRoute
   '/geo': typeof GeoRoute
   '/llms-full.txt': typeof LlmsFullDottxtRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/methodologie': typeof MethodologieRoute
+  '/presse': typeof PresseRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/t.js': typeof TDotjsRoute
@@ -1485,6 +1508,7 @@ export interface FileRoutesByTo {
   '/en/geo-services': typeof EnGeoServicesRoute
   '/en/how-it-works': typeof EnHowItWorksRoute
   '/en/methodology': typeof EnMethodologyRoute
+  '/en/press': typeof EnPressRoute
   '/en/pricing': typeof EnPricingRoute
   '/etudes-de-cas/$slug': typeof EtudesDeCasSlugRoute
   '/glossaire/$slug': typeof GlossaireSlugRoute
@@ -1645,12 +1669,14 @@ export interface FileRoutesById {
   '/accompagnement-geo': typeof AccompagnementGeoRoute
   '/audit': typeof AuditRoute
   '/barometre': typeof BarometreRoute
+  '/brand-facts.json': typeof BrandFactsDotjsonRoute
   '/comment-ca-marche': typeof CommentCaMarcheRoute
   '/fonctionnalites': typeof FonctionnalitesRoute
   '/geo': typeof GeoRoute
   '/llms-full.txt': typeof LlmsFullDottxtRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/methodologie': typeof MethodologieRoute
+  '/presse': typeof PresseRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/t.js': typeof TDotjsRoute
@@ -1679,6 +1705,7 @@ export interface FileRoutesById {
   '/en/geo-services': typeof EnGeoServicesRoute
   '/en/how-it-works': typeof EnHowItWorksRoute
   '/en/methodology': typeof EnMethodologyRoute
+  '/en/press': typeof EnPressRoute
   '/en/pricing': typeof EnPricingRoute
   '/etudes-de-cas/$slug': typeof EtudesDeCasSlugRoute
   '/glossaire/$slug': typeof GlossaireSlugRoute
@@ -1842,12 +1869,14 @@ export interface FileRouteTypes {
     | '/accompagnement-geo'
     | '/audit'
     | '/barometre'
+    | '/brand-facts.json'
     | '/comment-ca-marche'
     | '/fonctionnalites'
     | '/geo'
     | '/llms-full.txt'
     | '/llms.txt'
     | '/methodologie'
+    | '/presse'
     | '/robots.txt'
     | '/sitemap.xml'
     | '/t.js'
@@ -1876,6 +1905,7 @@ export interface FileRouteTypes {
     | '/en/geo-services'
     | '/en/how-it-works'
     | '/en/methodology'
+    | '/en/press'
     | '/en/pricing'
     | '/etudes-de-cas/$slug'
     | '/glossaire/$slug'
@@ -2037,12 +2067,14 @@ export interface FileRouteTypes {
     | '/accompagnement-geo'
     | '/audit'
     | '/barometre'
+    | '/brand-facts.json'
     | '/comment-ca-marche'
     | '/fonctionnalites'
     | '/geo'
     | '/llms-full.txt'
     | '/llms.txt'
     | '/methodologie'
+    | '/presse'
     | '/robots.txt'
     | '/sitemap.xml'
     | '/t.js'
@@ -2068,6 +2100,7 @@ export interface FileRouteTypes {
     | '/en/geo-services'
     | '/en/how-it-works'
     | '/en/methodology'
+    | '/en/press'
     | '/en/pricing'
     | '/etudes-de-cas/$slug'
     | '/glossaire/$slug'
@@ -2227,12 +2260,14 @@ export interface FileRouteTypes {
     | '/accompagnement-geo'
     | '/audit'
     | '/barometre'
+    | '/brand-facts.json'
     | '/comment-ca-marche'
     | '/fonctionnalites'
     | '/geo'
     | '/llms-full.txt'
     | '/llms.txt'
     | '/methodologie'
+    | '/presse'
     | '/robots.txt'
     | '/sitemap.xml'
     | '/t.js'
@@ -2261,6 +2296,7 @@ export interface FileRouteTypes {
     | '/en/geo-services'
     | '/en/how-it-works'
     | '/en/methodology'
+    | '/en/press'
     | '/en/pricing'
     | '/etudes-de-cas/$slug'
     | '/glossaire/$slug'
@@ -2424,12 +2460,14 @@ export interface RootRouteChildren {
   AccompagnementGeoRoute: typeof AccompagnementGeoRoute
   AuditRoute: typeof AuditRoute
   BarometreRoute: typeof BarometreRoute
+  BrandFactsDotjsonRoute: typeof BrandFactsDotjsonRoute
   CommentCaMarcheRoute: typeof CommentCaMarcheRoute
   FonctionnalitesRoute: typeof FonctionnalitesRoute
   GeoRoute: typeof GeoRoute
   LlmsFullDottxtRoute: typeof LlmsFullDottxtRoute
   LlmsDottxtRoute: typeof LlmsDottxtRoute
   MethodologieRoute: typeof MethodologieRoute
+  PresseRoute: typeof PresseRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TDotjsRoute: typeof TDotjsRoute
@@ -2453,6 +2491,7 @@ export interface RootRouteChildren {
   EnGeoServicesRoute: typeof EnGeoServicesRoute
   EnHowItWorksRoute: typeof EnHowItWorksRoute
   EnMethodologyRoute: typeof EnMethodologyRoute
+  EnPressRoute: typeof EnPressRoute
   EnPricingRoute: typeof EnPricingRoute
   EtudesDeCasSlugRoute: typeof EtudesDeCasSlugRoute
   GlossaireSlugRoute: typeof GlossaireSlugRoute
@@ -2568,6 +2607,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BarometreRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/brand-facts.json': {
+      id: '/brand-facts.json'
+      path: '/brand-facts.json'
+      fullPath: '/brand-facts.json'
+      preLoaderRoute: typeof BrandFactsDotjsonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/comment-ca-marche': {
       id: '/comment-ca-marche'
       path: '/comment-ca-marche'
@@ -2608,6 +2654,13 @@ declare module '@tanstack/react-router' {
       path: '/methodologie'
       fullPath: '/methodologie'
       preLoaderRoute: typeof MethodologieRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/presse': {
+      id: '/presse'
+      path: '/presse'
+      fullPath: '/presse'
+      preLoaderRoute: typeof PresseRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/robots.txt': {
@@ -2811,6 +2864,13 @@ declare module '@tanstack/react-router' {
       path: '/en/methodology'
       fullPath: '/en/methodology'
       preLoaderRoute: typeof EnMethodologyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/en/press': {
+      id: '/en/press'
+      path: '/en/press'
+      fullPath: '/en/press'
+      preLoaderRoute: typeof EnPressRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/en/pricing': {
@@ -4212,12 +4272,14 @@ const rootRouteChildren: RootRouteChildren = {
   AccompagnementGeoRoute: AccompagnementGeoRoute,
   AuditRoute: AuditRoute,
   BarometreRoute: BarometreRoute,
+  BrandFactsDotjsonRoute: BrandFactsDotjsonRoute,
   CommentCaMarcheRoute: CommentCaMarcheRoute,
   FonctionnalitesRoute: FonctionnalitesRoute,
   GeoRoute: GeoRoute,
   LlmsFullDottxtRoute: LlmsFullDottxtRoute,
   LlmsDottxtRoute: LlmsDottxtRoute,
   MethodologieRoute: MethodologieRoute,
+  PresseRoute: PresseRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TDotjsRoute: TDotjsRoute,
@@ -4241,6 +4303,7 @@ const rootRouteChildren: RootRouteChildren = {
   EnGeoServicesRoute: EnGeoServicesRoute,
   EnHowItWorksRoute: EnHowItWorksRoute,
   EnMethodologyRoute: EnMethodologyRoute,
+  EnPressRoute: EnPressRoute,
   EnPricingRoute: EnPricingRoute,
   EtudesDeCasSlugRoute: EtudesDeCasSlugRoute,
   GlossaireSlugRoute: GlossaireSlugRoute,
