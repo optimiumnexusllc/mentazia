@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { isLocale } from "@workspace/i18n";
 import { renderCaseStudyPdf } from "@workspace/lib/client-report";
 import { caseStudyById } from "@workspace/lib/proof/case-study/store";
-import { isAdmin, requireBrandAccess } from "@/lib/auth/helpers";
+import { isConfirmedPlatformAdmin, requireBrandAccess } from "@/lib/auth/helpers";
 import { auth } from "@/lib/auth/server";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -12,11 +12,14 @@ export const Route = createFileRoute("/api/case-studies/$id")({
 	server: {
 		handlers: {
 			GET: async ({ request, params }) => {
-				const session = await auth.api.getSession({ headers: request.headers });
+				const session = await auth.api.getSession({
+					headers: request.headers,
+					query: { disableCookieCache: true },
+				});
 				if (!session) return new Response("Unauthorized", { status: 401 });
 				const study = UUID.test(params.id) ? await caseStudyById(params.id) : null;
 				if (!study) return new Response("Not found", { status: 404 });
-				if (!isAdmin(session as Parameters<typeof isAdmin>[0])) {
+				if (!(await isConfirmedPlatformAdmin(session))) {
 					try {
 						await requireBrandAccess(session.user.id, study.brandId);
 					} catch {

@@ -9,6 +9,7 @@ import { getDeploymentModeFromEnv } from "@workspace/config/env";
 import { runWithLocale } from "@workspace/i18n/server";
 import { cachedMaintenance } from "@workspace/lib/maintenance/store";
 import { startCredentialRefresh } from "@workspace/lib/secrets";
+import { adminSecurityState } from "@workspace/lib/security/admin-mfa";
 import { AD_TAGS_CONFIGURED } from "@workspace/ui/lib/ad-tags";
 import { auth } from "./lib/auth/server";
 import { contentSecurityPolicy } from "./lib/content-security-policy";
@@ -94,9 +95,18 @@ function indexNowKeyFile(request: Request): Response | null {
 
 const renderPage = (inner: Request) => handler.fetch(inner);
 
+/** An admin whose session passed the second factor, as requirePlatformAdmin wants it. */
 async function isAdminRequest(request: Request): Promise<boolean> {
-	const session = await auth.api.getSession({ headers: request.headers });
-	return session?.user.role === "admin";
+	const session = await auth.api.getSession({ headers: request.headers, query: { disableCookieCache: true } });
+	if (!session) return false;
+	const user = session.user as { id: string; role?: string | null; twoFactorEnabled?: boolean | null };
+	const state = await adminSecurityState({
+		userId: user.id,
+		role: user.role,
+		twoFactorEnabled: user.twoFactorEnabled,
+		sessionId: session.session.id,
+	});
+	return state === "ok";
 }
 
 /** One request, in the CSP nonce's scope so the page and its header carry the same one. */

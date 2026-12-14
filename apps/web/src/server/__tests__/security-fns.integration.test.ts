@@ -68,6 +68,8 @@ const { listAdminUsersFn } = await import("@/server/admin");
 const { disconnectSearchEngineFn } = await import("@/server/search-engines-fn");
 const { getAgentsPageFn } = await import("@/server/agentic-fn");
 const { getEnvValidationStateFn } = await import("@/server/config");
+const { getInstanceStatusFn } = await import("@/server/instance-fn");
+const { Route: caseStudyRoute } = await import("@/routes/api/case-studies/$id");
 
 const TAG_CHARS = 8;
 const DAY_MS = 86_400_000;
@@ -221,6 +223,41 @@ describe("the instance-admin guard", () => {
 		expect(await failure(listAdminUsersFn({ data: { search: "", page: 0 } }))).toBe("accepted");
 		await db.update(user).set({ role: "user" }).where(eq(user.id, platformAdmin.id));
 		expect(await failure(listAdminUsersFn({ data: { search: "", page: 0 } }))).toContain("Admin access required");
+	});
+});
+
+describe("instance-admin reads outside the admin server functions", () => {
+	let unconfirmed: { id: string; email: string; cookie: string };
+	const STUDY = randomUUID();
+	type RouteHandler = (input: { request: Request; params: Record<string, string> }) => Promise<Response>;
+	const getStudy = (caseStudyRoute.options.server as unknown as { handlers: { GET: RouteHandler } }).handlers.GET;
+
+	beforeAll(async () => {
+		unconfirmed = await signUp("unconfirmed-admin");
+		await db.update(user).set({ role: "admin", twoFactorEnabled: true }).where(eq(user.id, unconfirmed.id));
+		const { caseStudies } = await import("@workspace/lib/db/schema-proof");
+		await db.insert(caseStudies).values({
+			id: STUDY,
+			brandId: BRAND,
+			slug: `study-${tag}`,
+			naming: "anonymized",
+			displayName: "A brand",
+			data: { actions: [] },
+			generatedBy: admin.id,
+		});
+	});
+
+	it("keep the instance status from an admin session that has not passed the second factor", async () => {
+		as(unconfirmed, "GET");
+		expect(await failure(getInstanceStatusFn({ data: undefined } as never))).toContain("second factor");
+	});
+
+	it("keep another tenant's case study from an admin session that has not passed the second factor", async () => {
+		const response = await getStudy({
+			request: new Request(`http://localhost/api/case-studies/${STUDY}`, { headers: { cookie: unconfirmed.cookie } }),
+			params: { id: STUDY },
+		});
+		expect(response.status).toBe(404);
 	});
 });
 

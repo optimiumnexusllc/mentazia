@@ -21,7 +21,7 @@ import { notifyActivated } from "@workspace/deployment/mobile-money";
 import { getLocale, tl } from "@workspace/i18n";
 import { confirmPayment, startCheckout } from "@workspace/lib/mobile-money";
 import { z } from "zod";
-import { isAdmin, requireAuthSession, requireOrganization } from "@/lib/auth/helpers";
+import { getFreshSession, isConfirmedPlatformAdmin, requireAuthSession, requireOrganization } from "@/lib/auth/helpers";
 import {
 	hasMobileMoney,
 	type MobileMoneyOptions,
@@ -157,7 +157,7 @@ async function paymentAccess(
 	organizationId: string | null,
 ): Promise<string | null> {
 	if (!organizationId) {
-		if (!isAdmin(session)) throw new Error("Payment not found");
+		if (!(await isConfirmedPlatformAdmin(await getFreshSession()))) throw new Error("Payment not found");
 		return null;
 	}
 	return (await requireOrganization(session.user.id, organizationId)).slug;
