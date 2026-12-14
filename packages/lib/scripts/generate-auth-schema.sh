@@ -28,6 +28,8 @@ import Stripe from "stripe";
 import { createAuth } from "./server";
 
 export const auth = createAuth({
+	// The white-label mode's SSO plugin, so its table stays in the schema.
+	sso: {},
 	extraPlugins: [
 		stripe({
 			stripeClient: new Stripe("sk_test_schema_generation"),

@@ -44,12 +44,10 @@ import {
 } from "@workspace/lib/mobile-money";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { isAdmin, requireAuthSession } from "@/lib/auth/helpers";
+import { requirePlatformAdmin } from "@/lib/auth/helpers";
 
 async function requireAdmin() {
-	const session = await requireAuthSession();
-	if (!isAdmin(session)) throw new Error("Unauthorized: Admin access required");
-	return session;
+	return requirePlatformAdmin();
 }
 
 const MAX_SECRET = 300;

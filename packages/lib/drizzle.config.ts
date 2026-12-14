@@ -21,6 +21,7 @@ export default defineConfig({
 		"./src/db/schema-billing.ts",
 		"./src/db/schema-mobile-money.ts",
 		"./src/db/schema-public-tools.ts",
+		"./src/db/schema-security.ts",
 	],
 	out: "./src/db/migrations",
 	dialect: "postgresql",

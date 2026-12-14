@@ -22,6 +22,7 @@ import {
 import { geoKitAssets } from "../db/schema-kit";
 import { listFacts } from "../facts/store";
 import { kitPayloads } from "../kit/contract";
+import { SEALED } from "../sealed-contexts";
 import { verifiedDomain } from "../search-engines/site-ownership";
 import { hostInDomain } from "../search-engines/site-verification";
 import { keyPagesFrom, siteSitemap } from "../search-engines/sync";
@@ -94,7 +95,7 @@ export async function setUpEdge(
 		.values({
 			brandId,
 			tokenHash: hashEdgeToken(token),
-			tokenSealed: sealSecret(token),
+			tokenSealed: sealSecret(token, SEALED.edgeToken),
 			tokenHint: edgeTokenHint(token),
 			createdByUserId: actorUserId,
 		})
@@ -110,7 +111,11 @@ export async function rotateEdgeToken(brandId: string, actorUserId: string): Pro
 	const token = generateEdgeToken();
 	const [row] = await db
 		.update(brandEdgeSites)
-		.set({ tokenHash: hashEdgeToken(token), tokenSealed: sealSecret(token), tokenHint: edgeTokenHint(token) })
+		.set({
+			tokenHash: hashEdgeToken(token),
+			tokenSealed: sealSecret(token, SEALED.edgeToken),
+			tokenHint: edgeTokenHint(token),
+		})
 		.where(eq(brandEdgeSites.brandId, brandId))
 		.returning({ brandId: brandEdgeSites.brandId });
 	if (!row) throw new EdgeError("no-site");
@@ -122,7 +127,7 @@ export async function rotateEdgeToken(brandId: string, actorUserId: string): Pro
 export async function revealEdgeToken(brandId: string, actorUserId: string): Promise<string> {
 	await assertApplyAdmin(actorUserId, brandId);
 	const site = await edgeSite(brandId);
-	const token = site ? openSecret(site.tokenSealed) : null;
+	const token = site ? openSecret(site.tokenSealed, SEALED.edgeToken) : null;
 	if (!token) throw new EdgeError("no-site");
 	return token;
 }

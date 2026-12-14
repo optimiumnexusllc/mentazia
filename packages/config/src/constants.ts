@@ -92,6 +92,11 @@ export const DEFAULT_CHART_COLORS = [
  * read it without pulling better-auth and a database pool into them. */
 export const MCP_PATH = "/api/mcp";
 
+/** OAuth scopes of the MCP server. A grant without the write scope reads only. */
+export const MCP_READ_SCOPE = "api:read";
+export const MCP_WRITE_SCOPE = "api:write";
+export const MCP_OAUTH_SCOPES = ["openid", "profile", "email", "offline_access", MCP_READ_SCOPE, MCP_WRITE_SCOPE];
+
 /** Where an interrupted MCP sign-in resumes. Named here so the sign-in page
  * need not know the auth base path or the plugin's own. */
 export const MCP_AUTHORIZE_ENDPOINT = "/api/auth/oauth2/authorize";

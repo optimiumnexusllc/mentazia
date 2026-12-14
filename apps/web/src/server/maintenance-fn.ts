@@ -17,12 +17,10 @@ import {
 } from "@workspace/lib/maintenance";
 import { cachedMaintenance, readMaintenance, writeMaintenance } from "@workspace/lib/maintenance/store";
 import { z } from "zod";
-import { getAuthSession, isAdmin, requireAuthSession } from "@/lib/auth/helpers";
+import { getAuthSession, isAdmin, requirePlatformAdmin } from "@/lib/auth/helpers";
 
 async function requireAdmin() {
-	const session = await requireAuthSession();
-	if (!isAdmin(session)) throw new Error("Unauthorized: Admin access required");
-	return session;
+	return requirePlatformAdmin();
 }
 
 export interface MaintenanceView {

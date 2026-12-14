@@ -56,6 +56,7 @@ const orgKey: OrganizationAuth = {
 
 const oauthSession: UserAuth = {
 	kind: "user",
+	scopes: ["read", "write"],
 	userId: "user_1",
 	email: "someone@example.com",
 	name: "Someone",
@@ -65,7 +66,10 @@ const oauthSession: UserAuth = {
 };
 
 const ACCESS_TOKEN = "header.payload.signature";
-const TOKEN_CLAIMS = { sub: "user_1", client_id: "client_1", exp: 1_800_000_000, scope: "openid" };
+const TOKEN_CLAIMS = { sub: "user_1", client_id: "client_1", exp: 1_800_000_000, scope: "openid api:read api:write" };
+
+// Free-form, as an operator may write one, and long enough to be accepted.
+const ADMIN_KEY = "ops.prod.key.0123456789abcdefghijklmnop";
 
 function bearer(token: string): Request {
 	return new Request("http://localhost/api/mcp", {
@@ -97,12 +101,10 @@ describe("principalScopes", () => {
 	});
 });
 
-describe("mcp scopes are not oauth scopes", () => {
-	it("holds, which is what makes it safe to ignore a token's scope claim", async () => {
-		// `principalScopes` gives an OAuth caller every scope, which is only sound
-		// while none of these can be asked for over OAuth.
+describe("the OAuth grant's scopes", () => {
+	it("are offered to MCP clients, so a person can grant reading without writing", async () => {
 		vi.stubEnv("APP_URL", "http://localhost:3000");
-		vi.stubEnv("BETTER_AUTH_SECRET", "scope-invariant-test");
+		vi.stubEnv("BETTER_AUTH_SECRET", "scope-invariant-test-secret-of-enough-length");
 		const { createAuth } = await import("@workspace/lib/auth/server");
 		const auth = createAuth();
 		auth.$context.catch(() => {});
@@ -111,10 +113,28 @@ describe("mcp scopes are not oauth scopes", () => {
 			| { options: { scopes?: string[] } }
 			| undefined;
 		expect(provider, "the MCP plugin is what serves OAuth here").toBeDefined();
-
-		const offered = new Set(provider?.options.scopes ?? []);
-		expect(API_SCOPES.filter((scope) => offered.has(scope))).toEqual([]);
+		expect(provider?.options.scopes).toEqual(expect.arrayContaining(["api:read", "api:write"]));
 		vi.unstubAllEnvs();
+	});
+
+	it("give a token without the write scope reading only", async () => {
+		verifyMcpAccessToken.mockResolvedValue({ ...TOKEN_CLAIMS, scope: "openid api:read offline_access" });
+		selectUser.mockResolvedValue([{ id: "user_1", email: "someone@example.com", name: "Someone" }]);
+		selectClient.mockResolvedValue([{ disabled: false }]);
+		listUserOrganizations.mockResolvedValue([{ id: "org_1" }]);
+
+		const result = await resolveMcpAuth(bearer(ACCESS_TOKEN));
+		expect("auth" in result && [...principalScopes(result.auth)]).toEqual(["read"]);
+	});
+
+	it("give a token that names no scope of the API reading only too", async () => {
+		verifyMcpAccessToken.mockResolvedValue({ ...TOKEN_CLAIMS, scope: "openid" });
+		selectUser.mockResolvedValue([{ id: "user_1", email: "someone@example.com", name: "Someone" }]);
+		selectClient.mockResolvedValue([{ disabled: false }]);
+		listUserOrganizations.mockResolvedValue([{ id: "org_1" }]);
+
+		const result = await resolveMcpAuth(bearer(ACCESS_TOKEN));
+		expect("auth" in result && [...principalScopes(result.auth)]).toEqual(["read"]);
 	});
 });
 
@@ -226,10 +246,10 @@ describe("resolveMcpAuth", () => {
 	});
 
 	it("treats a configured admin key as a key, whatever it looks like", async () => {
-		vi.stubEnv("ADMIN_API_KEYS", "ops.prod.key");
+		vi.stubEnv("ADMIN_API_KEYS", ADMIN_KEY);
 		resolveApiAuth.mockResolvedValue({ auth: adminKey });
 
-		await expect(resolveMcpAuth(bearer("ops.prod.key"))).resolves.toEqual({ auth: adminKey });
+		await expect(resolveMcpAuth(bearer(ADMIN_KEY))).resolves.toEqual({ auth: adminKey });
 		expect(verifyMcpAccessToken).not.toHaveBeenCalled();
 	});
 

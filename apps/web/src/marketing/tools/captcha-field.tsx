@@ -1,3 +1,4 @@
+import { useRouter } from "@tanstack/react-router";
 import { getLocale, tl } from "@workspace/i18n";
 
 const WIDGET_SCRIPT = "https://challenges.cloudflare.com/turnstile/v0/api.js";
@@ -18,6 +19,8 @@ function escapeHtml(text: string): string {
  * markup is set as raw HTML: on a page React hydrates, React leaves the widget's frame alone.
  */
 export function CaptchaField({ siteKey }: { siteKey?: string | null }) {
+	// Parsed with the page, so the app's script policy runs it only with the page's nonce.
+	const nonce = (useRouter({ warn: false }) as ReturnType<typeof useRouter> | undefined)?.options.ssr?.nonce;
 	if (!siteKey || !SITE_KEY.test(siteKey)) return null;
 	const noScript = escapeHtml(
 		tl(
@@ -27,7 +30,7 @@ export function CaptchaField({ siteKey }: { siteKey?: string | null }) {
 	);
 	const html = [
 		`<div class="cf-turnstile" data-sitekey="${siteKey}" data-language="${getLocale() === "en" ? "en" : "fr"}" data-theme="light" data-size="flexible"></div>`,
-		`<script src="${WIDGET_SCRIPT}" async defer></script>`,
+		`<script src="${WIDGET_SCRIPT}"${nonce ? ` nonce="${escapeHtml(nonce)}"` : ""} async defer></script>`,
 		`<noscript><p class="text-sm text-muted-foreground">${noScript}</p></noscript>`,
 	].join("");
 	return <div className="sm:col-span-full" dangerouslySetInnerHTML={{ __html: html }} />;

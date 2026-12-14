@@ -8,7 +8,7 @@ import { type McpClientSummary, summarizeMcpClient } from "@/lib/mcp/client-summ
 
 export const getMcpClientFn = createServerFn({ method: "GET" })
 	.validator(z.object({ clientId: z.string().min(1) }))
-	.handler(async ({ data }): Promise<McpClientSummary | null> => {
+	.handler(async ({ data }): Promise<(McpClientSummary & { registeredScopes: string[] }) | null> => {
 		// Otherwise this is a directory of every client registered against the
 		// instance.
 		await requireAuthSession();
@@ -19,9 +19,10 @@ export const getMcpClientFn = createServerFn({ method: "GET" })
 				clientDiscoveryId: oauthClient.clientDiscoveryId,
 				name: oauthClient.name,
 				redirectUris: oauthClient.redirectUris,
+				scopes: oauthClient.scopes,
 			})
 			.from(oauthClient)
 			.where(eq(oauthClient.clientId, data.clientId))
 			.limit(1);
-		return client ? summarizeMcpClient(client) : null;
+		return client ? { ...summarizeMcpClient(client), registeredScopes: client.scopes ?? [] } : null;
 	});

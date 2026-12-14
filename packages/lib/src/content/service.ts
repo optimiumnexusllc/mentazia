@@ -22,6 +22,7 @@ import {
 } from "../db/schema-content";
 import { withQuotaLock } from "../entitlements";
 import { getOrgEntitlements } from "../entitlements/service";
+import { SEALED } from "../sealed-contexts";
 import { bareHost, onDomain } from "../search-engines/ranks";
 import { openSecret, sealSecret } from "../secret-box";
 import { getWebsiteExcerpt } from "../website-excerpt";
@@ -243,7 +244,7 @@ export async function wordpressView(brandId: string): Promise<WordPressView> {
 	const settings = await contentSettings(brandId);
 	return {
 		siteUrl: settings?.wordpressUrl ?? null,
-		username: settings?.wordpressUser ? openSecret(settings.wordpressUser) : null,
+		username: settings?.wordpressUser ? openSecret(settings.wordpressUser, SEALED.wordpressUser) : null,
 		hasPassword: Boolean(settings?.wordpressPassword),
 		type: settings?.wordpressType === "pages" ? "pages" : "posts",
 		status: settings?.wordpressStatus ?? null,
@@ -256,8 +257,8 @@ async function brandCredentials(brandId: string): Promise<WordPressCredentials> 
 	if (!settings?.wordpressUrl || !settings.wordpressUser || !settings.wordpressPassword) {
 		throw new WordPressError("credentials");
 	}
-	const username = openSecret(settings.wordpressUser);
-	const password = openSecret(settings.wordpressPassword);
+	const username = openSecret(settings.wordpressUser, SEALED.wordpressUser);
+	const password = openSecret(settings.wordpressPassword, SEALED.wordpressPassword);
 	if (!username || !password) throw new WordPressError("credentials");
 	return {
 		siteUrl: settings.wordpressUrl,
@@ -287,11 +288,16 @@ export async function saveWordPress(
 	const username = input.username.trim();
 	const password = input.password?.trim() ?? "";
 	const siteChanged = current?.wordpressUrl !== siteUrl;
-	const sameAccount = !siteChanged && current?.wordpressUser && openSecret(current.wordpressUser) === username;
+	const sameAccount =
+		!siteChanged && current?.wordpressUser && openSecret(current.wordpressUser, SEALED.wordpressUser) === username;
 	await saveContentSettings(brandId, {
 		wordpressUrl: siteUrl,
-		wordpressUser: sealSecret(username),
-		...(password ? { wordpressPassword: sealSecret(password) } : sameAccount ? {} : { wordpressPassword: null }),
+		wordpressUser: sealSecret(username, SEALED.wordpressUser),
+		...(password
+			? { wordpressPassword: sealSecret(password, SEALED.wordpressPassword) }
+			: sameAccount
+				? {}
+				: { wordpressPassword: null }),
 		wordpressType: input.type,
 		wordpressStatus: null,
 	});

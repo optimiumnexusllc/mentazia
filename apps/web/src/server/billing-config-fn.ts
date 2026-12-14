@@ -9,7 +9,7 @@ import { db } from "@workspace/lib/db/db";
 import { account } from "@workspace/lib/db/schema";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { isAdmin } from "@/lib/auth/helpers";
+import { adminStateOf, isAdmin } from "@/lib/auth/helpers";
 import { auth } from "@/lib/auth/server";
 import { AuthenticationRequiredError } from "@/lib/auth/session-errors";
 import {
@@ -78,7 +78,7 @@ async function currentActor(): Promise<BillingActor> {
 	return {
 		userId: session.user.id,
 		email: session.user.email ?? session.user.id,
-		isAdmin: isAdmin(session),
+		isAdmin: isAdmin(session) && (await adminStateOf(session)) === "ok",
 		impersonated: Boolean(sessionRow.impersonatedBy),
 		sessionCreatedAt: new Date(sessionRow.createdAt),
 		checkPassword: (password) => checkPassword(session.user.id, headers, password),

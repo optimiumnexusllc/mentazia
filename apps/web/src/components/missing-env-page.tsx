@@ -24,14 +24,24 @@ export default function MissingEnvPage({ mode, missing }: MissingEnvPageProps) {
 		>
 			<div className="space-y-4 text-sm">
 				<p>{localHint}</p>
-				<ul className="space-y-3 rounded-md border bg-background p-4">
-					{sortedMissing.map((item) => (
-						<li key={item.id} className="flex flex-col gap-1">
-							<span className="font-mono text-xs text-foreground">{item.label}</span>
-							{item.description ? <span className="text-muted-foreground">{item.description}</span> : null}
-						</li>
-					))}
-				</ul>
+				{sortedMissing.length === 0 ? (
+					<p className="text-muted-foreground">
+						{tl(
+							"La liste des réglages manquants est réservée à l’opérateur : connectez-vous avec un compte administrateur pour la voir.",
+							"The list of missing settings is for the operator: sign in with an admin account to see it.",
+						)}
+					</p>
+				) : null}
+				{sortedMissing.length > 0 ? (
+					<ul className="space-y-3 rounded-md border bg-background p-4">
+						{sortedMissing.map((item) => (
+							<li key={item.id} className="flex flex-col gap-1">
+								<span className="font-mono text-xs text-foreground">{item.label}</span>
+								{item.description ? <span className="text-muted-foreground">{item.description}</span> : null}
+							</li>
+						))}
+					</ul>
+				) : null}
 			</div>
 		</FullPageCard>
 	);

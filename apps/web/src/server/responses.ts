@@ -11,6 +11,7 @@ import {
 } from "@/lib/postgres-read";
 import { getMentionTotals } from "@/lib/rollup-read";
 import { responseSortSchema, sentimentFilterSchema } from "@/lib/sentiment";
+import { MAX_PAGE } from "@/lib/validation-bounds";
 import { resolveBrandWindow } from "@/server/brand-window";
 import { resolveFilteredPrompts } from "@/server/prompt-resolution";
 
@@ -53,7 +54,7 @@ export const searchResponsesFn = createServerFn({ method: "GET" })
 		searchScopeSchema.extend({
 			sentiment: sentimentFilterSchema.optional(),
 			sort: responseSortSchema.default("newest"),
-			page: z.number().int().min(0).default(0),
+			page: z.number().int().min(0).max(MAX_PAGE).default(0),
 		}),
 	)
 	.handler(async ({ data }) => {

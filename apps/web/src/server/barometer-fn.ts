@@ -15,13 +15,11 @@ import {
 	savePanel,
 } from "@workspace/lib/proof/barometer/store";
 import { z } from "zod";
-import { isAdmin, requireAuthSession } from "@/lib/auth/helpers";
+import { requirePlatformAdmin } from "@/lib/auth/helpers";
 import { getBoss } from "@/lib/boss-client";
 
 async function requireAdmin() {
-	const session = await requireAuthSession();
-	if (!isAdmin(session)) throw new Error("Unauthorized: Admin access required");
-	return session;
+	return requirePlatformAdmin();
 }
 
 export const getPublicBarometerFn = createServerFn({ method: "GET" }).handler(

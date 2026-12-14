@@ -51,6 +51,12 @@ export function isFeedSource(value: string): value is FeedSourceSetting {
 }
 
 /** The brand's row, created with fresh tokens and its market's country and currency on first use. */
+/** A read only: the row is created by the first write, never by someone opening the page. */
+export async function readAgentSettings(brandId: string): Promise<AgentSettingsRow | null> {
+	const [row] = await db.select().from(agentSettings).where(eq(agentSettings.brandId, brandId)).limit(1);
+	return row ?? null;
+}
+
 export async function ensureAgentSettings(brandId: string): Promise<AgentSettingsRow> {
 	const [existing] = await db.select().from(agentSettings).where(eq(agentSettings.brandId, brandId)).limit(1);
 	if (existing) return existing;

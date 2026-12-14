@@ -45,6 +45,7 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { requireBrandSession, requireBrandWrite } from "@/lib/auth/helpers";
 import { takeManualSlot } from "@/lib/manual-slot";
+import { MAX_OFFSET } from "@/lib/validation-bounds";
 
 const brandInput = z.object({ brandId: z.string() });
 const MINUTE = 60_000;
@@ -113,7 +114,7 @@ export const getCoverageFn = createServerFn({ method: "GET" })
 		z.object({
 			brandId: z.string(),
 			filter: z.enum(FILTERS).default("problems"),
-			offset: z.number().int().min(0).default(0),
+			offset: z.number().int().min(0).max(MAX_OFFSET).default(0),
 		}),
 	)
 	.handler(async ({ data }): Promise<CoverageView> => {

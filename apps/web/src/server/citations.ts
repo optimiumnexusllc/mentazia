@@ -51,6 +51,7 @@ import {
 	type PerPromptDailyCitationClassRow,
 } from "@/lib/rollup-read";
 import { isRedditDomain, type Subreddit, summarizeSubreddits } from "@/lib/subreddits";
+import { MAX_PAGE } from "@/lib/validation-bounds";
 import { resolveCitationScope } from "@/server/citation-scope";
 
 type WhatsChangedUrl = { url: string; domain: string; count: number; promptCount: number; category: CitationCategory };
@@ -368,7 +369,7 @@ export const getCitationChannelsFn = createServerFn({ method: "GET" })
 const listPageSchema = {
 	search: z.string().max(200).optional(),
 	category: z.string().optional(),
-	page: z.number().int().min(0).default(0),
+	page: z.number().int().min(0).max(MAX_PAGE).default(0),
 	pageSize: z.number().int().min(1).max(MAX_LIST_PAGE_SIZE).default(20),
 };
 

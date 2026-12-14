@@ -9,7 +9,13 @@ import { organization } from "@workspace/lib/db/schema";
 import { claimOrgSlug, isOrgSlugAvailable } from "@workspace/lib/db/unique-names";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { getAuthSession, listUserOrganizations, requireAuthSession, requireOrganization } from "@/lib/auth/helpers";
+import {
+	getAuthSession,
+	listUserOrganizations,
+	requireAuthSession,
+	requireOrganization,
+	requireVerifiedEmail,
+} from "@/lib/auth/helpers";
 import { summarizeOrganizations } from "@/lib/organizations/summarize";
 import type { OrganizationsView } from "@/lib/organizations/types";
 import { INVALID_SLUG, TAKEN_SLUG } from "@/lib/slug-errors";
@@ -44,6 +50,7 @@ export const createOrganizationFn = createServerFn({ method: "POST" })
 		if (!getDeployment().features.canCreateOrganizations) {
 			throw new Error("This deployment does not create organizations");
 		}
+		await requireVerifiedEmail(session.user.id);
 
 		const { slug } = await provisionUmbrellaOrg({ userId: session.user.id, name: data.name });
 		return { slug };

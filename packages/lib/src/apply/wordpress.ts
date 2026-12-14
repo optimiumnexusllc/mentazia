@@ -10,6 +10,7 @@ import { normalizeSiteUrl, WordPressError } from "../content/wordpress";
 import { db } from "../db/db";
 import { brands } from "../db/schema";
 import { type BrandWordPressLink, brandWordPressLinks, type WordPressCapabilities } from "../db/schema-apply";
+import { SEALED } from "../sealed-contexts";
 import { verifiedDomain } from "../search-engines/site-ownership";
 import { hostInDomain } from "../search-engines/site-verification";
 import { maskSecret, openSecret, sealSecret } from "../secret-box";
@@ -67,7 +68,7 @@ export async function wordPressLink(brandId: string): Promise<BrandWordPressLink
 export async function createPairing(brandId: string, actorUserId: string): Promise<{ code: string }> {
 	const { secret, code } = newPairingSecret();
 	const values = {
-		secretSealed: sealSecret(secret),
+		secretSealed: sealSecret(secret, SEALED.wordpressLinkSecret),
 		secretHint: maskSecret(code),
 		status: "pending",
 		capabilities: null,
@@ -176,7 +177,7 @@ export async function callWordPress(
 ): Promise<WordPressAnswer> {
 	const link = await wordPressLink(brandId);
 	if (!link) throw new ApplyError("not-paired");
-	const secret = openSecret(link.secretSealed);
+	const secret = openSecret(link.secretSealed, SEALED.wordpressLinkSecret);
 	if (!secret) throw new ApplyError("not-paired");
 	const { site } = await ownedSite(brandId);
 	const body = JSON.stringify(payload);

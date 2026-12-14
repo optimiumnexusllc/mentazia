@@ -11,6 +11,15 @@ import { isOrgAdminRole } from "@workspace/config/roles";
 import { tl } from "@workspace/i18n";
 import { db } from "@workspace/lib/db/db";
 import { brands } from "@workspace/lib/db/schema";
+import {
+	API_KEY_EXPIRY_DAYS,
+	DEFAULT_API_KEY_EXPIRY_DAYS,
+	type KeyOwner,
+	listKeyOwners,
+	markKeyRevoked,
+	recordApiKeyOwner,
+} from "@workspace/lib/security/api-key-owners";
+import { recordSecurityEvent } from "@workspace/lib/security/audit";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { type ApiScope, permissionsToScopes, scopesToPermissions } from "@/lib/api/scopes";
@@ -18,7 +27,7 @@ import { readBrandRestriction } from "@/lib/auth/api-auth";
 import { requireAuthSession, requireOrganization } from "@/lib/auth/helpers";
 import { auth } from "@/lib/auth/server";
 
-const EXPIRY_DAYS = [30, 90, 180, 365] as const;
+const DAY_SECONDS = 86_400;
 
 /** The two ways a key is issued. Write carries read with it, so there is no
  * write-only key to end up holding by accident. */
@@ -39,6 +48,11 @@ export interface ApiKeySummary {
 	createdAt: string | null;
 	lastUsedAt: string | null;
 	expiresAt: string | null;
+	/** Null when the key predates issuer tracking. */
+	createdBy: string | null;
+	/** Issued before issuers were recorded: an admin should replace it. */
+	needsReview: boolean;
+	revokedReason: string | null;
 }
 
 export type ApiKeysPageData = {
@@ -47,6 +61,7 @@ export type ApiKeysPageData = {
 	keys: ApiKeySummary[];
 	brands: { id: string; name: string }[];
 	expiryOptions: readonly number[];
+	defaultExpiryDays: number;
 };
 
 function toDate(value: unknown): string | null {
@@ -60,7 +75,7 @@ function toDate(value: unknown): string | null {
 
 type StoredApiKey = Awaited<ReturnType<typeof auth.api.listApiKeys>>["apiKeys"][number];
 
-function summarize(key: StoredApiKey): ApiKeySummary {
+function summarize(key: StoredApiKey, owner: KeyOwner | undefined): ApiKeySummary {
 	return {
 		id: key.id,
 		name: key.name ?? null,
@@ -71,6 +86,9 @@ function summarize(key: StoredApiKey): ApiKeySummary {
 		createdAt: toDate(key.createdAt),
 		lastUsedAt: toDate(key.lastRequest),
 		expiresAt: toDate(key.expiresAt),
+		createdBy: owner?.createdByEmail ?? null,
+		needsReview: owner ? owner.needsReview : true,
+		revokedReason: owner?.revokedReason ?? null,
 	};
 }
 
@@ -89,8 +107,9 @@ export const listApiKeysFn = createServerFn({ method: "GET" })
 	.handler(async ({ data }): Promise<ApiKeysPageData> => {
 		const { org, canManage } = await requireKeyAccess(data.organizationId);
 
-		const [keys, organizationBrands] = await Promise.all([
+		const [keys, owners, organizationBrands] = await Promise.all([
 			auth.api.listApiKeys({ query: { organizationId: org.id }, headers: getRequestHeaders() }),
+			listKeyOwners(org.id),
 			db
 				.select({ id: brands.id, name: brands.name })
 				.from(brands)
@@ -101,9 +120,10 @@ export const listApiKeysFn = createServerFn({ method: "GET" })
 		return {
 			organization: org,
 			canManage,
-			keys: keys.apiKeys.map(summarize),
+			keys: keys.apiKeys.map((key) => summarize(key, owners.get(key.id))),
 			brands: organizationBrands,
-			expiryOptions: EXPIRY_DAYS,
+			expiryOptions: API_KEY_EXPIRY_DAYS,
+			defaultExpiryDays: DEFAULT_API_KEY_EXPIRY_DAYS,
 		};
 	});
 
@@ -118,12 +138,12 @@ const createInput = z.object({
 		.min(1, "Choisissez au moins une marque, ou laissez la clé sans restriction")
 		.nullable()
 		.default(null),
+	/** Every key expires; a year unless the admin picks a shorter life. */
 	expiresInDays: z
 		.number()
 		.int()
-		.refine((days) => (EXPIRY_DAYS as readonly number[]).includes(days), "Unsupported expiry")
-		.nullable()
-		.default(null),
+		.refine((days) => (API_KEY_EXPIRY_DAYS as readonly number[]).includes(days), "Unsupported expiry")
+		.default(DEFAULT_API_KEY_EXPIRY_DAYS),
 });
 
 export const createApiKeyFn = createServerFn({ method: "POST" })
@@ -157,17 +177,46 @@ export const createApiKeyFn = createServerFn({ method: "POST" })
 				permissions: scopesToPermissions(ACCESS_SCOPES[data.access]),
 				// Absent, not empty: "every brand" is the absence of a narrowing.
 				metadata: data.brandIds ? { brandIds: data.brandIds } : {},
-				...(data.expiresInDays !== null && { expiresIn: data.expiresInDays * 24 * 60 * 60 }),
+				expiresIn: data.expiresInDays * DAY_SECONDS,
+			},
+		});
+		await recordApiKeyOwner({
+			keyId: created.id,
+			organizationId: org.id,
+			userId: session.user.id,
+			email: session.user.email ?? null,
+		});
+		await recordSecurityEvent({
+			action: "api_key.created",
+			actorUserId: session.user.id,
+			actorEmail: session.user.email,
+			organizationId: org.id,
+			targetType: "api_key",
+			targetId: created.id,
+			targetLabel: data.name,
+			details: {
+				access: data.access,
+				brands: data.brandIds ?? ["*"],
+				expiresInDays: data.expiresInDays,
 			},
 		});
 
-		return { key: created.key, summary: summarize(created) };
+		const owner: KeyOwner = {
+			keyId: created.id,
+			organizationId: org.id,
+			createdByUserId: session.user.id,
+			createdByEmail: session.user.email ?? null,
+			needsReview: false,
+			revokedAt: null,
+			revokedReason: null,
+		};
+		return { key: created.key, summary: summarize(created, owner) };
 	});
 
 export const revokeApiKeyFn = createServerFn({ method: "POST" })
 	.validator(z.object({ organizationId: z.string(), keyId: z.string() }))
 	.handler(async ({ data }): Promise<{ revoked: true }> => {
-		const { org, canManage } = await requireKeyAccess(data.organizationId);
+		const { session, org, canManage } = await requireKeyAccess(data.organizationId);
 		requireManager(canManage);
 
 		// The id arrives from the browser and the plugin's delete trusts it.
@@ -182,5 +231,15 @@ export const revokeApiKeyFn = createServerFn({ method: "POST" })
 		// Disabled rather than deleted: it stops authenticating immediately either
 		// way, and the row survives so the page can say the key existed.
 		await auth.api.updateApiKey({ body: { keyId: data.keyId, enabled: false }, headers: getRequestHeaders() });
+		await markKeyRevoked(data.keyId);
+		await recordSecurityEvent({
+			action: "api_key.revoked",
+			actorUserId: session.user.id,
+			actorEmail: session.user.email,
+			organizationId: org.id,
+			targetType: "api_key",
+			targetId: data.keyId,
+			targetLabel: keys.apiKeys.find((key) => key.id === data.keyId)?.name ?? null,
+		});
 		return { revoked: true };
 	});

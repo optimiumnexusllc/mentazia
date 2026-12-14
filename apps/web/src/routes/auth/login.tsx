@@ -11,6 +11,7 @@ import { IconBrandGoogle } from "@tabler/icons-react";
 import { createFileRoute, Link, redirect, useNavigate, useRouteContext, useRouter } from "@tanstack/react-router";
 import { MCP_AUTHORIZE_ENDPOINT } from "@workspace/config/constants";
 import type { ClientConfig } from "@workspace/config/types";
+import { tl } from "@workspace/i18n";
 import { authClient } from "@workspace/lib/auth/client";
 import { Alert, AlertDescription } from "@workspace/ui/components/alert";
 import { Badge } from "@workspace/ui/components/badge";
@@ -23,6 +24,7 @@ import { AuthSplitLayout } from "@/components/auth/auth-split-layout";
 import { SalesFooterLinks, SalesPanel } from "@/components/auth/sales-panel";
 import FullPageCard from "@/components/full-page-card";
 import { LegalConsentNotice } from "@/components/legal-consent-notice";
+import { TwoFactorCodeForm } from "@/components/security/two-factor-code-form";
 import { CAPTCHA_FAILED_MESSAGE, CaptchaError, isCaptchaRejection, useTurnstile } from "@/hooks/use-turnstile";
 import { type AttributionParams, attributionParams } from "@/lib/attribution";
 import { safeReturnTo } from "@/lib/return-to";
@@ -226,6 +228,7 @@ export function EmailPasswordLogin({
 	const [error, setError] = useState<string | null>(null);
 	const [loading, setLoading] = useState(false);
 	const [lastLoginMethod, setLastLoginMethod] = useState<string | null>(null);
+	const [secondFactor, setSecondFactor] = useState(false);
 	const source = isCloud ? "cloud-signin" : "self-hosted-signin";
 	const turnstile = useTurnstile();
 
@@ -259,12 +262,35 @@ export function EmailPasswordLogin({
 				setLoading(false);
 				return;
 			}
+			if ((result.data as { twoFactorRedirect?: boolean } | null)?.twoFactorRedirect) {
+				setSecondFactor(true);
+				setLoading(false);
+				return;
+			}
 
 			window.location.href = destination;
 		} catch (err) {
 			setError(err instanceof CaptchaError ? err.message : "Une erreur est survenue. Veuillez réessayer.");
 			setLoading(false);
 		}
+	}
+
+	if (secondFactor) {
+		return (
+			<FullPageCard
+				title={tl("Vérification en deux étapes", "Two-Step Verification")}
+				subtitle={tl(
+					"Saisissez le code à 6 chiffres affiché par votre application d’authentification.",
+					"Enter the 6-digit code shown by your authenticator app.",
+				)}
+			>
+				<TwoFactorCodeForm
+					onVerified={() => {
+						window.location.href = destination;
+					}}
+				/>
+			</FullPageCard>
+		);
 	}
 
 	return (

@@ -22,6 +22,7 @@ import {
 	type StoredSigningKey,
 	type StoredSigningKeys,
 } from "../db/schema-mobile-money";
+import { SEALED } from "../sealed-contexts";
 import { openSecret, sealSecret } from "../secret-box";
 import {
 	listProviderConfigs,
@@ -64,7 +65,7 @@ export async function createSigningKey(provider: MobileMoneyProviderId, actor: s
 	const pending = {
 		keyId: pair.keyId,
 		publicKeyPem: pair.publicKeyPem,
-		sealedPrivateKey: sealSecret(pair.privateKeyPem),
+		sealedPrivateKey: sealSecret(pair.privateKeyPem, SEALED.mobileMoneySigningKey),
 		createdAt: new Date().toISOString(),
 	};
 	const created = await db.transaction(async (tx) => {
@@ -103,7 +104,7 @@ async function checkWithPawaPay(
 	fetchImpl: FetchLike | undefined,
 ): Promise<SigningKeyCheck> {
 	const at = new Date().toISOString();
-	const privateKeyPem = openSecret(pending.sealedPrivateKey);
+	const privateKeyPem = openSecret(pending.sealedPrivateKey, SEALED.mobileMoneySigningKey);
 	if (!privateKeyPem) return { at, result: "unknown", message: "sealed_key_unreadable" };
 	const loaded = await providerClient(provider, fetchImpl, { signing: { keyId: pending.keyId, privateKeyPem } });
 	if (!loaded) return { at, result: "unknown", message: "not_configured" };

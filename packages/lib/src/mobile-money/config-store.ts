@@ -22,6 +22,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "../db/db";
 import type { DbConnection } from "../db/db-connection";
 import { mobileMoneyProviders, type SigningKeyCheck, type StoredSigningKey } from "../db/schema-mobile-money";
+import { SEALED } from "../sealed-contexts";
 import { openSecret, sealSecret } from "../secret-box";
 import { sameSecret } from "./http";
 import { journal } from "./journal";
@@ -250,7 +251,7 @@ async function saveLocked(
 	if (input.credentials) {
 		const checked = checkCredentials(input.provider, input.credentials);
 		if (!checked.ok) return { ok: false, error: checked.error };
-		sealed = sealSecret(JSON.stringify(checked.credentials));
+		sealed = sealSecret(JSON.stringify(checked.credentials), SEALED.mobileMoneyCredentials);
 		hint = checked.hint;
 	}
 	if (!sealed || !hint) return { ok: false, error: "credentials_required" };
@@ -310,7 +311,7 @@ export async function providerClient(
 ): Promise<LoadedProvider | null> {
 	const row = await providerRow(provider);
 	if (!row) return null;
-	const opened = openSecret(row.sealedCredentials);
+	const opened = openSecret(row.sealedCredentials, SEALED.mobileMoneyCredentials);
 	if (!opened) return null;
 	const credentials: unknown = JSON.parse(opened);
 	const mode: ProviderMode = row.mode === "live" ? "live" : "test";
@@ -339,7 +340,7 @@ export function accountProblem(
 /** The key requests are signed with: only one the administrator confirmed is in the provider's dashboard. */
 function activeSigningKey(row: ProviderRow): RequestSigningKey | null {
 	const active = row.signingKeys?.active;
-	const privateKeyPem = active ? openSecret(active.sealedPrivateKey) : null;
+	const privateKeyPem = active ? openSecret(active.sealedPrivateKey, SEALED.mobileMoneySigningKey) : null;
 	return active && privateKeyPem ? { keyId: active.keyId, privateKeyPem } : null;
 }
 

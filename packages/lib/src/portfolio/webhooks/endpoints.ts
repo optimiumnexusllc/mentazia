@@ -12,6 +12,7 @@ import {
 	webhookDeliveries,
 	webhookEndpoints,
 } from "../../db/schema-portfolio";
+import { SEALED } from "../../sealed-contexts";
 import { sealSecret } from "../../secret-box";
 import { assertPublicUrl, type Resolver } from "../../site-audit/safe-fetch";
 import { isWebhookEventType, type WebhookEventType } from "./events";
@@ -112,7 +113,7 @@ async function checkedBrands(organizationId: string, brandIds: readonly string[]
 
 function newSecret(): { secret: string; sealed: string; hint: string } {
 	const secret = `whsec_${randomBytes(SECRET_BYTES).toString("base64url")}`;
-	return { secret, sealed: sealSecret(secret), hint: `${secret.slice(0, HINT_CHARS)}…` };
+	return { secret, sealed: sealSecret(secret, SEALED.portfolioWebhookSecret), hint: `${secret.slice(0, HINT_CHARS)}…` };
 }
 
 /** Starts the organization's event scan from now, so a first subscription is not flooded with history. */

@@ -34,12 +34,13 @@ import { promptsGainingPremium } from "@/lib/run-config-changes";
 import { responseSortSchema, sentimentFilterSchema } from "@/lib/sentiment";
 import { isRedditDomain, summarizeSubreddits } from "@/lib/subreddits";
 import { getTimezoneLookbackRange, resolveTimezone } from "@/lib/timezone-utils";
+import { MAX_PAGE, MAX_PAGE_SIZE } from "@/lib/validation-bounds";
 import { resolveBrandLookbackDays } from "@/server/brand-window";
 import { planPromptSave } from "@/server/prompt-save";
 import { toResponse } from "@/server/responses";
 
 export const getPromptMetadataFn = createServerFn({ method: "GET" })
-	.validator(z.object({ brandId: z.string(), promptId: z.string() }))
+	.validator(z.object({ brandId: z.string(), promptId: z.string().uuid() }))
 	.handler(async ({ data }) => {
 		await requireBrandSession(data.brandId);
 
@@ -263,7 +264,7 @@ function promptRunWindow(days: number, endDate?: string): { fromDate: Date; toDa
 export const getPromptStatsFn = createServerFn({ method: "GET" })
 	.validator(
 		z.object({
-			promptId: z.string(),
+			promptId: z.string().uuid(),
 			lookback: lookbackSchema.default("1w"),
 		}),
 	)
@@ -360,9 +361,9 @@ export const getPromptStatsFn = createServerFn({ method: "GET" })
 export const getPromptRunsFn = createServerFn({ method: "GET" })
 	.validator(
 		z.object({
-			promptId: z.string(),
-			page: z.number().optional().default(1),
-			limit: z.number().optional().default(10),
+			promptId: z.string().uuid(),
+			page: z.number().int().min(1).max(MAX_PAGE).optional().default(1),
+			limit: z.number().int().min(1).max(MAX_PAGE_SIZE).optional().default(10),
 			lookback: lookbackSchema.default("1w"),
 			sentiment: sentimentFilterSchema.optional(),
 			sort: responseSortSchema.default("newest"),
@@ -504,7 +505,7 @@ export const getPromptWebQueryFn = createServerFn({ method: "GET" })
 	.validator(
 		z.object({
 			brandId: z.string(),
-			promptId: z.string(),
+			promptId: z.string().uuid(),
 			lookback: lookbackSchema.default("1m"),
 			model: z.string().optional(),
 			timezone: z.string().optional(),

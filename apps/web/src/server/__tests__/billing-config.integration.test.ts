@@ -9,6 +9,7 @@ import {
 import { db } from "@workspace/lib/db/db";
 import { billingAuditLog, billingCatalogPrices, billingConfigWebhook } from "@workspace/lib/db/schema-billing";
 import { publicToolCounters } from "@workspace/lib/db/schema-public-tools";
+import { SEALED } from "@workspace/lib/sealed-contexts";
 import { openSecret } from "@workspace/lib/secret-box";
 import { like } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -148,9 +149,9 @@ describe("webhook in one click", () => {
 		const [row] = await db.select().from(billingConfigWebhook);
 		const created = fake.endpoints[0];
 		expect(row?.endpointId).toBe(created?.id);
-		expect(row?.secretSealed.startsWith("v1.")).toBe(true);
+		expect(row?.secretSealed.startsWith("v2.")).toBe(true);
 		expect(row?.secretSealed).not.toContain("whsec_");
-		expect(openSecret(row?.secretSealed ?? "")?.startsWith("whsec_")).toBe(true);
+		expect(openSecret(row?.secretSealed ?? "", SEALED.billingWebhookSecret)?.startsWith("whsec_")).toBe(true);
 		const audit = await auditRows();
 		expect(audit).toHaveLength(1);
 		expect(JSON.stringify(audit)).not.toContain("whsec_");

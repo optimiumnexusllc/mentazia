@@ -1,5 +1,4 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getRequestHeaders } from "@tanstack/react-start/server";
 import {
 	BILLING_BACKFILL_QUEUE,
 	type BillingBackfillData,
@@ -9,8 +8,7 @@ import {
 import { abandonBackfillRun, startBackfillRun } from "@workspace/lib/billing/backfill";
 import { safeError } from "@workspace/lib/billing/events";
 import { z } from "zod";
-import { auth } from "@/lib/auth/server";
-import { AuthenticationRequiredError } from "@/lib/auth/session-errors";
+import { requirePlatformAdmin } from "@/lib/auth/helpers";
 import { getBoss } from "@/lib/boss-client";
 import {
 	assertBillingAdmin,
@@ -27,9 +25,7 @@ export type SuiviData = SuiviView;
 
 /** Read past the cookie cache, as Paiements › Configuration does, so a revoked admin role counts at once. */
 async function requireAuthSession() {
-	const session = await auth.api.getSession({ headers: getRequestHeaders(), query: { disableCookieCache: true } });
-	if (!session) throw new AuthenticationRequiredError();
-	return session;
+	return requirePlatformAdmin();
 }
 
 /** Records the run, then queues it for the worker; a run that cannot be queued is closed with the reason. */

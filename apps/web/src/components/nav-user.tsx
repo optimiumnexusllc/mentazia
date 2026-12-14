@@ -9,6 +9,7 @@ import {
 	IconRefresh,
 	IconSelector,
 	IconSettings,
+	IconShieldLock,
 	IconStatusChange,
 	IconUser,
 } from "@tabler/icons-react";
@@ -186,6 +187,12 @@ function AccountActions({ onNavigate }: { onNavigate: () => void }) {
 				<DropdownMenuItem render={<Link to="/change-password" onClick={onNavigate} />} className="cursor-pointer">
 					<IconKey />
 					Changer le mot de passe
+				</DropdownMenuItem>
+			)}
+			{canChangePassword && (
+				<DropdownMenuItem render={<Link to="/auth/security" onClick={onNavigate} />} className="cursor-pointer">
+					<IconShieldLock />
+					Sécurité du compte
 				</DropdownMenuItem>
 			)}
 			{canLogOut && (

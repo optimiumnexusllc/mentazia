@@ -9,6 +9,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getLocale, tl } from "@workspace/i18n";
 import { db } from "@workspace/lib/db/db";
 import { brandSearchSettings, brands } from "@workspace/lib/db/schema";
+import { SEALED } from "@workspace/lib/sealed-contexts";
 import {
 	bingSites,
 	generateIndexNowKey,
@@ -130,7 +131,7 @@ function googleView(
 
 function bingKeyHint(sealed: string | null | undefined): string | null {
 	if (!sealed) return null;
-	const key = openSecret(sealed);
+	const key = openSecret(sealed, SEALED.bingApiKey);
 	return key ? maskSecret(key) : "••••";
 }
 
@@ -262,7 +263,7 @@ export const connectBingFn = createServerFn({ method: "POST" })
 		takeManualSlot(`bing:${data.brandId}`);
 		const current = await searchSettings(data.brandId);
 		// An empty field keeps the saved key, so the key never has to come back to the browser.
-		const apiKey = data.apiKey || (current?.bingApiKey ? openSecret(current.bingApiKey) : null);
+		const apiKey = data.apiKey || (current?.bingApiKey ? openSecret(current.bingApiKey, SEALED.bingApiKey) : null);
 		if (!apiKey || !/^[A-Za-z0-9]{16,64}$/.test(apiKey)) {
 			throw new Error(
 				tl(
@@ -280,7 +281,7 @@ export const connectBingFn = createServerFn({ method: "POST" })
 		const siteUrl = matchBingSite(sites, data.siteUrl || (await website(data.brandId)));
 		if (!siteUrl) {
 			await save(data.brandId, {
-				bingApiKey: sealSecret(apiKey),
+				bingApiKey: sealSecret(apiKey, SEALED.bingApiKey),
 				bingSiteUrl: null,
 				bingStatus: "error",
 				bingError: "no-site",
@@ -288,7 +289,7 @@ export const connectBingFn = createServerFn({ method: "POST" })
 			return { ok: false, code: "no-site", sites: sites.filter((site) => site.verified).map((site) => site.url) };
 		}
 		await save(data.brandId, {
-			bingApiKey: sealSecret(apiKey),
+			bingApiKey: sealSecret(apiKey, SEALED.bingApiKey),
 			bingSiteUrl: siteUrl,
 			bingStatus: "ok",
 			bingError: null,
@@ -310,7 +311,7 @@ export const syncBingFn = createServerFn({ method: "POST" })
 export const disconnectSearchEngineFn = createServerFn({ method: "POST" })
 	.validator(z.object({ brandId: z.string(), engine: z.enum(["google", "bing", "indexnow"]) }))
 	.handler(async ({ data }) => {
-		await (data.engine === "indexnow" ? requireBrandSession : requireBrandAdmin)(data.brandId);
+		await (data.engine === "indexnow" ? requireBrandWrite : requireBrandAdmin)(data.brandId);
 		const reset = {
 			google: { googleProperty: null, googleStatus: null, googleError: null, googleCheckedAt: null },
 			bing: { bingApiKey: null, bingSiteUrl: null, bingStatus: null, bingError: null, bingCheckedAt: null },

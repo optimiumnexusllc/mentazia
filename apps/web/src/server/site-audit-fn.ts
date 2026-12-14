@@ -5,7 +5,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import type { SiteAuditResult } from "@workspace/lib/site-audit";
 import { z } from "zod";
-import { isAdmin, requireAuthSession, requireBrandWrite } from "@/lib/auth/helpers";
+import { requireBrandWrite, requirePlatformAdmin } from "@/lib/auth/helpers";
 import { type AuditLeadRow, auditBrandSite, listAuditLeads } from "@/server/site-audit";
 
 export const runBrandSiteAuditFn = createServerFn({ method: "POST" })
@@ -16,7 +16,6 @@ export const runBrandSiteAuditFn = createServerFn({ method: "POST" })
 	});
 
 export const listAuditLeadsFn = createServerFn({ method: "GET" }).handler(async (): Promise<AuditLeadRow[]> => {
-	const session = await requireAuthSession();
-	if (!isAdmin(session)) throw new Error("Unauthorized: Admin access required");
+	await requirePlatformAdmin();
 	return await listAuditLeads();
 });

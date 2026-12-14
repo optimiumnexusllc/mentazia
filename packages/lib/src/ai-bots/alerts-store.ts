@@ -10,6 +10,7 @@ import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { db } from "../db/db";
 import { brands } from "../db/schema";
 import { aiBotAlerts, aiCollectSettings, aiReferralDaily } from "../db/schema-ai-bots";
+import { SEALED } from "../sealed-contexts";
 import { openSecret, sealSecret } from "../secret-box";
 import { guardedLookup, normalizeAuditUrl } from "../site-audit/safe-fetch";
 import { type DetectedAlert, detectAlerts } from "./alerts";
@@ -181,7 +182,7 @@ export async function setAlertWebhook(brandId: string, url: string | null): Prom
 	const secret = `whsec_${randomBytes(SECRET_BYTES).toString("base64url")}`;
 	await db
 		.update(aiCollectSettings)
-		.set({ webhookUrl: checked, webhookSecret: sealSecret(secret) })
+		.set({ webhookUrl: checked, webhookSecret: sealSecret(secret, SEALED.aiBotsWebhookSecret) })
 		.where(eq(aiCollectSettings.brandId, brandId));
 	return { secret };
 }
@@ -227,7 +228,7 @@ export async function checkBrandAlerts(
 		.select({ url: aiCollectSettings.webhookUrl, secret: aiCollectSettings.webhookSecret })
 		.from(aiCollectSettings)
 		.where(eq(aiCollectSettings.brandId, brand.id));
-	const secret = settings?.secret ? openSecret(settings.secret) : null;
+	const secret = settings?.secret ? openSecret(settings.secret, SEALED.aiBotsWebhookSecret) : null;
 	const delivered =
 		settings?.url && secret
 			? await sendWebhook(
