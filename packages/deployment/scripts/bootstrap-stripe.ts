@@ -1,160 +1,75 @@
 /**
- * Provisions a Stripe account (test or live) with the plans.ts catalog. Safe to
- * re-run: only missing lookup keys are created. Stripe prices are immutable, so
- * a changed amount gets a new price and the lookup key moves to it; existing
- * subscriptions keep their old price.
+ * Provisions a Stripe account (test or live) with the plans.ts catalog, with the same code as the
+ * "Synchroniser" button of /admin/billing. Safe to re-run: only what differs is changed. A changed amount gets
+ * a new price and the lookup key moves to it; existing subscriptions keep their old price.
  *
  * Usage:
- *   STRIPE_SECRET_KEY=sk_test_... pnpm -C packages/deployment exec tsx scripts/bootstrap-stripe.ts
+ *   STRIPE_SECRET_KEY=rk_test_... pnpm -C packages/deployment exec tsx scripts/bootstrap-stripe.ts
  */
 
-import {
-	CURRENCIES,
-	type Currency,
-	planPrice,
-	premiumAddonPrice,
-	priceFor,
-	stripeUnitAmount,
-} from "@workspace/config/currency";
-import {
-	type BillingInterval,
-	PLAN_KEYS,
-	PLANS,
-	PREMIUM_ADDON_ANNUAL_USD,
-	PREMIUM_ADDON_LOOKUP_KEYS,
-	PREMIUM_ADDON_MONTHLY_USD,
-	stripePlanLookupKey,
-} from "@workspace/config/plans";
 import Stripe from "stripe";
-import { pricesByLookupKey } from "../src/billing/catalog";
+import {
+	countSubscribers,
+	executeCatalogSync,
+	readCatalogState,
+	type SyncAction,
+} from "../src/billing/catalog-sync";
+import { stripeKeyInfo } from "../src/billing/stripe-key";
+import { requiredWebhookEventTypes, WEBHOOK_PATH } from "../src/billing/webhook-events";
 
-interface DesiredPrice {
-	lookupKey: string;
-	productName: string;
-	productKey: string;
-	unitAmountUsd: number;
-	interval: "month" | "year";
-	/** The same price in the other currencies Checkout can present (euros, CFA francs). */
-	local: Partial<Record<Currency, number>>;
+type Describe<K extends SyncAction["kind"]> = (action: Extract<SyncAction, { kind: K }>) => string;
+
+const DESCRIBE: { [K in SyncAction["kind"]]: Describe<K> } = {
+	"create-product": (action) => `+ product ${action.name}`,
+	"reactivate-product": (action) => `~ product ${action.productId} reactivated`,
+	"create-price": (action) =>
+		action.replaces ? `+ ${action.lookupKey} (new price, the lookup key moves from ${action.replaces})` : `+ ${action.lookupKey}`,
+	"add-currencies": (action) =>
+		`~ ${action.lookupKey} → ${action.priceId} (+ ${Object.keys(action.amounts).join(", ").toUpperCase()})`,
+	"reactivate-price": (action) => `~ ${action.lookupKey} → ${action.priceId} reactivated`,
+};
+
+function describe(action: SyncAction): string {
+	return (DESCRIBE[action.kind] as Describe<SyncAction["kind"]>)(action as never);
 }
 
-/** Every non-dollar currency, in Stripe's minor units. */
-function localAmounts(amountIn: (currency: Currency) => number): Partial<Record<Currency, number>> {
-	const local: Partial<Record<Currency, number>> = {};
-	for (const currency of CURRENCIES) {
-		if (currency !== "usd") local[currency] = stripeUnitAmount(amountIn(currency), currency);
-	}
-	return local;
-}
-
-function currencyOptions(local: DesiredPrice["local"]) {
-	return Object.fromEntries(Object.entries(local).map(([currency, amount]) => [currency, { unit_amount: amount }]));
-}
-
-function desiredCatalog(): DesiredPrice[] {
-	const prices: DesiredPrice[] = [];
-	for (const key of PLAN_KEYS) {
-		const plan = PLANS[key];
-		const entries: [BillingInterval, number, "month" | "year"][] = [
-			["monthly", plan.monthlyPriceUsd, "month"],
-			["annual", plan.annualPriceUsd, "year"],
-		];
-		for (const [interval, usd, stripeInterval] of entries) {
-			prices.push({
-				lookupKey: stripePlanLookupKey(key, interval),
-				productName: `Mentazia ${plan.name}`,
-				productKey: key,
-				unitAmountUsd: usd,
-				interval: stripeInterval,
-				local: localAmounts((currency) => priceFor(planPrice(key, currency), interval)),
-			});
+async function printPlan(stripe: Stripe, actions: readonly SyncAction[]): Promise<void> {
+	await actions.reduce<Promise<void>>(async (previous, action) => {
+		await previous;
+		console.log(describe(action));
+		if (action.kind === "create-price" && action.replaces) {
+			const { count, capped } = await countSubscribers(stripe, action.replaces);
+			console.log(`  ${capped ? "≥" : ""}${count} subscription(s) stay on the old price`);
 		}
-	}
-	prices.push({
-		lookupKey: PREMIUM_ADDON_LOOKUP_KEYS.monthly,
-		productName: "Mentazia · Prompts premium supplémentaires",
-		productKey: "premium-addon",
-		unitAmountUsd: PREMIUM_ADDON_MONTHLY_USD,
-		interval: "month",
-		local: localAmounts((currency) => premiumAddonPrice(currency).monthly),
-	});
-	prices.push({
-		lookupKey: PREMIUM_ADDON_LOOKUP_KEYS.annual,
-		productName: "Mentazia · Prompts premium supplémentaires",
-		productKey: "premium-addon",
-		unitAmountUsd: PREMIUM_ADDON_ANNUAL_USD,
-		interval: "year",
-		local: localAmounts((currency) => premiumAddonPrice(currency).annual),
-	});
-	return prices;
+	}, Promise.resolve());
 }
 
 async function main() {
 	const key = process.env.STRIPE_SECRET_KEY;
-	if (!key) {
-		console.error("STRIPE_SECRET_KEY is required");
+	const info = stripeKeyInfo(key);
+	if (!key || !info) {
+		console.error("STRIPE_SECRET_KEY is required (sk_… or rk_…)");
 		process.exit(1);
 	}
 	const stripe = new Stripe(key);
-	const catalog = desiredCatalog();
-
-	const existingPrices = await pricesByLookupKey(
-		stripe,
-		catalog.map((p) => p.lookupKey),
-		["data.currency_options"],
-	);
-	const existingByLookupKey = new Map(existingPrices.map((p) => [p.lookup_key, p]));
-
-	const products = await stripe.products.list({ limit: 100, active: true });
-	const productByKey = new Map(
-		products.data.filter((p) => p.metadata.elmo_catalog_key).map((p) => [p.metadata.elmo_catalog_key, p]),
-	);
-
-	for (const desired of catalog) {
-		const existing = existingByLookupKey.get(desired.lookupKey);
-		if (existing) {
-			// Currencies can be added to a live price; existing subscriptions are untouched.
-			const missing = Object.entries(desired.local).filter(
-				([currency, amount]) => existing.currency_options?.[currency]?.unit_amount !== amount,
-			);
-			if (missing.length > 0) {
-				await stripe.prices.update(existing.id, { currency_options: currencyOptions(Object.fromEntries(missing)) });
-				console.log(`~ ${desired.lookupKey} → ${existing.id} (+ ${missing.map(([c]) => c.toUpperCase()).join(", ")})`);
-			} else {
-				console.log(`= ${desired.lookupKey} → ${existing.id} (exists)`);
-			}
-			continue;
-		}
-
-		let product = productByKey.get(desired.productKey);
-		if (!product) {
-			product = await stripe.products.create({
-				name: desired.productName,
-				metadata: { elmo_catalog_key: desired.productKey },
-			});
-			productByKey.set(desired.productKey, product);
-			console.log(`+ product ${desired.productName} → ${product.id}`);
-		}
-
-		const price = await stripe.prices.create({
-			product: product.id,
-			currency: "usd",
-			unit_amount: Math.round(desired.unitAmountUsd * 100),
-			recurring: { interval: desired.interval },
-			currency_options: currencyOptions(desired.local),
-			lookup_key: desired.lookupKey,
-			transfer_lookup_key: true,
-		});
-		console.log(`+ ${desired.lookupKey} → ${price.id} ($${desired.unitAmountUsd}/${desired.interval})`);
+	const state = await readCatalogState(stripe);
+	console.log(`Stripe ${info.mode} mode, key …${info.last4}`);
+	if (state.actions.length === 0) {
+		console.log("= every catalog price is already in Stripe");
+	}
+	await printPlan(stripe, state.actions);
+	const result = await executeCatalogSync(stripe, info.mode, state.actions, state.products);
+	if (result.failed) {
+		console.error(`\n✗ ${describe(result.failed.action)}: ${result.failed.message}`);
+		process.exit(1);
 	}
 
 	console.log("\nStripe catalog is in sync with packages/config/src/plans.ts");
-	console.log("Remember to configure the webhook endpoint: <APP_URL>/api/auth/stripe/webhook");
-	console.log("Events: checkout.session.completed, customer.subscription.created,");
-	console.log("        customer.subscription.updated, customer.subscription.deleted");
+	console.log(`Webhook: create it from /admin/billing, or by hand at <APP_URL>${WEBHOOK_PATH}`);
+	console.log(`Events: ${requiredWebhookEventTypes().join(", ")}`);
 }
 
 main().catch((error) => {
-	console.error(error);
+	console.error(error instanceof Error ? error.message : error);
 	process.exit(1);
 });

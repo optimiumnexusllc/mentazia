@@ -42,6 +42,7 @@
 		"./db/schema-portfolio": "./src/db/schema-portfolio.ts",
 		"./db/schema-proof": "./src/db/schema-proof.ts",
 		"./db/schema-billing": "./src/db/schema-billing.ts",
+		"./billing/config-store": "./src/billing/config-store.ts",
 		"./db/schema-mobile-money": "./src/db/schema-mobile-money.ts",
 		"./db/schema-public-tools": "./src/db/schema-public-tools.ts",
 		"./lab": "./src/lab/index.ts",
