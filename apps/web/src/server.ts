@@ -96,9 +96,7 @@ export default createServerEntry(
 				const markdown = markdownRequestOf(request);
 				const decision = decideHost(routingUrl(request, markdown), HOSTS);
 				if (decision.redirect) {
-					const location = markdown?.suffix
-						? markdownLocation(decision.redirect.location)
-						: decision.redirect.location;
+					const location = markdown?.suffix ? markdownLocation(decision.redirect.location) : decision.redirect.location;
 					return addSecurityHeaders(
 						new Response(null, { status: decision.redirect.status, headers: { Location: location } }),
 					);

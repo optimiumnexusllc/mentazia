@@ -108,7 +108,7 @@ export function markdownDocument(input: MarkdownDocumentInput): string {
 	return `${header.join("\n")}\n\n${input.markdown.trim()}\n`;
 }
 
-export type PageFetcher = (request: Request) => Promise<Response>;
+export type PageFetcher = (request: Request) => Promise<Response> | Response;
 
 /** The page rendered as an anonymous visitor would get it (no cookies), as Markdown; null when it is not a page. */
 export async function renderMarkdown(request: Request, page: string, fetchPage: PageFetcher): Promise<Response | null> {

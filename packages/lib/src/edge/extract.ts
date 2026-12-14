@@ -265,7 +265,10 @@ function countWords(markdown: string): number {
 
 /** An element's content as Markdown, written the same way as a page's (links made absolute against `url`). */
 export function elementMarkdown(root: Element, url: string): string {
-	return blocksOf(root, { base: new URL(url), depth: 0 }).replace(BLANK_LINES, "\n\n").trim().slice(0, MAX_MARKDOWN);
+	return blocksOf(root, { base: new URL(url), depth: 0 })
+		.replace(BLANK_LINES, "\n\n")
+		.trim()
+		.slice(0, MAX_MARKDOWN);
 }
 
 /**

@@ -23,7 +23,10 @@ interface PageLabel {
 
 const PAGE_LABELS: Partial<Record<PageKey, PageLabel>> = {
 	press: {
-		title: { fr: "Mentazia en bref : faits officiels et presse", en: "Mentazia at a glance: official facts and press kit" },
+		title: {
+			fr: "Mentazia en bref : faits officiels et presse",
+			en: "Mentazia at a glance: official facts and press kit",
+		},
 		note: {
 			fr: "éditeur, marchés, offres et prix, langues, logos, contact presse",
 			en: "publisher, markets, plans and prices, languages, logos, press contact",
@@ -142,7 +145,9 @@ export function mentaziaLlmsTxt(settings: BrandSettings): string {
 		"## Industries",
 		"",
 		pageLink("industries", "en"),
-		...INDUSTRIES.map((industry) => mdLink(`GEO for ${industry.name.en.toLowerCase()}`, industryPath(industry.slug).en)),
+		...INDUSTRIES.map((industry) =>
+			mdLink(`GEO for ${industry.name.en.toLowerCase()}`, industryPath(industry.slug).en),
+		),
 		"",
 		"## Locations",
 		"",

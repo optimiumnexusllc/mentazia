@@ -13,7 +13,7 @@ import { getModelMeta } from "@workspace/config/models";
 import { CLOUD_PLATFORMS, PLAN_KEYS, PLANS, type PlanKey } from "@workspace/config/plans";
 import type { Locale } from "@workspace/i18n";
 import { MARKET_LANGUAGES, MARKETS } from "@workspace/lib/markets";
-import { absolute, APP_URL, type Localized, PAGES, SITE_URL } from "../paths";
+import { APP_URL, absolute, type Localized, PAGES, SITE_URL } from "../paths";
 
 export interface BrandSettings {
 	/** ISO date (YYYY-MM-DD) of the public launch, once the owner sets it. */
@@ -98,8 +98,18 @@ export function annualIsTenMonths(): boolean {
 }
 
 const SERVICE_WORDS = {
-	fr: { quote: "sur devis", perMonth: " par mois", colon: " : ", commitment: (months: number) => `engagement ${months} mois` },
-	en: { quote: "on quote", perMonth: " a month", colon: ": ", commitment: (months: number) => `${months}-month commitment` },
+	fr: {
+		quote: "sur devis",
+		perMonth: " par mois",
+		colon: " : ",
+		commitment: (months: number) => `engagement ${months} mois`,
+	},
+	en: {
+		quote: "on quote",
+		perMonth: " a month",
+		colon: ": ",
+		commitment: (months: number) => `${months}-month commitment`,
+	},
 } as const;
 
 export function serviceLines(locale: Locale): string[] {
@@ -235,7 +245,11 @@ export function officialFacts(settings: BrandSettings): Fact[] {
 				`AI check (${absolute(PAGES.aiCheck.en)}) and GEO site audit (${absolute(PAGES.audit.en)})`,
 			),
 		},
-		{ id: "not-claimed", label: both("Ce que Mentazia ne promet pas", "What Mentazia does not promise"), value: NOT_CLAIMED },
+		{
+			id: "not-claimed",
+			label: both("Ce que Mentazia ne promet pas", "What Mentazia does not promise"),
+			value: NOT_CLAIMED,
+		},
 		{
 			id: "press",
 			label: both("Contact presse", "Press contact"),

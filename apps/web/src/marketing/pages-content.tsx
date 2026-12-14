@@ -3,10 +3,10 @@ import { BRAND } from "@workspace/config/brand";
 import { getLocale } from "@workspace/i18n";
 import { buttonVariants } from "@workspace/ui/components/button";
 import { fillQuestion, packFor } from "@/lib/sector-packs";
+import { NOT_CLAIMED } from "./brand/facts";
 import { CITIES, type City, GLOSSARY, INDUSTRIES, type Industry, type Term } from "./content";
 import { GUIDE_FAQ, GUIDE_INTRO, GUIDE_SECTIONS, GUIDE_TITLE, GUIDE_UPDATED } from "./guide";
 import { Breadcrumbs, CtaBand, l, MarketingShell, quote } from "./layout";
-import { NOT_CLAIMED } from "./brand/facts";
 import { FaqList } from "./pages-main";
 import { industryPath, locationPath, PAGES, termPath } from "./paths";
 
@@ -490,11 +490,15 @@ export function AboutPage() {
 					</p>
 				</section>
 				<section className="space-y-3">
-					<h2 className="text-2xl font-bold">{l({ fr: "Ce que nous ne promettons pas", en: "What We Don’t Promise" })}</h2>
+					<h2 className="text-2xl font-bold">
+						{l({ fr: "Ce que nous ne promettons pas", en: "What We Don’t Promise" })}
+					</h2>
 					<p>{l(NOT_CLAIMED)}</p>
 				</section>
 				<section className="space-y-3">
-					<h2 className="text-2xl font-bold">{l({ fr: "Presse et faits officiels", en: "Press and Official Facts" })}</h2>
+					<h2 className="text-2xl font-bold">
+						{l({ fr: "Presse et faits officiels", en: "Press and Official Facts" })}
+					</h2>
 					<p>
 						{l({
 							fr: "Offres et prix, marchés, langues, logos à télécharger et contact presse sont réunis sur une seule page, tenue à jour à partir du catalogue de facturation.",
