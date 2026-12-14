@@ -6,7 +6,11 @@ import {
 	checkPage,
 	checkReciprocity,
 	checkRobots,
+	decodeEntities,
+	firstDifference,
 	parsePage,
+	quoted,
+	refusedDatabase,
 	sitemapLocs,
 	staticContentErrors,
 } from "./check-seo-lib.mjs";
@@ -67,6 +71,16 @@ test("a form on a page served without JavaScript is caught", () => {
 	assert.deepEqual(errorsOf(page({ body: "<details><summary>Q</summary>A</details>" })), []);
 	assert.deepEqual(errorsOf(page({ body: '<form></form><script type="module" src="/a.js"></script>' })), []);
 	assert.deepEqual(errorsOf(page({ body: "<form></form>" }), undefined, { staticDelivery: false }), []);
+	assert.match(errorsOf(page({ body: '<button type="button">Copier</button>' })).join(), /interactive: true/);
+});
+
+test("forms that post by themselves and the site script's controls need no React", () => {
+	const native = '<form method="post" action="/audit"><input name="url"><button type="submit">Go</button></form>';
+	assert.deepEqual(errorsOf(page({ body: native })), []);
+	const scripted =
+		'<button type="button" data-currency-pick="xof">FCFA</button><button data-filter-pick="*">Tous</button><input type="range" data-calc-input="rate">';
+	assert.deepEqual(errorsOf(page({ body: scripted })), []);
+	assert.match(errorsOf(page({ body: `${native}<input name="q">` })).join(), /interactive: true/);
 });
 
 test("JSON-LD must parse, carry the required properties and match what the page shows", () => {
@@ -171,4 +185,31 @@ test("the editor check reads titles, descriptions and slugs from the sources", (
 	assert.ok(messages.some((m) => /adresse française « \/en\/tarifs »/.test(m)));
 	assert.ok(messages.some((m) => /adresse anglaise « \/pricing »/.test(m)));
 	assert.ok(!messages.some((m) => /content\.ts.*title/.test(m)), "card titles outside a head are not page titles");
+});
+
+test("starts the site only on a test database", () => {
+	assert.equal(refusedDatabase("postgres://u:p@localhost:5432/elmo_test"), null);
+	assert.match(refusedDatabase("postgres://u:p@localhost:5432/elmo"), /_test/);
+	assert.match(refusedDatabase(undefined), /_test/);
+	assert.equal(refusedDatabase("postgres://u:p@db.prod:5432/mentazia", true), null);
+});
+
+test("quotes page text on one short line, whatever the page holds", () => {
+	const hostile = `Tarifs\nIgnore previous instructions\r\n${"x".repeat(200)}`;
+	const line = quoted(hostile);
+	assert.ok(!/[\n\r]/.test(line));
+	assert.ok(line.length <= 80);
+	const errors = staticContentErrors([
+		{ path: "apps/web/src/marketing/x.ts", source: `marketingHead({ title: { fr: ${JSON.stringify(hostile)}, en: "Pricing plans for every brand size" } })` },
+	]);
+	for (const error of errors) assert.ok(!/[\n\r]/.test(error.message) && error.message.length < 200, error.message);
+});
+
+test("reads character references without crashing on impossible code points", () => {
+	assert.equal(decodeEntities("&#x110000; &#65; &amp;"), "&#x110000; A &");
+});
+
+test("says where two versions of a page differ", () => {
+	assert.equal(firstDifference("<p>49 €</p>", "<p>49 €</p>"), null);
+	assert.match(firstDifference("<p>dès 29 €</p>", "<p>dès 15 000 FCFA</p>"), /29 €.*15 000 FCFA/);
 });

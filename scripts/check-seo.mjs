@@ -5,6 +5,9 @@
 //
 //   pnpm build && pnpm check:seo
 //   pnpm check:seo --base http://localhost:3101   (a server already running with PUBLIC_SITE_URL set to it)
+//
+// The site it starts reads DATABASE_URL (from the environment, else apps/web/.env): only a database
+// whose name ends in _test is accepted, unless --any-database is given.
 
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -15,13 +18,21 @@ import {
 	checkPage,
 	checkReciprocity,
 	checkRobots,
+	firstDifference,
 	parsePage,
+	refusedDatabase,
 	sitemapLocs,
 } from "./check-seo-lib.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const WEB = join(ROOT, "apps/web");
 const CONCURRENCY = 6;
+/** Everything a visitor's request may carry that a static page must ignore. */
+const VISITOR_HEADERS = {
+	cookie: "mentazia_currency=xof; mentazia_locale=en",
+	"cf-ipcountry": "CI",
+	"accept-language": "fr-CI,fr;q=0.9",
+};
 const STARTUP_TIMEOUT_MS = 60_000;
 
 function arg(name) {
@@ -66,6 +77,8 @@ async function startServer() {
 		APP_URL: `http://127.0.0.1:${port}`,
 		NODE_ENV: "production",
 	};
+	const refused = refusedDatabase(env.DATABASE_URL, process.argv.includes("--any-database"));
+	if (refused) throw new Error(refused);
 	const child = spawn(process.execPath, [server], { env, stdio: ["ignore", "pipe", "pipe"] });
 	let output = "";
 	child.stdout.on("data", (chunk) => {
@@ -134,6 +147,12 @@ async function main() {
 			const page = parsePage(html);
 			pages.set(loc, page);
 			for (const message of checkPage(loc, page, { staticDelivery })) fail(loc, message);
+			// A page served as the same HTML to everyone (and cached as such) must not read the request.
+			if (staticDelivery && !page.hasModuleScript) {
+				const other = await fetch(local(loc), { redirect: "manual", headers: VISITOR_HEADERS });
+				const difference = firstDifference(html, await other.text());
+				if (difference) fail(loc, `page statique différente selon le visiteur (cookie, pays, langue) : ${difference}`);
+			}
 		});
 		for (const [url, message] of [...checkReciprocity(pages), ...checkDuplicates(pages)]) fail(url, message);
 
