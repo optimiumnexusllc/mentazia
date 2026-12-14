@@ -11,6 +11,8 @@
 
 import { randomBytes } from "node:crypto";
 import {
+	ACTIVATABLE_PROVIDERS,
+	isActivatableProvider,
 	isMobileMoneyProviderId,
 	MOBILE_MONEY_PROVIDERS,
 	type MobileMoneyProviderId,
@@ -22,8 +24,9 @@ import { mobileMoneyProviders } from "../db/schema-mobile-money";
 import { openSecret, sealSecret } from "../secret-box";
 import { sameSecret } from "./http";
 import { journal } from "./journal";
+import { type PawaPayAccount, type PawaPayAvailability, type PawaPayClient, pawaPayCollectCountries } from "./pawapay";
 import { buildProvider, checkCredentials } from "./providers";
-import type { FetchLike, MobileMoneyProvider, ProviderMode } from "./types";
+import type { FetchLike, MobileMoneyProvider, ProviderMode, RequestSigningKey } from "./types";
 
 const WEBHOOK_TOKEN_BYTES = 24;
 const MAX_TEST_ORGANIZATIONS = 20;
@@ -47,11 +50,44 @@ export interface ProviderConfigView {
 	testOk: boolean;
 	testMessage: string | null;
 	updatedAt: string | null;
+	/** pawaPay: what the account has switched on, as last read, with wallet availability. */
+	account: {
+		config: PawaPayAccount | null;
+		configAt: string | null;
+		availability: PawaPayAvailability[];
+		availabilityAt: string | null;
+	} | null;
+	/** Public halves of our request signing keys; the private ones never leave the server. */
+	signing: { active: PublicSigningKey | null; pending: PublicSigningKey | null } | null;
 }
 
-type ProviderRow = typeof mobileMoneyProviders.$inferSelect;
+export interface PublicSigningKey {
+	keyId: string;
+	publicKeyPem: string;
+	createdAt: string;
+}
+
+export type ProviderRow = typeof mobileMoneyProviders.$inferSelect;
+
+function publicKey(key: { keyId: string; publicKeyPem: string; createdAt: string } | null | undefined) {
+	return key ? { keyId: key.keyId, publicKeyPem: key.publicKeyPem, createdAt: key.createdAt } : null;
+}
+
+export function storedAccount(row: Pick<ProviderRow, "accountConfig"> | undefined): PawaPayAccount | null {
+	return (row?.accountConfig as PawaPayAccount | null | undefined) ?? null;
+}
+
+export function storedAvailability(row: Pick<ProviderRow, "availability"> | undefined): PawaPayAvailability[] {
+	return (row?.availability as PawaPayAvailability[] | null | undefined) ?? [];
+}
+
+function supportedCountries(provider: MobileMoneyProviderId, row: ProviderRow | undefined): string[] {
+	if (provider === "pawapay") return pawaPayCollectCountries(storedAccount(row));
+	return Object.keys(PROVIDER_COUNTRIES[provider]);
+}
 
 function view(provider: MobileMoneyProviderId, row: ProviderRow | undefined): ProviderConfigView {
+	const pawaPay = provider === "pawapay";
 	return {
 		provider,
 		configured: Boolean(row),
@@ -59,19 +95,31 @@ function view(provider: MobileMoneyProviderId, row: ProviderRow | undefined): Pr
 		enabled: row?.enabled ?? false,
 		credentialHint: row?.credentialHint ?? null,
 		countries: row?.countries ?? [],
-		supportedCountries: Object.keys(PROVIDER_COUNTRIES[provider]),
+		supportedCountries: supportedCountries(provider, row),
 		testOrganizationIds: row?.testOrganizationIds ?? [],
 		webhookToken: row?.webhookToken ?? null,
 		testedAt: row?.testedAt?.toISOString() ?? null,
 		testOk: row?.testOk ?? false,
 		testMessage: row?.testMessage ?? null,
 		updatedAt: row?.updatedAt.toISOString() ?? null,
+		account: pawaPay
+			? {
+					config: storedAccount(row),
+					configAt: row?.accountConfigAt?.toISOString() ?? null,
+					availability: storedAvailability(row),
+					availabilityAt: row?.availabilityAt?.toISOString() ?? null,
+				}
+			: null,
+		signing: pawaPay
+			? { active: publicKey(row?.signingKeys?.active), pending: publicKey(row?.signingKeys?.pending) }
+			: null,
 	};
 }
 
+/** The providers an administrator can set up; a retired one (CinetPay) is not listed. */
 export async function listProviderConfigs(): Promise<ProviderConfigView[]> {
 	const rows = await db.select().from(mobileMoneyProviders);
-	return MOBILE_MONEY_PROVIDERS.map((id) =>
+	return ACTIVATABLE_PROVIDERS.map((id) =>
 		view(
 			id,
 			rows.find((row) => row.provider === id),
@@ -79,7 +127,7 @@ export async function listProviderConfigs(): Promise<ProviderConfigView[]> {
 	);
 }
 
-async function providerRow(provider: MobileMoneyProviderId): Promise<ProviderRow | undefined> {
+export async function providerRow(provider: MobileMoneyProviderId): Promise<ProviderRow | undefined> {
 	const [row] = await db.select().from(mobileMoneyProviders).where(eq(mobileMoneyProviders.provider, provider));
 	return row;
 }
@@ -130,6 +178,26 @@ export async function storedProviderMode(provider: MobileMoneyProviderId): Promi
 	return row.mode === "live" ? "live" : "test";
 }
 
+/**
+ * The new account (or environment) has not been given our key yet: the active key
+ * goes back to pending, so requests stay unsigned until the administrator confirms it there.
+ */
+function unconfirmedKeys(keys: ProviderRow["signingKeys"] | undefined): ProviderRow["signingKeys"] {
+	if (!keys) return null;
+	return { active: null, pending: keys.pending ?? keys.active };
+}
+
+/** pawaPay's countries come from its active configuration, never from the form. */
+function formCountries(
+	provider: MobileMoneyProviderId,
+	requested: string[],
+	before: ProviderRow | undefined,
+): string[] {
+	if (provider === "pawapay") return before?.countries ?? [];
+	const supported = PROVIDER_COUNTRIES[provider];
+	return [...new Set(requested.map((code) => code.toUpperCase()))].filter((code) => Object.hasOwn(supported, code));
+}
+
 /** Credentials are optional on an update: left out, the stored ones are kept (and stay hidden). */
 export async function saveProviderConfig(input: {
 	provider: MobileMoneyProviderId;
@@ -140,11 +208,9 @@ export async function saveProviderConfig(input: {
 	testOrganizationIds?: string[];
 	actor: string;
 }): Promise<SaveConfigResult> {
+	if (!isActivatableProvider(input.provider)) return { ok: false, error: "provider_retired" };
 	const before = await providerRow(input.provider);
-	const supported = PROVIDER_COUNTRIES[input.provider];
-	const countries = [...new Set(input.countries.map((code) => code.toUpperCase()))].filter((code) =>
-		Object.hasOwn(supported, code),
-	);
+	const countries = formCountries(input.provider, input.countries, before);
 	let sealed = before?.sealedCredentials ?? null;
 	let hint = before?.credentialHint ?? null;
 	if (input.credentials) {
@@ -156,6 +222,18 @@ export async function saveProviderConfig(input: {
 	if (!sealed || !hint) return { ok: false, error: "credentials_required" };
 	const mode = modeAfterSave(input.provider, input.credentials, input.mode, before?.mode ?? null);
 	const retest = Boolean(input.credentials) || before?.mode !== mode;
+	// Another token or environment may be another account: what was read about the old one no longer holds.
+	const forget =
+		retest && input.provider === "pawapay"
+			? {
+					countries: [],
+					accountConfig: null,
+					accountConfigAt: null,
+					availability: null,
+					availabilityAt: null,
+					signingKeys: unconfirmedKeys(before?.signingKeys),
+				}
+			: {};
 	const values = {
 		mode,
 		sealedCredentials: sealed,
@@ -164,6 +242,7 @@ export async function saveProviderConfig(input: {
 		testOrganizationIds: cleanOrganizationIds(input.testOrganizationIds, before?.testOrganizationIds ?? []),
 		updatedBy: input.actor,
 		...(retest ? { enabled: false, testOk: false, testedAt: null, testMessage: null } : {}),
+		...forget,
 	};
 	const [row] = await db
 		.insert(mobileMoneyProviders)
@@ -188,7 +267,16 @@ export async function providerClient(
 	if (!row) return null;
 	const opened = openSecret(row.sealedCredentials);
 	if (!opened) return null;
-	return { client: buildProvider(provider, JSON.parse(opened), fetchImpl), row };
+	const mode: ProviderMode = row.mode === "live" ? "live" : "test";
+	const client = buildProvider(provider, JSON.parse(opened), fetchImpl, { mode, signing: activeSigningKey(row) });
+	return { client, row };
+}
+
+/** The key requests are signed with: only one the administrator confirmed is in the provider's dashboard. */
+function activeSigningKey(row: ProviderRow): RequestSigningKey | null {
+	const active = row.signingKeys?.active;
+	const privateKeyPem = active ? openSecret(active.sealedPrivateKey) : null;
+	return active && privateKeyPem ? { keyId: active.keyId, privateKeyPem } : null;
 }
 
 export async function testProviderConfig(
@@ -215,6 +303,70 @@ export async function testProviderConfig(
 		.where(eq(mobileMoneyProviders.provider, provider))
 		.returning();
 	await journal({ kind: "connection_tested", actor, provider, detail: outcome });
+	if (outcome.ok && provider === "pawapay") {
+		try {
+			return (await refreshProviderAccount(provider, { actor, fetchImpl, force: true })) ?? view(provider, row);
+		} catch {
+			return view(provider, row);
+		}
+	}
+	return view(provider, row);
+}
+
+const HOUR_MS = 3_600_000;
+const ACCOUNT_CONFIG_HOURS = 6;
+const ACCOUNT_CONFIG_TTL_MS = ACCOUNT_CONFIG_HOURS * HOUR_MS;
+
+/**
+ * Reads again what the pawaPay account has switched on (countries, wallets,
+ * limits, signature settings) and which wallets are up. The countries offered to
+ * customers follow the account: there is nothing to tick by hand. The active
+ * configuration is read at most every six hours unless forced; availability every time.
+ */
+export async function refreshProviderAccount(
+	provider: MobileMoneyProviderId,
+	options: { actor?: string; fetchImpl?: FetchLike; force?: boolean; now?: Date } = {},
+): Promise<ProviderConfigView | null> {
+	if (provider !== "pawapay") return null;
+	const loaded = await providerClient(provider, options.fetchImpl);
+	if (!loaded) return null;
+	// The worker leaves alone an account whose token has not passed a test: it would only fail every ten minutes.
+	if (!options.force && !loaded.row.testOk) return view(provider, loaded.row);
+	const client = loaded.client as PawaPayClient;
+	const now = options.now ?? new Date();
+	const configAt = loaded.row.accountConfigAt?.getTime() ?? 0;
+	const configDue = options.force || now.getTime() - configAt > ACCOUNT_CONFIG_TTL_MS;
+	const [account, availability] = await Promise.all([
+		configDue ? client.activeConfiguration() : Promise.resolve(null),
+		client.availability().catch(() => null),
+	]);
+	const countries = account ? pawaPayCollectCountries(account) : loaded.row.countries;
+	const [row] = await db
+		.update(mobileMoneyProviders)
+		.set({
+			...(account
+				? { accountConfig: account as unknown as Record<string, unknown>, accountConfigAt: now, countries }
+				: {}),
+			...(availability
+				? { availability: availability as unknown as Record<string, unknown>[], availabilityAt: now }
+				: {}),
+		})
+		.where(eq(mobileMoneyProviders.provider, provider))
+		.returning();
+	const changed = countries.join() !== loaded.row.countries.join();
+	if (account && (options.actor || changed)) {
+		await journal({
+			kind: "account_refreshed",
+			actor: options.actor ?? "worker",
+			provider,
+			detail: {
+				before: { countries: loaded.row.countries },
+				after: { countries },
+				signedRequestsOnly: account.signedRequestsOnly,
+				signedCallbacks: account.signedCallbacks,
+			},
+		});
+	}
 	return view(provider, row);
 }
 
@@ -223,10 +375,12 @@ export async function setProviderEnabled(
 	enabled: boolean,
 	actor: string,
 ): Promise<
-	{ ok: true; config: ProviderConfigView } | { ok: false; error: "not_tested" | "not_configured" | "test_mode" }
+	| { ok: true; config: ProviderConfigView }
+	| { ok: false; error: "not_tested" | "not_configured" | "test_mode" | "provider_retired" }
 > {
 	const before = await providerRow(provider);
 	if (!before) return { ok: false, error: "not_configured" };
+	if (enabled && !isActivatableProvider(provider)) return { ok: false, error: "provider_retired" };
 	if (enabled && !before.testOk) return { ok: false, error: "not_tested" };
 	// A test account confirms payments by itself: customers would get paid plans for nothing.
 	if (enabled && before.mode !== "live") return { ok: false, error: "test_mode" };
@@ -261,12 +415,12 @@ export async function rotateWebhookToken(provider: MobileMoneyProviderId, actor:
  * organization among its test organizations.
  */
 export function providerServes(row: ProviderRow, organizationId: string | null | undefined): boolean {
-	if (!row.testOk) return false;
+	if (!row.testOk || !isActivatableProvider(row.provider)) return false;
 	if (row.mode === "live") return row.enabled;
 	return Boolean(organizationId && row.testOrganizationIds.includes(organizationId));
 }
 
-/** Providers that collect in `country` for this organization, in the order the console lists them. */
+/** Providers that collect in `country` for this organization, preferred first (pawaPay before Flutterwave). */
 export async function providersForCountry(
 	country: string,
 	organizationId?: string | null,
@@ -284,8 +438,10 @@ export async function coveredCountries(
 	organizationId?: string | null,
 ): Promise<Record<string, MobileMoneyProviderId[]>> {
 	const rows = await db.select().from(mobileMoneyProviders);
+	const rank = (provider: string) => MOBILE_MONEY_PROVIDERS.indexOf(provider as MobileMoneyProviderId);
 	const pairs = rows
 		.filter((row) => isMobileMoneyProviderId(row.provider) && providerServes(row, organizationId))
+		.sort((a, b) => rank(a.provider) - rank(b.provider))
 		.flatMap((row) => row.countries.map((country) => [country, row.provider as MobileMoneyProviderId] as const));
 	const countries = [...new Set(pairs.map(([country]) => country))];
 	return Object.fromEntries(

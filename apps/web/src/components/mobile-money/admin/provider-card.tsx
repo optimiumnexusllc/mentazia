@@ -23,8 +23,20 @@ import {
 	testMobileMoneyProviderFn,
 } from "@/server/mobile-money-admin-fn";
 import { ConfirmDialog } from "./confirm-dialog";
+import { PawaPayAccountSection, PawaPaySigningSection } from "./pawapay-sections";
 
 const FIELDS: Record<MobileMoneyProviderId, { key: string; label: () => string; help: () => string }[]> = {
+	pawapay: [
+		{
+			key: "apiToken",
+			label: () => tl("Jeton d’API", "API Token"),
+			help: () =>
+				tl(
+					"pawaPay › Configuration système › Jetons d’API. Un jeton du bac à sable pour « Sandbox », un jeton de production pour « Production ». Chiffré, jamais réaffiché.",
+					"pawaPay › System configuration › API tokens. A sandbox token for “Sandbox”, a production token for “Production”. Encrypted, never shown again.",
+				),
+		},
+	],
 	flutterwave: [
 		{
 			key: "secretKey",
@@ -68,21 +80,39 @@ function countryName(code: string): string {
 	return getLocale() === "en" ? name.en : name.fr;
 }
 
+function roleOf(provider: MobileMoneyProviderId): string {
+	return provider === "pawapay"
+		? tl(
+				"Prestataire principal : mobile money dans tous les pays ouverts sur le compte.",
+				"Main provider: mobile money in every country open on the account.",
+			)
+		: tl(
+				"En réserve, désactivé par défaut : seulement pour un pays que pawaPay ne couvre pas. Si les deux couvrent un pays, pawaPay est utilisé.",
+				"Fallback, off by default: only for a country pawaPay doesn’t cover. Where both cover a country, pawaPay is used.",
+			);
+}
+
+function modeLabel(config: AdminProviderView): string {
+	if (config.provider === "pawapay") return config.mode === "live" ? "Production" : "Sandbox";
+	return config.mode === "live" ? "Live" : "Test";
+}
+
 export function ProviderCard({ config, onChange }: { config: AdminProviderView; onChange: () => void }) {
 	const label = MOBILE_MONEY_PROVIDER_LABELS[config.provider];
+	const pawaPay = config.provider === "pawapay";
 	return (
-		<Card>
+		<Card className={pawaPay ? "lg:col-span-2" : undefined}>
 			<CardHeader>
 				<CardTitle className="flex flex-wrap items-center gap-2">
 					{label}
-					<Badge variant={config.mode === "live" ? "destructive" : "outline"}>
-						{config.mode === "live" ? "Live" : "Test"}
-					</Badge>
+					{pawaPay && <Badge variant="secondary">{tl("Principal", "Main")}</Badge>}
+					<Badge variant={config.mode === "live" ? "destructive" : "outline"}>{modeLabel(config)}</Badge>
 					<Badge variant={config.enabled ? "secondary" : "outline"}>
 						{config.enabled ? tl("Actif", "Active") : tl("Inactif", "Inactive")}
 					</Badge>
 				</CardTitle>
 				<CardDescription>
+					<span className="block">{roleOf(config.provider)}</span>
 					{config.configured
 						? tl(`Clés enregistrées : ${config.credentialHint}`, `Stored keys: ${config.credentialHint}`)
 						: tl("Aucune clé enregistrée.", "No keys stored.")}
@@ -91,7 +121,9 @@ export function ProviderCard({ config, onChange }: { config: AdminProviderView; 
 			<CardContent className="space-y-5">
 				<ProviderForm config={config} onChange={onChange} />
 				<ConnectionControls config={config} onChange={onChange} />
+				{pawaPay && <PawaPayAccountSection config={config} onChange={onChange} />}
 				{config.webhookUrl && <WebhookSection config={config} webhookUrl={config.webhookUrl} onChange={onChange} />}
+				{pawaPay && config.configured && <PawaPaySigningSection config={config} onChange={onChange} />}
 				{config.configured && (
 					<TestPayment provider={config.provider} countries={config.countries} live={config.mode === "live"} />
 				)}
@@ -152,8 +184,12 @@ function ProviderForm({ config, onChange }: { config: AdminProviderView; onChang
 					<p className="text-xs text-muted-foreground">{field.help()}</p>
 				</div>
 			))}
-			{config.provider === "cinetpay" && <ModeChoice name={`${formId}-mode`} mode={mode} onChange={setMode} />}
-			<CountryChoice supported={config.supportedCountries} countries={countries} onChange={setCountries} />
+			{config.provider !== "flutterwave" && (
+				<ModeChoice name={`${formId}-mode`} mode={mode} pawaPay={config.provider === "pawapay"} onChange={setMode} />
+			)}
+			{config.provider !== "pawapay" && (
+				<CountryChoice supported={config.supportedCountries} countries={countries} onChange={setCountries} />
+			)}
 			<div className="space-y-1">
 				<Label htmlFor={`${formId}-test-orgs`}>{tl("Organisations de test", "Test Organizations")}</Label>
 				<Textarea
@@ -164,8 +200,8 @@ function ProviderForm({ config, onChange }: { config: AdminProviderView; onChang
 				/>
 				<p className="text-xs text-muted-foreground">
 					{tl(
-						"Identifiants d’organisation, un par ligne. En mode test, seules ces organisations voient ce prestataire, car les paiements de test se confirment seuls ; leurs paiements de test activent l’offre. Ignoré en mode live.",
-						"Organization IDs, one per line. In test mode only these organizations see this provider, since test payments confirm by themselves; their test payments start the plan. Ignored in live mode.",
+						"Identifiants d’organisation, un par ligne. En mode test (sandbox), seules ces organisations voient ce prestataire, car les paiements de test se confirment seuls ; leurs paiements de test activent l’offre. Ignoré en mode live (production).",
+						"Organization IDs, one per line. In test mode (sandbox) only these organizations see this provider, since test payments confirm by themselves; their test payments start the plan. Ignored in live mode (production).",
 					)}
 				</p>
 			</div>
@@ -192,19 +228,24 @@ function ProviderForm({ config, onChange }: { config: AdminProviderView; onChang
 function ModeChoice({
 	name,
 	mode,
+	pawaPay,
 	onChange,
 }: {
 	name: string;
 	mode: "test" | "live";
+	pawaPay: boolean;
 	onChange: (mode: "test" | "live") => void;
 }) {
+	const labels = pawaPay
+		? { test: tl("Sandbox", "Sandbox"), live: tl("Production (argent réel)", "Production (real money)") }
+		: { test: tl("Test", "Test"), live: tl("Live (argent réel)", "Live (real money)") };
 	return (
 		<fieldset className="space-y-1">
 			<legend className="text-sm font-medium">{tl("Mode du compte", "Account Mode")}</legend>
 			{(["test", "live"] as const).map((value) => (
 				<label key={value} className="mr-4 inline-flex items-center gap-2 text-sm">
 					<input type="radio" name={name} checked={mode === value} onChange={() => onChange(value)} />
-					{value === "live" ? tl("Live (argent réel)", "Live (real money)") : tl("Test", "Test")}
+					{labels[value]}
 				</label>
 			))}
 		</fieldset>
@@ -326,8 +367,8 @@ function ConnectionControls({ config, onChange }: { config: AdminProviderView; o
 								"Customers will no longer be able to pay with this provider.",
 							)
 						: tl(
-								"Les clients des pays cochés pourront payer avec ce prestataire.",
-								"Customers in the ticked countries will be able to pay with this provider.",
+								"Les clients des pays ouverts pourront payer avec ce prestataire.",
+								"Customers in the open countries will be able to pay with this provider.",
 							)
 				}
 				subject={config.provider}
@@ -338,6 +379,25 @@ function ConnectionControls({ config, onChange }: { config: AdminProviderView; o
 				onClose={() => setConfirming(false)}
 			/>
 		</div>
+	);
+}
+
+function webhookHelp(provider: MobileMoneyProviderId): string {
+	if (provider === "pawapay") {
+		return tl(
+			"À coller dans pawaPay › Configuration système › URL de callback, pour les dépôts et les remboursements (la même adresse pour les deux). Les callbacks signés y sont vérifiés avec la clé publique de pawaPay.",
+			"Paste it in pawaPay › System configuration › Callback URLs, for deposits and refunds (the same address for both). Signed callbacks are checked there with pawaPay’s public key.",
+		);
+	}
+	if (provider === "flutterwave") {
+		return tl(
+			"À coller dans Paramètres › Webhooks de Flutterwave.",
+			"Paste it under Settings › Webhooks in Flutterwave.",
+		);
+	}
+	return tl(
+		"Envoyée automatiquement à CinetPay avec chaque paiement (notify_url).",
+		"Sent to CinetPay automatically with each payment (notify_url).",
 	);
 }
 
@@ -365,17 +425,7 @@ function WebhookSection({
 					{tl("Changer l’adresse", "Rotate URL")}
 				</Button>
 			</div>
-			<p className="text-xs text-muted-foreground">
-				{config.provider === "flutterwave"
-					? tl(
-							"À coller dans Paramètres › Webhooks de Flutterwave.",
-							"Paste it under Settings › Webhooks in Flutterwave.",
-						)
-					: tl(
-							"Envoyée automatiquement à CinetPay avec chaque paiement (notify_url).",
-							"Sent to CinetPay automatically with each payment (notify_url).",
-						)}
-			</p>
+			<p className="text-xs text-muted-foreground">{webhookHelp(config.provider)}</p>
 			<ConfirmDialog
 				open={confirming}
 				title={tl("Changer l’adresse des webhooks", "Rotate the Webhook URL")}

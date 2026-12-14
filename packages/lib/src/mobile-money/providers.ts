@@ -2,25 +2,45 @@ import type { MobileMoneyProviderId } from "@workspace/config/mobile-money";
 import { maskSecret } from "../secret-box";
 import { createCinetPay } from "./cinetpay";
 import { createFlutterwave, flutterwaveKeyMode } from "./flutterwave";
+import { createPawaPay } from "./pawapay";
 import type {
 	CinetPayCredentials,
 	FetchLike,
 	FlutterwaveCredentials,
 	MobileMoneyProvider,
+	PawaPayCredentials,
 	ProviderMode,
+	RequestSigningKey,
 } from "./types";
 
 const MAX_FIELD = 300;
 const MIN_HASH_LENGTH = 16;
 const MIN_KEY_LENGTH = 8;
+const MIN_TOKEN_LENGTH = 20;
+const MAX_TOKEN = 4000;
 
 function clean(value: unknown): string {
 	return typeof value === "string" ? value.trim().slice(0, MAX_FIELD) : "";
 }
 
 export type CredentialsCheck =
-	| { ok: true; credentials: FlutterwaveCredentials | CinetPayCredentials; mode: ProviderMode | null; hint: string }
+	| {
+			ok: true;
+			credentials: FlutterwaveCredentials | CinetPayCredentials | PawaPayCredentials;
+			mode: ProviderMode | null;
+			hint: string;
+	  }
 	| { ok: false; error: string };
+
+/** pawaPay tokens are JWTs, longer than the other fields; whether one is for the sandbox is not in the token. */
+function pawaPayCredentials(input: Record<string, unknown>): CredentialsCheck {
+	const raw = typeof input.apiToken === "string" ? input.apiToken.trim() : "";
+	const apiToken = raw.replace(/^Bearer\s+/i, "");
+	if (apiToken.length < MIN_TOKEN_LENGTH || apiToken.length > MAX_TOKEN || /\s/.test(apiToken)) {
+		return { ok: false, error: "pawapay_api_token" };
+	}
+	return { ok: true, credentials: { apiToken }, mode: null, hint: maskSecret(apiToken) };
+}
 
 function flutterwaveCredentials(input: Record<string, unknown>): CredentialsCheck {
 	const secretKey = clean(input.secretKey);
@@ -49,6 +69,7 @@ function cinetPayCredentials(input: Record<string, unknown>): CredentialsCheck {
 
 /** Validates what the administrator typed; the hint is the only part ever shown again. */
 export function checkCredentials(provider: MobileMoneyProviderId, input: Record<string, unknown>): CredentialsCheck {
+	if (provider === "pawapay") return pawaPayCredentials(input);
 	return provider === "flutterwave" ? flutterwaveCredentials(input) : cinetPayCredentials(input);
 }
 
@@ -56,7 +77,15 @@ export function buildProvider(
 	provider: MobileMoneyProviderId,
 	credentials: unknown,
 	fetchImpl: FetchLike = fetch,
+	options: { mode?: ProviderMode; signing?: RequestSigningKey | null } = {},
 ): MobileMoneyProvider {
+	if (provider === "pawapay") {
+		return createPawaPay(credentials as PawaPayCredentials, {
+			mode: options.mode ?? "test",
+			signing: options.signing,
+			fetchImpl,
+		});
+	}
 	if (provider === "flutterwave") return createFlutterwave(credentials as FlutterwaveCredentials, fetchImpl);
 	return createCinetPay(credentials as CinetPayCredentials, fetchImpl);
 }

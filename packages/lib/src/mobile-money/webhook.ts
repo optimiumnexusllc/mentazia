@@ -8,11 +8,17 @@
 import { isMobileMoneyProviderId } from "@workspace/config/mobile-money";
 import { and, eq } from "drizzle-orm";
 import { db } from "../db/db";
-import { mobileMoneyWebhookReceipts } from "../db/schema-mobile-money";
+import { mobileMoneyPayments, mobileMoneyWebhookReceipts } from "../db/schema-mobile-money";
 import { providerClient, webhookTokenMatches } from "./config-store";
 import { journal } from "./journal";
-import { type ConfirmOutcome, confirmPayment, findPaymentByReference } from "./payments";
+import { type ConfirmOutcome, confirmPayment, findPaymentByReference, withoutTrailingSlashes } from "./payments";
+import { trackRefundOf } from "./refunds";
 import type { FetchLike } from "./types";
+
+/** The address given to the provider: signatures that cover it are checked against it, not the Host received. */
+export function webhookAddress(appUrl: string, provider: string, token: string): string {
+	return `${withoutTrailingSlashes(appUrl)}/api/mobile-money/webhook/${provider}/${token}`;
+}
 
 const HTTP_OK = 200;
 const HTTP_UNAUTHORIZED = 401;
@@ -41,6 +47,8 @@ export async function receiveWebhook(input: {
 	token: string;
 	headers: Headers;
 	rawBody: string;
+	/** APP_URL, from which the configured callback address is rebuilt. */
+	appUrl?: string;
 	fetchImpl?: FetchLike;
 }): Promise<WebhookOutcome> {
 	const { provider } = input;
@@ -50,15 +58,22 @@ export async function receiveWebhook(input: {
 	const loaded = await providerClient(provider, input.fetchImpl);
 	if (!loaded) return { httpStatus: HTTP_UNAVAILABLE, body: { error: "not_configured" }, signed: false };
 
-	const check = loaded.client.checkWebhook({ headers: input.headers, rawBody: input.rawBody });
+	const url = webhookAddress(input.appUrl ?? process.env.APP_URL ?? "", provider, input.token);
+	const check = await loaded.client.checkWebhook({ headers: input.headers, rawBody: input.rawBody, url });
 	if (!check.ok) {
-		await journal({ kind: "webhook_rejected", actor: "webhook", provider, detail: { reason: check.reason } });
+		await journal({
+			kind: "webhook_rejected",
+			actor: "webhook",
+			provider,
+			detail: { reason: check.reason, ...(check.detail ? { detail: check.detail } : {}) },
+		});
 		const status = check.reason === "bad_signature" ? HTTP_UNAUTHORIZED : HTTP_BAD_REQUEST;
 		return { httpStatus: status, body: { error: check.reason }, signed: check.reason !== "bad_signature" };
 	}
 	if (await alreadyProcessed(provider, check.digest)) {
 		return { httpStatus: HTTP_OK, body: { ok: true, duplicate: true }, signed: true };
 	}
+	if (check.kind === "refund") return refundNotification(provider, check.reference, check.digest, input.fetchImpl);
 	const payment = await findPaymentByReference(provider, check.reference);
 	if (!payment) {
 		await journal({ kind: "webhook_received", actor: "webhook", provider, detail: { unknownReference: true } });
@@ -95,5 +110,39 @@ async function settle(
 		body: { ok: true, state: outcome?.state ?? "unknown" },
 		signed: true,
 		activatedPaymentId: outcome?.state === "activated" ? outcome.payment.id : undefined,
+	};
+}
+
+/** A refund's notification only makes Mentazia ask the provider where that refund stands. */
+async function refundNotification(
+	provider: string,
+	refundId: string,
+	digest: string,
+	fetchImpl: FetchLike | undefined,
+): Promise<WebhookOutcome> {
+	const [payment] = await db
+		.select()
+		.from(mobileMoneyPayments)
+		.where(and(eq(mobileMoneyPayments.provider, provider), eq(mobileMoneyPayments.refundReference, refundId)));
+	if (!payment) {
+		await journal({ kind: "webhook_received", actor: "webhook", provider, detail: { unknownRefund: true } });
+		return { httpStatus: HTTP_OK, body: { ok: true, ignored: true }, signed: true };
+	}
+	await journal({
+		kind: "webhook_received",
+		actor: "webhook",
+		provider,
+		paymentId: payment.id,
+		organizationId: payment.organizationId,
+		detail: { refund: true },
+	});
+	const settled = await trackRefundOf(payment.id, { fetchImpl });
+	if (settled) {
+		await db.insert(mobileMoneyWebhookReceipts).values({ provider, digest, reference: refundId }).onConflictDoNothing();
+	}
+	return {
+		httpStatus: HTTP_OK,
+		body: { ok: true, state: settled ? "refund_settled" : "refund_pending" },
+		signed: true,
 	};
 }

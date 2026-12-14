@@ -1,12 +1,14 @@
 /** What the instance administrators see and do in /admin/billing/mobile-money. Callers check the role. */
 
+import { isMobileMoneyProviderId } from "@workspace/config/mobile-money";
 import { and, desc, eq, type SQL } from "drizzle-orm";
 import { db } from "../db/db";
 import { organization } from "../db/schema";
 import { mobileMoneyEvents, mobileMoneyPayments } from "../db/schema-mobile-money";
+import { providerClient } from "./config-store";
 import { journal } from "./journal";
 import { activatePayment, type ConfirmOutcome, confirmPayment, type PaymentRow } from "./payments";
-import type { FetchLike } from "./types";
+import type { ConnectionTest, FetchLike } from "./types";
 
 const PAGE_LIMIT = 500;
 const EVENTS_LIMIT = 100;
@@ -184,4 +186,25 @@ export function paymentsCsv(items: PaymentListItem[]): string {
 	const header = CSV_COLUMNS.join(",");
 	const lines = items.map((entry) => CSV_COLUMNS.map((column) => csvCell(entry[column])).join(","));
 	return [header, ...lines].join("\r\n");
+}
+
+/** Asks the provider to send its notification about a settled payment again, to check the webhook end to end. */
+export async function resendPaymentNotification(
+	paymentId: string,
+	actor: string,
+	fetchImpl?: FetchLike,
+): Promise<ConnectionTest> {
+	const row = await payment(paymentId);
+	const loaded = isMobileMoneyProviderId(row.provider) ? await providerClient(row.provider, fetchImpl) : null;
+	if (!loaded?.client.resendNotification) return { ok: false, message: "not_supported" };
+	const outcome = await loaded.client.resendNotification(row.reference);
+	await journal({
+		kind: "notification_resent",
+		actor,
+		provider: row.provider,
+		paymentId,
+		organizationId: row.organizationId,
+		detail: { ok: outcome.ok, message: outcome.message },
+	});
+	return outcome;
 }

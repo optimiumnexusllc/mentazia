@@ -8,7 +8,12 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import { DEFAULT_APP_URL } from "@workspace/config/constants";
 import { getEnv } from "@workspace/config/env";
-import { isMobileMoneyProviderId, isPrepaidMonths, PREPAID_MONTHS } from "@workspace/config/mobile-money";
+import {
+	isMobileMoneyProviderId,
+	isPrepaidMonths,
+	PREPAID_MONTHS,
+	paymentMethodsSentence,
+} from "@workspace/config/mobile-money";
 import { PLAN_KEYS } from "@workspace/config/plans";
 import { isOrgAdminRole } from "@workspace/config/roles";
 import { getDeployment } from "@workspace/deployment";
@@ -24,6 +29,7 @@ import {
 	type PaymentView,
 	paymentForOrganization,
 	paymentView,
+	publicPaymentMethods,
 	shouldAskProvider,
 } from "./mobile-money-core";
 
@@ -70,13 +76,27 @@ const CHECKOUT_ERRORS: Record<string, () => string> = {
 		),
 	no_provider: () =>
 		tl("Le paiement mobile money n’est pas disponible dans ce pays.", "Mobile money isn’t available in this country."),
-	unsupported_country: () => tl("Ce pays ne paie pas en francs CFA.", "This country doesn’t pay in CFA francs."),
+	unsupported_country: () =>
+		tl(
+			"Mentazia n’a pas encore de prix dans la devise de ce pays.",
+			"Mentazia has no prices in this country’s currency yet.",
+		),
 	too_many: () =>
 		tl(
 			"Trop de paiements commencés en une heure. Réessayez plus tard.",
 			"Too many payments started within an hour. Try again later.",
 		),
 	invalid_offer: () => tl("Offre inconnue.", "Unknown plan."),
+	over_limit: () =>
+		tl(
+			"Ce montant dépasse le plafond des portefeuilles de ce pays. Choisissez une durée plus courte.",
+			"This amount is above the limit of this country’s wallets. Choose a shorter period.",
+		),
+	wallets_closed: () =>
+		tl(
+			"Les portefeuilles mobile money de ce pays sont momentanément indisponibles. Réessayez plus tard.",
+			"This country’s mobile money wallets are unavailable for now. Try again later.",
+		),
 };
 
 export const startMobileMoneyCheckoutFn = createServerFn({ method: "POST" })
@@ -162,3 +182,14 @@ export const hasMobileMoneyFn = createServerFn({ method: "GET" }).handler(async 
 	await requireAuthSession();
 	return hasMobileMoney();
 });
+
+/**
+ * Public, read only: the payment sentence for the marketing site and the pricing
+ * page, driven by the providers really switched on. It names countries, nothing about any customer.
+ */
+export const getPaymentMethodsSentenceFn = createServerFn({ method: "GET" }).handler(
+	async (): Promise<{ fr: string; en: string }> => {
+		if (!getDeployment().features.billing) return paymentMethodsSentence({});
+		return publicPaymentMethods();
+	},
+);

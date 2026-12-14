@@ -17,6 +17,7 @@ import { useId, useMemo, useState } from "react";
 import { ChoiceGroup } from "@/components/choice-group";
 import { money } from "@/components/currency";
 import { useWriteErrorMessage } from "@/lib/write-errors";
+import type { WalletView } from "@/server/mobile-money-core";
 import { type MobileMoneyPage, startMobileMoneyCheckoutFn } from "@/server/mobile-money-fn";
 import { formatDay } from "./format";
 
@@ -57,13 +58,12 @@ export function MobileMoneyCheckoutForm({ page }: { page: MobileMoneyPage }) {
 	const [country, setCountry] = useState(page.suggestedCountry ?? page.countries[0]?.code ?? "");
 	const [plan, setPlan] = useState<PaidPlanKey>(initialPlan(page));
 	const [months, setMonths] = useState<PrepaidMonths>(DEFAULT_MONTHS);
-	const [provider, setProvider] = useState<string | null>(null);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 
 	const selected = page.countries.find((entry) => entry.code === country) ?? null;
-	const providerId = selected?.providers.find((entry) => entry.id === provider)?.id ?? selected?.providers[0]?.id;
-	const providerInfo = selected?.providers.find((entry) => entry.id === providerId) ?? null;
+	const providerInfo = selected?.providers[0] ?? null;
+	const providerId = providerInfo?.id;
 	const amount = selected ? prepaidAmount(plan, months, selected.currency) : null;
 	const ends = useMemo(() => projectedEnd(page, plan, months), [page, plan, months]);
 	const disabled = !page.isOrgAdmin || !page.emailVerified || page.blocker !== null || busy;
@@ -97,10 +97,7 @@ export function MobileMoneyCheckoutForm({ page }: { page: MobileMoneyPage }) {
 					id={countryId}
 					className="h-9 w-full max-w-sm rounded-md border border-input bg-transparent px-3 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
 					value={country}
-					onChange={(event) => {
-						setCountry(event.target.value);
-						setProvider(null);
-					}}
+					onChange={(event) => setCountry(event.target.value)}
 				>
 					{page.countries.map((entry) => (
 						<option key={entry.code} value={entry.code}>
@@ -114,20 +111,6 @@ export function MobileMoneyCheckoutForm({ page }: { page: MobileMoneyPage }) {
 					</p>
 				)}
 			</div>
-
-			{selected && selected.providers.length > 1 && (
-				<div className="space-y-2">
-					<p className="text-sm font-medium" id={`${countryId}-provider`}>
-						{tl("Prestataire de paiement", "Payment Provider")}
-					</p>
-					<ChoiceGroup
-						label={tl("Prestataire de paiement", "Payment provider")}
-						value={providerId ?? ""}
-						options={selected.providers.map((entry) => ({ value: entry.id, label: entry.label }))}
-						onChange={(value) => setProvider(value)}
-					/>
-				</div>
-			)}
 
 			<fieldset className="space-y-2">
 				<legend className="text-sm font-medium">{tl("Offre", "Plan")}</legend>
@@ -159,6 +142,8 @@ export function MobileMoneyCheckoutForm({ page }: { page: MobileMoneyPage }) {
 				<Summary amount={amount} currency={selected.currency} plan={plan} months={months} ends={ends} />
 			)}
 
+			{providerInfo && amount !== null && <WalletNotices wallets={providerInfo.walletDetails} amount={amount} />}
+
 			{error && (
 				<Alert variant="destructive">
 					<AlertTitle>{tl("Le paiement n’a pas pu commencer", "The Payment Couldn’t Start")}</AlertTitle>
@@ -173,6 +158,45 @@ export function MobileMoneyCheckoutForm({ page }: { page: MobileMoneyPage }) {
 				providerLabel={providerInfo?.label ?? null}
 			/>
 		</form>
+	);
+}
+
+/** Operators that are down, slow, or cannot take this amount, as pawaPay last reported them. */
+function WalletNotices({ wallets, amount }: { wallets: WalletView[]; amount: number }) {
+	const notices = wallets.flatMap((wallet) => {
+		if (wallet.status === "CLOSED") {
+			return [tl(`${wallet.name} est momentanément indisponible.`, `${wallet.name} is unavailable for now.`)];
+		}
+		if (wallet.maxAmount !== null && amount > wallet.maxAmount) {
+			return [
+				tl(
+					`${wallet.name} n’accepte pas un montant aussi élevé : choisissez une durée plus courte ou un autre portefeuille.`,
+					`${wallet.name} doesn’t accept an amount this large: choose a shorter period or another wallet.`,
+				),
+			];
+		}
+		if (wallet.status === "DELAYED") {
+			return [
+				tl(
+					`${wallet.name} connaît des retards : la confirmation peut prendre plus longtemps.`,
+					`${wallet.name} is running late: confirmation may take longer.`,
+				),
+			];
+		}
+		return [];
+	});
+	if (notices.length === 0) return null;
+	return (
+		<Alert>
+			<AlertTitle>{tl("État des opérateurs", "Operator Status")}</AlertTitle>
+			<AlertDescription>
+				<ul className="list-disc space-y-1 pl-4">
+					{notices.map((notice) => (
+						<li key={notice}>{notice}</li>
+					))}
+				</ul>
+			</AlertDescription>
+		</Alert>
 	);
 }
 

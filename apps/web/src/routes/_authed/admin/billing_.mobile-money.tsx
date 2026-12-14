@@ -22,7 +22,7 @@ export const Route = createFileRoute("/_authed/admin/billing_/mobile-money")({
 	staticData: { crumb: "Mobile money" },
 	head: pageHead({
 		title: "Mobile money",
-		description: "Prestataires mobile money, paiements, rapprochement et remboursements.",
+		description: "pawaPay et Flutterwave : configuration, paiements, rapprochement et remboursements.",
 	}),
 	component: MobileMoneyAdmin,
 });
@@ -68,8 +68,8 @@ function MobileMoneyAdmin() {
 				<h1 className="text-3xl font-bold tracking-tight">{tl("Mobile money", "Mobile Money")}</h1>
 				<p className="max-w-3xl text-muted-foreground">
 					{tl(
-						"Les clients des pays cochés paient leur offre d’avance (1, 3, 6 ou 12 mois) chez le prestataire. Une offre ne s’active qu’après confirmation du paiement par l’API du prestataire, avec le montant, la devise et la référence attendus.",
-						"Customers in the ticked countries pay their plan in advance (1, 3, 6 or 12 months) with the provider. A plan starts only after the provider’s API confirms the payment with the expected amount, currency and reference.",
+						"Les clients des pays ouverts paient leur offre d’avance (1, 3, 6 ou 12 mois) chez pawaPay, ou chez Flutterwave pour un pays que pawaPay ne couvre pas. Une offre ne s’active qu’après confirmation du paiement par l’API du prestataire, avec le montant, la devise et la référence attendus. CinetPay est retiré : ses anciens paiements restent consultables et remboursables à la main.",
+						"Customers in the open countries pay their plan in advance (1, 3, 6 or 12 months) with pawaPay, or with Flutterwave in a country pawaPay doesn’t cover. A plan starts only after the provider’s API confirms the payment with the expected amount, currency and reference. CinetPay is retired: its past payments stay readable and can be refunded by hand.",
 					)}
 				</p>
 			</div>
@@ -126,8 +126,9 @@ function MobileMoneyAdmin() {
 										onChange={(event) => setProvider(event.target.value)}
 									>
 										<option value="">{tl("Tous", "All")}</option>
-										<option value="cinetpay">CinetPay</option>
+										<option value="pawapay">pawaPay</option>
 										<option value="flutterwave">Flutterwave</option>
+										<option value="cinetpay">{tl("CinetPay (historique)", "CinetPay (Past Payments)")}</option>
 									</select>
 								</div>
 								<Button size="sm" variant="outline" disabled={exporting} onClick={() => void exportCsv()}>

@@ -8,11 +8,23 @@
 import { currencyForCountry, planPrice } from "./currency";
 import { type PaidPlanKey, PLAN_KEYS } from "./plans";
 
-export type MobileMoneyProviderId = "flutterwave" | "cinetpay";
+export type MobileMoneyProviderId = "pawapay" | "flutterwave" | "cinetpay";
 
-export const MOBILE_MONEY_PROVIDERS: readonly MobileMoneyProviderId[] = ["cinetpay", "flutterwave"];
+/** In order of preference: where two providers collect in a country, the first one is used. */
+export const MOBILE_MONEY_PROVIDERS: readonly MobileMoneyProviderId[] = ["pawapay", "flutterwave", "cinetpay"];
+
+/**
+ * Providers that can be set up and switched on. CinetPay was retired: its payments
+ * made before stay readable, reconciled and refundable by hand, but it is never offered again.
+ */
+export const ACTIVATABLE_PROVIDERS: readonly MobileMoneyProviderId[] = ["pawapay", "flutterwave"];
+
+export function isActivatableProvider(value: unknown): value is MobileMoneyProviderId {
+	return typeof value === "string" && (ACTIVATABLE_PROVIDERS as readonly string[]).includes(value);
+}
 
 export const MOBILE_MONEY_PROVIDER_LABELS: Record<MobileMoneyProviderId, string> = {
+	pawapay: "pawaPay",
 	flutterwave: "Flutterwave",
 	cinetpay: "CinetPay",
 };
@@ -26,9 +38,11 @@ export type MobileMoneyCurrency = "XOF" | "XAF";
 /**
  * Countries and wallets each provider documents for XOF and XAF collection. The
  * administrator narrows this per provider in the console to what the merchant
- * account actually has switched on.
+ * account actually has switched on. pawaPay has none here: its countries and
+ * wallets are read from the account's active configuration.
  */
 export const PROVIDER_COUNTRIES: Record<MobileMoneyProviderId, Record<string, readonly string[]>> = {
+	pawapay: {},
 	// https://developer.flutterwave.com/docs/francophone
 	flutterwave: {
 		CI: ["Orange Money", "MTN MoMo", "Moov Money", "Wave"],
@@ -52,13 +66,79 @@ export const PROVIDER_COUNTRIES: Record<MobileMoneyProviderId, Record<string, re
 export const COUNTRY_NAMES: Record<string, { fr: string; en: string }> = {
 	BF: { fr: "Burkina Faso", en: "Burkina Faso" },
 	BJ: { fr: "Bénin", en: "Benin" },
+	CD: { fr: "RD Congo", en: "DR Congo" },
+	CF: { fr: "Centrafrique", en: "Central African Republic" },
+	CG: { fr: "Congo", en: "Congo" },
 	CI: { fr: "Côte d’Ivoire", en: "Côte d’Ivoire" },
 	CM: { fr: "Cameroun", en: "Cameroon" },
+	ET: { fr: "Éthiopie", en: "Ethiopia" },
+	GA: { fr: "Gabon", en: "Gabon" },
+	GH: { fr: "Ghana", en: "Ghana" },
+	GN: { fr: "Guinée", en: "Guinea" },
+	GQ: { fr: "Guinée équatoriale", en: "Equatorial Guinea" },
+	GW: { fr: "Guinée-Bissau", en: "Guinea-Bissau" },
+	KE: { fr: "Kenya", en: "Kenya" },
+	LR: { fr: "Liberia", en: "Liberia" },
 	ML: { fr: "Mali", en: "Mali" },
+	MW: { fr: "Malawi", en: "Malawi" },
+	MZ: { fr: "Mozambique", en: "Mozambique" },
 	NE: { fr: "Niger", en: "Niger" },
+	NG: { fr: "Nigeria", en: "Nigeria" },
+	RW: { fr: "Rwanda", en: "Rwanda" },
+	SL: { fr: "Sierra Leone", en: "Sierra Leone" },
 	SN: { fr: "Sénégal", en: "Senegal" },
+	TD: { fr: "Tchad", en: "Chad" },
 	TG: { fr: "Togo", en: "Togo" },
+	TZ: { fr: "Tanzanie", en: "Tanzania" },
+	UG: { fr: "Ouganda", en: "Uganda" },
+	ZM: { fr: "Zambie", en: "Zambia" },
 };
+
+/** pawaPay names countries in ISO 3166-1 alpha-3; Mentazia uses alpha-2. */
+const ALPHA3_TO_ALPHA2: Record<string, string> = {
+	BEN: "BJ",
+	BFA: "BF",
+	CAF: "CF",
+	CIV: "CI",
+	CMR: "CM",
+	COD: "CD",
+	COG: "CG",
+	ETH: "ET",
+	GAB: "GA",
+	GHA: "GH",
+	GIN: "GN",
+	GNB: "GW",
+	GNQ: "GQ",
+	KEN: "KE",
+	LBR: "LR",
+	MLI: "ML",
+	MOZ: "MZ",
+	MWI: "MW",
+	NER: "NE",
+	NGA: "NG",
+	RWA: "RW",
+	SEN: "SN",
+	SLE: "SL",
+	TCD: "TD",
+	TGO: "TG",
+	TZA: "TZ",
+	UGA: "UG",
+	ZMB: "ZM",
+};
+
+export function alpha2FromAlpha3(code: string): string | null {
+	return ALPHA3_TO_ALPHA2[code.toUpperCase()] ?? null;
+}
+
+export function alpha3FromAlpha2(code: string): string | null {
+	const upper = code.toUpperCase();
+	return Object.entries(ALPHA3_TO_ALPHA2).find(([, alpha2]) => alpha2 === upper)?.[0] ?? null;
+}
+
+/** Whether Mentazia has prices in this currency: only these are ever offered to customers. */
+export function isMobileMoneyCurrency(value: unknown): value is MobileMoneyCurrency {
+	return value === "XOF" || value === "XAF";
+}
 
 export function mobileMoneyCurrency(country: string): MobileMoneyCurrency | null {
 	const currency = currencyForCountry(country);
@@ -224,4 +304,38 @@ export function maskPhone(phone: string | null | undefined): string | null {
 	const digits = (phone ?? "").replace(/\D/g, "");
 	if (digits.length < MIN_PHONE_DIGITS) return null;
 	return `•••• ${digits.slice(-SHOWN_DIGITS)}`;
+}
+
+const NO_MOBILE_MONEY = {
+	fr: "Carte bancaire via Stripe ; virement ou mobile money sur demande.",
+	en: "Card through Stripe; bank transfer or mobile money on request.",
+};
+
+/**
+ * The public sentence on how to pay, from the countries really open (live
+ * providers only): each country under the one provider customers use there.
+ * With none open it is the "on request" wording the site uses today.
+ */
+export function paymentMethodsSentence(covered: Record<string, readonly MobileMoneyProviderId[]>): {
+	fr: string;
+	en: string;
+} {
+	const byProvider = MOBILE_MONEY_PROVIDERS.map((provider) => ({
+		provider,
+		countries: Object.entries(covered)
+			.filter(([, providers]) => providers[0] === provider)
+			.map(([code]) => COUNTRY_NAMES[code] ?? { fr: code, en: code }),
+	})).filter((entry) => entry.countries.length > 0);
+	if (byProvider.length === 0) return NO_MOBILE_MONEY;
+	const list = (locale: "fr" | "en") =>
+		byProvider
+			.map(({ provider, countries }) => {
+				const names = countries.map((name) => name[locale]).sort((a, b) => a.localeCompare(b, locale));
+				return `${MOBILE_MONEY_PROVIDER_LABELS[provider]} (${names.join(", ")})`;
+			})
+			.join(locale === "fr" ? " et " : " and ");
+	return {
+		fr: `Carte bancaire via Stripe ; mobile money via ${list("fr")}, payé d’avance pour 1 à 12 mois ; virement sur demande.`,
+		en: `Card through Stripe; mobile money through ${list("en")}, prepaid for 1 to 12 months; bank transfer on request.`,
+	};
 }

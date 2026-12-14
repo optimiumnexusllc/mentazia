@@ -34,7 +34,7 @@ const TRACK_EVERY_MS = TRACK_MINUTES * MINUTE_MS;
 type PrepaidRow = typeof prepaidPlans.$inferSelect;
 
 export function refundSupported(provider: string): boolean {
-	return provider === "flutterwave";
+	return provider === "flutterwave" || provider === "pawapay";
 }
 
 export type RefundOutcome = { ok: true; status: string } | { ok: false; error: string };
@@ -166,16 +166,23 @@ async function settleRefund(input: {
 	});
 }
 
-/** A refund Flutterwave already has for this transaction, if any. Throws when it cannot be asked. */
+/**
+ * A refund the provider already has for this payment, if any: Flutterwave lists
+ * them by transaction, pawaPay is asked about our refund id. Throws when it cannot be asked.
+ */
 async function existingRefund(
 	client: MobileMoneyProvider,
 	payment: PaymentRow,
 	now: Date,
 ): Promise<RefundState | null> {
-	if (!client.findRefunds || !payment.providerTransactionId) throw new Error("refund_lookup_unavailable");
+	const byOurId = Boolean(client.newRefundId);
+	if (!client.findRefunds || (!byOurId && !payment.providerTransactionId)) {
+		throw new Error("refund_lookup_unavailable");
+	}
 	const since = new Date((payment.activatedAt ?? payment.createdAt).getTime() - DAY_MS);
 	const refunds = await client.findRefunds({
 		providerTransactionId: payment.providerTransactionId,
+		refundReference: byOurId ? payment.refundReference : null,
 		since,
 		until: new Date(now.getTime() + DAY_MS),
 	});
@@ -190,6 +197,40 @@ function accepted(state: RefundState): { status: "refunded" | "refund_pending"; 
 }
 
 const REFUNDABLE = ["succeeded", "refund_unknown", "refund_failed"];
+
+/** pawaPay refunds by our own payment reference; Flutterwave needs its transaction id. */
+async function refundClient(row: PaymentRow, fetchImpl: FetchLike | undefined) {
+	if (!refundSupported(row.provider)) return null;
+	const loaded = await providerClient(row.provider as MobileMoneyProviderId, fetchImpl);
+	if (!loaded || (!loaded.client.newRefundId && !row.providerTransactionId)) return null;
+	return loaded;
+}
+
+/** Our refund id, kept before the request: a request whose answer was lost is sent again under the same id. */
+function refundIdFor(client: MobileMoneyProvider, row: PaymentRow): string | undefined {
+	if (!client.newRefundId) return undefined;
+	return row.status === "refund_unknown" && row.refundReference ? row.refundReference : client.newRefundId();
+}
+
+/** Before sending again a request whose answer was lost, the refund it may have made is looked up and adopted. */
+async function adoptExistingRefund(
+	client: MobileMoneyProvider,
+	row: PaymentRow,
+	actor: string,
+	now: Date,
+	extra: Partial<Pick<PaymentRow, "refundRevoke" | "refundRevokeUntil">>,
+): Promise<RefundOutcome | null> {
+	let found: RefundState | null;
+	try {
+		found = await existingRefund(client, row, now);
+	} catch {
+		return { ok: false, error: "refund_lookup_failed" };
+	}
+	if (!found) return null;
+	const state = accepted(found);
+	await settleRefund({ paymentId: row.id, from: ["refund_unknown"], state, actor, kind: "refund_found", now, extra });
+	return { ok: true, status: state.status };
+}
 
 /**
  * Refunds through the provider's API. The claim (to refund_unknown, with the
@@ -208,8 +249,7 @@ export async function refundPayment(input: {
 }): Promise<RefundOutcome> {
 	const now = input.now ?? new Date();
 	const row = await loadPayment(input.paymentId);
-	if (!refundSupported(row.provider) || !row.providerTransactionId) return { ok: false, error: "no_refund_api" };
-	const loaded = await providerClient(row.provider as MobileMoneyProviderId, input.fetchImpl);
+	const loaded = await refundClient(row, input.fetchImpl);
 	if (!loaded?.client.refund) return { ok: false, error: "no_refund_api" };
 	if (!REFUNDABLE.includes(row.status)) return { ok: false, error: "not_refundable" };
 	const problem = input.revoke ? await revokeProblem(row, input.revokeUntil) : null;
@@ -217,22 +257,18 @@ export async function refundPayment(input: {
 	const extra = { refundRevoke: input.revoke, refundRevokeUntil: input.revokeUntil ?? null };
 
 	if (row.status === "refund_unknown") {
-		let found: RefundState | null;
-		try {
-			found = await existingRefund(loaded.client, row, now);
-		} catch {
-			return { ok: false, error: "refund_lookup_failed" };
-		}
-		if (found) {
-			const state = accepted(found);
-			const kind = "refund_found";
-			await settleRefund({ paymentId: row.id, from: ["refund_unknown"], state, actor: input.actor, kind, now, extra });
-			return { ok: true, status: state.status };
-		}
+		const adopted = await adoptExistingRefund(loaded.client, row, input.actor, now, extra);
+		if (adopted) return adopted;
 	}
+	const refundId = refundIdFor(loaded.client, row);
 	const [claimed] = await db
 		.update(mobileMoneyPayments)
-		.set({ status: "refund_unknown", refundRequestedAt: now, ...extra })
+		.set({
+			status: "refund_unknown",
+			refundRequestedAt: now,
+			...extra,
+			...(refundId ? { refundReference: refundId } : {}),
+		})
 		.where(
 			and(
 				eq(mobileMoneyPayments.id, row.id),
@@ -249,7 +285,7 @@ export async function refundPayment(input: {
 		actor: input.actor,
 		provider: row.provider,
 		paymentId: row.id,
-		detail: extra,
+		detail: { ...extra, refundId: refundId ?? null },
 	});
 	return sendRefund(claimed, loaded.client.refund, input.actor, now);
 }
@@ -268,7 +304,13 @@ async function sendRefund(
 	const base = { provider: claimed.provider, paymentId: claimed.id, actor };
 	let result: Awaited<ReturnType<typeof refund>>;
 	try {
-		result = await refund({ providerTransactionId: claimed.providerTransactionId ?? "", amount: claimed.amount });
+		result = await refund({
+			providerTransactionId: claimed.providerTransactionId ?? "",
+			paymentReference: claimed.reference,
+			amount: claimed.amount,
+			currency: claimed.currency,
+			refundId: claimed.refundReference,
+		});
 	} catch (error) {
 		const message = error instanceof Error ? error.message : "refund_unknown";
 		await journal({ ...base, kind: "refund_unknown", detail: { message } });
@@ -375,6 +417,16 @@ export async function trackRefunds(options: { now?: Date; fetchImpl?: FetchLike 
 		async (previous, row) => (await previous) + ((await trackRow(row, now, options.fetchImpl)) ? 1 : 0),
 		Promise.resolve(0),
 	);
+}
+
+/** A refund notification arrived: where that refund stands is asked at once rather than at the next worker run. */
+export async function trackRefundOf(
+	paymentId: string,
+	options: { now?: Date; fetchImpl?: FetchLike } = {},
+): Promise<boolean> {
+	const row = await loadPayment(paymentId);
+	if (row.status !== "refund_pending" && row.status !== "refund_unknown") return false;
+	return trackRow(row, options.now ?? new Date(), options.fetchImpl);
 }
 
 async function trackRow(row: PaymentRow, now: Date, fetchImpl: FetchLike | undefined): Promise<boolean> {
