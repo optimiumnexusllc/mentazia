@@ -9,7 +9,7 @@ export function decodeEntities(text) {
 	return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, code) => {
 		if (code[0] === "#") {
 			const value = code[1] === "x" || code[1] === "X" ? Number.parseInt(code.slice(2), 16) : Number(code.slice(1));
-			return Number.isFinite(value) ? String.fromCodePoint(value) : whole;
+			return Number.isInteger(value) && value >= 0 && value <= 0x10ffff ? String.fromCodePoint(value) : whole;
 		}
 		return ENTITIES[code.toLowerCase()] ?? whole;
 	});
@@ -35,6 +35,21 @@ function stripTags(html) {
 			.replace(/<[^>]+>/g, " ")
 			.replace(/\s+/g, " "),
 	).trim();
+}
+
+// Forms the browser sends by itself, and controls the site's own script (apps/web/src/marketing/site-script.js) runs.
+const NATIVE_FORM = /<form\b[^>]*\bmethod="(?:get|post)"[^>]*>[\s\S]*?<\/form>/gi;
+const SCRIPTED_CONTROL = /\sdata-(?:currency-pick|filter-pick|copy-target|calc-input)=/i;
+const CONTROL = /<(?:form|input|select|textarea|button)\b[^>]*>/gi;
+
+/**
+ * A control nothing would run on a page served without React: not in a form that posts or gets by
+ * itself, not a <summary>, and not one of the site script's controls. React handlers (onClick,
+ * useEffect) leave no trace in the HTML, so a page that needs them must say so with interactive: true.
+ */
+export function needsScript(body) {
+	const rest = body.replace(NATIVE_FORM, "").replace(/<summary\b[\s\S]*?<\/summary>/gi, "");
+	return (rest.match(CONTROL) ?? []).some((tag) => !SCRIPTED_CONTROL.test(tag));
 }
 
 /** Everything the checks need from one page's HTML. */
@@ -65,7 +80,7 @@ export function parsePage(html) {
 			.filter(Boolean),
 		jsonLd,
 		hasModuleScript: /<script\b[^>]*type="module"/i.test(html),
-		interactive: /<(form|input|select|textarea)\b/i.test(body) || /<button\b/i.test(body.replace(/<summary\b[\s\S]*?<\/summary>/gi, "")),
+		interactive: needsScript(body),
 		text: stripTags(visibleBody),
 	};
 }
@@ -135,12 +150,12 @@ export function checkJsonLd(blocks, visibleText) {
 				}
 			}
 			if (type === "Question" && typeof node.name === "string" && !text.includes(node.name.replace(/\s+/g, " "))) {
-				errors.push(`JSON-LD FAQ : question absente de la page (« ${node.name.slice(0, 60)} »)`);
+				errors.push(`JSON-LD FAQ : question absente de la page (« ${quoted(node.name)} »)`);
 			}
 			if (type === "BreadcrumbList") {
 				for (const item of node.itemListElement ?? []) {
 					if (item.name && !text.includes(item.name)) {
-						errors.push(`JSON-LD fil d’Ariane : « ${item.name} » n’est pas affiché sur la page`);
+						errors.push(`JSON-LD fil d’Ariane : « ${quoted(item.name)} » n’est pas affiché sur la page`);
 					}
 				}
 			}
@@ -159,7 +174,7 @@ export function checkPage(url, page, { staticDelivery = true } = {}) {
 	if (page.titles.length !== 1) errors.push(`${page.titles.length} balises <title> (une attendue)`);
 	const title = page.titles[0] ?? "";
 	if (title && (length(title) < LIMITS.titleMin || length(title) > LIMITS.titleMax)) {
-		errors.push(`title de ${length(title)} caractères, hors ${LIMITS.titleMin}-${LIMITS.titleMax} (« ${title} »)`);
+		errors.push(`title de ${length(title)} caractères, hors ${LIMITS.titleMin}-${LIMITS.titleMax} (« ${quoted(title)} »)`);
 	}
 	if (page.descriptions.length !== 1) errors.push(`${page.descriptions.length} meta description (une attendue)`);
 	const description = page.descriptions[0] ?? "";
@@ -197,7 +212,9 @@ export function checkPage(url, page, { staticDelivery = true } = {}) {
 	}
 	if (!page.alternates.some((alternate) => alternate.href === url)) errors.push("aucun hreflang ne désigne la page elle-même");
 	if (staticDelivery && page.interactive && !page.hasModuleScript) {
-		errors.push("formulaire ou bouton sur une page servie sans JavaScript : ajoutez interactive: true à son head");
+		errors.push(
+			"formulaire ou bouton qui ne marche pas sans React sur une page servie sans JavaScript : formulaire method=\"post\", contrôle du script du site (site-script.js) ou interactive: true dans son head",
+		);
 	}
 	errors.push(...checkJsonLd(page.jsonLd, page.text));
 	return errors;
@@ -236,7 +253,7 @@ export function checkDuplicates(pages) {
 		for (const [value, urls] of owners) {
 			if (urls.length > 1) {
 				const label = field === "titles" ? "title" : "description";
-				errors.push([urls[0], `${label} identique sur ${urls.length} pages (${urls.join(", ")}) : « ${value.slice(0, 70)} »`]);
+				errors.push([urls[0], `${label} identique sur ${urls.length} pages (${urls.join(", ")}) : « ${quoted(value)} »`]);
 			}
 		}
 	}
@@ -302,13 +319,48 @@ function declarations(files, field) {
 	);
 }
 
+/** Why the check must not start the site on this database, or null: it runs the app, so never on real data by accident. */
+export function refusedDatabase(url, allowAny = false) {
+	if (allowAny) return null;
+	let name = "";
+	try {
+		name = decodeURIComponent(new URL(url ?? "").pathname.replace(/^\//, ""));
+	} catch {
+		return "DATABASE_URL absente ou illisible : donnez une base de test (nom finissant par _test).";
+	}
+	if (name.endsWith("_test")) return null;
+	return `La base « ${quoted(name)} » ne finit pas par _test : lancez la vérification sur une base de test (DATABASE_URL=…/elmo_test) ou ajoutez --any-database.`;
+}
+
+const CONTEXT_CHARS = 30;
+
+/** Where two versions of a page first differ, quoted; null when they are the same. */
+export function firstDifference(a, b) {
+	if (a === b) return null;
+	let at = 0;
+	while (at < a.length && a[at] === b[at]) at++;
+	const from = Math.max(0, at - CONTEXT_CHARS);
+	return `« ${quoted(a.slice(from, at + CONTEXT_CHARS))} » / « ${quoted(b.slice(from, at + CONTEXT_CHARS))} »`;
+}
+
+const QUOTED_MAX = 80;
+
+/** Page text quoted in a message, on one line and short: it reaches a terminal or an agent's context. */
+export function quoted(text) {
+	const line = String(text)
+		.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, " ")
+		.replace(/\s+/g, " ")
+		.trim();
+	return line.length > QUOTED_MAX ? `${line.slice(0, QUOTED_MAX - 1)}…` : line;
+}
+
 function lengthErrors(items, field, min, max) {
 	return items
 		.filter((item) => length(item.value) < min || length(item.value) > max)
 		.map((item) => ({
 			path: item.path,
 			line: item.line,
-			message: `${field} ${item.locale} de ${length(item.value)} caractères, hors ${min}-${max} : « ${item.value} »`,
+			message: `${field} ${item.locale} de ${length(item.value)} caractères, hors ${min}-${max} : « ${quoted(item.value)} »`,
 		}));
 }
 
@@ -324,7 +376,7 @@ function duplicateErrors(items, field) {
 				message: `${field} ${item.locale} identique à ${group
 					.filter((other) => other !== item)
 					.map((other) => `${other.path}:${other.line}`)
-					.join(", ")} : « ${item.value.slice(0, 70)} »`,
+					.join(", ")} : « ${quoted(item.value)} »`,
 			})),
 		);
 }
@@ -341,10 +393,10 @@ function slugErrors(files) {
 			]) {
 				const slug = unescape(raw);
 				if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) {
-					errors.push({ path, line, message: `slug ${locale} « ${slug} » : minuscules, chiffres et tirets seulement` });
+					errors.push({ path, line, message: `slug ${locale} « ${quoted(slug)} » : minuscules, chiffres et tirets seulement` });
 				}
 				if (seen[locale].has(slug)) {
-					errors.push({ path, line, message: `slug ${locale} « ${slug} » déjà utilisé ligne ${seen[locale].get(slug)}` });
+					errors.push({ path, line, message: `slug ${locale} « ${quoted(slug)} » déjà utilisé ligne ${seen[locale].get(slug)}` });
 				}
 				seen[locale].set(slug, line);
 			}
@@ -362,13 +414,13 @@ function pathPairErrors(path, source) {
 		const line = lineOf(source, match.index);
 		const [fr, en] = [unescape(match[2]), unescape(match[3])];
 		if (!fr.startsWith("/") || fr === "/en" || fr.startsWith("/en/")) {
-			errors.push({ path, line, message: `${match[1]} : l’adresse française « ${fr} » doit commencer par / sans /en` });
+			errors.push({ path, line, message: `${match[1]} : l’adresse française « ${quoted(fr)} » doit commencer par / sans /en` });
 		}
 		if (en !== "/en" && !en.startsWith("/en/")) {
-			errors.push({ path, line, message: `${match[1]} : l’adresse anglaise « ${en} » doit commencer par /en` });
+			errors.push({ path, line, message: `${match[1]} : l’adresse anglaise « ${quoted(en)} » doit commencer par /en` });
 		}
 		for (const address of [fr, en]) {
-			if (seen.has(address)) errors.push({ path, line, message: `adresse « ${address} » déjà utilisée ligne ${seen.get(address)}` });
+			if (seen.has(address)) errors.push({ path, line, message: `adresse « ${quoted(address)} » déjà utilisée ligne ${seen.get(address)}` });
 			seen.set(address, line);
 		}
 	}

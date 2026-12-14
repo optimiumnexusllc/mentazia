@@ -92,7 +92,6 @@ export function pricingHead() {
 			fr: "Des offres sans engagement à partir de 29 $ par mois pour suivre et améliorer la visibilité de votre marque dans les IA. Deux mois offerts en annuel.",
 			en: "Plans with no commitment from $29 a month to track and grow your brand’s visibility in AI. Two months free on annual plans.",
 		},
-		interactive: true,
 		jsonLd: [softwareLd(locale), faqLd(PRICING_FAQ, locale)],
 	});
 }
@@ -333,10 +332,11 @@ export function howItWorksHead() {
 	});
 }
 
-export function servicesHead() {
+export function servicesHead({ personal = false }: { personal?: boolean } = {}) {
 	const locale = getLocale();
 	return marketingHead({
 		path: PAGES.services,
+		personal,
 		title: {
 			fr: "Accompagnement GEO : être cité par les IA · Mentazia",
 			en: "GEO Services: Get Cited by AI · Mentazia",
@@ -345,7 +345,6 @@ export function servicesHead() {
 			fr: "Nos experts rédigent vos pages, gèrent vos relations presse et créent vos fiches sur les sites que les IA citent. Vous validez tout avant publication.",
 			en: "Our experts write your pages, run your press relations and create your listings on the sites AI cites. You approve everything before publishing.",
 		},
-		interactive: true,
 		jsonLd: [
 			{
 				"@type": "Service",
@@ -394,10 +393,12 @@ export function servicesHead() {
 }
 
 /** The free tools: forms, so they keep their JavaScript. */
-export function auditHead() {
+/** `personal`: the page shows one visitor's result. */
+export function auditHead({ personal = false }: { personal?: boolean } = {}) {
 	const locale = getLocale();
 	return marketingHead({
 		path: PAGES.audit,
+		personal,
 		title: {
 			fr: "Audit GEO gratuit : ChatGPT peut-il lire votre site ?",
 			en: "Free GEO Audit: Can ChatGPT Read Your Website?",
@@ -406,14 +407,14 @@ export function auditHead() {
 			fr: "Votre site est-il lisible par ChatGPT, Claude, Perplexity et Google AI ? Audit gratuit en 30 secondes, avec les corrections à copier.",
 			en: "Can ChatGPT, Claude, Perplexity and Google AI read your site? Free 30-second audit, with fixes ready to paste.",
 		},
-		interactive: true,
 		jsonLd: [softwareLd(locale), faqLd(AUDIT_FAQ, locale)],
 	});
 }
 
-export function aiCheckHead() {
+export function aiCheckHead({ personal = false }: { personal?: boolean } = {}) {
 	return marketingHead({
 		path: PAGES.aiCheck,
+		personal,
 		title: {
 			fr: "Les IA recommandent-elles votre marque ? Test gratuit",
 			en: "Does AI Recommend Your Brand? Free AI Check",
@@ -422,7 +423,6 @@ export function aiCheckHead() {
 			fr: "Test gratuit en direct : posez la question de vos clients à ChatGPT, Perplexity et Gemini, et voyez s’ils recommandent votre marque ou vos concurrents.",
 			en: "Free live check: ask ChatGPT, Perplexity and Gemini your customers’ question and see whether they recommend your brand or your competitors.",
 		},
-		interactive: true,
 		jsonLd: [softwareLd(getLocale())],
 	});
 }

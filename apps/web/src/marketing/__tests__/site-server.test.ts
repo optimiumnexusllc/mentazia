@@ -1,0 +1,174 @@
+import { describe, expect, it } from "vitest";
+import { TtlCache } from "../lru";
+import { cardTextFromHtml, ogImageResponse, ogPageOf, type Png } from "../og-image";
+import { parseInline } from "../resources/markdown";
+import { isKnownSitePage } from "../site-pages";
+import { PRIVATE_MARKER, STATIC_MARKER, servePublicPage, staticPagesEnabled, withSiteScript } from "../static-html";
+
+const OK = 200;
+const NOT_FOUND = 404;
+const DAY_MS = 86_400_000;
+const SITE = { servesSite: true, staticPages: true };
+
+const PNG: Png = new Uint8Array(new TextEncoder().encode("PNG"));
+const CACHED = 10;
+const pageHtml = (title: string, description: string, extraHead = "") =>
+	`<!DOCTYPE html><html lang="fr"><head><title>${title}</title><meta name="description" content="${description}"/><meta property="og:title" content="${title}"/><meta property="og:description" content="${description}"/>${extraHead}</head><body><main><h1>T</h1></main><script type="module" src="/assets/main.js"></script></body></html>`;
+const htmlResponse = (html: string, status = OK, headers: Record<string, string> = {}) =>
+	new Response(html, { status, headers: { "content-type": "text/html; charset=utf-8", ...headers } });
+
+function recorder() {
+	const drawn: Array<{ page: string; title: string; description: string }> = [];
+	const render = async (page: string, text: { title: string; description: string }) => {
+		drawn.push({ page, ...text });
+		return PNG;
+	};
+	return { drawn, render, cache: new TtlCache<Png | null>({ max: CACHED, ttlMs: DAY_MS }) };
+}
+
+describe("share images", () => {
+	it("name only a known page: no text in the address, nothing for unknown pages", () => {
+		expect(ogPageOf("/og/index.png")).toBe("/");
+		expect(ogPageOf("/og/en/pricing.png")).toBe("/en/pricing");
+		expect(ogPageOf("/og/secteurs/banques.png")).toBe("/secteurs/banques");
+		expect(ogPageOf("/og/en/anything-at-all.png")).toBeNull();
+		expect(ogPageOf("/og/secteurs/nope.png")).toBeNull();
+		expect(ogPageOf("/og/app/secret.png")).toBeNull();
+		expect(ogPageOf("/og/tarifs.jpg")).toBeNull();
+	});
+
+	it("draw the page's own title and description, whatever the query string says", async () => {
+		const { drawn, render, cache } = recorder();
+		const fetchPage = async () => htmlResponse(pageHtml("Tarifs · Mentazia", "Des offres &amp; des prix clairs."));
+		const request = new Request("https://www.mentazia.com/og/tarifs.png?title=Arnaque&description=Payez%20ici");
+		const response = await ogImageResponse(request, ogPageOf("/og/tarifs.png"), fetchPage, { render, cache });
+		expect(response.status).toBe(OK);
+		expect(response.headers.get("content-type")).toBe("image/png");
+		expect(drawn).toEqual([{ page: "/tarifs", title: "Tarifs", description: "Des offres & des prix clairs." }]);
+	});
+
+	it("are cached for a day, not forever, and drawn once per page", async () => {
+		const { drawn, render, cache } = recorder();
+		let renders = 0;
+		const fetchPage = async () => {
+			renders++;
+			return htmlResponse(pageHtml("Tarifs · Mentazia", "Des offres claires."));
+		};
+		const draw = (query: string) =>
+			ogImageResponse(new Request(`https://www.mentazia.com/og/tarifs.png${query}`), "/tarifs", fetchPage, {
+				render,
+				cache,
+			});
+		const responses = await Promise.all(["", "?v=2", "?a=1", "?b=2"].map(draw));
+		expect(responses.map((response) => response.headers.get("cache-control"))).toEqual(
+			responses.map(() => "public, max-age=86400"),
+		);
+		expect(renders).toBe(1);
+		expect(drawn).toHaveLength(1);
+	});
+
+	it("are a 404 for a page that does not render, or an address that is not a page", async () => {
+		const { drawn, render, cache } = recorder();
+		const missing = async () => htmlResponse("<html></html>", NOT_FOUND);
+		const request = new Request("https://www.mentazia.com/og/etudes-de-cas/retiree.png");
+		expect((await ogImageResponse(request, "/etudes-de-cas/retiree", missing, { render, cache })).status).toBe(
+			NOT_FOUND,
+		);
+		expect((await ogImageResponse(request, null, missing, { render, cache })).status).toBe(NOT_FOUND);
+		expect(drawn).toEqual([]);
+	});
+
+	it("read the share text a page declares, decoding its entities", () => {
+		expect(cardTextFromHtml(pageHtml("Prix d&#x27;Acme · Mentazia", "Une &quot;offre&quot;"))).toEqual({
+			title: "Prix d'Acme",
+			description: 'Une "offre"',
+		});
+		expect(cardTextFromHtml("<html><head></head></html>")).toBeNull();
+	});
+});
+
+describe("pages of the public site as served", () => {
+	const request = (path: string, init: RequestInit = {}) => new Request(`https://www.mentazia.com${path}`, init);
+
+	it("lose the React runtime, gain the site script and a short public cache when static", async () => {
+		const response = await servePublicPage(
+			request("/tarifs"),
+			htmlResponse(pageHtml("Tarifs", "Prix", STATIC_MARKER)),
+			SITE,
+		);
+		const html = await response.text();
+		expect(html).not.toContain('type="module"');
+		expect(html).not.toContain(STATIC_MARKER);
+		expect(html).toContain("data-currency-pick");
+		expect(response.headers.get("cache-control")).toBe("public, max-age=300, stale-while-revalidate=600");
+		expect(response.headers.get("link")).toContain("/tarifs.md");
+	});
+
+	it("are never cached for others when they set a cookie or show a visitor's own result", async () => {
+		const withCookie = await servePublicPage(
+			request("/tarifs"),
+			htmlResponse(pageHtml("Tarifs", "Prix", STATIC_MARKER), OK, { "set-cookie": "a=1; Path=/" }),
+			SITE,
+		);
+		expect(withCookie.headers.get("cache-control")).toBe("private, no-store");
+		const result = await servePublicPage(
+			request("/audit?r=abc"),
+			htmlResponse(pageHtml("Audit", "Résultat", `${STATIC_MARKER}${PRIVATE_MARKER}`)),
+			SITE,
+		);
+		expect(result.headers.get("cache-control")).toBe("private, no-store");
+		expect(await result.text()).not.toContain(PRIVATE_MARKER);
+	});
+
+	it("leave the app, unknown pages and other hosts streaming and untouched", async () => {
+		const app = htmlResponse(pageHtml("App", "x", STATIC_MARKER));
+		expect(await servePublicPage(request("/app/org/x"), app, SITE)).toBe(app);
+		const unknown = htmlResponse(pageHtml("x", "y", STATIC_MARKER));
+		expect(await servePublicPage(request("/secteurs/nope"), unknown, SITE)).toBe(unknown);
+		const appHost = htmlResponse(pageHtml("x", "y", STATIC_MARKER));
+		expect(await servePublicPage(request("/tarifs"), appHost, { ...SITE, servesSite: false })).toBe(appHost);
+		const post = htmlResponse(pageHtml("x", "y", STATIC_MARKER));
+		expect(await servePublicPage(request("/audit", { method: "POST" }), post, SITE)).toBe(post);
+	});
+
+	it("keep React when analytics, the chat or demo ad tags need it", () => {
+		const base = { dev: false, deploymentMode: "cloud", adTagsConfigured: false };
+		expect(staticPagesEnabled(base)).toBe(true);
+		expect(staticPagesEnabled({ ...base, dev: true })).toBe(false);
+		expect(staticPagesEnabled({ ...base, posthogKey: "phc_x" })).toBe(false);
+		expect(staticPagesEnabled({ ...base, posthogKey: "phc_x", telemetryDisabled: true })).toBe(true);
+		expect(staticPagesEnabled({ ...base, crispWebsiteId: "x" })).toBe(false);
+		expect(staticPagesEnabled({ ...base, deploymentMode: "demo", adTagsConfigured: true })).toBe(false);
+		expect(staticPagesEnabled({ ...base, adTagsConfigured: true })).toBe(true);
+	});
+
+	it("carry the site script once", () => {
+		const once = withSiteScript("<html><body><p>x</p></body></html>");
+		expect(withSiteScript(once)).toBe(once);
+		expect(once.indexOf("<script>")).toBeLessThan(once.indexOf("</body>"));
+	});
+});
+
+describe("known pages of the site", () => {
+	it("are the sitemap's pages and well-formed case study addresses", () => {
+		expect(isKnownSitePage("/")).toBe(true);
+		expect(isKnownSitePage("/en/glossary/geo")).toBe(true);
+		expect(isKnownSitePage("/tarifs/")).toBe(true);
+		expect(isKnownSitePage("/etudes-de-cas/acme-banque")).toBe(true);
+		expect(isKnownSitePage("/etudes-de-cas/../app")).toBe(false);
+		expect(isKnownSitePage("/en/whatever")).toBe(false);
+		expect(isKnownSitePage("/app")).toBe(false);
+	});
+});
+
+describe("links in articles", () => {
+	it("keep http(s), mailto and same-site links, and turn any other into plain text", () => {
+		expect(parseInline("[guide](/geo) et [site](https://example.com)")).toEqual([
+			{ kind: "link", text: "guide", href: "/geo" },
+			{ kind: "text", text: " et " },
+			{ kind: "link", text: "site", href: "https://example.com" },
+		]);
+		expect(parseInline("[clic](javascript:alert(1))")[0]).toMatchObject({ kind: "text" });
+		expect(parseInline("[x](//evil.example/y)")[0]).toMatchObject({ kind: "text" });
+	});
+});

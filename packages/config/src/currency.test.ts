@@ -3,6 +3,7 @@ import {
 	countryFromAcceptLanguage,
 	currencyForCountry,
 	currencyForTimezone,
+	currencyHints,
 	formatMoney,
 	planPrice,
 	premiumAddonPrice,
@@ -73,5 +74,19 @@ describe("formatMoney", () => {
 		expect(formatMoney(29, "usd", "en")).toBe("$29");
 		expect(formatMoney(15000, "xof", "fr")).toMatch(/^15\s000\sFCFA$/);
 		expect(formatMoney(15000, "xaf", "fr")).toMatch(/^15\s000\sFCFA$/);
+	});
+});
+
+describe("currency hints for the browser", () => {
+	it("say what the server rules say, zone by zone and country by country", () => {
+		const hints = currencyHints();
+		for (const [zone, currency] of Object.entries(hints.zones)) {
+			expect(currency, zone).toBe(currencyForTimezone(zone));
+		}
+		expect(currencyForTimezone("Europe/Paris")).toBe(hints.zonePrefixes["Europe/"]);
+		for (const [country, currency] of Object.entries(hints.countries)) {
+			expect(currency, country).toBe(currencyForCountry(country));
+		}
+		expect(currencyForCountry("US")).toBe(hints.otherCountry);
 	});
 });

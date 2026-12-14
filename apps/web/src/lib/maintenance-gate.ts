@@ -5,6 +5,7 @@
  */
 
 import type { Locale } from "@workspace/i18n";
+import { pageOfMarkdownPath } from "@workspace/lib/edge";
 import {
 	type MaintenanceSettings,
 	maintenanceBlocks,
@@ -13,6 +14,7 @@ import {
 	retryAfterSeconds,
 } from "@workspace/lib/maintenance";
 import { isMarketingPath } from "@/marketing/paths";
+import { isSiteAsset } from "./site-routing";
 
 export interface GateInput {
 	request: Request;
@@ -42,7 +44,10 @@ export async function maintenanceResponse(input: GateInput): Promise<Response | 
 	const now = input.now ?? new Date();
 	const url = new URL(request.url);
 	// "/" is the app's entry except on the public site's own host.
-	const isPublicPath = (path: string) => isMarketingPath(path) && (path !== "/" || onSite);
+	const isPublicPage = (path: string) => isMarketingPath(path) && (path !== "/" || onSite);
+	// A page's Markdown (/tarifs.md), its share image and the site's own files stay up with the site.
+	const isPublicPath = (path: string) =>
+		isPublicPage(pageOfMarkdownPath(path) ?? path) || (isSiteAsset(path) && !path.startsWith("/_serverFn"));
 	if (!maintenanceBlocks(settings, { pathname: url.pathname, refererPath: refererPath(request), isPublicPath }, now)) {
 		return null;
 	}

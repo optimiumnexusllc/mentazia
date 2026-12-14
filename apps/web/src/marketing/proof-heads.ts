@@ -13,7 +13,6 @@ const crumb = (name: { fr: string; en: string }, path: { fr: string; en: string 
 export function methodologyHead() {
 	return marketingHead({
 		path: PAGES.methodology,
-		interactive: true,
 		title: { fr: "Méthodologie de mesure · Mentazia", en: "Measurement Methodology · Mentazia" },
 		description: {
 			fr: "Comment Mentazia mesure la visibilité des marques dans les IA : moteurs, fréquence, pays, intervalle de confiance, vérification des robots et limites.",

@@ -3,7 +3,7 @@ import { BRAND } from "@workspace/config/brand";
 import { getLocale } from "@workspace/i18n";
 import { buttonVariants } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
-import type { KeyboardEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Logo } from "@/components/logo";
 import { INDUSTRIES } from "./content";
 import { APP_URL, industryPath, type Localized, PAGES } from "./paths";
@@ -28,7 +28,10 @@ const NAV: Array<{ path: Localized; label: Localized }> = [
 	{ path: PAGES.resources, label: { fr: "Ressources", en: "Resources" } },
 ];
 
-/** Switching language opens the same page's other-language URL, so each version keeps its own address. */
+/**
+ * Switching language opens the same page's other-language URL, so each version keeps its own address;
+ * site-script.js remembers the choice for the app.
+ */
 function LanguageLinks({ alternate, className }: { alternate: Localized; className?: string }) {
 	const current = getLocale();
 	return (
@@ -41,10 +44,6 @@ function LanguageLinks({ alternate, className }: { alternate: Localized; classNa
 						hrefLang={locale}
 						lang={locale}
 						aria-current={locale === current ? "page" : undefined}
-						onClick={() => {
-							// biome-ignore lint/suspicious/noDocumentCookie: the app side reads the same cookie.
-							document.cookie = `mentazia_locale=${locale}; path=/; max-age=31536000; samesite=lax`;
-						}}
 						className={cn(
 							"rounded px-1 uppercase hover:text-foreground",
 							locale === current && "font-semibold text-foreground",
@@ -56,13 +55,6 @@ function LanguageLinks({ alternate, className }: { alternate: Localized; classNa
 			))}
 		</span>
 	);
-}
-
-/** Escape closes the mobile menu and gives focus back to its toggle, as with any disclosure. */
-function closeOnEscape(event: KeyboardEvent<HTMLDetailsElement>) {
-	if (event.key !== "Escape" || !event.currentTarget.open) return;
-	event.currentTarget.open = false;
-	event.currentTarget.querySelector("summary")?.focus();
 }
 
 function SiteHeader({ alternate }: { alternate: Localized }) {
@@ -97,7 +89,8 @@ function SiteHeader({ alternate }: { alternate: Localized }) {
 					<a href={l(PAGES.aiCheck)} className={buttonVariants({ size: "sm" })}>
 						{l({ fr: "Test IA gratuit", en: "Free AI Check" })}
 					</a>
-					<details className="relative md:hidden" onKeyDown={closeOnEscape}>
+					{/* Escape closes it and gives focus back to its toggle: site-script.js, so it works without React too. */}
+					<details className="relative md:hidden" data-menu>
 						<summary
 							className="flex size-10 cursor-pointer list-none items-center justify-center rounded-md"
 							aria-label={l({ fr: "Menu de navigation", en: "Navigation menu" })}

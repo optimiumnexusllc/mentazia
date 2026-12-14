@@ -11,8 +11,8 @@ import { getLocale, type Locale } from "@workspace/i18n";
 import { markdownPath } from "@workspace/lib/edge/paths";
 import { brandSettingsFromEnv } from "./brand/facts";
 import type { Faq, Term } from "./content";
+import { PRIVATE_META, STATIC_META } from "./delivery-meta";
 import { absolute, type Localized, SITE_URL } from "./paths";
-import { STATIC_META } from "./static-html";
 
 export const ORG_ID = `${SITE_URL}/#organization`;
 export const SITE_ID = `${SITE_URL}/#website`;
@@ -198,7 +198,7 @@ export function articleLd(input: ArticleInput): object {
 			: { "@type": "Organization", "@id": ORG_ID, name: BRAND.name, url: SITE_URL },
 		publisher: { "@id": ORG_ID },
 		mainEntityOfPage: { "@id": `${url}#webpage` },
-		image: input.image ?? ogImageUrl(input.path, input.headline, input.description),
+		image: input.image ?? ogImageUrl(input.path),
 		...(input.section ? { articleSection: input.section } : {}),
 		...(input.keywords?.length ? { keywords: input.keywords.join(", ") } : {}),
 	};
@@ -209,11 +209,13 @@ export function bareTitle(title: string): string {
 	return title.endsWith(BRAND_SUFFIX) ? title.slice(0, -BRAND_SUFFIX.length) : title;
 }
 
-/** The share image drawn for a page (routes/og.$.ts), on the public site's host. */
-export function ogImageUrl(path: string, title: string, description: string): string {
+/** Bump when the share card's design changes, so platforms that cached the old image fetch the new one. */
+export const OG_CARD_VERSION = "2";
+
+/** The share image drawn for a page (marketing/og-image.ts), on the public site's host. */
+export function ogImageUrl(path: string): string {
 	const file = path === "/" ? "/index" : path;
-	const query = new URLSearchParams({ title: bareTitle(title), description });
-	return `${SITE_URL}/og${file}.png?${query.toString()}`;
+	return `${SITE_URL}/og${file}.png?v=${OG_CARD_VERSION}`;
 }
 
 export interface MarketingHeadInput {
@@ -225,8 +227,10 @@ export interface MarketingHeadInput {
 	ogType?: "website" | "article";
 	/** Dates for an article, as shown on the page. */
 	article?: { publishedTime: string; modifiedTime?: string };
-	/** The page needs JavaScript (a form, a calculator); every other page is served as plain HTML. */
+	/** The page needs React (a chart); every other page is served as plain HTML with the site script. */
 	interactive?: boolean;
+	/** The page shows one visitor's own result: never cached for others, never indexed. */
+	personal?: boolean;
 }
 
 function webPageLd(url: string, title: string, description: string, image: string, locale: Locale): object {
@@ -249,7 +253,7 @@ export function marketingHead(input: MarketingHeadInput) {
 	const title = input.title[locale];
 	const description = input.description[locale];
 	const url = absolute(input.path[locale]);
-	const image = ogImageUrl(input.path[locale], title, description);
+	const image = ogImageUrl(input.path[locale]);
 	const graph = {
 		"@context": "https://schema.org",
 		"@graph": [
@@ -270,7 +274,12 @@ export function marketingHead(input: MarketingHeadInput) {
 		meta: [
 			{ title },
 			{ name: "description", content: description },
-			{ name: "robots", content: "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" },
+			{
+				name: "robots",
+				content: input.personal
+					? "noindex, nofollow"
+					: "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+			},
 			{ property: "og:site_name", content: BRAND.name },
 			{ property: "og:type", content: input.ogType ?? (input.article ? "article" : "website") },
 			{ property: "og:url", content: url },
@@ -290,6 +299,7 @@ export function marketingHead(input: MarketingHeadInput) {
 			{ name: "twitter:image", content: image },
 			{ name: "twitter:image:alt", content: bareTitle(title) },
 			...(input.interactive ? [] : [{ ...STATIC_META }]),
+			...(input.personal ? [{ ...PRIVATE_META }] : []),
 		],
 		links: [
 			{ rel: "canonical", href: url },

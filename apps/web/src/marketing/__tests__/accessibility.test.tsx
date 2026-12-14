@@ -39,9 +39,9 @@ async function render(locale: Locale, page: () => ReactNode): Promise<string> {
 }
 
 const PAGES: ReadonlyArray<readonly [string, () => ReactNode]> = [
-	["home", () => <HomePage initialCurrency={{ currency: "xof", chosen: false }} />],
+	["home", () => <HomePage />],
 	["features", () => <FeaturesPage />],
-	["pricing", () => <PricingPage initialCurrency={{ currency: "eur", chosen: false }} />],
+	["pricing", () => <PricingPage />],
 	["guide", () => <GuidePage />],
 	["industry", () => <IndustryPage industry={INDUSTRIES[0]} />],
 	["location", () => <LocationPage city={CITIES[0]} />],
@@ -49,7 +49,7 @@ const PAGES: ReadonlyArray<readonly [string, () => ReactNode]> = [
 	["term", () => <TermPage term={GLOSSARY[0]} />],
 	["about", () => <AboutPage />],
 	["how it works", () => <HowItWorksPage />],
-	["services", () => <GeoServicesPage initialCurrency={{ currency: "usd", chosen: false }} />],
+	["services", () => <GeoServicesPage />],
 	["methodology", () => <MethodologyPage />],
 	["audit", () => <PublicAuditPage />],
 	["ai check", () => <AiCheckPage />],
@@ -72,6 +72,16 @@ const PATTERN = {
 } as const;
 
 const occurrences = (html: string, needle: string): number => html.split(needle).length - 1;
+
+// An element hidden until the site script shows it: matches '<span data-price="xof" hidden="">15 000 FCFA</span>', not '<span>29 €</span>'.
+// https://regex101.com/?flavor=javascript&regex=%3Cspan%5Cb%5B%5E%3E%5D%2A%5Cshidden%3D%22%22%5B%5E%3E%5D%2A%3E%5B%5E%3C%5D%2A%3C%5C%2Fspan%3E&flags=g&testString=%3Cspan%20data-price%3D%22xof%22%20hidden%3D%22%22%3E15%20000%20FCFA%3C%2Fspan%3E%0A%3Cspan%3E29%20%E2%82%AC%3C%2Fspan%3E
+const HIDDEN_SPAN = /<span\b[^>]*\shidden=""[^>]*>[^<]*<\/span>/g;
+// Any tag: matches "<p>", "</a>"; rejects "29 €".
+// https://regex101.com/?flavor=javascript&regex=%3C%5B%5E%3E%5D%2B%3E&flags=g&testString=%3Cp%3E%0A%3C%2Fa%3E%0A29%20%E2%82%AC
+const TAG = /<[^>]+>/g;
+
+/** The text a visitor sees before any script runs. */
+const visibleText = (html: string): string => html.replace(HIDDEN_SPAN, "").replace(TAG, "");
 
 const headingLevels = (html: string): readonly number[] =>
 	[...html.matchAll(PATTERN.heading)].map((match) => Number(match[1] ?? match[2]));
@@ -125,8 +135,44 @@ describe("navigation", () => {
 
 describe("forms", () => {
 	it("explains the quote form's required marker in text", async () => {
-		const html = await render("fr", () => <GeoServicesPage initialCurrency={{ currency: "eur", chosen: false }} />);
+		const html = await render("fr", () => <GeoServicesPage />);
 		expect(html).toContain("Les champs marqués d’un * sont obligatoires.");
+	});
+
+	it("post by themselves to their own page, so the free tools work with no JavaScript", async () => {
+		const audit = await render("fr", () => <PublicAuditPage />);
+		expect(audit).toContain('action="/audit" method="post"');
+		expect(audit).toContain('name="url"');
+		expect(audit).toContain('name="email"');
+		const check = await render("en", () => <AiCheckPage />);
+		expect(check).toContain('action="/en/ai-check" method="post"');
+		expect(["brandName", "website", "need", "email"].filter((name) => !check.includes(`name="${name}"`))).toEqual([]);
+		const quote = await render("fr", () => <GeoServicesPage />);
+		expect(quote).toContain('action="/accompagnement-geo" method="post"');
+		expect(quote).toContain('name="interests"');
+	});
+
+	it("come back with what the visitor typed and the field to fix, announced as an alert", async () => {
+		const outcome = {
+			values: { url: "acme.example", email: "pas-un-email" },
+			error: { message: "Saisissez une adresse e-mail valide.", field: "email" },
+		};
+		const html = await render("fr", () => <PublicAuditPage outcome={outcome} />);
+		expect(html).toContain('value="acme.example"');
+		expect(html).toContain('id="audit-error" role="alert"');
+		expect(html).toMatch(/id="audit-email"[^>]*aria-invalid="true"/);
+	});
+
+	it("show a sent quote in place of the form", async () => {
+		const html = await render("en", () => <GeoServicesPage outcome={{ values: {}, result: { ok: true } }} />);
+		expect(html).toContain("Request sent");
+		expect(html).not.toContain('action="/en/geo-services"');
+	});
+
+	it("say when the live check is unavailable and do not offer to run it", async () => {
+		const html = await render("fr", () => <AiCheckPage available={false} />);
+		expect(html).toContain("momentanément indisponible");
+		expect(html).toMatch(/<button[^>]*type="submit"[^>]*disabled=""/);
 	});
 
 	it("keeps live regions ready for the free tools' progress", async () => {
@@ -137,7 +183,7 @@ describe("forms", () => {
 
 describe("conversion copy", () => {
 	it("says what, for whom and how much before the first section", async () => {
-		const fr = await render("fr", () => <HomePage initialCurrency={{ currency: "eur", chosen: false }} />);
+		const fr = visibleText(await render("fr", () => <HomePage />));
 		const hero = fr.slice(0, fr.indexOf("Le nouveau bouche-à-oreille"));
 		expect(hero).toContain("Pour les marques et les agences");
 		expect(hero).toContain("offres payantes dès");

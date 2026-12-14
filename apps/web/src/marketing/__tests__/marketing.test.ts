@@ -44,7 +44,7 @@ import { barometerHead, caseStudiesHead, methodologyHead } from "../proof-heads"
 import { canonicalMarketingPath, isAppPath } from "../routing";
 import { articleLd, jsonLdScript, marketingHead } from "../seo";
 import { HOW_FAQ, HOW_STEPS, SERVICE_PILLARS, SERVICE_PROCESS, SERVICES_FAQ } from "../services-content";
-import { STATIC_MARKER, STATIC_META, stripHydration } from "../static-html";
+import { STATIC_MARKER, STATIC_META, stripHydration, withSiteScript } from "../static-html";
 import { atomFeed, rssFeed } from "../syndication";
 
 const hosts = hostsFromEnv({ PUBLIC_SITE_URL: "https://www.mentazia.com", APP_URL: "https://app.mentazia.com" });
@@ -324,7 +324,8 @@ describe("technical SEO of every page", () => {
 		for (const { head, path } of heads) {
 			const image = String(metaOf(head, "og:image")?.content);
 			expect(image.startsWith(`${SITE_URL}/og${path === "/" ? "/index" : path}.png?`)).toBe(true);
-			expect(new URL(image).searchParams.get("title")).not.toContain(" · Mentazia");
+			// The URL names the page and nothing else: no text anyone could swap for their own.
+			expect([...new URL(image).searchParams.keys()]).toEqual(["v"]);
 			expect(metaOf(head, "twitter:image")?.content).toBe(image);
 			for (const key of ["og:site_name", "og:image:width", "og:image:alt", "og:locale", "twitter:card"]) {
 				expect(metaOf(head, key), key).toBeDefined();
@@ -333,18 +334,12 @@ describe("technical SEO of every page", () => {
 		}
 	});
 
-	it("serves content pages without JavaScript and keeps it where a form or a calculator needs it", () => {
-		const interactive = new Set<string>(
-			[PAGES.pricing, PAGES.services, PAGES.audit, PAGES.aiCheck, PAGES.methodology].flatMap((page) => [
-				page.fr,
-				page.en,
-			]),
-		);
+	it("serves every page without React, forms and calculators included: they work with the site script", () => {
 		for (const { head, path } of heads) {
 			expect(
 				head.meta.some((meta) => "name" in meta && meta.name === STATIC_META.name),
 				path,
-			).toBe(!interactive.has(path));
+			).toBe(true);
 		}
 	});
 
@@ -497,6 +492,11 @@ describe("addresses and status codes", () => {
 		expect(canonicalMarketingPath("/Auth/Login")).toBeNull();
 	});
 
+	it("leaves percent escapes as they are, so an encoded address is not redirected for its hex digits", () => {
+		expect(canonicalMarketingPath("/villes/caf%C3%A9")).toBeNull();
+		expect(canonicalMarketingPath("/VILLES/caf%C3%A9")).toBe("/villes/caf%C3%A9");
+	});
+
 	it("answers a missing page of the site itself, with a 404, instead of sending it to the app", () => {
 		expect(at("https://www.mentazia.com/page-inconnue")).toEqual({ onSite: true });
 		expect(at("https://www.mentazia.com/og/tarifs.png")).toEqual({ onSite: true });
@@ -508,7 +508,6 @@ describe("addresses and status codes", () => {
 			.map((name) => name.replace(/\.tsx?$/, "").replace(/\[\.\]/g, "."))
 			.filter((name) => !name.startsWith("_") && name !== "en" && name !== "index");
 		const handledElsewhere = new Set([
-			"og.$",
 			"robots.txt",
 			"sitemap.xml",
 			"llms.txt",
@@ -535,7 +534,7 @@ describe("delivery of content pages", () => {
 	const html = `<html><head>${STATIC_MARKER}<link rel="modulepreload" href="/assets/a.js"/><link rel="stylesheet" href="/a.css"/><script type="application/ld+json">{"a":1}</script><script defer src="/api/plausible/js/script" data-domain="x"></script></head><body><h1>T</h1><script>self.$_TSR={}</script><script type="module" async src="/assets/index.js"></script></body></html>`;
 
 	it("drops the app runtime and keeps structured data, analytics by URL and the language choice", () => {
-		const out = stripHydration(html) ?? "";
+		const out = withSiteScript(stripHydration(html) ?? "");
 		expect(out).not.toContain("modulepreload");
 		expect(out).not.toContain('type="module"');
 		expect(out).not.toContain("$_TSR");

@@ -22,12 +22,9 @@ import {
 	IconUserCheck,
 	IconWorldWww,
 } from "@tabler/icons-react";
-import type { ServiceOfferId } from "@workspace/config/geo-services";
 import { buttonVariants } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
-import { useState } from "react";
-import { OfferCards } from "@/components/geo-services/request-panel";
-import type { PreferredCurrency } from "@/server/currency-fn";
+import type { PublicToolView } from "@/server/public-tools-fn";
 import { Breadcrumbs, CtaBand, l, MarketingShell } from "./layout";
 import { FaqList, SectionTitle } from "./pages-main";
 import { APP_URL, PAGES } from "./paths";
@@ -46,6 +43,7 @@ import {
 	SERVICES_INTRO,
 	SERVICES_TITLE,
 } from "./services-content";
+import { PublicOfferCards } from "./services-offers";
 import { ServicesQuoteForm } from "./tools/services-quote-form";
 
 const home = () => ({ name: l({ fr: "Accueil", en: "Home" }), href: l(PAGES.home) });
@@ -258,12 +256,7 @@ export function HowItWorksPage() {
 const PILLAR_ICONS = [IconFileText, IconSpeakerphone, IconTargetArrow, IconTool];
 const ENTERPRISE_ICONS = [IconUserCheck, IconHistory, IconBuildingSkyscraper, IconLock];
 
-export function GeoServicesPage({ initialCurrency }: { initialCurrency?: PreferredCurrency }) {
-	const [offer, setOffer] = useState<ServiceOfferId>("growth");
-	const pick = (next: ServiceOfferId) => {
-		setOffer(next);
-		document.getElementById("devis")?.scrollIntoView({ behavior: "smooth", block: "start" });
-	};
+export function GeoServicesPage({ outcome = null }: { outcome?: PublicToolView<{ ok: true }> | null }) {
 	return (
 		<MarketingShell alternate={PAGES.services}>
 			<Hero
@@ -340,12 +333,7 @@ export function GeoServicesPage({ initialCurrency }: { initialCurrency?: Preferr
 					title={l({ fr: "Un accompagnement à votre mesure", en: "Services sized for you" })}
 				/>
 				<div className="mt-10">
-					<OfferCards
-						selected={offer}
-						onSelect={pick}
-						initialCurrency={initialCurrency}
-						cta={l({ fr: "Demander cette offre", en: "Ask for this offer" })}
-					/>
+					<PublicOfferCards cta={l({ fr: "Demander cette offre", en: "Ask for this offer" })} />
 				</div>
 			</section>
 
@@ -400,7 +388,7 @@ export function GeoServicesPage({ initialCurrency }: { initialCurrency?: Preferr
 					})}
 				/>
 				<div className="mt-10">
-					<ServicesQuoteForm offer={offer} onOfferChange={setOffer} />
+					<ServicesQuoteForm outcome={outcome} />
 				</div>
 				<p className="mt-4 text-center text-sm text-muted-foreground">
 					{l({ fr: "Déjà client ?", en: "Already a customer?" })}{" "}

@@ -7,8 +7,11 @@
  * (`en-bref` is the summary box, `faq` holds `### question` + answer),
  * `### subheadings`, paragraphs, `- ` and `1. ` lists, `> ` notes, tables
  * (optional `^ caption` line, header row, separator row, body rows),
- * fenced code blocks, `**bold**` and `[text](href)` links.
+ * fenced code blocks, `**bold**` and `[text](href)` links (http(s), mailto and
+ * same-site only: any other link is kept as plain text).
  */
+
+import { safeHref } from "@workspace/lib/content/markdown";
 
 export type Inline =
 	| { readonly kind: "text"; readonly text: string }
@@ -92,10 +95,14 @@ export function parseInline(text: string): Inline[] {
 		(acc, match) => {
 			const index = match.index ?? 0;
 			const before: Inline[] = index > acc.last ? [{ kind: "text", text: text.slice(acc.last, index) }] : [];
+			const raw = (match[3] ?? "").trim();
+			const href = match[1] === undefined && safeHref(raw) !== null ? raw : null;
 			const token: Inline =
-				match[1] === undefined
-					? { kind: "link", text: match[2] ?? "", href: match[3] ?? "" }
-					: { kind: "strong", text: match[1] };
+				match[1] !== undefined
+					? { kind: "strong", text: match[1] }
+					: href
+						? { kind: "link", text: match[2] ?? "", href }
+						: { kind: "text", text: match[2] ?? "" };
 			return { out: [...acc.out, ...before, token], last: index + match[0].length };
 		},
 		{ out: [], last: 0 },

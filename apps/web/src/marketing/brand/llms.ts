@@ -225,10 +225,15 @@ export function mentaziaLlmsTxt(settings: BrandSettings): string {
 	].join("\n");
 }
 
+/** The site's text from its first section on: its own title gives way to this file's. */
+export function withoutTitle(text: string): string {
+	const firstSection = text.indexOf("\n## ");
+	return firstSection === -1 ? text : text.slice(firstSection + 1);
+}
+
 /** The site's full text (from the same content as the pages), under the official facts. */
 export function mentaziaLlmsFullTxt(settings: BrandSettings): string {
-	const site = siteFullText();
-	const body = site.slice(Math.max(0, site.indexOf("\n## ")) + 1);
+	const body = withoutTitle(siteFullText());
 	return [
 		`# ${BRAND.name}: full text`,
 		"",

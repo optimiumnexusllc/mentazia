@@ -4,7 +4,6 @@
  */
 
 import { createServerFn } from "@tanstack/react-start";
-import { getRequestHeaders } from "@tanstack/react-start/server";
 import { getLocale, tl } from "@workspace/i18n";
 import { DELIVERABLE_STATUSES, REQUEST_STATUSES } from "@workspace/lib/geo-services/workflow";
 import { z } from "zod";
@@ -16,7 +15,6 @@ import {
 	clientComment,
 	clientMoveDeliverable,
 	createAppRequest,
-	createSiteRequest,
 	listMissions,
 	missionCounts,
 	ServiceError,
@@ -28,8 +26,6 @@ import {
 	teamMoveDeliverable,
 	teamUpdateMission,
 } from "@/server/geo-services";
-import { takePublicAuditSlot } from "@/server/site-audit";
-import { clientAddress } from "./client-address";
 
 function locale(): "fr" | "en" {
 	return getLocale() === "en" ? "en" : "fr";
@@ -58,8 +54,6 @@ const MESSAGES: Record<string, () => string> = {
 			"The customer approved this text: send it back to writing to change it.",
 		),
 	kind: () => tl("Type de livrable inconnu.", "Unknown deliverable type."),
-	"rate-limit": () =>
-		tl("Trop de demandes. Réessayez demain ou écrivez-nous.", "Too many requests. Try again tomorrow or email us."),
 };
 
 /**
@@ -92,43 +86,8 @@ async function requireTeam(): Promise<Actor> {
 	return actorOf(session);
 }
 
-function clientKey(): string {
-	return clientAddress(getRequestHeaders());
-}
-
 const text = (max: number) => z.string().max(max).default("");
 const interests = z.array(z.string().max(40)).max(12).default([]);
-
-// ── Public site ────────────────────────────────────────────────────────────
-
-export const requestServicesQuoteFn = createServerFn({ method: "POST" })
-	.validator(
-		z.object({
-			offer: z.string().max(40),
-			contactName: z.string().trim().min(2).max(120),
-			contactEmail: z.string().trim().email().max(254),
-			contactPhone: text(40),
-			company: z.string().trim().min(2).max(160),
-			website: text(300),
-			country: text(80),
-			interests,
-			message: text(3000),
-			/** Hidden field: people leave it empty, bots fill it. */
-			hp: text(200),
-		}),
-	)
-	.handler(async ({ data }) => {
-		const { hp, ...input } = data;
-		if (hp) return { ok: true };
-		if (
-			!takePublicAuditSlot(`svc-ip:${clientKey()}`) ||
-			!takePublicAuditSlot(`svc-email:${input.contactEmail.toLowerCase()}`)
-		) {
-			throw new Error(MESSAGES["rate-limit"]());
-		}
-		await run(() => createSiteRequest({ ...input, locale: locale() }));
-		return { ok: true };
-	});
 
 // ── Customer ───────────────────────────────────────────────────────────────
 

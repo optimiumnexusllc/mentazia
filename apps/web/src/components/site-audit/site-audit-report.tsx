@@ -73,7 +73,8 @@ function CheckRow({ check }: { check: AuditCheck }) {
 	);
 }
 
-export function SiteAuditReport({ result }: { result: SiteAuditResult }) {
+/** `plainCopy`: copy buttons that work without React, for the public site's pages. */
+export function SiteAuditReport({ result, plainCopy = false }: { result: SiteAuditResult; plainCopy?: boolean }) {
 	const checks = [...result.checks].sort(
 		(a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || b.weight - a.weight,
 	);
@@ -114,7 +115,7 @@ export function SiteAuditReport({ result }: { result: SiteAuditResult }) {
 				</CardContent>
 			</Card>
 
-			<FixesCard result={result} />
+			<FixesCard result={result} plainCopy={plainCopy} />
 
 			<Card>
 				<CardHeader>
