@@ -113,8 +113,32 @@ async function outcomeOf<T>(request: Request, form: ToolForm<T>): Promise<ToolOu
 		const result = await form.run(parsed.data, clientAddress(request.headers));
 		return { kind: form.kind, values: shown, result };
 	} catch (cause) {
-		return { kind: form.kind, values: shown, error: formError(cause, form.fallback()) };
+		return { kind: form.kind, values: shown, error: formError(visitorSafe(cause), form.fallback()) };
 	}
+}
+
+const NETWORK_ERROR =
+	/\b(ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH|CERT_|UNABLE_TO_VERIFY)|getaddrinfo|fetch failed|socket hang up|certificate/i;
+
+/**
+ * Messages written for people pass through; low-level errors (DNS, TLS, sockets, stack
+ * traces) never reach a visitor: an unreachable site gets a plain sentence, anything else
+ * the form's own fallback.
+ */
+export function visitorSafe(cause: unknown): unknown {
+	if (!(cause instanceof Error)) return undefined;
+	const code = (cause as { code?: unknown }).code;
+	const text = `${cause.message} ${typeof code === "string" ? code : ""} ${String((cause as { cause?: unknown }).cause ?? "")}`;
+	if (NETWORK_ERROR.test(text)) {
+		return new Error(
+			tl(
+				"Impossible de joindre ce site. Vérifiez l’adresse, puis réessayez.",
+				"We could not reach this site. Check the address, then try again.",
+			),
+		);
+	}
+	if (typeof code === "string" || cause.message.includes("\n    at ")) return undefined;
+	return cause;
 }
 
 export interface ToolPostOptions {
