@@ -1,11 +1,11 @@
 /** Billing and e-mail probes, then every integration of the instance in one list. */
 
+import { readStoredWebhook } from "@workspace/lib/billing/config-store";
 import type { CheckContext, IntegrationCheck } from "@workspace/lib/proof";
 import { libChecks } from "@workspace/lib/proof";
 import { resendDomainsShape, stripePriceListShape } from "@workspace/lib/proof/shapes";
 import { Resend } from "resend";
 import Stripe from "stripe";
-import { readStoredWebhook } from "@workspace/lib/billing/config-store";
 import { catalogLookupKeys, pricesByLookupKey } from "./billing/catalog";
 
 /** The domain mail is sent from: "Mentazia <hello@mail.example.com>" → "mail.example.com". */
