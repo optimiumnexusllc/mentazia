@@ -68,7 +68,7 @@ pf_disk() {
 	local path free_gb
 	path=/
 	[[ -d /var/lib/docker ]] && path=/var/lib/docker
-	free_gb=$(df -Pk "$path" 2>/dev/null | awk 'NR == 2 { print int($4 / 1048576) }')
+	free_gb=$(df -Pk "$path" 2>/dev/null | awk 'NR == 2 { print int($4 / 1048576) }' || true)
 	free_gb="${free_gb:-0}"
 	if ((free_gb < PF_MIN_DISK_GB)); then
 		pf_add disk fail "Disque : $free_gb Go libres sur $path (minimum $PF_MIN_DISK_GB Go)" "Libérez de la place (« docker image prune », anciens journaux) ou agrandissez le disque."
@@ -85,9 +85,9 @@ pf_ports() {
 	for port in 80 443; do
 		for proto in t u; do
 			[[ "$proto" == u && "$port" == 80 ]] && continue
-			line="$(ss -H -l"$proto"np "sport = :$port" 2>/dev/null | head -n 1)"
+			line="$(ss -H -l"$proto"np "sport = :$port" 2>/dev/null | head -n 1 || true)"
 			[[ -n "$line" ]] || continue
-			owner="$(grep -oE 'users:\(\("[^"]+"' <<<"$line" | cut -d'"' -f2)"
+			owner="$(grep -oE 'users:\(\("[^"]+"' <<<"$line" | cut -d'"' -f2 || true)"
 			case "$owner" in
 			docker-proxy | caddy | dockerd | rootlesskit) ;;
 			*) busy+=("$port/$([[ $proto == t ]] && echo tcp || echo udp) (${owner:-processus inconnu})") ;;
@@ -104,7 +104,7 @@ pf_ports() {
 pf_clock() {
 	local synced remote_date remote now drift
 	synced="$(timedatectl show -p NTPSynchronized --value 2>/dev/null || true)"
-	remote_date="$(curl -sSI --max-time 6 https://api.stripe.com 2>/dev/null | tr -d '\r' | awk -F': ' 'tolower($1) == "date" { print $2 }' | head -n 1)"
+	remote_date="$(curl -sSI --max-time 6 https://api.stripe.com 2>/dev/null | tr -d '\r' | awk -F': ' 'tolower($1) == "date" { print $2 }' | head -n 1 || true)"
 	if [[ -n "$remote_date" ]] && remote=$(date -d "$remote_date" +%s 2>/dev/null); then
 		now=$(date +%s)
 		drift=$((now > remote ? now - remote : remote - now))

@@ -37,7 +37,10 @@ OS
 ORIGINAL_PATH="${ORIGINAL_PATH:-$PATH}"
 export ORIGINAL_PATH
 
-teardown_sandbox() { [[ -n "${SANDBOX:-}" && -d "$SANDBOX" ]] && rm -rf "$SANDBOX"; }
+teardown_sandbox() {
+	[[ -n "${SANDBOX:-}" && -d "$SANDBOX" ]] && rm -rf "$SANDBOX"
+	return 0
+}
 
 mentazia() { bash "$APP/deploy/mentazia.sh" "$@" </dev/null; }
 
@@ -57,6 +60,7 @@ start_web() { mentazia_compose_up_once; }
 mentazia_compose_up_once() { FAKE_STATE="$FAKE_STATE" docker compose --project-directory "$APP" -f x up -d --remove-orphans >/dev/null; }
 
 test_case() {
+	teardown_sandbox
 	CURRENT="$1"
 	setup_sandbox
 }

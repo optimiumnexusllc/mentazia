@@ -482,17 +482,17 @@ cmd_update() {
 	activate_version "$target"
 	if ! run_migrations; then
 		stop_probe
-		auto_rollback "$from" "$target" "$backup_id" "$restore_db" "les migrations de la base ont échoué"
+		auto_rollback "$from" "$target" "$backup_id" "$restore_db" "les migrations de la base ont échoué" 0
 	fi
 	step "Bascule vers la nouvelle version"
 	if ! switch_to_current_images; then
 		stop_probe
-		auto_rollback "$from" "$target" "$backup_id" "$restore_db" "le nouveau conteneur web ne devient pas sain"
+		auto_rollback "$from" "$target" "$backup_id" "$restore_db" "le nouveau conteneur web ne devient pas sain" 0
 	fi
 	step "Contrôle de santé (jusqu'à $UPDATE_HEALTH_TIMEOUT s)"
 	if ! wait_app_healthy "$UPDATE_HEALTH_TIMEOUT" "$external"; then
 		stop_probe
-		auto_rollback "$from" "$target" "$backup_id" "$restore_db" "le contrôle de santé échoue après la bascule"
+		auto_rollback "$from" "$target" "$backup_id" "$restore_db" "le contrôle de santé échoue après la bascule" 1
 	fi
 	stop_probe
 	ok "Version $target en service et en bonne santé"
@@ -506,13 +506,16 @@ cmd_update() {
 # Puts the previous images back (always), and the database only with explicit consent: migrations
 # cannot be undone automatically, and restoring loses what was written since the backup.
 auto_rollback() {
-	local from="$1" target="$2" backup_id="$3" restore_db="$4" reason="$5"
+	local from="$1" target="$2" backup_id="$3" restore_db="$4" reason="$5" switched="$6"
 	warn "Échec de la mise à jour : $reason. Retour automatique à la version $from."
 	if [[ "$from" == source || -z "$from" ]]; then
 		restore_previous_images || warn "Aucune image précédente conservée : reconstruction nécessaire."
 	fi
 	activate_version "$from"
-	if switch_to_current_images && wait_app_healthy "$UPDATE_HEALTH_TIMEOUT" 0; then
+	# Before the switch the old containers never stopped serving: only the records go back.
+	if [[ "$switched" == 0 ]]; then
+		ok "Version $from toujours en service (elle n'a pas été arrêtée)."
+	elif switch_to_current_images && wait_app_healthy "$UPDATE_HEALTH_TIMEOUT" 0; then
 		ok "Version $from remise en service."
 	else
 		warn "La version $from ne répond pas non plus correctement."

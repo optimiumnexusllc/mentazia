@@ -93,7 +93,7 @@ main() {
 	update) cmd_update "$@" ;;
 	rollback) cmd_rollback "$@" ;;
 	version) cmd_version "$@" ;;
-	preflight) cmd_preflight "$@" ;;
+	preflight) cmd_preflight "$@" || exit 1 ;;
 	harden) cmd_harden "$@" ;;
 	status) cmd_status ;;
 	logs) cmd_logs "$@" ;;
