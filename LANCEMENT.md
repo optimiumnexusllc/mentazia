@@ -87,10 +87,12 @@ Le script installe Docker, le pare-feu (seuls SSH, 80 et 443 sont ouverts), fail
 ```bash
 # 1. Inscrivez-vous sur https://app.mentazia.com/auth/register, puis :
 sudo ./deploy/mentazia.sh admin vous@mentazia.com
-# 2. Créer les offres dans Stripe
-sudo ./deploy/mentazia.sh stripe-setup
 ```
-- **Webhook Stripe** : `https://app.mentazia.com/api/auth/stripe/webhook`, avec les événements `checkout.session.completed` et `customer.subscription.*`.
+- **Stripe, en trois gestes** (détail : `docs/features/paiements.md`) :
+  1. dans Stripe, créez une **clé restreinte** avec les permissions listées sur `/admin/billing` (Customers, Checkout Sessions, Customer portal, Subscriptions, Prices, Products, Webhook Endpoints en écriture ; Tax Settings en lecture, facultatif), mettez-la dans `STRIPE_SECRET_KEY` (`sudo ./deploy/mentazia.sh config`) ;
+  2. ouvrez `https://app.mentazia.com/admin/billing` (menu Paiements) et cliquez **Créer le webhook** : l’adresse `https://app.mentazia.com/api/auth/stripe/webhook`, les événements et le secret de signature (conservé chiffré) sont réglés pour vous ; `STRIPE_WEBHOOK_SECRET` n’est plus nécessaire ;
+  3. cliquez **Synchroniser** les prix : la page montre ce qui sera créé, puis le fait.
+  En mode live, chaque action demande de taper `LIVE`, votre mot de passe et une connexion de moins de 10 minutes. Avant de passer en live, pendant que l’application tourne encore avec une clé de test, faites la vérification complète : `sudo ./deploy/mentazia.sh stripe-verify --wait`, puis dans un autre terminal `stripe trigger customer.subscription.updated` (Stripe CLI connectée au même compte). Passez ensuite à la clé live et refaites les étapes 2 et 3 (le webhook et les prix live sont distincts de ceux de test). `sudo ./deploy/mentazia.sh stripe-setup` reste disponible et fait la même synchronisation des prix en ligne de commande.
 - **Google OAuth**, URI de redirection : `https://app.mentazia.com/api/auth/callback/google`.
 - **Resend** : ajoutez le domaine `mail.mentazia.com` et ses enregistrements DNS (SPF, DKIM).
 
@@ -127,7 +129,7 @@ L’annuel vaut 10 mois. Les prix FCFA sont fixés pour le marché local (pas un
 - le visiteur peut changer de devise sur la page Tarifs ; son choix est mémorisé (cookie `mentazia_currency`) et repris au paiement Stripe ;
 - chaque prix Stripe porte ses montants EUR, XOF et XAF (`currency_options`).
 
-> **Important** : après cette mise à jour, relancez `sudo ./deploy/mentazia.sh stripe-setup`. Le script ajoute les montants EUR/FCFA aux prix existants sans les recréer (les abonnés actuels ne sont pas touchés). Dans Stripe, activez ensuite les moyens de paiement utiles à l’Afrique (cartes, et Wave / Orange Money via un partenaire si besoin).
+> **Important** : après un changement de prix dans le code, ouvrez `/admin/billing` et cliquez **Synchroniser** (ou `sudo ./deploy/mentazia.sh stripe-setup`). Une devise manquante est ajoutée au prix existant ; un montant changé crée un nouveau prix pour les nouveaux clients, et la page indique combien d’abonnés restent sur l’ancien. Dans Stripe, activez ensuite les moyens de paiement utiles à l’Afrique (cartes, et Wave / Orange Money via un partenaire si besoin).
 
 ---
 

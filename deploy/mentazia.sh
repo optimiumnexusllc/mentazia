@@ -12,6 +12,8 @@
 #   sudo ./deploy/mentazia.sh restore <fich> Restaure une sauvegarde
 #   sudo ./deploy/mentazia.sh admin <email>  Donne les droits admin à un compte
 #   sudo ./deploy/mentazia.sh stripe-setup   Crée les offres et prix dans Stripe
+#   sudo ./deploy/mentazia.sh stripe-verify [--wait]
+#                                            Vérifie prix, webhook et secret avec la clé de test
 #   sudo ./deploy/mentazia.sh check-dns      Vérifie que le domaine pointe sur ce serveur
 #   sudo ./deploy/mentazia.sh smoke [--provider nom] [--json] [--free]
 #                                            Teste chaque intégration externe avec les vraies clés
@@ -537,6 +539,18 @@ cmd_stripe_setup() {
 	ok "Catalogue Stripe à jour"
 }
 
+# End-to-end check of the Stripe setup (prices, webhook, stored secret), with the app's own test key.
+cmd_stripe_verify() {
+	require_root
+	require_repo
+	[[ "$(get_env STRIPE_SECRET_KEY)" == ?k_test_* ]] || die "stripe-verify demande une clé de test dans STRIPE_SECRET_KEY (avant le passage en live)."
+	local tty=()
+	[[ -t 1 ]] || tty=(-T)
+	step "Vérification de Stripe : prix, webhook, secret (mode test)"
+	compose --profile tools build tools >/dev/null
+	compose --profile tools run --rm --no-deps "${tty[@]}" -e "APP_URL=https://app.$(get_env DOMAIN)" tools pnpm --silent -C packages/deployment run stripe:verify "$@"
+}
+
 # Read-only probes of every external service with the production keys; history in /admin/integrations.
 cmd_smoke() {
 	require_root
@@ -575,6 +589,7 @@ main() {
 	restore) cmd_restore "$@" ;;
 	admin) cmd_admin "$@" ;;
 	stripe-setup) cmd_stripe_setup ;;
+	stripe-verify) cmd_stripe_verify "$@" ;;
 	maintenance) cmd_maintenance "$@" ;;
 	indexnow) cmd_indexnow ;;
 	check-dns) check_dns ;;
