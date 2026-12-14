@@ -11,7 +11,9 @@ make_release() {
 	echo "compose" >"$src/docker-compose.mentazia.yml"
 	tar -czf "$SANDBOX/release/mentazia-$tag.tar.gz" -C "$SANDBOX/src" "mentazia-$tag"
 	(cd "$SANDBOX/release" && sha256sum "mentazia-$tag.tar.gz" >checksums.txt)
+	echo '{}' >"$SANDBOX/release/checksums.txt.sigstore.json"
 	export FAKE_RELEASE_DIR="$SANDBOX/release" FAKE_LATEST="$tag" MENTAZIA_DIR="$SANDBOX/opt/mentazia"
+	export MENTAZIA_COSIGN="$TESTS_DIR/bin-cosign/cosign"
 }
 
 get() { bash "$REPO_DIR/deploy/get.sh" --repo owner/mentazia "$@" </dev/null 2>&1; }
@@ -21,7 +23,8 @@ make_release
 out="$(get --no-run)"
 rc=$?
 assert_rc "$rc" 0 && assert_contains "$out" "Somme de contrôle SHA-256 vérifiée" &&
-	assert_eq "$(cat "$MENTAZIA_DIR/VERSION")" v1.2.3 "VERSION" && [[ -f "$MENTAZIA_DIR/deploy/mentazia.sh" ]] &&
+	assert_contains "$out" "Signature cosign vérifiée" &&
+	assert_eq "$(cat "$MENTAZIA_DIR/VERSION")" 1.2.3 "VERSION" && [[ -f "$MENTAZIA_DIR/deploy/mentazia.sh" ]] &&
 	assert_eq "$(find "$MENTAZIA_DIR" -perm /022 | wc -l)" 0 "fichiers modifiables par d'autres" && pass
 
 test_case "somme de contrôle fausse : refus, rien n'est installé"
@@ -36,15 +39,40 @@ make_release
 out="$(get --no-run)"
 assert_rc $? 1 && [[ ! -e "$MENTAZIA_DIR" ]] && pass
 
-test_case "signature cosign invalide : refus ; --require-signature sans cosign : refus"
+test_case "signature cosign invalide : refus ; identité liée au workflow et au tag"
 make_release
-echo '{}' >"$SANDBOX/release/checksums.txt.sigstore.json"
-out="$(PATH="$TESTS_DIR/bin-cosign:$PATH" FAKE_COSIGN_RC=1 get --no-run)"
+out="$(FAKE_COSIGN_RC=1 get --no-run)"
 rc=$?
 assert_rc "$rc" 1 && assert_contains "$out" "Signature cosign INVALIDE" && [[ ! -e "$MENTAZIA_DIR" ]] &&
-	out="$(PATH="$TESTS_DIR/bin-cosign:$PATH" get --no-run)" && assert_contains "$out" "Signature cosign vérifiée" &&
-	grep -q "certificate-identity https://github.com/owner/mentazia/.github/workflows/release.yml@refs/tags/v1.2.3" "$FAKE_LOG" &&
-	rm -rf "$MENTAZIA_DIR" && out="$(get --no-run --require-signature)"; assert_rc $? 1 && pass
+	out="$(get --no-run)" && assert_contains "$out" "Signature cosign vérifiée" &&
+	grep -q "certificate-identity https://github.com/owner/mentazia/.github/workflows/release.yml@refs/tags/v1.2.3" "$FAKE_LOG" && pass
+
+test_case "signature retirée de la version : refus, même avec cosign installé"
+make_release
+rm -f "$SANDBOX/release/checksums.txt.sigstore.json"
+out="$(get --no-run)"
+assert_rc $? 1 && assert_contains "$out" "introuvable" && [[ ! -e "$MENTAZIA_DIR" ]] &&
+	out="$(get --no-run --allow-unsigned)" && assert_contains "$out" "SIGNATURE NON VÉRIFIÉE" && pass
+
+test_case "cosign absent et non téléchargeable : refus, sauf --allow-unsigned"
+make_release
+unset MENTAZIA_COSIGN
+out="$(get --no-run)"
+assert_rc $? 1 && assert_contains "$out" "cosign indisponible" && [[ ! -e "$MENTAZIA_DIR" ]] &&
+	out="$(get --no-run --require-signature)"; assert_rc $? 1 && pass
+
+test_case "cosign téléchargé : refusé s'il ne correspond pas à la somme épinglée"
+make_release
+unset MENTAZIA_COSIGN
+printf '#!/bin/sh\nexit 0\n' >"$SANDBOX/release/cosign-linux-amd64"
+out="$(MENTAZIA_ARCH=x86_64 get --no-run)"
+assert_rc $? 1 && assert_contains "$out" "somme de contrôle attendue" && [[ ! -e "$MENTAZIA_DIR" ]] && pass
+
+test_case "get.sh et deploy/lib/release.sh épinglent le même cosign"
+version_of() { grep -oE 'COSIGN_VERSION[^v]*v[0-9]+\.[0-9]+\.[0-9]+' "$1" | grep -oE 'v[0-9.]+$' | head -n 1; }
+sums_of() { grep -oE '\b[0-9a-f]{64}\b' "$1" | sort | paste -sd' ' -; }
+assert_eq "$(version_of "$REPO_DIR/deploy/get.sh")" "$(version_of "$REPO_DIR/deploy/lib/release.sh")" "version de cosign" &&
+	assert_eq "$(sums_of "$REPO_DIR/deploy/get.sh")" "$(sums_of "$REPO_DIR/deploy/lib/release.sh")" "sommes de cosign" && pass
 
 test_case "installation existante : refus sans --update"
 make_release
@@ -58,8 +86,16 @@ get --no-run >/dev/null
 echo "DOMAIN=keep" >"$MENTAZIA_DIR/.env"
 make_release v1.3.0
 out="$(get --no-run --update --version v1.3.0)"
-assert_rc $? 0 && assert_eq "$(cat "$MENTAZIA_DIR/VERSION")" v1.3.0 "VERSION" &&
-	assert_eq "$(cat "$MENTAZIA_DIR/.env")" "DOMAIN=keep" ".env" && [[ -f "$MENTAZIA_DIR/.bundles/v1.2.3.tar.gz" ]] && pass
+assert_rc $? 0 && assert_eq "$(cat "$MENTAZIA_DIR/VERSION")" 1.3.0 "VERSION" &&
+	assert_eq "$(cat "$MENTAZIA_DIR/.env")" "DOMAIN=keep" ".env" && [[ -f "$MENTAZIA_DIR/.bundles/1.2.3.tar.gz" ]] && pass
+
+test_case "--update sans --repo : dépôt lu dans le .env installé (archive sans git ni nom de dépôt)"
+make_release v1.2.3
+get --no-run >/dev/null
+printf "DOMAIN=keep\nMENTAZIA_RELEASE_REPO='owner/mentazia'\n" >"$MENTAZIA_DIR/.env"
+make_release v1.3.0
+out="$(bash "$REPO_DIR/deploy/get.sh" --update --no-run --version 1.3.0 </dev/null 2>&1)"
+assert_contains "$out" "depuis owner/mentazia" && assert_eq "$(cat "$MENTAZIA_DIR/VERSION")" 1.3.0 "VERSION" && pass
 
 test_case "lancement : install reçoit la version et le dépôt"
 make_release
