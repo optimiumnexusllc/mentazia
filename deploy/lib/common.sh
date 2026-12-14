@@ -18,7 +18,14 @@ die() {
 }
 trap 'die "Échec à la ligne $LINENO (commande : $BASH_COMMAND)"' ERR
 
-compose() { docker compose --project-directory "$APP_DIR" -f "$COMPOSE_FILE" "$@"; }
+# Release mode (signed images) or source mode (built here): release.sh picks the files.
+compose() {
+	local files=(-f "$COMPOSE_FILE")
+	if declare -F release_compose_files >/dev/null; then
+		mapfile -t files < <(release_compose_files)
+	fi
+	docker compose --project-directory "$APP_DIR" "${files[@]}" "$@"
+}
 
 require_root() { [[ $EUID -eq 0 ]] || die "Lancez ce script avec sudo (ou en root)."; }
 

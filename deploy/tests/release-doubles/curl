@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Test double for curl: serves $FAKE/http/<url with / and : replaced by _>.
+set -u
+printf 'curl %s\n' "$*" >>"$FAKE/calls"
+out="" url="" headers=""
+while (($#)); do
+	case "$1" in
+	-o) out="$2"; shift 2 ;;
+	-H)
+		[[ "$2" == @* ]] && headers+="$(cat "${2#@}")"$'\n'
+		shift 2
+		;;
+	--max-time) shift 2 ;;
+	-*) shift ;;
+	*) url="$1"; shift ;;
+	esac
+done
+printf '%s' "$headers" >>"$FAKE/curl_headers"
+file="$FAKE/http/$(printf '%s' "$url" | tr '/:' '__')"
+[[ -f "$file" ]] || exit 22
+if [[ -n "$out" ]]; then cp "$file" "$out"; else cat "$file"; fi

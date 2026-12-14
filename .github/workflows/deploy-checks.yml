@@ -1,0 +1,125 @@
+# Checks of the deployment kit: shell scripts (shellcheck and their tests with
+# doubles), the compose file in both modes, the Caddy configuration and its
+# security headers, the database roles against a real PostgreSQL with pg-boss,
+# the Dockerfile (hadolint, buildx checks) and the pinning of every action.
+# Also called by release.yml before anything is published.
+
+name: Deploy checks
+
+on:
+  pull_request:
+    paths:
+      - "deploy/**"
+      - "docker/**"
+      - "docker-compose.mentazia.yml"
+      - ".dockerignore"
+      - ".env.mentazia.example"
+      - ".github/**"
+  push:
+    branches: [main]
+    paths:
+      - "deploy/**"
+      - "docker/**"
+      - "docker-compose.mentazia.yml"
+      - ".dockerignore"
+      - ".env.mentazia.example"
+      - ".github/**"
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  scripts:
+    name: Scripts, compose and Caddy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Every action is pinned to a commit SHA
+        run: bash .github/scripts/check-pinned-actions.sh
+
+      - name: shellcheck
+        run: |
+          shellcheck --version
+          find deploy .github/scripts -type f \( -name '*.sh' -o -path 'deploy/tests/*doubles/*' -o -path 'deploy/tests/*fakes/*' \) -print0 |
+            xargs -0 shellcheck -x deploy/mentazia.sh
+
+      # The tests of the database roles start pg-boss, from the worker's dependencies.
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Caddy's static binary, taken from the image the servers run.
+      - name: Caddy binary
+        run: |
+          id="$(docker create caddy:2-alpine)"
+          sudo docker cp "$id:/usr/bin/caddy" /usr/local/bin/caddy
+          docker rm "$id" >/dev/null
+          caddy version
+
+      - name: Script tests (deploy/tests/*.test.sh)
+        env:
+          MENTAZIA_TEST_PG_ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres
+        run: |
+          status=0
+          for test in deploy/tests/*.test.sh; do
+            echo "::group::$test"
+            bash "$test" || { echo "::error file=$test::$test failed"; status=1; }
+            echo "::endgroup::"
+          done
+          exit "$status"
+
+  dockerfile:
+    name: Dockerfile
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: hadolint
+        uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
+        with:
+          dockerfile: docker/Dockerfile
+          failure-threshold: warning
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: BuildKit checks of every target
+        run: |
+          for target in web worker migrate tools; do
+            docker buildx build --check -f docker/Dockerfile --target "$target" .
+          done

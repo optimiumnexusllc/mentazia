@@ -38,7 +38,7 @@ CRON_FILE="/etc/cron.d/mentazia"
 NONINTERACTIVE="${NONINTERACTIVE:-0}"
 
 # Each concern lives in its own file under deploy/lib (sourced in this order).
-for _module in common env host app backup admin; do
+for _module in common env host app backup admin release; do
 	# shellcheck source=/dev/null
 	. "$APP_DIR/deploy/lib/$_module.sh"
 done
