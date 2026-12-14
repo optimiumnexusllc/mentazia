@@ -1,0 +1,144 @@
+/**
+ * The customer's side of mobile money: what can be bought, starting a payment
+ * (organization admins only), and the return page's question "is it paid yet?",
+ * which asks the provider from the server rather than believing the redirect.
+ */
+
+import { createServerFn } from "@tanstack/react-start";
+import { getRequestHeaders } from "@tanstack/react-start/server";
+import { DEFAULT_APP_URL } from "@workspace/config/constants";
+import { getEnv } from "@workspace/config/env";
+import { isMobileMoneyProviderId, isPrepaidMonths, PREPAID_MONTHS } from "@workspace/config/mobile-money";
+import { PLAN_KEYS } from "@workspace/config/plans";
+import { isOrgAdminRole } from "@workspace/config/roles";
+import { getDeployment } from "@workspace/deployment";
+import { notifyActivated } from "@workspace/deployment/mobile-money";
+import { getLocale, tl } from "@workspace/i18n";
+import { confirmPayment, startCheckout } from "@workspace/lib/mobile-money";
+import { z } from "zod";
+import { requireAuthSession, requireOrganization } from "@/lib/auth/helpers";
+import {
+	type MobileMoneyOptions,
+	mobileMoneyOptions,
+	type PaymentView,
+	paymentForOrganization,
+	paymentView,
+} from "./mobile-money-core";
+
+/** The return page asks at most this often; the worker covers the rest. */
+const RECHECK_MS = 10_000;
+const POLL_WINDOW_MS = 172_800_000;
+const MAX_ID = 200;
+const COUNTRY_CODE_LENGTH = 2;
+const MAX_PROVIDER = 20;
+const organizationId = z.string().min(1).max(MAX_ID);
+
+function requireBilling(): void {
+	if (!getDeployment().features.billing) throw new Error("Billing is not enabled on this deployment");
+}
+
+export interface MobileMoneyPage extends MobileMoneyOptions {
+	organization: { id: string; name: string; slug: string };
+	isOrgAdmin: boolean;
+	emailVerified: boolean;
+}
+
+export const getMobileMoneyOptionsFn = createServerFn({ method: "GET" })
+	.validator(z.object({ organizationId }))
+	.handler(async ({ data }): Promise<MobileMoneyPage> => {
+		requireBilling();
+		const session = await requireAuthSession();
+		const org = await requireOrganization(session.user.id, data.organizationId);
+		const headers = getRequestHeaders();
+		const options = await mobileMoneyOptions(org.id, {
+			ipCountry: headers.get("cf-ipcountry"),
+			acceptLanguage: headers.get("accept-language"),
+		});
+		return {
+			...options,
+			organization: { id: org.id, name: org.name, slug: org.slug },
+			isOrgAdmin: isOrgAdminRole(org.role),
+			emailVerified: session.user.emailVerified === true,
+		};
+	});
+
+const CHECKOUT_ERRORS: Record<string, () => string> = {
+	custom_plan: () =>
+		tl("Votre contrat sur mesure est facturé à part.", "Your custom agreement is billed separately."),
+	stripe_active: () =>
+		tl(
+			"Un abonnement par carte est en cours : résiliez-le dans le portail de facturation avant de payer par mobile money.",
+			"A card subscription is running: cancel it in the billing portal before paying with mobile money.",
+		),
+	no_provider: () =>
+		tl("Le paiement mobile money n’est pas disponible dans ce pays.", "Mobile money isn’t available in this country."),
+	unsupported_country: () =>
+		tl("Ce pays ne paie pas en francs CFA.", "This country doesn’t pay in CFA francs."),
+	too_many: () =>
+		tl("Trop de paiements commencés en une heure. Réessayez plus tard.", "Too many payments started within an hour. Try again later."),
+	invalid_offer: () => tl("Offre inconnue.", "Unknown plan."),
+};
+
+export const startMobileMoneyCheckoutFn = createServerFn({ method: "POST" })
+	.validator(
+		z.object({
+			organizationId,
+			plan: z.enum(PLAN_KEYS as [string, ...string[]]),
+			months: z.number().int().refine(isPrepaidMonths, { message: `One of ${PREPAID_MONTHS.join(", ")}` }),
+			country: z.string().length(COUNTRY_CODE_LENGTH),
+			provider: z.string().max(MAX_PROVIDER).nullable().optional(),
+		}),
+	)
+	.handler(async ({ data }): Promise<{ url: string; paymentId: string }> => {
+		requireBilling();
+		const session = await requireAuthSession();
+		const org = await requireOrganization(session.user.id, data.organizationId);
+		if (!isOrgAdminRole(org.role)) {
+			throw new Error(tl("Seuls les administrateurs de l’organisation peuvent payer.", "Only organization admins can pay."));
+		}
+		if (session.user.emailVerified !== true) {
+			throw new Error(tl("Vérifiez d’abord votre adresse e-mail.", "Verify your email address first."));
+		}
+		const result = await startCheckout({
+			organizationId: org.id,
+			userId: session.user.id,
+			plan: data.plan,
+			months: data.months as (typeof PREPAID_MONTHS)[number],
+			country: data.country.toUpperCase(),
+			provider: data.provider && isMobileMoneyProviderId(data.provider) ? data.provider : null,
+			customer: { email: session.user.email, name: session.user.name || org.name },
+			appUrl: getEnv("APP_URL", DEFAULT_APP_URL),
+			locale: getLocale(),
+		});
+		if (!result.ok) {
+			const message = CHECKOUT_ERRORS[result.error]?.() ?? tl(
+				"Le prestataire de paiement n’a pas pu ouvrir la page de paiement. Réessayez dans un instant.",
+				"The payment provider couldn’t open the payment page. Try again in a moment.",
+			);
+			throw new Error(message);
+		}
+		return { url: result.url, paymentId: result.paymentId };
+	});
+
+export interface PaymentStatusView extends PaymentView {
+	organizationSlug: string;
+}
+
+export const getMobileMoneyPaymentFn = createServerFn({ method: "GET" })
+	.validator(z.object({ paymentId: z.string().uuid() }))
+	.handler(async ({ data }): Promise<PaymentStatusView> => {
+		requireBilling();
+		const session = await requireAuthSession();
+		const payment = await paymentForOrganization(data.paymentId);
+		if (!payment?.organizationId) throw new Error("Payment not found");
+		const org = await requireOrganization(session.user.id, payment.organizationId);
+		const now = Date.now();
+		const due =
+			payment.status === "pending" &&
+			now - payment.createdAt.getTime() < POLL_WINDOW_MS &&
+			(!payment.lastCheckedAt || now - payment.lastCheckedAt.getTime() >= RECHECK_MS);
+		if (!due) return { ...paymentView(payment), organizationSlug: org.slug };
+		const outcome = await confirmPayment(payment.id, { actor: `poll:${session.user.id}` });
+		if (outcome?.state === "activated") await notifyActivated(payment.id);
+		return { ...paymentView(outcome?.payment ?? payment), organizationSlug: org.slug };
+	});
