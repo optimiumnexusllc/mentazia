@@ -42,7 +42,22 @@ app.{$DOMAIN}, www.{$DOMAIN} {
 	request_body @app {
 		max_size {$MENTAZIA_MAX_BODY:16MB}
 	}
-	reverse_proxy web:3000
+	# During an update the old and new web containers overlap (deploy/lib/app.sh, rollout_web): a
+	# request that finds no container ready is retried for up to 15 s instead of failing.
+	reverse_proxy web:3000 {
+		lb_try_duration 15s
+		lb_try_interval 250ms
+	}
+	# If the app is still unreachable (long restart, failed update), visitors get a short notice.
+	handle_errors {
+		@unavailable expression `{err.status_code} in [502, 503, 504]`
+		handle @unavailable {
+			header Retry-After 30
+			header Cache-Control no-store
+			header Content-Type "text/html; charset=utf-8"
+			respond `<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mentazia : maintenance</title><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1rem;color:#1f2937;line-height:1.5"><h1 style="font-size:1.4rem">Mise à jour en cours</h1><p>Mentazia revient dans une minute. Rechargez la page dans un instant.</p><p lang="en" style="color:#4b5563">Mentazia is being updated and will be back in a minute.</p></body></html>` 503
+		}
+	}
 	# Access log (JSON) so "Trafic IA" can read which AI crawlers and assistants reach the site.
 	log {
 		output stdout

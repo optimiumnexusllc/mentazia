@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+echo "sshd $*" >>"${FAKE_LOG:-/dev/null}"
+case "$1" in
+-T) printf 'port %s\npasswordauthentication yes\n' "${FAKE_SSH_PORT:-22}" ;;
+-t) exit "${FAKE_SSHD_T_RC:-0}" ;;
+esac
+exit 0

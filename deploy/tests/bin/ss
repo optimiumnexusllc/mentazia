@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Test double for ss: listeners from FAKE_LISTENERS lines "t|u port process".
+echo "ss $*" >>"${FAKE_LOG:-/dev/null}"
+proto="t"
+[[ "$*" == *-lunp* ]] && proto="u"
+port="$(grep -oE ':[0-9]+' <<<"$*" | tail -n 1 | tr -d :)"
+[[ -f "${FAKE_LISTENERS:-}" ]] || exit 0
+awk -v p="$proto" -v port="$port" '$1 == p && $2 == port { printf "LISTEN 0 4096 0.0.0.0:%s 0.0.0.0:* users:((\"%s\",pid=1,fd=3))\n", $2, $3 }' "$FAKE_LISTENERS"

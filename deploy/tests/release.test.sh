@@ -50,6 +50,8 @@ setup() {
 		MENTAZIA_REGISTRY_TOKEN MENTAZIA_GITHUB_TOKEN RELEASE_STATE_DIR RELEASE_BIN_DIR STATE_DIR FAKE_NO_BUILDX FAKE_PULL_FAIL \
 		RELEASE_COSIGN_SHA256_amd64 RELEASE_COSIGN_SHA256_arm64
 	export MENTAZIA_COSIGN="$DOUBLES/cosign"
+	# common.sh defaults STATE_DIR to /var/lib/mentazia: keep every test inside its sandbox.
+	export MENTAZIA_STATE_DIR="$WORK/app/.mentazia"
 	# shellcheck source=/dev/null
 	. "$ROOT/deploy/lib/common.sh"
 	trap - ERR

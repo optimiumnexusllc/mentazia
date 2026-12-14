@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Test double: records the call and succeeds.
+echo "fail2ban-client $*" >>"${FAKE_LOG:-/dev/null}"
+exit 0
