@@ -32,6 +32,7 @@ const SITE_ASSET_EXACT = new Set([
 	"/sitemap.xml",
 	"/llms.txt",
 	"/llms-full.txt",
+	"/brand-facts.json",
 	"/favicon.ico",
 	"/api/health",
 	"/api/og",

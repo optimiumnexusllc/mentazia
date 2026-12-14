@@ -7,6 +7,7 @@
 import { BRAND } from "@workspace/config/brand";
 import { PLAN_KEYS, PLANS } from "@workspace/config/plans";
 import { getLocale, type Locale } from "@workspace/i18n";
+import { markdownPath } from "@workspace/lib/edge/paths";
 import type { Faq, Term } from "./content";
 import { absolute, type Localized, SITE_URL } from "./paths";
 
@@ -179,6 +180,7 @@ export function marketingHead(input: MarketingHeadInput) {
 			{ rel: "alternate", hrefLang: "fr", href: absolute(input.path.fr) },
 			{ rel: "alternate", hrefLang: "en", href: absolute(input.path.en) },
 			{ rel: "alternate", hrefLang: "x-default", href: absolute(input.path.fr) },
+			{ rel: "alternate", type: "text/markdown", href: absolute(markdownPath(input.path[locale])) },
 		],
 		scripts: [jsonLdScript(graph)],
 	};

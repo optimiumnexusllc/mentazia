@@ -25,6 +25,7 @@ export const PAGES = {
 	methodology: { fr: "/methodologie", en: "/en/methodology" },
 	caseStudies: { fr: "/etudes-de-cas", en: "/en/case-studies" },
 	barometer: { fr: "/barometre", en: "/en/ai-barometer" },
+	press: { fr: "/presse", en: "/en/press" },
 } as const satisfies Record<string, Localized>;
 
 export type PageKey = keyof typeof PAGES;
