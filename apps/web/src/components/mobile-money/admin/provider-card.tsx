@@ -1,5 +1,6 @@
 import {
 	COUNTRY_NAMES,
+	isCheckoutUrl,
 	MOBILE_MONEY_PROVIDER_LABELS,
 	type MobileMoneyProviderId,
 } from "@workspace/config/mobile-money";
@@ -434,7 +435,7 @@ function WebhookSection({
 					"The old address stops working at once: put the new one in the provider’s dashboard.",
 				)}
 				subject={config.provider}
-				live={false}
+				live={config.mode === "live"}
 				actionLabel={tl("Changer", "Rotate")}
 				onConfirm={rotate}
 				onClose={() => setConfirming(false)}
@@ -464,6 +465,11 @@ function TestPayment({
 		const { url } = await startMobileMoneyTestPaymentFn({
 			data: { provider, country, amount: Number(amount), confirmText },
 		});
+		if (!isCheckoutUrl(url, provider)) {
+			throw new Error(
+				tl("Adresse de paiement inattendue : rien n’a été ouvert.", "Unexpected payment address: nothing was opened."),
+			);
+		}
 		window.open(url, "_blank", "noopener");
 	};
 

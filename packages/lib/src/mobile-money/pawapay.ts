@@ -22,7 +22,7 @@
  */
 
 import { createHash, type KeyObject, randomUUID } from "node:crypto";
-import { alpha2FromAlpha3, alpha3FromAlpha2, mobileMoneyCurrency } from "@workspace/config/mobile-money";
+import { alpha2FromAlpha3, alpha3FromAlpha2, isCheckoutUrl, mobileMoneyCurrency } from "@workspace/config/mobile-money";
 import { callJson, field, sha256Hex, shortMessage, text, wholeAmount } from "./http";
 import { publicKeyFromPem, signRequest, verifyCallbackSignature } from "./http-signatures";
 import {
@@ -53,7 +53,12 @@ const MINUTE_MS = 60_000;
 const HOUR_MS = 3_600_000;
 /** The Payment Page lives 15 minutes; a deposit still unknown a little after that was abandoned. */
 const ABANDONED_MINUTES = 20;
-const KEY_REFRESH_MS = MINUTE_MS;
+/** pawaPay's sample code reads its key list again at most every five minutes, and at least once a day. */
+const KEY_REFRESH_MINUTES = 5;
+const KEY_REFRESH_MS = KEY_REFRESH_MINUTES * MINUTE_MS;
+const KEY_MAX_AGE_HOURS = 24;
+/** A list this old is not used any more, even when pawaPay cannot be reached to read it again. */
+const KEY_MAX_AGE_MS = KEY_MAX_AGE_HOURS * HOUR_MS;
 const REASON_LENGTH = 50;
 const CUSTOMER_MESSAGE = "Mentazia";
 
@@ -214,11 +219,17 @@ interface KeyCache {
 	expiresAt: number;
 }
 
-/** pawaPay's callback keys, per environment and token: read once an hour, or again (at most once a minute) for an unknown key id. */
+/** pawaPay's callback keys, per environment and token: read once an hour, or again (at most every five minutes) for an unknown key id. */
 const keyCaches = new Map<string, KeyCache>();
 
 export function clearPawaPayKeyCache(): void {
 	keyCaches.clear();
+}
+
+/** pawaPay unreachable: a list read in the last day still verifies; an older one may hold a revoked key. */
+function staleKey(cached: KeyCache | undefined, keyId: string, now: number): KeyObject | null {
+	if (!cached || now - cached.refreshedAt >= KEY_MAX_AGE_MS) return null;
+	return cached.keys.get(keyId) ?? null;
 }
 
 function notFound(message: string): VerifiedTransaction {
@@ -234,6 +245,16 @@ function notFound(message: string): VerifiedTransaction {
 	};
 }
 
+/**
+ * The operator's id is unique only for that operator: two wallets can hand out
+ * the same one. It is kept with the operator's code, or our depositId stands in.
+ */
+export function pawaPayTransactionId(data: unknown): string | null {
+	const operator = text(field(field(field(data, "payer"), "accountDetails"), "provider"));
+	const id = text(field(data, "providerTransactionId"));
+	return operator && id ? `${operator}:${id}` : text(field(data, "depositId"));
+}
+
 function depositFrom(data: unknown): VerifiedTransaction {
 	const status = text(field(data, "status"));
 	const account = field(field(data, "payer"), "accountDetails");
@@ -242,7 +263,7 @@ function depositFrom(data: unknown): VerifiedTransaction {
 		reference: text(field(data, "depositId")),
 		amount: wholeAmount(field(data, "amount")),
 		currency: text(field(data, "currency")),
-		providerTransactionId: text(field(data, "providerTransactionId")) || text(field(data, "depositId")),
+		providerTransactionId: pawaPayTransactionId(data),
 		paymentMethod: text(field(account, "provider")),
 		phone: text(field(account, "phoneNumber")),
 		message: status === "FAILED" ? failureMessage(data, "FAILED") : (status ?? ""),
@@ -260,10 +281,24 @@ function refundEntry(data: unknown): RefundState | null {
 	};
 }
 
+/**
+ * What pawaPay made of a request signed with our key: "accepted" when it went past
+ * the signature check (and was refused only for its empty body), "refused" for
+ * HTTP_SIGNATURE_ERROR, "unknown" for any other answer.
+ */
+export interface SigningProbe {
+	outcome: "accepted" | "refused" | "unknown";
+	message: string;
+}
+
 export interface PawaPayClient extends MobileMoneyProvider {
 	activeConfiguration(): Promise<PawaPayAccount>;
 	availability(): Promise<PawaPayAvailability[]>;
+	probeSigning(): Promise<SigningProbe>;
 }
+
+/** Codes pawaPay gives to a body it read and found wanting: its signature was checked before. */
+const BODY_REFUSALS = new Set(["INVALID_INPUT", "MISSING_PARAMETER", "INVALID_PARAMETER", "UNSUPPORTED_PARAMETER"]);
 
 export function createPawaPay(
 	credentials: PawaPayCredentials,
@@ -318,6 +353,8 @@ export function createPawaPay(
 		if (httpStatus !== HTTP_OK || !url || field(body, "status") === "REJECTED") {
 			throw new ProviderError(failureMessage(body, `pawaPay refused the payment page (${httpStatus})`), httpStatus);
 		}
+		if (!isCheckoutUrl(url, "pawapay"))
+			throw new ProviderError("pawaPay answered with a payment page outside pawapay.io");
 		return { url, providerTransactionId: null };
 	}
 
@@ -348,25 +385,24 @@ export function createPawaPay(
 	}
 
 	async function keyFor(keyId: string): Promise<KeyObject | null> {
-		const now = Date.now();
+		const now = clock().getTime();
 		const cached = keyCaches.get(cacheKey);
 		const found = cached && cached.expiresAt > now ? cached.keys.get(keyId) : undefined;
 		if (found) return found;
-		if (cached && cached.expiresAt > now && now - cached.refreshedAt < KEY_REFRESH_MS) return null;
+		if (cached && now - cached.refreshedAt < KEY_REFRESH_MS) return null;
 		try {
 			const keys = await fetchKeys();
 			keyCaches.set(cacheKey, { keys, refreshedAt: now, expiresAt: now + HOUR_MS });
 			return keys.get(keyId) ?? null;
 		} catch {
-			// Unreachable now: the stale list still verifies, and nothing is believed without a key.
-			return cached?.keys.get(keyId) ?? null;
+			return staleKey(cached, keyId, now);
 		}
 	}
 
 	async function checkWebhook(input: WebhookInput): Promise<WebhookCheck> {
 		const signature = await verifyCallbackSignature({
 			headers: input.headers,
-			rawBody: input.rawBody,
+			rawBody: input.rawBytes ?? input.rawBody,
 			url: input.url,
 			keyFor,
 			now: clock(),
@@ -453,6 +489,22 @@ export function createPawaPay(
 		return parsed;
 	}
 
+	/** An empty payment page request, signed: pawaPay checks the signature before it reads the body. */
+	async function probeSigning(): Promise<SigningProbe> {
+		if (!options.signing) return { outcome: "unknown", message: "no_signing_key" };
+		let answer: Awaited<ReturnType<typeof post>>;
+		try {
+			answer = await post("/v2/paymentpage", {});
+		} catch (error) {
+			return { outcome: "unknown", message: error instanceof Error ? error.message : "unreachable" };
+		}
+		const code = text(field(field(answer.body, "failureReason"), "failureCode"));
+		const message = code ?? `HTTP ${answer.httpStatus}`;
+		if (code === "HTTP_SIGNATURE_ERROR") return { outcome: "refused", message };
+		if (code && BODY_REFUSALS.has(code)) return { outcome: "accepted", message };
+		return { outcome: "unknown", message };
+	}
+
 	async function testConnection(): Promise<ConnectionTest> {
 		const environment = options.mode === "live" ? "production" : "sandbox";
 		try {
@@ -479,6 +531,7 @@ export function createPawaPay(
 		resendNotification,
 		activeConfiguration,
 		availability,
+		probeSigning,
 		newReference: () => randomUUID(),
 		newRefundId: () => randomUUID(),
 		abandonedAfterMs: ABANDONED_MINUTES * MINUTE_MS,

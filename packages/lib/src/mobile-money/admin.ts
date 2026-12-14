@@ -5,7 +5,7 @@ import { and, desc, eq, type SQL } from "drizzle-orm";
 import { db } from "../db/db";
 import { organization } from "../db/schema";
 import { mobileMoneyEvents, mobileMoneyPayments } from "../db/schema-mobile-money";
-import { providerClient } from "./config-store";
+import { accountProblem, providerClient } from "./config-store";
 import { journal } from "./journal";
 import { activatePayment, type ConfirmOutcome, confirmPayment, type PaymentRow } from "./payments";
 import type { ConnectionTest, FetchLike } from "./types";
@@ -38,6 +38,10 @@ export interface PaymentListItem {
 	refundedAt: string | null;
 	refundReference: string | null;
 	lastCheckedAt: string | null;
+	/** When a refund took back the time this payment granted; null if not, or given back. */
+	revokedAt: string | null;
+	/** When that time was given back because the provider failed the refund. */
+	revokeRestoredAt: string | null;
 }
 
 function item(row: PaymentRow, organizationName: string | null): PaymentListItem {
@@ -65,6 +69,8 @@ function item(row: PaymentRow, organizationName: string | null): PaymentListItem
 		refundedAt: row.refundedAt?.toISOString() ?? null,
 		refundReference: row.refundReference,
 		lastCheckedAt: row.lastCheckedAt?.toISOString() ?? null,
+		revokedAt: row.revokedAt?.toISOString() ?? null,
+		revokeRestoredAt: row.revokeRestoredAt?.toISOString() ?? null,
 	};
 }
 
@@ -197,7 +203,8 @@ export async function resendPaymentNotification(
 	const row = await payment(paymentId);
 	const loaded = isMobileMoneyProviderId(row.provider) ? await providerClient(row.provider, fetchImpl) : null;
 	if (!loaded?.client.resendNotification) return { ok: false, message: "not_supported" };
-	const outcome = await loaded.client.resendNotification(row.reference);
+	const problem = accountProblem(row, loaded);
+	const outcome = problem ? { ok: false, message: problem } : await loaded.client.resendNotification(row.reference);
 	await journal({
 		kind: "notification_resent",
 		actor,

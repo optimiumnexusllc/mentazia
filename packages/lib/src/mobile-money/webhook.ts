@@ -47,6 +47,8 @@ export async function receiveWebhook(input: {
 	token: string;
 	headers: Headers;
 	rawBody: string;
+	/** The bytes as received, for signatures computed over them (pawaPay's Content-Digest). */
+	rawBytes?: Uint8Array;
 	/** APP_URL, from which the configured callback address is rebuilt. */
 	appUrl?: string;
 	fetchImpl?: FetchLike;
@@ -59,7 +61,12 @@ export async function receiveWebhook(input: {
 	if (!loaded) return { httpStatus: HTTP_UNAVAILABLE, body: { error: "not_configured" }, signed: false };
 
 	const url = webhookAddress(input.appUrl ?? process.env.APP_URL ?? "", provider, input.token);
-	const check = await loaded.client.checkWebhook({ headers: input.headers, rawBody: input.rawBody, url });
+	const check = await loaded.client.checkWebhook({
+		headers: input.headers,
+		rawBody: input.rawBody,
+		rawBytes: input.rawBytes,
+		url,
+	});
 	if (!check.ok) {
 		await journal({
 			kind: "webhook_rejected",
@@ -68,7 +75,8 @@ export async function receiveWebhook(input: {
 			detail: { reason: check.reason, ...(check.detail ? { detail: check.detail } : {}) },
 		});
 		const status = check.reason === "bad_signature" ? HTTP_UNAUTHORIZED : HTTP_BAD_REQUEST;
-		return { httpStatus: status, body: { error: check.reason }, signed: check.reason !== "bad_signature" };
+		// Unsigned, malformed or wrongly signed: nothing proves the sender holds a key, so the strict limit applies.
+		return { httpStatus: status, body: { error: check.reason }, signed: false };
 	}
 	if (await alreadyProcessed(provider, check.digest)) {
 		return { httpStatus: HTTP_OK, body: { ok: true, duplicate: true }, signed: true };

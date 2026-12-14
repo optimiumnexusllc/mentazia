@@ -21,6 +21,7 @@ import {
 	type JournalItem,
 	listPayments,
 	listProviderConfigs,
+	MAX_PAWAPAY_TOKEN,
 	modeAfterSave,
 	type PaymentListItem,
 	type ProviderConfigView,
@@ -61,6 +62,12 @@ const MAX_FILTER = 30;
 const MAX_COUNTRIES = 20;
 const MAX_TEST_ORGANIZATIONS = 20;
 const MAX_ID = 200;
+
+/** pawaPay's API token is a JWT, far longer than the other credentials: it has its own limit. */
+const credentialsSchema = z
+	.object({ apiToken: z.string().max(MAX_PAWAPAY_TOKEN).optional() })
+	.catchall(z.string().max(MAX_SECRET))
+	.nullable();
 
 /** Only providers that can still be set up: CinetPay is retired and cannot be saved, tested or switched on. */
 const providerSchema = z.string().refine(isActivatableProvider, { message: "Unknown provider" });
@@ -147,7 +154,7 @@ export const saveMobileMoneyProviderFn = createServerFn({ method: "POST" })
 			provider: providerSchema,
 			mode: z.enum(["test", "live"]),
 			countries: z.array(z.string().length(COUNTRY_CODE_LENGTH)).max(MAX_COUNTRIES),
-			credentials: z.record(z.string(), z.string().max(MAX_SECRET)).nullable(),
+			credentials: credentialsSchema,
 			testOrganizationIds: z.array(z.string().max(MAX_ID)).max(MAX_TEST_ORGANIZATIONS).optional(),
 			confirmText: confirmSchema,
 		}),
@@ -193,8 +200,10 @@ export const rotateMobileMoneyWebhookFn = createServerFn({ method: "POST" })
 	.validator(z.object({ provider: providerSchema, confirmText: z.string().max(MAX_TEXT).optional() }))
 	.handler(async ({ data }): Promise<AdminProviderView> => {
 		const session = await requireAdmin();
-		assertConfirmed(data.confirmText, data.provider, false);
-		return providerView(await rotateWebhookToken(data.provider as MobileMoneyProviderId, session.user.id));
+		const provider = data.provider as MobileMoneyProviderId;
+		// The old address stops working at once: in production, callbacks are lost until pawaPay has the new one.
+		assertConfirmed(data.confirmText, data.provider, await isLive(provider));
+		return providerView(await rotateWebhookToken(provider, session.user.id));
 	});
 
 export const checkMobileMoneyPaymentFn = createServerFn({ method: "POST" })

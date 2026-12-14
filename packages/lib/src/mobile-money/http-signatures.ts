@@ -40,27 +40,33 @@ const DATE_LENGTH = 10;
 const COVERED = ["@method", "@authority", "@path", "signature-date", "content-digest", "content-type"] as const;
 /** What a callback must cover for its signature to say anything about this body sent to this address. */
 const REQUIRED_COVERED = ["@method", "@authority", "@path", "content-digest"];
-/** Algorithms pawaPay lists; callbacks use the first. */
-const ALGORITHMS: Record<string, { hash: string }> = {
-	"ecdsa-p256-sha256": { hash: "sha256" },
-	"ecdsa-p384-sha384": { hash: "sha384" },
-	"rsa-pss-sha512": { hash: "sha512" },
-	"rsa-v1_5-sha256": { hash: "sha256" },
-};
-const DIGESTS: Record<string, string> = { "sha-512": "sha512", "sha-256": "sha256" };
+/** pawaPay signs its callbacks with ECDSA P-256 only: any other algorithm, or a key of another kind, is refused. */
+const CALLBACK_CURVE = "prime256v1";
+const CALLBACK_HASH = "sha256";
+const DIGESTS = new Map([
+	["sha-512", "sha512"],
+	["sha-256", "sha256"],
+]);
 
-export function contentDigest(body: string): string {
-	return `sha-512=:${createHash("sha512").update(body, "utf8").digest("base64")}:`;
+export type BodyBytes = string | Uint8Array;
+
+function bytesOf(body: BodyBytes): Buffer {
+	return typeof body === "string" ? Buffer.from(body, "utf8") : Buffer.from(body);
+}
+
+export function contentDigest(body: BodyBytes): string {
+	return `sha-512=:${createHash("sha512").update(bytesOf(body)).digest("base64")}:`;
 }
 
 /** Whether `Content-Digest` matches these exact bytes, with every algorithm it names that we know. */
-export function contentDigestMatches(header: string | null, body: string): boolean {
+export function contentDigestMatches(header: string | null, body: BodyBytes): boolean {
 	if (!header) return false;
-	const digests = [...parseSignatures(header)].filter(([alg]) => alg in DIGESTS);
+	const bytes = bytesOf(body);
+	const digests = [...parseSignatures(header)].filter(([alg]) => DIGESTS.has(alg));
 	if (digests.length === 0) return false;
 	return digests.every(([alg, received]) => {
-		const expected = createHash(DIGESTS[alg] as string)
-			.update(body, "utf8")
+		const expected = createHash(DIGESTS.get(alg) as string)
+			.update(bytes)
 			.digest();
 		return received.length === expected.length && timingSafeEqual(received, expected);
 	});
@@ -106,7 +112,7 @@ function evidenceFor(
 export function signRequest(input: {
 	method: string;
 	url: string;
-	body: string;
+	body: BodyBytes;
 	contentType: string;
 	keyId: string;
 	privateKeyPem: string;
@@ -183,13 +189,16 @@ function headerValues(headers: Headers, params: SignatureParams): Record<string,
 	);
 }
 
+export function isCallbackKey(key: KeyObject): boolean {
+	return key.asymmetricKeyType === "ec" && key.asymmetricKeyDetails?.namedCurve === CALLBACK_CURVE;
+}
+
 /** ECDSA signatures are DER per pawaPay; RFC 9421 itself says raw r‖s, so both are tried. */
-function verifies(hash: string, base: string, key: KeyObject, signature: Buffer): boolean {
+function verifies(base: string, key: KeyObject, signature: Buffer): boolean {
 	const data = Buffer.from(base);
-	const encodings = key.asymmetricKeyType === "ec" ? (["der", "ieee-p1363"] as const) : ([undefined] as const);
-	return encodings.some((dsaEncoding) => {
+	return (["der", "ieee-p1363"] as const).some((dsaEncoding) => {
 		try {
-			return verify(hash, data, dsaEncoding ? { key, dsaEncoding } : key, signature);
+			return verify(CALLBACK_HASH, data, { key, dsaEncoding }, signature);
 		} catch {
 			return false;
 		}
@@ -203,7 +212,8 @@ function verifies(hash: string, base: string, key: KeyObject, signature: Buffer)
  */
 export async function verifyCallbackSignature(input: {
 	headers: Headers;
-	rawBody: string;
+	/** The bytes received, before any decoding: `Content-Digest` is computed over them. */
+	rawBody: BodyBytes;
 	/** The callback URL configured in pawaPay. */
 	url: string;
 	method?: string;
@@ -223,8 +233,8 @@ export async function verifyCallbackSignature(input: {
 	if (!params || !signature || typeof keyId !== "string" || !covers(params, url)) {
 		return { ok: false, reason: "malformed" };
 	}
-	const algorithm = ALGORITHMS[String(params.params.alg ?? SIGNATURE_ALGORITHM)];
-	if (!algorithm) return { ok: false, reason: "unsupported_algorithm" };
+	const alg = params.params.alg;
+	if (alg !== undefined && alg !== SIGNATURE_ALGORITHM) return { ok: false, reason: "unsupported_algorithm" };
 	if (!fresh(params, input.now ?? new Date())) return { ok: false, reason: "expired" };
 	const evidence = evidenceFor(
 		url,
@@ -237,7 +247,8 @@ export async function verifyCallbackSignature(input: {
 	if (base === null) return { ok: false, reason: "malformed" };
 	const key = await input.keyFor(keyId);
 	if (!key) return { ok: false, reason: "unknown_key" };
-	return verifies(algorithm.hash, base, key, signature) ? { ok: true, keyId } : { ok: false, reason: "bad_signature" };
+	if (!isCallbackKey(key)) return { ok: false, reason: "unsupported_algorithm" };
+	return verifies(base, key, signature) ? { ok: true, keyId } : { ok: false, reason: "bad_signature" };
 }
 
 export function publicKeyFromPem(pem: string): KeyObject | null {

@@ -45,7 +45,10 @@ export type WebhookCheck =
 
 export interface WebhookInput {
 	headers: Headers;
+	/** The body as text, for reading it. */
 	rawBody: string;
+	/** The bytes as received (still compressed, BOM kept), when the signature covers them. */
+	rawBytes?: Uint8Array;
 	/** The address the notification was configured to reach: signatures that cover it are checked against it. */
 	url: string;
 }

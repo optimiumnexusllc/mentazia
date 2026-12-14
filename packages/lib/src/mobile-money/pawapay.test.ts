@@ -1,4 +1,5 @@
 import { generateKeyPairSync, sign } from "node:crypto";
+import { gzipSync } from "node:zlib";
 import { beforeEach, describe, expect, it } from "vitest";
 import { contentDigestMatches, generateSigningKey, signRequest, verifyCallbackSignature } from "./http-signatures";
 import {
@@ -17,8 +18,11 @@ const OK = 200;
 const BAD_REQUEST = 400;
 const UNAUTHORIZED = 401;
 const SERVER_ERROR = 500;
+const FORBIDDEN = 403;
 const AMOUNT = 149_000;
 const MINUTE = 60_000;
+const HOUR = 3_600_000;
+const DAY_HOURS = 24;
 const PAGE_MINUTES = 15;
 const STALE_MINUTES = 5;
 const MIN_LIMIT = 100;
@@ -150,7 +154,7 @@ describe("pawaPay payment page and deposits", () => {
 			reference: DEPOSIT_ID,
 			amount: AMOUNT,
 			currency: "XOF",
-			providerTransactionId: "MP261214.0958.A12345",
+			providerTransactionId: "ORANGE_CIV:MP261214.0958.A12345",
 			paymentMethod: "ORANGE_CIV",
 		});
 		const failed = await provider.verify(DEPOSIT_ID);
@@ -161,6 +165,33 @@ describe("pawaPay payment page and deposits", () => {
 		expect((await provider.verify(DEPOSIT_ID)).status).toBe("pending");
 		expect((await provider.verify(DEPOSIT_ID)).status).toBe("not_found");
 		expect(provider.abandonedAfterMs).toBeGreaterThan(PAGE_MINUTES * MINUTE);
+	});
+
+	it("keeps the operator's transaction id with the operator, since two operators can hand out the same one", async () => {
+		const wave = depositFound({ payer: { type: "MMO", accountDetails: { provider: "WAVE_CIV" } } });
+		const unnamed = depositFound({ providerTransactionId: undefined });
+		const { impl } = fakeFetch([{ body: depositFound() }, { body: wave }, { body: unnamed }]);
+		const provider = client(impl);
+		const ids = [
+			(await provider.verify(DEPOSIT_ID)).providerTransactionId,
+			(await provider.verify(DEPOSIT_ID)).providerTransactionId,
+			(await provider.verify(DEPOSIT_ID)).providerTransactionId,
+		];
+		expect(ids).toEqual(["ORANGE_CIV:MP261214.0958.A12345", "WAVE_CIV:MP261214.0958.A12345", DEPOSIT_ID]);
+	});
+
+	it("sends the customer only to an HTTPS page of pawapay.io", async () => {
+		const elsewhere = [
+			"https://paywith.pawapay.io.example.com/?token=abc",
+			"http://paywith.pawapay.io/?token=abc",
+			"https://evil.example/pawapay.io",
+			"javascript:alert(1)",
+		];
+		const { impl } = fakeFetch(elsewhere.map((redirectUrl) => ({ body: { redirectUrl } })));
+		const provider = client(impl);
+		for (const url of elsewhere) {
+			await expect(provider.createCheckout(REQUEST), url).rejects.toThrow("outside pawapay.io");
+		}
 	});
 
 	it("never reads a fraction of a franc or a refused token as a payment", async () => {
@@ -219,6 +250,31 @@ describe("signed requests to pawaPay", () => {
 		await provider.verify(DEPOSIT_ID);
 		expect(new Headers(calls[0].headers).has("signature")).toBe(true);
 		expect(new Headers(calls[1].headers).has("signature")).toBe(false);
+	});
+});
+
+describe("checking our signing key with pawaPay", () => {
+	const pair = generateSigningKey(NOW);
+	const signing = { keyId: pair.keyId, privateKeyPem: pair.privateKeyPem };
+	const answer = (status: number, failureCode: string) => ({ status, body: { failureReason: { failureCode } } });
+
+	it("sends an empty signed payment page request and reads pawaPay's verdict on the signature", async () => {
+		const { impl, calls } = fakeFetch([
+			answer(BAD_REQUEST, "MISSING_PARAMETER"),
+			answer(FORBIDDEN, "HTTP_SIGNATURE_ERROR"),
+			answer(SERVER_ERROR, "UNKNOWN_ERROR"),
+			answer(FORBIDDEN, "AUTHENTICATION_ERROR"),
+		]);
+		const provider = client(impl, { signing });
+		const outcomes = [
+			await provider.probeSigning(),
+			await provider.probeSigning(),
+			await provider.probeSigning(),
+			await provider.probeSigning(),
+		];
+		expect(outcomes.map((probe) => probe.outcome)).toEqual(["accepted", "refused", "unknown", "unknown"]);
+		expect(calls[0]).toMatchObject({ url: `${SANDBOX}/v2/paymentpage`, method: "POST", rawBody: "{}" });
+		expect(new Headers(calls[0].headers).get("signature-input")).toContain(`keyid="${pair.keyId}"`);
 	});
 });
 
@@ -432,12 +488,15 @@ const pawaPayKeys = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
 const pawaPayPublicPem = pawaPayKeys.publicKey.export({ type: "spki", format: "pem" }).toString();
 const pawaPayPrivatePem = pawaPayKeys.privateKey.export({ type: "pkcs8", format: "pem" }).toString();
 
-function signedCallback(body: string, options: { at?: Date; url?: string; privateKeyPem?: string } = {}): Headers {
+function signedCallback(
+	body: string,
+	options: { at?: Date; url?: string; privateKeyPem?: string; bytes?: Uint8Array } = {},
+): Headers {
 	return new Headers(
 		signRequest({
 			method: "POST",
 			url: options.url ?? CALLBACK_URL,
-			body,
+			body: options.bytes ?? body,
 			contentType: "application/json",
 			keyId: PAWAPAY_KEY_ID,
 			privateKeyPem: options.privateKeyPem ?? pawaPayPrivatePem,
@@ -512,22 +571,100 @@ describe("pawaPay callbacks", () => {
 		expect(await check(old)).toMatchObject({ ok: false, detail: "expired" });
 	});
 
-	it("reads the key list again, at most once a minute, for a key id it does not know", async () => {
+	it("reads the key list again, at most every five minutes, for a key id it does not know", async () => {
+		let now = NOW;
 		const { impl, calls } = fakeFetch([{ body: [] }, keysAnswer]);
-		const provider = client(impl);
-		expect(
-			await provider.checkWebhook({ headers: signedCallback(CALLBACK), rawBody: CALLBACK, url: CALLBACK_URL }),
-		).toMatchObject({
-			ok: false,
-			detail: "unknown_key",
-		});
-		expect(
-			await provider.checkWebhook({ headers: signedCallback(CALLBACK), rawBody: CALLBACK, url: CALLBACK_URL }),
-		).toMatchObject({
-			ok: false,
-			detail: "unknown_key",
-		});
+		const provider = client(impl, { now: () => now });
+		const at = (minutes: number) => {
+			now = new Date(NOW.getTime() + minutes * MINUTE);
+			return provider.checkWebhook({
+				headers: signedCallback(CALLBACK, { at: now }),
+				rawBody: CALLBACK,
+				url: CALLBACK_URL,
+			});
+		};
+		expect(await at(0)).toMatchObject({ ok: false, detail: "unknown_key" });
+		expect(await at(2)).toMatchObject({ ok: false, detail: "unknown_key" });
 		expect(calls).toHaveLength(1);
+		expect(await at(STALE_MINUTES + 1)).toMatchObject({ ok: true });
+		expect(calls).toHaveLength(2);
+	});
+
+	it("keeps using a key list pawaPay cannot refresh for a day, never longer", async () => {
+		let now = NOW;
+		const down = { status: SERVER_ERROR, body: {} };
+		const { impl, calls } = fakeFetch([keysAnswer, down, down]);
+		const provider = client(impl, { now: () => now });
+		const at = (hours: number) => {
+			now = new Date(NOW.getTime() + hours * HOUR);
+			return provider.checkWebhook({
+				headers: signedCallback(CALLBACK, { at: now }),
+				rawBody: CALLBACK,
+				url: CALLBACK_URL,
+			});
+		};
+		expect(await at(0)).toMatchObject({ ok: true });
+		expect(await at(2)).toMatchObject({ ok: true });
+		expect(await at(DAY_HOURS + 1)).toMatchObject({ ok: false, detail: "unknown_key" });
+		expect(calls).toHaveLength(3);
+	});
+
+	it("checks the digest over the bytes received, before any gunzip or BOM removal", async () => {
+		const { impl } = fakeFetch([keysAnswer]);
+		const provider = client(impl);
+		const withBom = Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(CALLBACK)]);
+		const gzipped = gzipSync(Buffer.from(CALLBACK));
+		for (const bytes of [withBom, gzipped]) {
+			const headers = signedCallback("", { bytes });
+			// The text a reader gets: gunzipped, BOM dropped. The digest only matches the bytes themselves.
+			expect(await provider.checkWebhook({ headers, rawBody: CALLBACK, url: CALLBACK_URL })).toMatchObject({
+				ok: false,
+				detail: "bad_digest",
+			});
+			expect(
+				await provider.checkWebhook({ headers, rawBody: CALLBACK, rawBytes: bytes, url: CALLBACK_URL }),
+			).toMatchObject({ ok: true, kind: "payment", reference: DEPOSIT_ID });
+		}
+	});
+
+	it("verifies only ECDSA P-256 with SHA-256, whatever the alg parameter or the key published", async () => {
+		const rsa = generateKeyPairSync("rsa", { modulusLength: 2048 });
+		const rsaPublic = rsa.publicKey.export({ type: "spki", format: "pem" }).toString();
+		const resigned = (alg: string | null, signer: (base: Buffer) => Buffer) => {
+			const headers = signedCallback(CALLBACK);
+			const input = headers.get("signature-input") ?? "";
+			const params = alg === null ? input.replace(/;alg="[^"]*"/, "") : input.replace(/alg="[^"]*"/, `alg="${alg}"`);
+			headers.set("signature-input", params);
+			headers.set("signature", `sig-pp=:${signer(Buffer.from(signatureBaseOf(headers))).toString("base64")}:`);
+			return headers;
+		};
+		const ecdsa = (base: Buffer) => sign("sha256", base, pawaPayKeys.privateKey);
+		const pkcs1 = (hash: string) => (base: Buffer) => sign(hash, base, rsa.privateKey);
+		const cases = [
+			{ headers: resigned("constructor", ecdsa), keys: keysAnswer },
+			{ headers: resigned("toString", ecdsa), keys: keysAnswer },
+			// PSS announced, PKCS#1 v1.5 sent: the padding is not the one named.
+			{
+				headers: resigned("rsa-pss-sha512", pkcs1("sha512")),
+				keys: { body: [{ id: PAWAPAY_KEY_ID, key: rsaPublic }] },
+			},
+			// No alg at all, and an RSA key under the expected key id.
+			{ headers: resigned(null, pkcs1("sha256")), keys: { body: [{ id: PAWAPAY_KEY_ID, key: rsaPublic }] } },
+		];
+		for (const { headers, keys } of cases) {
+			clearPawaPayKeyCache();
+			const { impl } = fakeFetch([keys]);
+			expect(await client(impl).checkWebhook({ headers, rawBody: CALLBACK, url: CALLBACK_URL })).toMatchObject({
+				ok: false,
+				detail: "unsupported_algorithm",
+			});
+		}
+		clearPawaPayKeyCache();
+		const { impl } = fakeFetch([keysAnswer]);
+		const unnamed = resigned(null, ecdsa);
+		expect(await client(impl).checkWebhook({ headers: unnamed, rawBody: CALLBACK, url: CALLBACK_URL })).toMatchObject({
+			ok: true,
+		});
 	});
 
 	it("accepts the raw r‖s encoding RFC 9421 describes as well as pawaPay's DER", async () => {

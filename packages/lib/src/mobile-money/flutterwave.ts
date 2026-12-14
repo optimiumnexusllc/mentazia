@@ -17,6 +17,7 @@
  * https://developer.flutterwave.com/v3.0/reference/get-all-refunds
  */
 
+import { isCheckoutUrl } from "@workspace/config/mobile-money";
 import { callJson, field, sameSecret, sha256Hex, shortMessage, text, wholeAmount } from "./http";
 import {
 	type CheckoutLink,
@@ -102,6 +103,9 @@ export function createFlutterwave(
 		const link = text(field(field(body, "data"), "link"));
 		if (field(body, "status") !== "success" || !link) {
 			throw new ProviderError(shortMessage(field(body, "message"), "Flutterwave refused the payment"), httpStatus);
+		}
+		if (!isCheckoutUrl(link, "flutterwave")) {
+			throw new ProviderError("Flutterwave answered with a payment page outside flutterwave.com");
 		}
 		return { url: link, providerTransactionId: null };
 	}

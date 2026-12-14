@@ -76,6 +76,13 @@ function flutterwaveVerified(overrides: Record<string, unknown> = {}) {
 }
 
 describe("Flutterwave", () => {
+	it("refuses a hosted link outside flutterwave.com", async () => {
+		const { impl } = fakeFetch([
+			{ body: { status: "success", message: "Hosted Link", data: { link: "https://flutterwave.com.example/pay/x" } } },
+		]);
+		await expect(createFlutterwave(FLW, impl).createCheckout(REQUEST)).rejects.toThrow("outside flutterwave.com");
+	});
+
 	it("opens a hosted checkout limited to Francophone mobile money", async () => {
 		const { impl, calls } = fakeFetch([
 			{

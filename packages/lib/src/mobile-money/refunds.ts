@@ -13,11 +13,11 @@
 
 import { addMonths, convertDuration, type MobileMoneyProviderId } from "@workspace/config/mobile-money";
 import { isPaidPlanKey } from "@workspace/config/plans";
-import { and, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { db } from "../db/db";
 import type { DbConnection } from "../db/db-connection";
 import { mobileMoneyPayments, prepaidPlans } from "../db/schema-mobile-money";
-import { providerClient } from "./config-store";
+import { accountProblem, type LoadedProvider, providerClient } from "./config-store";
 import { journal } from "./journal";
 import { lockOrganizationPeriod, type PaymentRow } from "./payments";
 import type { FetchLike, MobileMoneyProvider, RefundState } from "./types";
@@ -111,7 +111,52 @@ async function revokePeriod(tx: DbConnection, payment: PaymentRow, now: Date): P
 		.update(prepaidPlans)
 		.set({ periodEnd, periodStart })
 		.where(eq(prepaidPlans.organizationId, payment.organizationId));
+	await tx
+		.update(mobileMoneyPayments)
+		.set({
+			revokedMs: current.periodEnd.getTime() - periodEnd.getTime(),
+			revokedPlan: current.plan,
+			revokeRestoredAt: null,
+		})
+		.where(eq(mobileMoneyPayments.id, payment.id));
 	return { before: current.periodEnd, after: periodEnd };
+}
+
+type Restored = { before: Date; after: Date } | { skipped: string } | null;
+
+/**
+ * The provider failed a refund it had accepted: the customer kept the money's
+ * worth, so the time taken back when it was accepted is given back, once
+ * (revoked_at is cleared under the organization's lock, and a new refund takes it again).
+ */
+async function restorePeriod(tx: DbConnection, payment: PaymentRow, now: Date): Promise<Restored> {
+	if (!payment.revokedAt || !payment.organizationId) return null;
+	await lockOrganizationPeriod(tx, payment.organizationId);
+	const current = await currentPeriod(tx, payment.organizationId);
+	const taken = payment.revokedMs;
+	const takenOn = payment.revokedPlan ?? "";
+	if (!current || taken === null || !isPaidPlanKey(takenOn) || !isPaidPlanKey(current.plan)) {
+		return { skipped: "restore_needs_admin" };
+	}
+	const [cleared] = await tx
+		.update(mobileMoneyPayments)
+		.set({ revokedAt: null, revokedMs: null, revokedPlan: null, revokeRestoredAt: now })
+		.where(and(eq(mobileMoneyPayments.id, payment.id), isNotNull(mobileMoneyPayments.revokedAt)))
+		.returning({ id: mobileMoneyPayments.id });
+	if (!cleared) return null;
+	const periodEnd = new Date(current.periodEnd.getTime() + convertDuration(taken, takenOn, current.plan));
+	await tx.update(prepaidPlans).set({ periodEnd }).where(eq(prepaidPlans.organizationId, payment.organizationId));
+	return { before: current.periodEnd, after: periodEnd };
+}
+
+function restoredDetail(restored: Restored): Record<string, unknown> {
+	if (!restored) return { restored: false };
+	if ("skipped" in restored) return { restored: false, restoreSkipped: restored.skipped };
+	return {
+		restored: true,
+		before: { periodEnd: restored.before.toISOString() },
+		after: { periodEnd: restored.after.toISOString() },
+	};
 }
 
 function revokedDetail(revoked: Revoked): Record<string, unknown> {
@@ -199,7 +244,7 @@ function accepted(state: RefundState): { status: "refunded" | "refund_pending"; 
 const REFUNDABLE = ["succeeded", "refund_unknown", "refund_failed"];
 
 /** pawaPay refunds by our own payment reference; Flutterwave needs its transaction id. */
-async function refundClient(row: PaymentRow, fetchImpl: FetchLike | undefined) {
+async function refundClient(row: PaymentRow, fetchImpl: FetchLike | undefined): Promise<LoadedProvider | null> {
 	if (!refundSupported(row.provider)) return null;
 	const loaded = await providerClient(row.provider as MobileMoneyProviderId, fetchImpl);
 	if (!loaded || (!loaded.client.newRefundId && !row.providerTransactionId)) return null;
@@ -252,6 +297,9 @@ export async function refundPayment(input: {
 	const loaded = await refundClient(row, input.fetchImpl);
 	if (!loaded?.client.refund) return { ok: false, error: "no_refund_api" };
 	if (!REFUNDABLE.includes(row.status)) return { ok: false, error: "not_refundable" };
+	// Sent with another mode's or another account's keys, the refund would go to the wrong place, or nowhere.
+	const mismatch = accountProblem(row, loaded);
+	if (mismatch) return { ok: false, error: mismatch };
 	const problem = input.revoke ? await revokeProblem(row, input.revokeUntil) : null;
 	if (problem) return { ok: false, error: problem };
 	const extra = { refundRevoke: input.revoke, refundRevokeUntil: input.revokeUntil ?? null };
@@ -372,23 +420,33 @@ async function trackOne(row: PaymentRow, client: MobileMoneyProvider, now: Date)
 	if (!row.refundReference || !client.refundStatus) return false;
 	const state = await client.refundStatus(row.refundReference);
 	if (state.status === "refund_pending") return false;
+	return settleTracked(row, state, now);
+}
+
+/** A refund paid out, or failed: then the time taken back when it was accepted is given back. */
+async function settleTracked(row: PaymentRow, state: RefundState, now: Date): Promise<boolean> {
 	const status = state.status === "refunded" ? "refunded" : "refund_failed";
-	const [updated] = await db
-		.update(mobileMoneyPayments)
-		.set({ status, ...(status === "refunded" ? { refundedAt: now } : {}) })
-		.where(and(eq(mobileMoneyPayments.id, row.id), eq(mobileMoneyPayments.status, "refund_pending")))
-		.returning({ id: mobileMoneyPayments.id });
-	if (updated) {
-		await journal({
-			kind: status === "refunded" ? "refund_completed" : "refund_failed",
-			actor: "worker",
-			provider: row.provider,
-			paymentId: row.id,
-			organizationId: row.organizationId,
-			detail: { refundReference: row.refundReference, providerStatus: state.message },
-		});
-	}
-	return Boolean(updated);
+	return db.transaction(async (tx) => {
+		const [updated] = await tx
+			.update(mobileMoneyPayments)
+			.set({ status, ...(status === "refunded" ? { refundedAt: now } : {}) })
+			.where(and(eq(mobileMoneyPayments.id, row.id), eq(mobileMoneyPayments.status, "refund_pending")))
+			.returning();
+		if (!updated) return false;
+		const restored = status === "refund_failed" ? restoredDetail(await restorePeriod(tx, updated, now)) : {};
+		await journal(
+			{
+				kind: status === "refunded" ? "refund_completed" : "refund_failed",
+				actor: "worker",
+				provider: row.provider,
+				paymentId: row.id,
+				organizationId: row.organizationId,
+				detail: { refundReference: row.refundReference, providerStatus: state.message, ...restored },
+			},
+			tx,
+		);
+		return true;
+	});
 }
 
 /** Follows refunds the provider accepted until they are paid out, and settles requests whose answer was lost. */
@@ -433,10 +491,36 @@ async function trackRow(row: PaymentRow, now: Date, fetchImpl: FetchLike | undef
 	if (!refundSupported(row.provider)) return false;
 	const loaded = await providerClient(row.provider as MobileMoneyProviderId, fetchImpl);
 	if (!loaded) return false;
+	const problem = accountProblem(row, loaded);
+	if (problem) {
+		await holdTracking(row, problem, now);
+		return false;
+	}
 	try {
 		return await trackOne(row, loaded.client, now);
 	} catch (error) {
 		console.error("[mobile-money] refund follow-up failed", error instanceof Error ? error.message : error);
 		return false;
 	}
+}
+
+/**
+ * The provider now holds other keys: asking them about this refund would read
+ * "unknown" as an answer. The refund waits (counted as checked, so it does not
+ * hold up the others) for an administrator, told once in the journal.
+ */
+async function holdTracking(row: PaymentRow, problem: string, now: Date): Promise<void> {
+	await db
+		.update(mobileMoneyPayments)
+		.set({ lastCheckedAt: now, failureReason: problem })
+		.where(eq(mobileMoneyPayments.id, row.id));
+	if (row.failureReason === problem) return;
+	await journal({
+		kind: "refund_tracking_held",
+		actor: "worker",
+		provider: row.provider,
+		paymentId: row.id,
+		organizationId: row.organizationId,
+		detail: { reason: problem },
+	});
 }
