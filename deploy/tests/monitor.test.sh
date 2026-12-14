@@ -104,6 +104,16 @@ test_missing_keys_and_maintenance() {
 	check equals "$(check_status maintenance)" warn
 }
 
+test_superuser_application_role_warns() {
+	echo '{"status":"ok","missingConfig":[],"databaseSuperuser":true}' >"$FAKE_DIR/app_health"
+	health_check >/dev/null || true
+	check equals "$(check_status database.role)" warn
+	echo '{"status":"ok","missingConfig":[],"databaseSuperuser":false}' >"$FAKE_DIR/app_health"
+	health_check >/dev/null || true
+	check equals "$(check_status database.role)" ok
+	CHECK_MESSAGE="la sonde passe par Node, sans curl dans l'image" check grep -q 'exec -T web node -e' "$FAKE_DIR/docker.log"
+}
+
 test_backup_contract_is_used() {
 	backup_latest_ok() { date -u -d '-60 hours' +%Y-%m-%dT%H:%M:%SZ; }
 	health_check >/dev/null || true

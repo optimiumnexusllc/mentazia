@@ -60,6 +60,8 @@ declare global {
 			readonly REVENUE_FX_SOURCE?: string;
 			readonly LOOKER_STUDIO_CONNECTOR_ID?: string;
 			readonly DEMAND_MONTHLY_BUDGET_USD?: string;
+			readonly MONITOR_HEALTH_TOKEN?: string;
+			readonly MENTAZIA_STATE_DIR?: string;
 			readonly TRUST_CLOUDFLARE?: string;
 			readonly ONBOARDING_LLM_TARGET?: string;
 			readonly ELMO_ENCRYPTION_KEY?: string;

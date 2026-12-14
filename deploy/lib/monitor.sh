@@ -148,11 +148,15 @@ hc_services() {
 	done
 }
 
+APP_HEALTH_PROBE='fetch("http://127.0.0.1:" + (process.env.PORT || "3000") + "/api/health", {
+	headers: { Authorization: "Bearer " + (process.env.MONITOR_HEALTH_TOKEN || "none") },
+	signal: AbortSignal.timeout(8000),
+}).then(async (response) => process.stdout.write(await response.text()), () => process.exit(1));'
+
 hc_app() {
 	local body domain code
-	# The token stays inside the container: the host's process list only shows its name.
-	# shellcheck disable=SC2016
-	body="$(compose exec -T web sh -c 'curl -fsS --max-time 8 -H "Authorization: Bearer ${MONITOR_HEALTH_TOKEN:-none}" http://127.0.0.1:3000/api/health' 2>/dev/null || true)"
+	# The images carry no curl: Node asks. The token is read inside the container, never on the host's command line.
+	body="$(compose exec -T web node -e "$APP_HEALTH_PROBE" 2>/dev/null || true)"
 	if [[ "$body" == *'"status":"ok"'* ]]; then
 		hc_add app.health ok "Application (/api/health)" "répond, base de données joignable"
 		APP_HEALTH_BODY="$body"
@@ -182,6 +186,12 @@ hc_config() {
 	for key in $app_missing; do
 		[[ " ${missing[*]} " == *" $key "* ]] || missing+=("$key")
 	done
+	if [[ "${APP_HEALTH_BODY:-}" == *'"databaseSuperuser":true'* ]]; then
+		hc_add database.role warn "Rôle de l'application en base" \
+			"l'application se connecte en superutilisateur PostgreSQL : définissez POSTGRES_APP_PASSWORD (sudo ./deploy/mentazia.sh config), puis « restart »"
+	elif [[ "${APP_HEALTH_BODY:-}" == *'"databaseSuperuser":false'* ]]; then
+		hc_add database.role ok "Rôle de l'application en base" "rôle sans privilège de superutilisateur"
+	fi
 	if ((${#missing[@]})); then
 		hc_add config.keys fail "Clés obligatoires" "vides : ${missing[*]} (sudo ./deploy/mentazia.sh config)"
 	else

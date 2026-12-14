@@ -8,6 +8,7 @@ import {
 	IconPlugConnected,
 	IconReport,
 	IconReportMoney,
+	IconServer,
 	IconTable,
 	IconTimeline,
 	IconTool,
@@ -44,5 +45,6 @@ export function adminNavItems({
 		{ title: "Paiements › Suivi", link: { to: "/admin/billing/suivi" }, icon: IconReportMoney },
 		{ title: "Paiements › Mobile money", link: { to: "/admin/billing/mobile-money" }, icon: IconWallet },
 		{ title: "Maintenance", link: { to: "/admin/maintenance" }, icon: IconBarrierBlock },
+		{ title: "Instance", link: { to: "/admin/instance" }, icon: IconServer },
 	];
 }

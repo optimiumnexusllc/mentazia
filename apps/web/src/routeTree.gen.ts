@@ -82,6 +82,7 @@ import { Route as AuthedAcceptInvitationInvitationIdRouteImport } from './routes
 import { Route as AuthedAdminIndexRouteImport } from './routes/_authed/admin/index'
 import { Route as AuthedAdminBarometerRouteImport } from './routes/_authed/admin/barometer'
 import { Route as AuthedAdminCaseStudiesRouteImport } from './routes/_authed/admin/case-studies'
+import { Route as AuthedAdminInstanceRouteImport } from './routes/_authed/admin/instance'
 import { Route as AuthedAdminIntegrationsRouteImport } from './routes/_authed/admin/integrations'
 import { Route as AuthedAdminLeadsRouteImport } from './routes/_authed/admin/leads'
 import { Route as AuthedAdminMaintenanceRouteImport } from './routes/_authed/admin/maintenance'
@@ -601,6 +602,11 @@ const AuthedAdminBarometerRoute = AuthedAdminBarometerRouteImport.update({
 const AuthedAdminCaseStudiesRoute = AuthedAdminCaseStudiesRouteImport.update({
   id: '/case-studies',
   path: '/case-studies',
+  getParentRoute: () => AuthedAdminRoute,
+} as any)
+const AuthedAdminInstanceRoute = AuthedAdminInstanceRouteImport.update({
+  id: '/instance',
+  path: '/instance',
   getParentRoute: () => AuthedAdminRoute,
 } as any)
 const AuthedAdminIntegrationsRoute = AuthedAdminIntegrationsRouteImport.update({
@@ -1503,6 +1509,7 @@ export interface FileRoutesByFullPath {
   '/accept-invitation/$invitationId': typeof AuthedAcceptInvitationInvitationIdRoute
   '/admin/barometer': typeof AuthedAdminBarometerRoute
   '/admin/case-studies': typeof AuthedAdminCaseStudiesRoute
+  '/admin/instance': typeof AuthedAdminInstanceRoute
   '/admin/integrations': typeof AuthedAdminIntegrationsRoute
   '/admin/leads': typeof AuthedAdminLeadsRoute
   '/admin/maintenance': typeof AuthedAdminMaintenanceRoute
@@ -1724,6 +1731,7 @@ export interface FileRoutesByTo {
   '/accept-invitation/$invitationId': typeof AuthedAcceptInvitationInvitationIdRoute
   '/admin/barometer': typeof AuthedAdminBarometerRoute
   '/admin/case-studies': typeof AuthedAdminCaseStudiesRoute
+  '/admin/instance': typeof AuthedAdminInstanceRoute
   '/admin/integrations': typeof AuthedAdminIntegrationsRoute
   '/admin/leads': typeof AuthedAdminLeadsRoute
   '/admin/maintenance': typeof AuthedAdminMaintenanceRoute
@@ -1947,6 +1955,7 @@ export interface FileRoutesById {
   '/_authed/accept-invitation/$invitationId': typeof AuthedAcceptInvitationInvitationIdRoute
   '/_authed/admin/barometer': typeof AuthedAdminBarometerRoute
   '/_authed/admin/case-studies': typeof AuthedAdminCaseStudiesRoute
+  '/_authed/admin/instance': typeof AuthedAdminInstanceRoute
   '/_authed/admin/integrations': typeof AuthedAdminIntegrationsRoute
   '/_authed/admin/leads': typeof AuthedAdminLeadsRoute
   '/_authed/admin/maintenance': typeof AuthedAdminMaintenanceRoute
@@ -2173,6 +2182,7 @@ export interface FileRouteTypes {
     | '/accept-invitation/$invitationId'
     | '/admin/barometer'
     | '/admin/case-studies'
+    | '/admin/instance'
     | '/admin/integrations'
     | '/admin/leads'
     | '/admin/maintenance'
@@ -2394,6 +2404,7 @@ export interface FileRouteTypes {
     | '/accept-invitation/$invitationId'
     | '/admin/barometer'
     | '/admin/case-studies'
+    | '/admin/instance'
     | '/admin/integrations'
     | '/admin/leads'
     | '/admin/maintenance'
@@ -2616,6 +2627,7 @@ export interface FileRouteTypes {
     | '/_authed/accept-invitation/$invitationId'
     | '/_authed/admin/barometer'
     | '/_authed/admin/case-studies'
+    | '/_authed/admin/instance'
     | '/_authed/admin/integrations'
     | '/_authed/admin/leads'
     | '/_authed/admin/maintenance'
@@ -3412,6 +3424,13 @@ declare module '@tanstack/react-router' {
       path: '/case-studies'
       fullPath: '/admin/case-studies'
       preLoaderRoute: typeof AuthedAdminCaseStudiesRouteImport
+      parentRoute: typeof AuthedAdminRoute
+    }
+    '/_authed/admin/instance': {
+      id: '/_authed/admin/instance'
+      path: '/instance'
+      fullPath: '/admin/instance'
+      preLoaderRoute: typeof AuthedAdminInstanceRouteImport
       parentRoute: typeof AuthedAdminRoute
     }
     '/_authed/admin/integrations': {
@@ -4470,6 +4489,7 @@ declare module '@tanstack/react-router' {
 interface AuthedAdminRouteChildren {
   AuthedAdminBarometerRoute: typeof AuthedAdminBarometerRoute
   AuthedAdminCaseStudiesRoute: typeof AuthedAdminCaseStudiesRoute
+  AuthedAdminInstanceRoute: typeof AuthedAdminInstanceRoute
   AuthedAdminIntegrationsRoute: typeof AuthedAdminIntegrationsRoute
   AuthedAdminLeadsRoute: typeof AuthedAdminLeadsRoute
   AuthedAdminMaintenanceRoute: typeof AuthedAdminMaintenanceRoute
@@ -4488,6 +4508,7 @@ interface AuthedAdminRouteChildren {
 const AuthedAdminRouteChildren: AuthedAdminRouteChildren = {
   AuthedAdminBarometerRoute: AuthedAdminBarometerRoute,
   AuthedAdminCaseStudiesRoute: AuthedAdminCaseStudiesRoute,
+  AuthedAdminInstanceRoute: AuthedAdminInstanceRoute,
   AuthedAdminIntegrationsRoute: AuthedAdminIntegrationsRoute,
   AuthedAdminLeadsRoute: AuthedAdminLeadsRoute,
   AuthedAdminMaintenanceRoute: AuthedAdminMaintenanceRoute,
