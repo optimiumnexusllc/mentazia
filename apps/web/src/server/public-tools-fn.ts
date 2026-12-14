@@ -19,8 +19,8 @@ const TOKEN_MAX = 64;
 const input = z.object({ token: z.string().max(TOKEN_MAX).optional() });
 
 async function view<R>(kind: "audit" | "ai-check" | "quote", token?: string): Promise<PublicToolView<R> | null> {
-	const { readOutcome } = await import("./public-tools");
-	const outcome = readOutcome(kind, token);
+	const { postedOutcome, readOutcome } = await import("./public-tools");
+	const outcome = postedOutcome(kind) ?? readOutcome(kind, token);
 	if (!outcome) return null;
 	return { values: outcome.values, error: outcome.error, result: outcome.result as R | undefined };
 }

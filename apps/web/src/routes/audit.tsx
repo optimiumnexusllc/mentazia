@@ -13,11 +13,11 @@ export const Route = createFileRoute("/audit")({
 	head: ({ loaderData }) => auditHead({ personal: Boolean(loaderData) }),
 	server: {
 		handlers: {
-			POST: ({ request }) =>
+			POST: ({ request, next }) =>
 				handleToolPost(request, AUDIT_FORM, {
 					page: PAGES.audit.fr,
 					resultAnchor: "audit-result",
-					errorAnchor: "audit-error",
+					render: next,
 				}),
 		},
 	},

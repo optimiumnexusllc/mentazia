@@ -13,11 +13,11 @@ export const Route = createFileRoute("/en/ai-check")({
 	head: ({ loaderData }) => aiCheckHead({ personal: Boolean(loaderData?.outcome) }),
 	server: {
 		handlers: {
-			POST: ({ request }) =>
+			POST: ({ request, next }) =>
 				handleToolPost(request, AI_CHECK_FORM, {
 					page: PAGES.aiCheck.en,
 					resultAnchor: "check-result",
-					errorAnchor: "check-error",
+					render: next,
 				}),
 		},
 	},

@@ -58,7 +58,12 @@ export function AiCheckPage({
 
 					<Card className="mx-auto max-w-3xl shadow-lg">
 						<CardContent className="pt-6">
-							<form method="post" action={l(PAGES.aiCheck)} data-pending className="grid gap-4 sm:grid-cols-2">
+							<form
+								method="post"
+								action={`${l(PAGES.aiCheck)}#check-error`}
+								data-pending
+								className="grid gap-4 sm:grid-cols-2"
+							>
 								<div className="grid gap-1.5">
 									<Label htmlFor="check-brand">{tl("Votre marque", "Your brand")}</Label>
 									<Input

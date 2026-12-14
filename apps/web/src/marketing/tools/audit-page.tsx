@@ -52,7 +52,7 @@ export function PublicAuditPage({ outcome = null }: { outcome?: PublicToolView<S
 						<CardContent className="pt-6">
 							<form
 								method="post"
-								action={l(PAGES.audit)}
+								action={`${l(PAGES.audit)}#audit-error`}
 								data-pending
 								className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
 							>

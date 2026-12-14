@@ -48,7 +48,7 @@ export function ServicesQuoteForm({ outcome = null }: { outcome?: PublicToolView
 	return (
 		<form
 			method="post"
-			action={l(PAGES.services)}
+			action={`${l(PAGES.services)}#q-error`}
 			data-pending
 			className="space-y-5 rounded-2xl border bg-card p-6 shadow-sm sm:p-8"
 		>

@@ -13,8 +13,8 @@ export const Route = createFileRoute("/en/geo-services")({
 	head: ({ loaderData }) => servicesHead({ personal: Boolean(loaderData) }),
 	server: {
 		handlers: {
-			POST: ({ request }) =>
-				handleToolPost(request, QUOTE_FORM, { page: PAGES.services.en, resultAnchor: "devis", errorAnchor: "q-error" }),
+			POST: ({ request, next }) =>
+				handleToolPost(request, QUOTE_FORM, { page: PAGES.services.en, resultAnchor: "devis", render: next }),
 		},
 	},
 	component: function Page() {

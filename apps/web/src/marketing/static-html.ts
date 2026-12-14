@@ -92,11 +92,10 @@ export interface PublicPageOptions {
 }
 
 function isPage(request: Request, response: Response): boolean {
-	return (
-		(request.method === "GET" || request.method === "HEAD") &&
-		response.status === OK &&
-		Boolean(response.headers.get("content-type")?.includes("text/html"))
-	);
+	if (!response.headers.get("content-type")?.includes("text/html")) return false;
+	// A form's answer drawn at once (server/public-tools.ts), whatever its status.
+	if (request.method === "POST") return true;
+	return (request.method === "GET" || request.method === "HEAD") && response.status === OK;
 }
 
 /** A page of the public site as sent: maybe without React, with the site script, its Markdown link and cache rules. */

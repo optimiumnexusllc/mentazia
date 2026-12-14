@@ -1,27 +1,35 @@
 import { runWithLocale } from "@workspace/i18n/server";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { TtlCache } from "@/marketing/lru";
-import { FORM_MAX_BYTES, handleToolPost, QUOTE_FORM, readOutcome, type ToolForm, type ToolOutcome } from "../public-tools";
+import {
+	FORM_MAX_BYTES,
+	handleToolPost,
+	OUTCOME_MAX_BYTES,
+	OutcomeStore,
+	postedOutcome,
+	QUOTE_FORM,
+	readOutcome,
+	type ToolForm,
+	type ToolKind,
+	type ToolOutcome,
+} from "../public-tools";
 
 const SEE_OTHER = 303;
 const FORBIDDEN = 403;
 const UNSUPPORTED = 415;
 const TOO_LARGE = 413;
 const CHUNK = 4096;
-const KEPT_MS = 60_000;
-const KEPT = 20;
+const UNPROCESSABLE = 422;
+const OK = 200;
+const PER_CLIENT = 3;
 const SITE = "https://www.mentazia.com";
 const URL_MIN = 3;
 const SCORE = 80;
 // Where a successful post lands: matches "/audit?r=Qm9uam91ci1tb25kZS0xMjM0#audit-result", rejects "/audit#audit-result".
 // https://regex101.com/?flavor=javascript&regex=%5E%5C%2Faudit%5C%3Fr%3D%5B%5Cw-%5D%7B20%2C%7D%23audit-result%24&flags=&testString=%2Faudit%3Fr%3DQm9uam91ci1tb25kZS0xMjM0%23audit-result%0A%2Faudit%23audit-result
 const RESULT_LOCATION = /^\/audit\?r=[\w-]{20,}#audit-result$/;
-// Where a failed post lands: matches "/audit?r=abc#audit-error", rejects "/audit?r=abc#audit-result".
-// https://regex101.com/?flavor=javascript&regex=%23audit-error%24&flags=&testString=%2Faudit%3Fr%3Dabc%23audit-error%0A%2Faudit%3Fr%3Dabc%23audit-result
-const ERROR_LOCATION = /#audit-error$/;
 
-const fresh = () => new TtlCache<ToolOutcome>({ max: KEPT, ttlMs: KEPT_MS });
+const fresh = () => new OutcomeStore({ perClient: PER_CLIENT });
 
 function post(fields: Record<string, string | string[]>, headers: Record<string, string> = {}) {
 	const body = new URLSearchParams(
@@ -32,7 +40,12 @@ function post(fields: Record<string, string | string[]>, headers: Record<string,
 	return new Request(`${SITE}/audit`, {
 		method: "POST",
 		body,
-		headers: { "content-type": "application/x-www-form-urlencoded", origin: SITE, ...headers },
+		headers: {
+			"content-type": "application/x-www-form-urlencoded",
+			origin: SITE,
+			"x-forwarded-for": "203.0.113.7",
+			...headers,
+		},
 	});
 }
 
@@ -40,13 +53,23 @@ function auditLike(run: ToolForm<{ url: string; email: string }>["run"]): ToolFo
 	return {
 		kind: "audit",
 		schema: z.object({ url: z.string().min(URL_MIN), email: z.string().email() }),
-		fields: ["url", "email"],
+		fields: { url: 300, email: 254 },
 		run,
 		fallback: () => "L’audit a échoué.",
 	};
 }
 
-const OPTIONS = { page: "/audit", resultAnchor: "audit-result", errorAnchor: "audit-error" };
+/** Stands for the route's own rendering: records the outcome the page's loader would show. */
+function pageRenderer(kind: ToolKind = "audit") {
+	const drawn: (ToolOutcome | null)[] = [];
+	const render = async () => {
+		drawn.push(postedOutcome(kind));
+		return { response: new Response("<html><body>page</body></html>", { headers: { "content-type": "text/html" } }) };
+	};
+	return { drawn, render };
+}
+
+const OPTIONS = { page: "/audit", resultAnchor: "audit-result", render: pageRenderer().render };
 
 function tokenOf(response: Response): string {
 	const location = new URL(response.headers.get("location") ?? "", SITE);
@@ -54,8 +77,8 @@ function tokenOf(response: Response): string {
 }
 
 describe("public tool forms", () => {
-	it("run the request and send the visitor back to the page's result, readable once with its token", async () => {
-		const cache = fresh();
+	it("run the request and send the visitor back to the page's result, readable with its token", async () => {
+		const store = fresh();
 		const seen: string[] = [];
 		const form = auditLike(async (data, clientKey) => {
 			seen.push(`${data.url}|${clientKey}`);
@@ -63,46 +86,106 @@ describe("public tool forms", () => {
 		});
 		const response = await handleToolPost(post({ url: "acme.example", email: "a@acme.example" }), form, {
 			...OPTIONS,
-			cache,
+			store,
 		});
 		expect(response.status).toBe(SEE_OTHER);
 		expect(response.headers.get("location")).toMatch(RESULT_LOCATION);
 		expect(response.headers.get("cache-control")).toBe("no-store");
-		const outcome = readOutcome("audit", tokenOf(response), cache);
+		const outcome = readOutcome("audit", tokenOf(response), store);
 		expect(outcome).toMatchObject({ result: { score: SCORE }, values: { url: "acme.example" } });
-		expect(seen).toHaveLength(1);
-		expect(readOutcome("ai-check", tokenOf(response), cache)).toBeNull();
-		expect(readOutcome("audit", "../../etc", cache)).toBeNull();
+		expect(seen).toEqual(["acme.example|203.0.113.7"]);
+		expect(readOutcome("ai-check", tokenOf(response), store)).toBeNull();
+		expect(readOutcome("audit", "../../etc", store)).toBeNull();
 	});
 
-	it("keep what the visitor typed and name the field to fix when the input is invalid, without running", async () => {
-		const cache = fresh();
+	it("draw the page at once with what the visitor typed when the input is invalid, keeping nothing", async () => {
+		const store = fresh();
+		const page = pageRenderer();
 		let runs = 0;
 		const form = auditLike(async () => {
 			runs++;
 			return {};
 		});
 		const response = await runWithLocale("fr", () =>
-			handleToolPost(post({ url: "acme.example", email: "pas-un-email" }), form, { ...OPTIONS, cache }),
+			handleToolPost(post({ url: "acme.example", email: "pas-un-email" }), form, {
+				...OPTIONS,
+				render: page.render,
+				store,
+			}),
 		);
-		expect(response.headers.get("location")).toMatch(ERROR_LOCATION);
-		const outcome = readOutcome("audit", tokenOf(response), cache);
+		expect(response.status).toBe(UNPROCESSABLE);
+		expect(response.headers.get("location")).toBeNull();
+		expect(response.headers.get("cache-control")).toBe("private, no-store");
+		expect(await response.text()).toContain("page");
+		const [outcome] = page.drawn;
 		expect(outcome?.error?.field).toBe("email");
 		expect(outcome?.error?.message).toContain("adresse e-mail");
 		expect(outcome?.values).toEqual({ url: "acme.example", email: "pas-un-email" });
 		expect(runs).toBe(0);
+		expect(postedOutcome("audit")).toBeNull();
 	});
 
-	it("show the server's own message when the request fails (a rate limit)", async () => {
-		const cache = fresh();
+	it("show the server's own message when the request fails (a rate limit), without keeping it", async () => {
+		const store = fresh();
+		const page = pageRenderer();
 		const form = auditLike(async () => {
 			throw new Error("Vous avez atteint la limite d’audits gratuits pour cette heure.");
 		});
 		const response = await handleToolPost(post({ url: "acme.example", email: "a@acme.example" }), form, {
 			...OPTIONS,
-			cache,
+			render: page.render,
+			store,
 		});
-		expect(readOutcome("audit", tokenOf(response), cache)?.error?.message).toContain("limite");
+		expect(response.status).toBeGreaterThanOrEqual(UNPROCESSABLE);
+		expect(page.drawn[0]?.error?.message).toContain("limite");
+	});
+
+	it("show back no more of a field than it accepts", async () => {
+		const page = pageRenderer();
+		const long = "x".repeat(FORM_MAX_BYTES / 2);
+		await handleToolPost(
+			post({ url: long, email: long }),
+			auditLike(async () => ({})),
+			{
+				...OPTIONS,
+				render: page.render,
+			},
+		);
+		const values = page.drawn[0]?.values ?? {};
+		expect(String(values.url).length).toBeLessThanOrEqual(300);
+		expect(String(values.email).length).toBeLessThanOrEqual(254);
+	});
+
+	it("keep at most a few results per visitor address, so one address cannot push out everyone else's", async () => {
+		const store = fresh();
+		const form = auditLike(async () => ({ score: SCORE }));
+		const other = await handleToolPost(
+			post({ url: "b.example", email: "b@b.example" }, { "x-forwarded-for": "198.51.100.9" }),
+			form,
+			{ ...OPTIONS, store },
+		);
+		const tokens: string[] = [];
+		for (let i = 0; i < PER_CLIENT + 2; i++) {
+			tokens.push(
+				tokenOf(await handleToolPost(post({ url: "a.example", email: "a@a.example" }), form, { ...OPTIONS, store })),
+			);
+		}
+		const kept = tokens.filter((token) => readOutcome("audit", token, store));
+		expect(kept).toEqual(tokens.slice(-PER_CLIENT));
+		expect(readOutcome("audit", tokenOf(other), store)).not.toBeNull();
+	});
+
+	it("show a result too large to keep at once instead of keeping it", async () => {
+		const store = fresh();
+		const page = pageRenderer();
+		const huge = { text: "y".repeat(OUTCOME_MAX_BYTES) };
+		const response = await handleToolPost(
+			post({ url: "a.example", email: "a@a.example" }),
+			auditLike(async () => huge),
+			{ ...OPTIONS, render: page.render, store },
+		);
+		expect(response.status).toBe(OK);
+		expect(page.drawn[0]?.result).toEqual(huge);
 	});
 
 	it("refuse a form sent from another site, or anything that is not a form", async () => {
@@ -118,15 +201,15 @@ describe("public tool forms", () => {
 	});
 
 	it("never show the honeypot back, and keep the boxes the visitor ticked", async () => {
-		const cache = fresh();
-		const response = await runWithLocale("fr", () =>
+		const page = pageRenderer("quote");
+		await runWithLocale("fr", () =>
 			handleToolPost(
 				post({ offer: "growth", contactName: "A", company: "Acme", interests: ["page", "press"], hp: "bot" }),
 				QUOTE_FORM,
-				{ page: "/accompagnement-geo", resultAnchor: "devis", errorAnchor: "q-error", cache },
+				{ page: "/accompagnement-geo", resultAnchor: "devis", render: page.render },
 			),
 		);
-		const outcome = readOutcome("quote", tokenOf(response), cache);
+		const [outcome] = page.drawn;
 		expect(outcome?.values.interests).toEqual(["page", "press"]);
 		expect(outcome?.values).not.toHaveProperty("hp");
 		expect(outcome?.error?.field).toBe("contactName");
