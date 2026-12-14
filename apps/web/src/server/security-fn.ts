@@ -3,7 +3,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { db } from "@workspace/lib/db/db";
 import { account } from "@workspace/lib/db/schema";
-import { type AdminSecurityState, adminTwoFactorRequired } from "@workspace/lib/security/admin-mfa";
+import { type AdminSecurityState, adminTwoFactorRequired, isMfaSession } from "@workspace/lib/security/admin-mfa";
 import {
 	listSecurityEvents,
 	SECURITY_ACTIONS,
@@ -25,6 +25,8 @@ export interface AccountSecurity {
 	isAdmin: boolean;
 	adminState: AdminSecurityState;
 	adminTwoFactorRequired: boolean;
+	/** This session passed the second factor, so it may change it. */
+	sessionConfirmed: boolean;
 }
 
 export const getAccountSecurityFn = createServerFn({ method: "GET" }).handler(async (): Promise<AccountSecurity> => {
@@ -42,6 +44,7 @@ export const getAccountSecurityFn = createServerFn({ method: "GET" }).handler(as
 		isAdmin: isAdmin(session),
 		adminState: await adminStateOf(session),
 		adminTwoFactorRequired: adminTwoFactorRequired(),
+		sessionConfirmed: await isMfaSession(session.session.id),
 	};
 });
 

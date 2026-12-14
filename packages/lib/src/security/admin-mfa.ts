@@ -94,18 +94,29 @@ export async function revokeOauthGrants(userId: string): Promise<void> {
 	});
 }
 
+/**
+ * "established": the account has a confirmed second factor, which only a
+ * session that passed it may change. "pending": an enrollment started but
+ * not confirmed. "none": nothing to protect yet, anyone signed in may enroll.
+ */
+export type TwoFactorStanding = "none" | "pending" | "established";
+
+export async function twoFactorStanding(userId: string): Promise<TwoFactorStanding> {
+	const [account] = await db.select({ enabled: user.twoFactorEnabled }).from(user).where(eq(user.id, userId)).limit(1);
+	const [factor] = await db
+		.select({ verified: twoFactor.verified })
+		.from(twoFactor)
+		.where(eq(twoFactor.userId, userId))
+		.limit(1);
+	if (account?.enabled === true || (factor && factor.verified !== false)) return "established";
+	return factor ? "pending" : "none";
+}
+
 export const STEP_UP_MAX_FAILURES = 5;
 const STEP_UP_WINDOW_MS = 15 * 60_000;
 
-/**
- * A signed-in session confirming a code has no attempt counter of its own in
- * better-auth, so repeated wrong codes from one session end that session.
- */
-export async function endSessionAfterRepeatedFailures(
-	userId: string,
-	sessionId: string,
-	now = new Date(),
-): Promise<boolean> {
+/** Wrong codes sent by any signed-in session of the account in the last 15 minutes. */
+export async function recentChallengeFailures(userId: string, now = new Date()): Promise<number> {
 	const since = new Date(now.getTime() - STEP_UP_WINDOW_MS);
 	const [row] = await db
 		.select({ failures: count() })
@@ -117,7 +128,19 @@ export async function endSessionAfterRepeatedFailures(
 				gte(securityEvents.createdAt, since),
 			),
 		);
-	if ((row?.failures ?? 0) < STEP_UP_MAX_FAILURES) return false;
+	return row?.failures ?? 0;
+}
+
+/**
+ * A signed-in session confirming a code has no attempt counter of its own in
+ * better-auth, so repeated wrong codes from one session end that session.
+ */
+export async function endSessionAfterRepeatedFailures(
+	userId: string,
+	sessionId: string,
+	now = new Date(),
+): Promise<boolean> {
+	if ((await recentChallengeFailures(userId, now)) < STEP_UP_MAX_FAILURES) return false;
 	await db.delete(session).where(eq(session.id, sessionId));
 	return true;
 }
