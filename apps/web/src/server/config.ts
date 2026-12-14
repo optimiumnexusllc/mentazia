@@ -10,6 +10,7 @@ import { getDeployment } from "@workspace/deployment";
 import { getDefaultDelayHours } from "@workspace/lib/constants";
 import { countUsers } from "@workspace/lib/db/provisioning";
 import { storedCredentialsLoaded, withStoredCredentials } from "@workspace/lib/secrets";
+import { getAuthSession, isAdmin } from "@/lib/auth/helpers";
 import { hostsFromEnv } from "@/lib/site-routing";
 
 export type PublicClientConfig = Omit<ClientConfig, "branding"> & {
@@ -68,12 +69,28 @@ export const getClientConfig = createServerFn({ method: "GET" }).handler(async (
 	};
 });
 
+/**
+ * Which integrations are missing is a map of the deployment, so a public
+ * production instance only says that something is; the list goes to its
+ * operator (a local instance, a development server, or an instance admin).
+ */
+async function mayListMissingEnv(mode: string): Promise<boolean> {
+	if (mode === "local" || process.env.NODE_ENV !== "production") return true;
+	try {
+		const session = await getAuthSession();
+		return Boolean(session && isAdmin(session));
+	} catch {
+		return false;
+	}
+}
+
 export const getEnvValidationStateFn = createServerFn({ method: "GET" }).handler(async () => {
 	await storedCredentialsLoaded();
 	const envState = getEnvValidationState(withStoredCredentials());
+	if (envState.isValid) return { mode: envState.mode, missing: [], isValid: true };
 	return {
 		mode: envState.mode,
-		missing: envState.missing,
-		isValid: envState.isValid,
+		missing: (await mayListMissingEnv(envState.mode)) ? envState.missing : [],
+		isValid: false,
 	};
 });

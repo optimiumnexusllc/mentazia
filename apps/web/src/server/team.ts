@@ -10,6 +10,7 @@ import {
 	setInvitationBrandScopes,
 	setMemberBrandScopes,
 } from "@workspace/lib/portfolio/access";
+import { recordSecurityEvent } from "@workspace/lib/security/audit";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { requireAuthSession, requireOrganization } from "@/lib/auth/helpers";
@@ -222,5 +223,15 @@ export const updateClientBrandsFn = createServerFn({ method: "POST" })
 			.where(and(eq(member.id, data.memberId), eq(member.organizationId, org.id)))
 			.limit(1);
 		if (!row || !isClientRole(row.role)) throw new Error("Not found: no such client in this organization");
-		return { brandIds: await setMemberBrandScopes(org.id, row.id, data.brandIds) };
+		const brandIds = await setMemberBrandScopes(org.id, row.id, data.brandIds);
+		await recordSecurityEvent({
+			action: "org.client_brands_changed",
+			actorUserId: session.user.id,
+			actorEmail: session.user.email,
+			organizationId: org.id,
+			targetType: "member",
+			targetId: row.id,
+			details: { brands: brandIds },
+		});
+		return { brandIds };
 	});

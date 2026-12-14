@@ -10,7 +10,7 @@ import { ApiError, createApiHandler } from "../handler";
 const verifyApiKey = vi.hoisted(() => vi.fn().mockResolvedValue({ valid: false }));
 vi.mock("@/lib/auth/server", () => ({ auth: { api: { verifyApiKey } } }));
 
-const API_KEY = "test-api-key";
+const API_KEY = "test-api-key-0123456789abcdefghijklmnop";
 
 function makeRequest(options?: { method?: string; body?: string; apiKey?: string | null; search?: string }) {
 	const headers = new Headers();

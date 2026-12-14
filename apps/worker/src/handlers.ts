@@ -76,6 +76,7 @@ import {
 	searchEnginesEnabled,
 	searchEnginesJob,
 } from "./jobs/search-engines";
+import { SECURITY_MAINTENANCE_QUEUE, type SecurityMaintenanceData, securityMaintenanceJob } from "./jobs/security";
 import { type SuggestPromptsData, type SuggestPromptsResult, suggestPromptsJob } from "./jobs/suggest-prompts";
 import { type SyncAuth0MembershipsData, syncAuth0MembershipsJob } from "./jobs/sync-auth0-memberships";
 import { VERIFY_FACTS_QUEUE, type VerifyFactsData, verifyFactsJob } from "./jobs/verify-facts";
@@ -286,6 +287,12 @@ export async function registerHandlers(boss: PgBoss): Promise<void> {
 		withSentry(EDGE_REFRESH_QUEUE, edgeRefreshJob, { sampleRate: JOB_TRACE_RATE.rare }),
 	);
 	console.log(`Registered handler: ${EDGE_REFRESH_QUEUE}`);
+	await boss.work<SecurityMaintenanceData>(
+		SECURITY_MAINTENANCE_QUEUE,
+		{ localConcurrency: 1 },
+		withSentry(SECURITY_MAINTENANCE_QUEUE, securityMaintenanceJob, { sampleRate: JOB_TRACE_RATE.rare }),
+	);
+	console.log(`Registered handler: ${SECURITY_MAINTENANCE_QUEUE}`);
 	if (barometerEnabled()) {
 		await boss.work<BarometerData>(
 			BAROMETER_QUEUE,

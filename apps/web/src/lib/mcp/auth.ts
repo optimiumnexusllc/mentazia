@@ -10,6 +10,7 @@ import {
 	type Principal,
 	presentsApiKey,
 	resolveApiAuth,
+	scopesFromOAuthClaim,
 	type UserAuth,
 } from "@/lib/auth/api-auth";
 
@@ -64,6 +65,7 @@ async function resolveOAuthPrincipal(request: Request): Promise<UserAuth | null>
 		organizationIds: organizations.filter((org) => !isClientRole(org.role)).map((org) => org.id),
 		clientId,
 		expiresAt: typeof claims.exp === "number" ? new Date(claims.exp * 1000) : null,
+		scopes: scopesFromOAuthClaim(claims.scope),
 	};
 }
 

@@ -32,6 +32,7 @@ function orgKey(scopes: ApiScope[]): OrganizationAuth {
 
 const oauthSession: UserAuth = {
 	kind: "user",
+	scopes: ["read", "write"],
 	userId: "user_1",
 	email: "someone@example.com",
 	name: "Someone",

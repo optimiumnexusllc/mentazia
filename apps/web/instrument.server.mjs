@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/tanstackstart-react";
+import { redactSentryEvent } from "@workspace/lib/security/redact-url";
 import { AUTHENTICATION_REQUIRED } from "./src/lib/auth/session-errors";
 
 // Platform pings, health checks and the analytics proxy outnumber real requests and say nothing about the app.
@@ -19,6 +20,10 @@ if (process.env.SENTRY_DSN) {
 		integrations: [Sentry.consoleLoggingIntegration({ levels: ["warn", "error"] })],
 		// A signed-out browser calling a server function; the client sends it to sign in again.
 		ignoreErrors: [AUTHENTICATION_REQUIRED],
+		// Share links, feeds and webhooks carry their token in the path.
+		beforeSend: (event) => redactSentryEvent(event),
+		beforeSendTransaction: (event) => redactSentryEvent(event),
+		beforeBreadcrumb: (breadcrumb) => redactSentryEvent({ breadcrumbs: [breadcrumb] }).breadcrumbs?.[0] ?? breadcrumb,
 		tracesSampler: ({ attributes, inheritOrSampleWith }) => {
 			const op = attributes?.["sentry.op"];
 			const path = attributes?.["url.path"];

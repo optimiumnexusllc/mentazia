@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/node";
+import { redactSentryEvent } from "@workspace/lib/security/redact-url";
 import pkg from "../package.json";
 import { JOB_SAMPLE_RATE_ATTRIBUTE, JOB_SPAN_OP, JOB_TRACE_RATE } from "./tracing";
 
@@ -20,6 +21,9 @@ if (process.env.SENTRY_DSN) {
 			Sentry.consoleLoggingIntegration({ levels: ["warn", "error"] }),
 			Sentry.postgresIntegration({ ignoreConnectSpans: true }),
 		],
+		// Outbound calls can carry a key in their query string (Bing's apikey, for one).
+		beforeSend: (event) => redactSentryEvent(event),
+		beforeSendTransaction: (event) => redactSentryEvent(event),
 		// Only jobs start traces. Anything else that runs outside one (pg-boss polling, telemetry
 		// flushes, credential refreshes) would otherwise send a root span per outbound request.
 		tracesSampler: ({ attributes }) => {

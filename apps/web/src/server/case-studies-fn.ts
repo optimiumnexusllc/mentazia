@@ -20,12 +20,10 @@ import {
 } from "@workspace/lib/proof/case-study/store";
 import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { isAdmin, requireAuthSession, requireBrandAdmin, requireBrandSession } from "@/lib/auth/helpers";
+import { requireBrandAdmin, requireBrandSession, requirePlatformAdmin } from "@/lib/auth/helpers";
 
 async function requireAdmin() {
-	const session = await requireAuthSession();
-	if (!isAdmin(session)) throw new Error("Unauthorized: Admin access required");
-	return session;
+	return requirePlatformAdmin();
 }
 
 export interface ConsentInfo {

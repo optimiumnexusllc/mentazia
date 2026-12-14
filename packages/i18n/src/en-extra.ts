@@ -346,4 +346,10 @@ export const EN_EXTRA: Record<string, string> = {
 		"Recurring revenue, churn, dunning, refunds, disputes and the Stripe event log.",
 	"Abonnement, factures et événements Stripe d’une organisation.":
 		"An organization's subscription, invoices and Stripe events.",
+	"Journal de sécurité": "Security Log",
+	"Sécurité du compte": "Account Security",
+	Sécurité: "Security",
+	"Activez la vérification en deux étapes de votre compte.": "Turn on two-step verification for your account.",
+	"Connexions, emprunts d’identité, rôles, clés d’API et seconds facteurs de l’instance.":
+		"The instance's sign-ins, impersonations, roles, API keys and second factors.",
 };

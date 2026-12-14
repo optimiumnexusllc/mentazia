@@ -1,9 +1,11 @@
 import { getRequest, getRequestHeaders } from "@tanstack/react-start/server";
 import { isClientRole } from "@workspace/config/roles";
 import { getDeployment } from "@workspace/deployment";
+import { tl } from "@workspace/i18n";
 import { db } from "@workspace/lib/db/db";
-import { brands, member, organization } from "@workspace/lib/db/schema";
+import { brands, member, organization, user } from "@workspace/lib/db/schema";
 import { brandAccess } from "@workspace/lib/portfolio/access";
+import { type AdminSecurityState, adminSecurityState } from "@workspace/lib/security/admin-mfa";
 import { and, eq } from "drizzle-orm";
 import { assertBrandAdmin } from "./brand-admin";
 import { auth } from "./server";
@@ -22,8 +24,47 @@ export async function requireAuthSession() {
 	return session;
 }
 
+/** The role alone; anything that acts as an admin goes through requirePlatformAdmin, which also wants a second factor. */
 export function isAdmin(session: SessionLike): boolean {
 	return session.user.role === "admin";
+}
+
+export const ADMIN_REQUIRED = "Unauthorized: Admin access required";
+export const ADMIN_SECOND_FACTOR_REQUIRED = "Forbidden: Admin second factor required";
+
+/** Read past the session cookie cache, so a demotion or a ban counts at once. */
+export async function getFreshSession() {
+	return auth.api.getSession({ headers: getRequestHeaders(), query: { disableCookieCache: true } });
+}
+
+export async function adminStateOf(session: SessionLike): Promise<AdminSecurityState> {
+	const sessionRow = session.session as { id?: string } | undefined;
+	return adminSecurityState({
+		userId: session.user.id,
+		role: session.user.role as string | undefined,
+		twoFactorEnabled: session.user.twoFactorEnabled as boolean | undefined,
+		sessionId: sessionRow?.id,
+	});
+}
+
+/**
+ * Every instance-admin server function starts here: a current admin role, not
+ * one cached in the cookie, and a session that passed a second factor.
+ */
+export async function requirePlatformAdmin() {
+	const session = await getFreshSession();
+	if (!session) throw new AuthenticationRequiredError();
+	if (!isAdmin(session)) throw new Error(ADMIN_REQUIRED);
+	if ((await adminStateOf(session)) !== "ok") throw new Error(ADMIN_SECOND_FACTOR_REQUIRED);
+	return session;
+}
+
+/** Free resources are paid for by the platform, so they go only to an address its owner has proven. */
+export async function requireVerifiedEmail(userId: string): Promise<void> {
+	const [row] = await db.select({ verified: user.emailVerified }).from(user).where(eq(user.id, userId)).limit(1);
+	if (row?.verified !== true) {
+		throw new Error(tl("Vérifiez d’abord votre adresse e-mail.", "Verify your email address first."));
+	}
 }
 
 export function hasReportAccess(session: SessionLike): boolean {

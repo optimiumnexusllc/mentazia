@@ -1,4 +1,6 @@
 import "../instrument.server.mjs";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { randomBytes } from "node:crypto";
 import * as Sentry from "@sentry/tanstackstart-react";
 import handler, { createServerEntry } from "@tanstack/react-start/server-entry";
 import { BRAND } from "@workspace/config/brand";
@@ -7,8 +9,10 @@ import { getDeploymentModeFromEnv } from "@workspace/config/env";
 import { runWithLocale } from "@workspace/i18n/server";
 import { cachedMaintenance } from "@workspace/lib/maintenance/store";
 import { startCredentialRefresh } from "@workspace/lib/secrets";
-import { AD_TAG_CSP, AD_TAGS_CONFIGURED } from "@workspace/ui/lib/ad-tags";
+import { AD_TAGS_CONFIGURED } from "@workspace/ui/lib/ad-tags";
 import { auth } from "./lib/auth/server";
+import { contentSecurityPolicy } from "./lib/content-security-policy";
+import { CSP_NONCE_STORE } from "./lib/csp-nonce";
 import { maintenanceResponse } from "./lib/maintenance-gate";
 import { decideHost, hostsFromEnv, requestLocale } from "./lib/site-routing";
 import { markdownLocation, markdownRequestOf, markdownResponse, routingUrl } from "./marketing/brand/markdown";
@@ -41,22 +45,7 @@ const strictTransportSecurity =
 	process.env.DEPLOYMENT_MODE === "whitelabel" ? "max-age=63072000" : "max-age=63072000; includeSubDomains";
 
 const SECURITY_HEADERS: Record<string, string> = {
-	"Content-Security-Policy": [
-		"default-src 'self'",
-		`script-src 'self' 'unsafe-inline' https://*.clarity.ms https://*.posthog.com https://*.crisp.chat https://challenges.cloudflare.com ${AD_TAG_CSP.script}`,
-		`style-src 'self' 'unsafe-inline' https://*.crisp.chat ${AD_TAG_CSP.style}`,
-		"img-src 'self' data: https: https://c.bing.com",
-		`font-src 'self' data: https://*.crisp.chat ${AD_TAG_CSP.font}`,
-		"media-src 'self' https://*.crisp.chat",
-		// The chatbox runs its background work in a blob worker.
-		"worker-src 'self' blob: https://*.crisp.chat",
-		`frame-src 'self' https://*.crisp.chat https://challenges.cloudflare.com ${AD_TAG_CSP.frame}`,
-		`connect-src 'self' https://*.posthog.com https://*.sentry.io https://*.clarity.ms https://c.bing.com https://*.crisp.chat wss://*.relay.crisp.chat wss://*.relay.rescue.crisp.chat ${AD_TAG_CSP.connect}`,
-		"object-src 'none'",
-		"frame-ancestors 'none'",
-		"base-uri 'self'",
-		"form-action 'self'",
-	].join("; "),
+	"Content-Security-Policy": contentSecurityPolicy(),
 	"Strict-Transport-Security": strictTransportSecurity,
 	"X-Frame-Options": "DENY",
 	"X-Content-Type-Options": "nosniff",
@@ -73,6 +62,10 @@ const STATIC_PAGE_POLICY = staticPagePolicy(SECURITY_HEADERS[CSP] ?? "");
 /** The policy hosted-route.ts gives files served from a customer token: nothing may run. */
 const SANDBOXED_POLICY = "default-src 'none'; sandbox";
 
+const NONCE_BYTES = 16;
+const cspNonces = new AsyncLocalStorage<string>();
+(globalThis as Record<string, unknown>)[CSP_NONCE_STORE] = cspNonces;
+
 function addSecurityHeaders(response: Response): Response {
 	// A response that set its own, stricter policy keeps it: pages sent without React (no inline
 	// script but the site's own) and sandboxed hosted files (`default-src 'none'; sandbox`).
@@ -80,7 +73,7 @@ function addSecurityHeaders(response: Response): Response {
 	const keepPolicy = own === STATIC_PAGE_POLICY || own === SANDBOXED_POLICY;
 	for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
 		if (key === CSP && keepPolicy) continue;
-		response.headers.set(key, value);
+		response.headers.set(key, key === CSP ? contentSecurityPolicy(cspNonces.getStore()) : value);
 	}
 	return response;
 }
@@ -105,54 +98,63 @@ async function isAdminRequest(request: Request): Promise<boolean> {
 	return session?.user.role === "admin";
 }
 
+/** One request, in the CSP nonce's scope so the page and its header carry the same one. */
+function route(request: Request) {
+	return Sentry.withIsolationScope(() => {
+		// Before any host redirect: Bing fetches the key file on the public site's own host.
+		const keyFile = indexNowKeyFile(request);
+		if (keyFile) return addSecurityHeaders(keyFile);
+		const markdown = markdownRequestOf(request);
+		const decision = decideHost(routingUrl(request, markdown), HOSTS);
+		if (decision.redirect) {
+			const location = markdown?.suffix ? markdownLocation(decision.redirect.location) : decision.redirect.location;
+			return addSecurityHeaders(
+				new Response(null, { status: decision.redirect.status, headers: { Location: location } }),
+			);
+		}
+		const servesSite = decision.onSite || !HOSTS;
+		const pathname = new URL(request.url).pathname;
+		const ogPage = servesSite && isOgPath(pathname) ? ogPageOf(pathname) : null;
+		const page = markdown?.page ?? ogPage;
+		const locale = page ? localeOfPath(page) : requestLocale(request, decision.onSite);
+		return runWithLocale(locale, async () => {
+			const paused = await maintenanceResponse({
+				request,
+				settings: await cachedMaintenance(),
+				onSite: decision.onSite,
+				locale,
+				isAdmin: isAdminRequest,
+				contactEmail: BRAND.supportEmail,
+			});
+			if (paused) return addSecurityHeaders(paused);
+			if (servesSite && isOgPath(pathname)) {
+				return addSecurityHeaders(await ogImageResponse(request, ogPage, renderPage));
+			}
+			if (markdown && servesSite) {
+				const rendered = await markdownResponse(request, markdown, renderPage);
+				if (rendered) return addSecurityHeaders(rendered);
+			}
+			const response = await handler.fetch(request);
+			return addSecurityHeaders(
+				await servePublicPage(request, response, {
+					servesSite,
+					staticPages: STATIC_MARKETING_PAGES,
+					staticPolicy: STATIC_PAGE_POLICY,
+				}),
+			);
+		});
+	});
+}
+
+/** Vite's dev server injects inline scripts of its own, which carry no nonce. */
+function newNonce(): string {
+	return import.meta.env.DEV ? "" : randomBytes(NONCE_BYTES).toString("base64");
+}
+
 export default createServerEntry(
 	Sentry.wrapFetchWithSentry({
 		// The first request a server instance handles runs before Sentry isolates requests from
 		// each other, so without its own scope the user set on it would stick to every later one.
-		fetch: (request: Request) =>
-			Sentry.withIsolationScope(() => {
-				// Before any host redirect: Bing fetches the key file on the public site's own host.
-				const keyFile = indexNowKeyFile(request);
-				if (keyFile) return addSecurityHeaders(keyFile);
-				const markdown = markdownRequestOf(request);
-				const decision = decideHost(routingUrl(request, markdown), HOSTS);
-				if (decision.redirect) {
-					const location = markdown?.suffix ? markdownLocation(decision.redirect.location) : decision.redirect.location;
-					return addSecurityHeaders(
-						new Response(null, { status: decision.redirect.status, headers: { Location: location } }),
-					);
-				}
-				const servesSite = decision.onSite || !HOSTS;
-				const pathname = new URL(request.url).pathname;
-				const ogPage = servesSite && isOgPath(pathname) ? ogPageOf(pathname) : null;
-				const page = markdown?.page ?? ogPage;
-				const locale = page ? localeOfPath(page) : requestLocale(request, decision.onSite);
-				return runWithLocale(locale, async () => {
-					const paused = await maintenanceResponse({
-						request,
-						settings: await cachedMaintenance(),
-						onSite: decision.onSite,
-						locale,
-						isAdmin: isAdminRequest,
-						contactEmail: BRAND.supportEmail,
-					});
-					if (paused) return addSecurityHeaders(paused);
-					if (servesSite && isOgPath(pathname)) {
-						return addSecurityHeaders(await ogImageResponse(request, ogPage, renderPage));
-					}
-					if (markdown && servesSite) {
-						const rendered = await markdownResponse(request, markdown, renderPage);
-						if (rendered) return addSecurityHeaders(rendered);
-					}
-					const response = await handler.fetch(request);
-					return addSecurityHeaders(
-						await servePublicPage(request, response, {
-							servesSite,
-							staticPages: STATIC_MARKETING_PAGES,
-							staticPolicy: STATIC_PAGE_POLICY,
-						}),
-					);
-				});
-			}),
+		fetch: (request: Request) => cspNonces.run(newNonce(), () => route(request)),
 	}),
 );

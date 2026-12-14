@@ -7,7 +7,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getLocale, tl } from "@workspace/i18n";
 import { DELIVERABLE_STATUSES, REQUEST_STATUSES } from "@workspace/lib/geo-services/workflow";
 import { z } from "zod";
-import { isAdmin, requireAuthSession, requireBrandSession, requireBrandWrite } from "@/lib/auth/helpers";
+import { requireAuthSession, requireBrandSession, requireBrandWrite, requirePlatformAdmin } from "@/lib/auth/helpers";
 import {
 	type Actor,
 	brandMissions,
@@ -81,9 +81,7 @@ function actorOf(session: { user: { id: string; name?: string | null; email: str
 }
 
 async function requireTeam(): Promise<Actor> {
-	const session = await requireAuthSession();
-	if (!isAdmin(session)) throw new Error("Unauthorized: Admin access required");
-	return actorOf(session);
+	return actorOf(await requirePlatformAdmin());
 }
 
 const text = (max: number) => z.string().max(max).default("");
@@ -145,9 +143,8 @@ export const commentServicesFn = createServerFn({ method: "POST" })
 		}),
 	)
 	.handler(async ({ data }) => {
-		const session = await requireAuthSession();
+		const session = data.as === "team" ? await requirePlatformAdmin() : await requireAuthSession();
 		const actor = actorOf(session);
-		if (data.as === "team" && !isAdmin(session)) throw new Error("Unauthorized: Admin access required");
 		await run(() =>
 			data.as === "team"
 				? teamComment(actor, data.requestId, data.deliverableId, data.body)

@@ -13,6 +13,21 @@ const API_KEY_PLUGIN_MUTATIONS = new Set([
 	"/api/auth/api-key/delete",
 ]);
 
+/**
+ * Identity providers are set in code (the white-label mode's Auth0) and never
+ * from a browser: one registered by a user could sign anyone in as any address.
+ * Sign-in through a configured provider, and its callbacks, stay open.
+ */
+const SSO_MANAGEMENT_PATHS = new Set([
+	"/api/auth/sso/register",
+	"/api/auth/sso/update-provider",
+	"/api/auth/sso/delete-provider",
+	"/api/auth/sso/providers",
+	"/api/auth/sso/get-provider",
+	"/api/auth/sso/request-domain-verification",
+	"/api/auth/sso/verify-domain",
+]);
+
 /** Client registration is an unauthenticated write by design, which a public
  * demo is the wrong place for. `/api/mcp` itself stays open. */
 const MCP_OAUTH_PREFIX = "/api/auth/oauth2/";
@@ -58,6 +73,15 @@ function refuseAuthEndpoint(
 			status: 403,
 			error: "Forbidden",
 			message: "API keys are issued from the dashboard, not over this endpoint",
+		};
+	}
+
+	if (SSO_MANAGEMENT_PATHS.has(pathname.replace(/\/$/, ""))) {
+		return {
+			action: "block",
+			status: 403,
+			error: "Forbidden",
+			message: "Identity providers are configured by the operator, not over this endpoint",
 		};
 	}
 
@@ -174,9 +198,37 @@ function hasBearerToken(header: string | null | undefined): boolean {
 	return typeof header === "string" && header.startsWith("Bearer ") && header.slice(7).trim().length > 0;
 }
 
-export function getAdminApiKeys(): string[] {
-	return (process.env.ADMIN_API_KEYS || "")
+/** About 192 bits of `openssl rand -base64 32`; anything shorter is a password, not a key. */
+export const MIN_ADMIN_API_KEY_LENGTH = 32;
+const READ_ONLY_PREFIX = "read:";
+
+export interface AdminApiKey {
+	key: string;
+	readOnly: boolean;
+}
+
+let warnedShortKey = false;
+
+/**
+ * ADMIN_API_KEYS entries reach every tenant. An entry written `read:<key>` can
+ * only read; one shorter than MIN_ADMIN_API_KEY_LENGTH is ignored.
+ */
+export function getAdminApiKeys(env: Record<string, string | undefined> = process.env): AdminApiKey[] {
+	const entries = (env.ADMIN_API_KEYS || "")
 		.split(",")
-		.map((key) => key.trim())
-		.filter(Boolean);
+		.map((entry) => entry.trim())
+		.filter(Boolean)
+		.map((entry) =>
+			entry.startsWith(READ_ONLY_PREFIX)
+				? { key: entry.slice(READ_ONLY_PREFIX.length), readOnly: true }
+				: { key: entry, readOnly: false },
+		);
+	const usable = entries.filter((entry) => entry.key.length >= MIN_ADMIN_API_KEY_LENGTH);
+	if (usable.length < entries.length && !warnedShortKey) {
+		warnedShortKey = true;
+		console.error(
+			`[api] ADMIN_API_KEYS has an entry shorter than ${MIN_ADMIN_API_KEY_LENGTH} characters; it is ignored. Generate one with \`openssl rand -base64 32\`.`,
+		);
+	}
+	return usable;
 }

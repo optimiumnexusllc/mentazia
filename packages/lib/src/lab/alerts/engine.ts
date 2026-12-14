@@ -21,6 +21,7 @@ import {
 	alertRules,
 } from "../../db/schema-lab";
 import { newErrorsSince } from "../../facts";
+import { SEALED } from "../../sealed-contexts";
 import { maskSecret, openSecret, sealSecret } from "../../secret-box";
 import { describeWatchItem } from "../describe";
 import { buildWatchReport, type WatchItem, type WatchKind, type WatchReport } from "../watch";
@@ -150,8 +151,8 @@ async function brandLink(brandId: string, appUrl: string): Promise<{ name: strin
 function openChannel(channel: AlertChannel) {
 	return {
 		kind: channel.kind,
-		target: openSecret(channel.target) ?? "",
-		secret: channel.secret ? openSecret(channel.secret) : null,
+		target: openSecret(channel.target, SEALED.alertTarget) ?? "",
+		secret: channel.secret ? openSecret(channel.secret, SEALED.alertSecret) : null,
 	};
 }
 
@@ -346,7 +347,7 @@ export interface ChannelView {
 }
 
 function viewChannel(channel: AlertChannel): ChannelView {
-	const target = openSecret(channel.target) ?? "";
+	const target = openSecret(channel.target, SEALED.alertTarget) ?? "";
 	return {
 		id: channel.id,
 		kind: channel.kind,
@@ -390,8 +391,8 @@ export async function addChannel(
 			brandId,
 			kind: input.kind,
 			label: input.label.trim() || input.kind,
-			target: sealSecret(target),
-			secret: secret ? sealSecret(secret) : null,
+			target: sealSecret(target, SEALED.alertTarget),
+			secret: secret ? sealSecret(secret, SEALED.alertSecret) : null,
 		})
 		.returning({ id: alertChannels.id });
 	if (!row) throw new Error("Channel not saved");

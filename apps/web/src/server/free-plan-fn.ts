@@ -5,7 +5,7 @@ import { getDeployment } from "@workspace/deployment";
 import { tl } from "@workspace/i18n";
 import { activateFreePlan } from "@workspace/lib/agency";
 import { z } from "zod";
-import { requireAuthSession, requireOrganization } from "@/lib/auth/helpers";
+import { requireAuthSession, requireOrganization, requireVerifiedEmail } from "@/lib/auth/helpers";
 
 export const activateFreePlanFn = createServerFn({ method: "POST" })
 	.validator(z.object({ organizationId: z.string().min(1) }))
@@ -16,6 +16,7 @@ export const activateFreePlanFn = createServerFn({ method: "POST" })
 		if (!isOrgAdminRole(org.role)) {
 			throw new Error(tl("Seul un administrateur peut choisir une offre.", "Only an admin can choose a plan."));
 		}
+		await requireVerifiedEmail(session.user.id);
 		const result = await activateFreePlan(org.id, session.user.id);
 		if (result.ok) return { ok: true };
 		throw new Error(

@@ -4,7 +4,7 @@ import { fetchClientMetadataResource } from "@better-auth/cimd/node";
 import { mcp } from "@better-auth/mcp";
 import { oauthProviderAuthServerMetadata } from "@better-auth/oauth-provider";
 import { type SSOOptions, sso } from "@better-auth/sso";
-import { API_KEY_PREFIX, API_KEY_RATE_LIMIT_PER_MINUTE, MCP_PATH } from "@workspace/config/constants";
+import { API_KEY_PREFIX, API_KEY_RATE_LIMIT_PER_MINUTE, MCP_OAUTH_SCOPES, MCP_PATH } from "@workspace/config/constants";
 import { MAX_ORG_MEMBERS, MAX_PENDING_INVITATIONS } from "@workspace/config/roles";
 import { type BetterAuthOptions, type BetterAuthPlugin, betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
@@ -15,17 +15,22 @@ import {
 	parseAccessTokenAuthorization,
 	verifyJwsAccessToken,
 } from "better-auth/oauth2";
-import { admin, customSession, jwt, organization } from "better-auth/plugins";
+import { admin, customSession, jwt, organization, twoFactor } from "better-auth/plugins";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 import type { JWTPayload } from "jose";
 import { db } from "../db/db";
 import * as schema from "../db/schema";
+import { revokeOauthGrants } from "../security/admin-mfa";
+import { recordSecurityEvent } from "../security/audit";
 import { clientRoleGuard } from "./client-guard";
 import { nativeClientRegistrationDefault } from "./native-client-registration";
 import { ac, adminRole, clientRole, memberRole, ownerRole, userRole } from "./permissions";
+import { betterAuthSecrets } from "./secrets";
+import { securityPlugin } from "./security-plugin";
 
 export interface CreateAuthOptions {
 	databaseHooks?: BetterAuthOptions["databaseHooks"];
+	/** Only the white-label mode signs in through SSO, with providers fixed in code. */
 	sso?: SSOOptions;
 	trustedOrigins?: string[];
 	emailAndPasswordEnabled?: boolean;
@@ -43,6 +48,17 @@ export interface CreateAuthOptions {
 export const MCP_AUTHORIZE_PAGE = "/auth/authorize";
 
 const LOGIN_PAGE = "/auth/login";
+
+const SESSION_CACHE_SECONDS = 60;
+const TWO_FACTOR_ISSUER = process.env.APP_NAME || "Mentazia";
+
+/**
+ * Nobody may register an identity provider: one would mint sessions for any
+ * address its owner chooses, unverified.
+ */
+function lockedSso(options: SSOOptions): BetterAuthPlugin {
+	return sso({ ...options, providersLimit: 0, domainVerification: { enabled: true } });
+}
 
 /** Checked here so the failure names APP_URL rather than the plugin's TypeError. */
 function mcpResource(origin: string): string {
@@ -88,6 +104,10 @@ function mcpResourceDefault(resource: string) {
 	} satisfies BetterAuthPlugin;
 }
 
+function ssoPlugins(options: CreateAuthOptions | undefined): BetterAuthPlugin[] {
+	return options?.sso ? [lockedSso(options.sso)] : [];
+}
+
 export function createAuth(options?: CreateAuthOptions) {
 	const appUrl = process.env.APP_URL || process.env.VITE_APP_URL;
 	if (!appUrl) {
@@ -114,7 +134,7 @@ export function createAuth(options?: CreateAuthOptions) {
 			provider: "pg",
 			schema,
 		}),
-		secret: process.env.BETTER_AUTH_SECRET,
+		...betterAuthSecrets(),
 		baseURL,
 		basePath: "/api/auth",
 		trustedOrigins: origins,
@@ -130,6 +150,11 @@ export function createAuth(options?: CreateAuthOptions) {
 			}),
 			...(options?.disableSignUp === true && { disableSignUp: true }),
 			...(options?.sendResetPassword && { sendResetPassword: options.sendResetPassword }),
+			revokeSessionsOnPasswordReset: true,
+			onPasswordReset: async ({ user }) => {
+				await revokeOauthGrants(user.id);
+				await recordSecurityEvent({ action: "password.reset", actorUserId: user.id, actorEmail: user.email });
+			},
 		},
 		...(options?.emailVerification && { emailVerification: options.emailVerification }),
 		...(options?.socialProviders && { socialProviders: options.socialProviders }),
@@ -148,7 +173,8 @@ export function createAuth(options?: CreateAuthOptions) {
 		session: {
 			cookieCache: {
 				enabled: true,
-				maxAge: 5 * 60,
+				// Short, because a ban or a lost role is only seen once the cached copy expires.
+				maxAge: SESSION_CACHE_SECONDS,
 				strategy: "compact",
 			},
 		},
@@ -195,8 +221,15 @@ export function createAuth(options?: CreateAuthOptions) {
 				// with; PKCE stands in for one.
 				allowDynamicClientRegistration: true,
 				allowUnauthenticatedClientRegistration: true,
+				scopes: MCP_OAUTH_SCOPES,
 			}),
-			sso(options?.sso),
+			...ssoPlugins(options),
+			twoFactor({
+				issuer: TWO_FACTOR_ISSUER,
+				// A Google-only account has no password to confirm with; one that has a password still must.
+				allowPasswordless: true,
+			}),
+			securityPlugin(),
 			...(options?.extraPlugins ?? []),
 			// Runs on every session read, including cookie-cache hits. Keep it free
 			// of queries.

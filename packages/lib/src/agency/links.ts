@@ -3,6 +3,7 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db } from "../db/db";
 import { type BrandAccessLink, brandAccessLinks } from "../db/schema-agency";
+import { SEALED } from "../sealed-contexts";
 import { openSecret, sealSecret } from "../secret-box";
 import {
 	type AccessLinkKind,
@@ -86,7 +87,7 @@ export async function createAccessLink(
 			label: input.label.trim().slice(0, 80),
 			tokenHash: hashAccessToken(token),
 			tokenHint: tokenHint(token),
-			tokenSealed: input.sealed ? sealSecret(token) : null,
+			tokenSealed: input.sealed ? sealSecret(token, SEALED.accessLinkToken) : null,
 			expiresAt: input.expiresAt,
 			createdByUserId: input.userId ?? null,
 		})
@@ -182,5 +183,5 @@ export async function openSealedLink(brandId: string, linkId: string, now = new 
 		.where(and(eq(brandAccessLinks.id, linkId), eq(brandAccessLinks.brandId, brandId)))
 		.limit(1);
 	if (!row?.tokenSealed || !isLinkUsable(row, now)) return null;
-	return openSecret(row.tokenSealed);
+	return openSecret(row.tokenSealed, SEALED.accessLinkToken);
 }

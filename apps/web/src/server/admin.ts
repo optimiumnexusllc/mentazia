@@ -27,13 +27,15 @@ import {
 import { count, desc, eq, ilike, inArray, or, type SQL, sql } from "drizzle-orm";
 import { Client } from "pg";
 import { z } from "zod";
-import { isAdmin, requireAuthSession } from "@/lib/auth/helpers";
+import { requirePlatformAdmin } from "@/lib/auth/helpers";
 import { sendImmediatePromptJob } from "@/lib/job-scheduler";
+import { MAX_PAGE } from "@/lib/validation-bounds";
+
+const MAX_DELAY_OVERRIDE_HOURS = 24 * 365;
+const MAX_ANALYZE_ITEMS = 500;
 
 async function requireAdmin() {
-	const session = await requireAuthSession();
-	if (!isAdmin(session)) throw new Error("Unauthorized: Admin access required");
-	return session;
+	return requirePlatformAdmin();
 }
 
 async function organizationSlugs(organizationIds: string[]): Promise<Map<string, string>> {
@@ -242,7 +244,7 @@ export const updateDelayOverrideFn = createServerFn({ method: "POST" })
 	.validator(
 		z.object({
 			brandId: z.string(),
-			delayOverrideHours: z.number().nullable(),
+			delayOverrideHours: z.number().min(0).max(MAX_DELAY_OVERRIDE_HOURS).nullable(),
 		}),
 	)
 	.handler(async ({ data }) => {
@@ -270,7 +272,9 @@ export interface AdminUser {
 }
 
 export const listAdminUsersFn = createServerFn({ method: "GET" })
-	.validator(z.object({ search: z.string().max(200).default(""), page: z.number().int().min(0).default(0) }))
+	.validator(
+		z.object({ search: z.string().max(200).default(""), page: z.number().int().min(0).max(MAX_PAGE).default(0) }),
+	)
 	.handler(async ({ data }): Promise<{ users: AdminUser[]; total: number; pageSize: number }> => {
 		await requireAdmin();
 		const term = data.search.trim().replace(/[\\%_]/g, "\\$&");
@@ -330,8 +334,8 @@ export const adminAnalyzeBrandFn = createServerFn({ method: "POST" })
 		z.object({
 			website: z.string().min(1),
 			brandName: z.string().optional(),
-			maxCompetitors: z.number().int().min(0).optional(),
-			maxPrompts: z.number().int().min(0).optional(),
+			maxCompetitors: z.number().int().min(0).max(MAX_ANALYZE_ITEMS).optional(),
+			maxPrompts: z.number().int().min(0).max(MAX_ANALYZE_ITEMS).optional(),
 		}),
 	)
 	.handler(async ({ data }) => {

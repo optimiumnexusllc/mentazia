@@ -82,14 +82,39 @@ async function isBrandAdmin(brandId: string): Promise<boolean> {
 	}
 }
 
+/** The page's tokens and settings do not exist until someone who may write sets them up. */
+export interface AgentsPageSetup {
+	needsSetup: true;
+	canSetUp: boolean;
+}
+
+async function canWriteBrand(brandId: string): Promise<boolean> {
+	try {
+		await requireBrandWrite(brandId);
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+export const setUpAgentsFn = createServerFn({ method: "POST" })
+	.validator(z.object({ brandId: z.string() }))
+	.handler(async ({ data }): Promise<{ ok: true }> => {
+		await requireBrandWrite(data.brandId);
+		const store = await import("@workspace/lib/agentic/store");
+		await store.ensureAgentSettings(data.brandId);
+		return { ok: true };
+	});
+
 export const getAgentsPageFn = createServerFn({ method: "GET" })
 	.validator(z.object({ brandId: z.string() }))
-	.handler(async ({ data }): Promise<AgentsPageData> => {
+	.handler(async ({ data }): Promise<AgentsPageData | AgentsPageSetup> => {
 		await requireBrandSession(data.brandId);
 		const store = await import("@workspace/lib/agentic/store");
+		const settings = await store.readAgentSettings(data.brandId);
+		if (!settings) return { needsSetup: true, canSetUp: await canWriteBrand(data.brandId) };
 		const { announcement, feedUrl } = await import("@/server/agentic");
 		const { EMPTY_PROFILE } = await import("@workspace/lib/agentic");
-		const settings = await store.ensureAgentSettings(data.brandId);
 		const [knowledge, rows, recommended, readiness, journey, admin] = await Promise.all([
 			store.loadBrandKnowledge(data.brandId),
 			store.listFeedRows(data.brandId, { limit: PAGE_ROWS }),

@@ -171,3 +171,30 @@ export function subscriptionEndedEmail(input: { orgName: string; url: string }):
 		),
 	};
 }
+
+export function apiKeyExpiryEmail(input: {
+	keyName: string;
+	orgName: string;
+	expiresOn: string;
+	url: string;
+}): EmailContent {
+	const { keyName, orgName, expiresOn, url } = input;
+	const safeKey = escapeHtml(keyName);
+	const safeOrg = escapeHtml(orgName);
+	return {
+		subject: tl(`Votre clé API « ${keyName} » expire bientôt`, `Your API key "${keyName}" expires soon`),
+		html: wrapHtml(
+			tl("Une clé API expire bientôt", "An API key expires soon"),
+			tl(
+				`La clé « ${safeKey} » de ${safeOrg} cessera de fonctionner le ${escapeHtml(expiresOn)}. Créez-en une nouvelle et remplacez-la dans vos intégrations avant cette date.`,
+				`The key "${safeKey}" of ${safeOrg} stops working on ${escapeHtml(expiresOn)}. Create a new one and replace it in your integrations before then.`,
+			),
+			url,
+			tl("Gérer les clés API", "Manage API keys"),
+		),
+		text: tl(
+			`La clé « ${keyName} » de ${orgName} expire le ${expiresOn}. Remplacez-la ici : ${url}`,
+			`The key "${keyName}" of ${orgName} expires on ${expiresOn}. Replace it here: ${url}`,
+		),
+	};
+}

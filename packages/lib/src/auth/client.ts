@@ -8,7 +8,7 @@
 import { oauthProviderClient } from "@better-auth/oauth-provider/client";
 import { ssoClient } from "@better-auth/sso/client";
 import { stripeClient } from "@better-auth/stripe/client";
-import { adminClient, lastLoginMethodClient, organizationClient } from "better-auth/client/plugins";
+import { adminClient, lastLoginMethodClient, organizationClient, twoFactorClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 import { ac, adminRole, userRole } from "./permissions";
 
@@ -26,6 +26,8 @@ export const authClient = createAuthClient({
 			},
 		}),
 		ssoClient(),
+		// The sign-in page reads `twoFactorRedirect` itself and asks for the code in place.
+		twoFactorClient(),
 		// The MCP authorization server's endpoints, and the fetch hook that hands
 		// the consent screen's signed query back with the request. That query is
 		// what the server checks the signature of, so it has to travel unedited —

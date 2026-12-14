@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { evaluateDeploymentPolicy, type RequestInfo } from "@/lib/auth/policies";
-import { DEMO_FEATURES, LOCAL_FEATURES, WHITELABEL_FEATURES } from "@/test/mocks/auth";
+import { CLOUD_FEATURES, DEMO_FEATURES, LOCAL_FEATURES, WHITELABEL_FEATURES } from "@/test/mocks/auth";
 
 function req(method: string, pathname: string, authorizationHeader?: string): RequestInfo {
 	return { pathname, method, authorizationHeader };
@@ -195,7 +195,7 @@ describe("evaluateDeploymentPolicy", () => {
 
 	describe("api v1", () => {
 		it("passes a request that carries a token through, in every mode", () => {
-			for (const features of [LOCAL_FEATURES, DEMO_FEATURES, WHITELABEL_FEATURES]) {
+			for (const features of [LOCAL_FEATURES, DEMO_FEATURES, WHITELABEL_FEATURES, CLOUD_FEATURES]) {
 				for (const [method, path] of [
 					["GET", "/api/v1/prompts"],
 					["POST", "/api/v1/prompts"],
@@ -266,7 +266,7 @@ describe("evaluateDeploymentPolicy", () => {
 
 	describe("mcp", () => {
 		it("lets the transport through in every mode, because a read is a POST too", () => {
-			for (const features of [LOCAL_FEATURES, DEMO_FEATURES, WHITELABEL_FEATURES]) {
+			for (const features of [LOCAL_FEATURES, DEMO_FEATURES, WHITELABEL_FEATURES, CLOUD_FEATURES]) {
 				expect(evaluateDeploymentPolicy(features, req("POST", "/api/mcp")).action).toBe("allow");
 			}
 		});
@@ -338,5 +338,35 @@ describe("evaluateDeploymentPolicy", () => {
 				error: "Mode démo",
 			});
 		});
+	});
+});
+
+describe("identity provider management", () => {
+	const managementPaths = [
+		"/api/auth/sso/register",
+		"/api/auth/sso/register/",
+		"/api/auth/sso/update-provider",
+		"/api/auth/sso/delete-provider",
+		"/api/auth/sso/providers",
+		"/api/auth/sso/request-domain-verification",
+		"/api/auth/sso/verify-domain",
+	];
+
+	it("is refused in every mode, so no user can add a provider that signs anyone in", () => {
+		for (const features of [LOCAL_FEATURES, DEMO_FEATURES, WHITELABEL_FEATURES, CLOUD_FEATURES]) {
+			for (const path of managementPaths) {
+				expect(evaluateDeploymentPolicy(features, req("POST", path)), path).toMatchObject({
+					action: "block",
+					status: 403,
+				});
+			}
+		}
+	});
+
+	it("leaves sign-in through the configured provider, and its callback, open", () => {
+		expect(evaluateDeploymentPolicy(WHITELABEL_FEATURES, req("POST", "/api/auth/sign-in/sso")).action).toBe("allow");
+		expect(
+			evaluateDeploymentPolicy(WHITELABEL_FEATURES, req("GET", "/api/auth/sso/callback/auth0-whitelabel")).action,
+		).toBe("allow");
 	});
 });

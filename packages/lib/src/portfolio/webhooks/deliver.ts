@@ -11,6 +11,7 @@ import { webhookSignature } from "../../ai-bots/alerts-store";
 import { db } from "../../db/db";
 import { brands } from "../../db/schema";
 import { type WebhookEndpoint, webhookDeliveries, webhookEndpoints, webhookEvents } from "../../db/schema-portfolio";
+import { SEALED } from "../../sealed-contexts";
 import { openSecret } from "../../secret-box";
 import { assertPublicUrl, type HopRequest, type HopResponse, pinnedRequest } from "../../site-audit/safe-fetch";
 import { PING_EVENT, type WebhookEnvelope } from "./events";
@@ -107,7 +108,7 @@ async function post(
 }
 
 function secretOf(endpoint: WebhookEndpoint): string {
-	const secret = openSecret(endpoint.secretSealed);
+	const secret = openSecret(endpoint.secretSealed, SEALED.portfolioWebhookSecret);
 	if (!secret) throw new Error("Webhook secret could not be opened");
 	return secret;
 }

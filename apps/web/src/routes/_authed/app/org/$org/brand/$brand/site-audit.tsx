@@ -7,14 +7,14 @@
  */
 
 import { IconRefresh } from "@tabler/icons-react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { tl } from "@workspace/i18n";
 import type { SiteAuditResult } from "@workspace/lib/site-audit";
 import { Button } from "@workspace/ui/components/button";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/components/tabs";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FeedTab } from "@/components/agents/feed-tab";
 import { McpTab } from "@/components/agents/mcp-tab";
 import { ReadinessTab } from "@/components/agents/readiness-tab";
@@ -23,7 +23,7 @@ import { SiteAuditReport } from "@/components/site-audit/site-audit-report";
 import { WordPressCard } from "@/components/site-audit/wordpress-card";
 import { useBrandId } from "@/hooks/use-brand-id";
 import { pageHead } from "@/lib/route-head";
-import { getAgentsPageFn } from "@/server/agentic-fn";
+import { getAgentsPageFn, setUpAgentsFn } from "@/server/agentic-fn";
 import { runBrandSiteAuditFn } from "@/server/site-audit-fn";
 
 const TABS = ["technical", "agents", "feed", "mcp"] as const;
@@ -39,13 +39,34 @@ export const Route = createFileRoute("/_authed/app/org/$org/brand/$brand/site-au
 });
 
 function AgentsTabs({ brandId, tab }: { brandId: string; tab: Exclude<Tab, "technical"> }) {
+	const queryClient = useQueryClient();
 	const { data, isPending, error } = useQuery({
 		queryKey: ["agents", brandId],
 		queryFn: () => getAgentsPageFn({ data: { brandId } }),
 		refetchOnWindowFocus: false,
 	});
-	if (isPending) return <Skeleton className="h-96 w-full" />;
+	const setUp = useMutation({
+		mutationFn: () => setUpAgentsFn({ data: { brandId } }),
+		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["agents", brandId] }),
+	});
+	const shouldSetUp = Boolean(data && "needsSetup" in data && data.canSetUp);
+	const { mutate: runSetUp, isIdle: setUpIdle } = setUp;
+	useEffect(() => {
+		if (shouldSetUp && setUpIdle) runSetUp();
+	}, [shouldSetUp, setUpIdle, runSetUp]);
+	if (isPending || (shouldSetUp && !setUp.isError)) return <Skeleton className="h-96 w-full" />;
 	if (error) return <p className="text-sm text-destructive">{error.message}</p>;
+	if (setUp.error) return <p className="text-sm text-destructive">{setUp.error.message}</p>;
+	if ("needsSetup" in data) {
+		return (
+			<p className="text-sm text-muted-foreground">
+				{tl(
+					"Ces réglages n’ont pas encore été préparés par l’équipe qui gère cette marque.",
+					"These settings have not been set up yet by the team managing this brand.",
+				)}
+			</p>
+		);
+	}
 	if (tab === "agents") return <ReadinessTab brandId={brandId} data={data} />;
 	if (tab === "feed") return <FeedTab brandId={brandId} data={data} />;
 	return <McpTab brandId={brandId} data={data} />;

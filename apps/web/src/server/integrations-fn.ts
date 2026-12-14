@@ -9,12 +9,10 @@ import { allIntegrationChecks } from "@workspace/deployment/integration-checks";
 import type { CheckCost, CheckGroup, CheckResult } from "@workspace/lib/proof";
 import { recentRuns, type StoredRun } from "@workspace/lib/proof/store";
 import { z } from "zod";
-import { isAdmin, requireAuthSession } from "@/lib/auth/helpers";
+import { requirePlatformAdmin } from "@/lib/auth/helpers";
 
 async function requireAdmin() {
-	const session = await requireAuthSession();
-	if (!isAdmin(session)) throw new Error("Unauthorized: Admin access required");
-	return session;
+	return requirePlatformAdmin();
 }
 
 export interface IntegrationDescriptor {

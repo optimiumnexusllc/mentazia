@@ -1,14 +1,19 @@
-import { API_KEY_PREFIX, API_KEY_RATE_LIMIT_PER_MINUTE } from "@workspace/config/constants";
+import { createHash } from "node:crypto";
+import { API_KEY_PREFIX, API_KEY_RATE_LIMIT_PER_MINUTE, MCP_WRITE_SCOPE } from "@workspace/config/constants";
 import { db } from "@workspace/lib/db/db";
 import { brands, organization } from "@workspace/lib/db/schema";
+import { issuerStanding, revokeForStanding } from "@workspace/lib/security/api-key-owners";
+import { recordSecurityEvent } from "@workspace/lib/security/audit";
 import { and, eq, inArray } from "drizzle-orm";
 import { API_SCOPES, type ApiScope, permissionsToScopes } from "@/lib/api/scopes";
-import { getAdminApiKeys, timingSafeStringEqual } from "./policies";
+import { type AdminApiKey, getAdminApiKeys, timingSafeStringEqual } from "./policies";
 
 export interface AdminAuth {
 	kind: "admin";
 	scopes: null;
 	organizationId: null;
+	/** A `read:` entry of ADMIN_API_KEYS. */
+	readOnly?: boolean;
 }
 
 export interface OrganizationAuth {
@@ -38,6 +43,14 @@ export interface UserAuth {
 	organizationIds: string[];
 	clientId: string;
 	expiresAt: Date | null;
+	/** What the person granted at consent: reading always, writing only with the write scope. */
+	scopes: ApiScope[];
+}
+
+/** The token's `scope` claim, mapped onto the API's scopes; no write scope, no write. */
+export function scopesFromOAuthClaim(claim: unknown): ApiScope[] {
+	const granted = new Set(typeof claim === "string" ? claim.split(" ").filter(Boolean) : []);
+	return granted.has(MCP_WRITE_SCOPE) ? ["read", "write"] : ["read"];
 }
 
 export type Principal = ApiAuth | UserAuth;
@@ -51,18 +64,21 @@ export interface PrincipalReach {
 }
 
 /**
- * Scopes narrow a key below what its holder can already do, so an admin key and
- * a signed-in person hold every one. An OAuth token's `scope` claim is ignored
- * for the same reason: it is not one of these.
+ * Scopes narrow a credential below what its holder can already do: a key holds
+ * those it was issued with, an OAuth token those the person consented to.
  */
 export function principalReach(auth: Principal): PrincipalReach {
 	switch (auth.kind) {
 		case "admin":
-			return { organizationIds: null, brandIds: null, scopes: new Set(API_SCOPES) };
+			return {
+				organizationIds: null,
+				brandIds: null,
+				scopes: new Set<ApiScope>(auth.readOnly ? ["read"] : API_SCOPES),
+			};
 		case "organization":
 			return { organizationIds: [auth.organizationId], brandIds: auth.brandIds, scopes: auth.scopes };
 		case "user":
-			return { organizationIds: auth.organizationIds, brandIds: null, scopes: new Set(API_SCOPES) };
+			return { organizationIds: auth.organizationIds, brandIds: null, scopes: new Set(auth.scopes) };
 	}
 }
 
@@ -113,9 +129,33 @@ function bearerToken(request: Request): string | null {
 	return token.length > 0 ? token : null;
 }
 
+function adminKey(token: string): AdminApiKey | null {
+	// Every entry is compared, so the time taken does not tell which one matched.
+	return getAdminApiKeys().reduce<AdminApiKey | null>(
+		(found, entry) => (timingSafeStringEqual(entry.key, token) ? entry : found),
+		null,
+	);
+}
+
 function isAdminKey(token: string): boolean {
-	const keys = getAdminApiKeys();
-	return keys.length > 0 && keys.some((key) => timingSafeStringEqual(key, token));
+	return adminKey(token) !== null;
+}
+
+const FINGERPRINT_CHARS = 12;
+
+/** Logged on every use, by fingerprint: the key itself is never written anywhere. */
+function recordAdminKeyUse(request: Request, token: string, readOnly: boolean): void {
+	const fingerprint = createHash("sha256").update(token).digest("hex").slice(0, FINGERPRINT_CHARS);
+	const { pathname } = new URL(request.url);
+	console.info(`[api] instance admin key ${fingerprint} used: ${request.method} ${pathname}`);
+	void recordSecurityEvent({
+		action: "admin.api_key_used",
+		targetType: "admin_api_key",
+		targetId: fingerprint,
+		ipAddress: request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null,
+		userAgent: request.headers.get("user-agent"),
+		details: { method: request.method, path: pathname, readOnly },
+	});
 }
 
 export function presentsApiKey(request: Request): boolean {
@@ -155,17 +195,36 @@ async function intersectWithOrgBrands(organizationId: string, restriction: strin
 	return rows.map((row) => row.id);
 }
 
+type VerifyResult = Awaited<ReturnType<typeof import("./server").auth.api.verifyApiKey>>;
+
+function verificationFailure(result: VerifyResult | undefined): ApiAuthFailure {
+	if (result?.error?.code !== "RATE_LIMITED") return INVALID_KEY;
+	// Milliseconds, like the window the plugin is configured with.
+	const tryAgainIn = (result.error as { details?: { tryAgainIn?: unknown } }).details?.tryAgainIn;
+	return {
+		status: 429,
+		error: "Too Many Requests",
+		message: "Rate limit exceeded for this API key",
+		code: "rate_limited",
+		retryAfterSeconds: typeof tryAgainIn === "number" ? Math.max(1, Math.ceil(tryAgainIn / 1000)) : 60,
+	};
+}
+
 export async function resolveApiAuth(request: Request): Promise<ApiAuthResult> {
 	const token = bearerToken(request);
 	if (!token) return { failure: UNAUTHORIZED };
 
-	if (isAdminKey(token)) {
-		return { auth: { kind: "admin", scopes: null, organizationId: null } };
+	const admin = adminKey(token);
+	if (admin) {
+		recordAdminKeyUse(request, token, admin.readOnly);
+		return {
+			auth: { kind: "admin", scopes: null, organizationId: null, ...(admin.readOnly && { readOnly: true }) },
+		};
 	}
 
 	// Deferred: constructing auth reads APP_URL and throws without it, which
 	// would make every route importing this unimportable in a bare environment.
-	let result: Awaited<ReturnType<typeof import("./server").auth.api.verifyApiKey>>;
+	let result: VerifyResult;
 	try {
 		const { auth } = await import("./server");
 		result = await auth.api.verifyApiKey({ body: { key: token } });
@@ -176,22 +235,7 @@ export async function resolveApiAuth(request: Request): Promise<ApiAuthResult> {
 	}
 
 	const key = result?.key;
-	if (!result?.valid || !key) {
-		if (result?.error?.code === "RATE_LIMITED") {
-			// Milliseconds, like the window the plugin is configured with.
-			const tryAgainIn = (result.error as { details?: { tryAgainIn?: unknown } }).details?.tryAgainIn;
-			return {
-				failure: {
-					status: 429,
-					error: "Too Many Requests",
-					message: "Rate limit exceeded for this API key",
-					code: "rate_limited",
-					retryAfterSeconds: typeof tryAgainIn === "number" ? Math.max(1, Math.ceil(tryAgainIn / 1000)) : 60,
-				},
-			};
-		}
-		return { failure: INVALID_KEY };
-	}
+	if (!result?.valid || !key) return { failure: verificationFailure(result) };
 
 	const organizationId = key.referenceId;
 	const [org] = await db
@@ -201,6 +245,14 @@ export async function resolveApiAuth(request: Request): Promise<ApiAuthResult> {
 		.limit(1);
 	// A key whose organization is gone is invalid, not a key with empty scope.
 	if (!org) return { failure: INVALID_KEY };
+
+	// A key outlives nobody's right to issue it: an issuer who left, lost the
+	// admin role or was banned takes the key with them.
+	const standing = await issuerStanding(key.id, organizationId);
+	if (!standing.ok) {
+		await revokeForStanding(key.id, standing.reason).catch(() => undefined);
+		return { failure: INVALID_KEY };
+	}
 
 	const scopes = new Set(permissionsToScopes(key.permissions));
 	const brandIds = await intersectWithOrgBrands(organizationId, readBrandRestriction(key.metadata));

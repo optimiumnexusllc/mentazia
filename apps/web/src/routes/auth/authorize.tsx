@@ -5,12 +5,16 @@
  */
 
 import { createFileRoute } from "@tanstack/react-router";
+import { MCP_WRITE_SCOPE } from "@workspace/config/constants";
 import { tl } from "@workspace/i18n";
 import { authClient } from "@workspace/lib/auth/client";
 import { Alert, AlertDescription } from "@workspace/ui/components/alert";
 import { Button } from "@workspace/ui/components/button";
+import { Checkbox } from "@workspace/ui/components/checkbox";
+import { Label } from "@workspace/ui/components/label";
 import { useState } from "react";
 import FullPageCard from "@/components/full-page-card";
+import { acceptedScope } from "@/lib/mcp/consent-scope";
 import { buildTitle, getAppName } from "@/lib/route-head";
 import { getMcpClientFn } from "@/server/mcp-clients";
 import { getViewerFn } from "@/server/viewer";
@@ -19,6 +23,7 @@ import { getViewerFn } from "@/server/viewer";
  * page never heard of would invalidate the signature. */
 interface AuthorizeSearch {
 	client_id?: string;
+	scope?: string;
 }
 
 export const Route = createFileRoute("/auth/authorize")({
@@ -41,13 +46,18 @@ function AuthorizePage() {
 	const { client } = Route.useLoaderData();
 	const [connecting, setConnecting] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	const [allowWrite, setAllowWrite] = useState(false);
 
 	const label = client?.name?.trim() || "Un client MCP";
+	const requestedScopes =
+		typeof search.scope === "string" ? search.scope.split(" ").filter(Boolean) : (client?.registeredScopes ?? []);
+	const asksToWrite = requestedScopes.includes(MCP_WRITE_SCOPE);
 
 	async function respond(accept: boolean) {
 		setConnecting(true);
 		setError(null);
-		const { data, error: failure } = await authClient.oauth2.consent({ accept });
+		const scope = accept ? acceptedScope(requestedScopes, allowWrite) : undefined;
+		const { data, error: failure } = await authClient.oauth2.consent({ accept, ...(scope !== undefined && { scope }) });
 		if (!data?.redirect || !data.url) {
 			setError(failure?.message || "Le serveur d’autorisation a refusé la demande.");
 			setConnecting(false);
@@ -93,10 +103,14 @@ function AuthorizePage() {
 	return (
 		<FullPageCard
 			title="Se connecter à Mentazia"
-			subtitle={tl(
-				`${label} demande à lire et gérer vos données Mentazia.`,
-				`${label} is asking to read and manage your Mentazia data.`,
-			)}
+			subtitle={
+				asksToWrite
+					? tl(
+							`${label} demande à lire et gérer vos données Mentazia.`,
+							`${label} is asking to read and manage your Mentazia data.`,
+						)
+					: tl(`${label} demande à lire vos données Mentazia.`, `${label} is asking to read your Mentazia data.`)
+			}
 		>
 			<div className="w-full space-y-4">
 				{error && (
@@ -142,6 +156,24 @@ function AuthorizePage() {
 					Il agira en votre nom dans vos espaces de travail. Révoquez-le en vous déconnectant du client ou en retirant
 					son accès depuis votre compte.
 				</p>
+				{asksToWrite ? (
+					<div className="flex items-start gap-3 rounded-lg border p-4">
+						<Checkbox
+							id="allow-write"
+							checked={allowWrite}
+							onCheckedChange={(checked) => setAllowWrite(checked === true)}
+						/>
+						<div className="space-y-1">
+							<Label htmlFor="allow-write">{tl("Autoriser aussi les modifications", "Also Allow Changes")}</Label>
+							<p className="text-sm text-muted-foreground">
+								{tl(
+									"Sans cette case, le client peut seulement lire : il ne peut ni créer ni modifier de prompts, ni consommer votre quota.",
+									"Without this box the client can only read: it can’t create or change prompts, nor spend your quota.",
+								)}
+							</p>
+						</div>
+					</div>
+				) : null}
 				<div className="flex gap-2">
 					<Button className="flex-1" onClick={() => respond(true)} disabled={connecting}>
 						{connecting ? "Connexion…" : `Allow ${label}`}

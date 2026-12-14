@@ -4,7 +4,7 @@ import { brands } from "@workspace/lib/db/schema";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-const API_KEY = "brand-market-admin-key";
+const API_KEY = "brand-market-admin-key-0123456789abcdef";
 const OK = 200;
 const BAD_REQUEST = 400;
 vi.stubEnv("ADMIN_API_KEYS", API_KEY);

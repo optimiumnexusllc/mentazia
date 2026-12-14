@@ -5,6 +5,7 @@
  */
 import { IconAlertTriangle, IconCircleCheck, IconKey, IconPlus, IconX } from "@tabler/icons-react";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import { tl } from "@workspace/i18n";
 import { orgLinkParams } from "@workspace/lib/app-urls";
 import { Alert, AlertDescription, AlertTitle } from "@workspace/ui/components/alert";
 import { Badge } from "@workspace/ui/components/badge";
@@ -84,12 +85,23 @@ function isActive(key: ApiKeySummary): boolean {
 
 /** Why it stopped authenticating: the act somebody took if there was one, the
  * expiry that overtook it otherwise. */
+const REVOCATION_REASONS: Record<string, () => string> = {
+	"left-organization": () =>
+		tl("Révoquée : son auteur a quitté l’organisation", "Revoked: its creator left the organization"),
+	"lost-admin-role": () =>
+		tl("Révoquée : son auteur n’est plus administrateur", "Revoked: its creator is no longer an admin"),
+	banned: () => tl("Révoquée : son auteur a été suspendu", "Revoked: its creator was suspended"),
+	"user-removed": () =>
+		tl("Révoquée : le compte de son auteur a été supprimé", "Revoked: its creator’s account was deleted"),
+};
+
 function inactiveReason(key: ApiKeySummary): string {
-	return key.enabled ? `Expired ${formatDate(key.expiresAt)}` : "Révoquée";
+	if (key.enabled) return tl(`Expirée le ${formatDate(key.expiresAt)}`, `Expired ${formatDate(key.expiresAt)}`);
+	return REVOCATION_REASONS[key.revokedReason ?? ""]?.() ?? tl("Révoquée", "Revoked");
 }
 
 function ApiKeysSettingsPage() {
-	const { keys, brands, expiryOptions, canManage: isKeyAdmin, organization } = Route.useLoaderData();
+	const { keys, brands, expiryOptions, defaultExpiryDays, canManage: isKeyAdmin, organization } = Route.useLoaderData();
 	const readOnly = useDeploymentFeatures()?.readOnly ?? false;
 	const canManage = isKeyAdmin && !readOnly;
 	const linkParams = orgLinkParams(useOrganization());
@@ -125,6 +137,7 @@ function ApiKeysSettingsPage() {
 	const brandNames = new Map(brands.map((brand) => [brand.id, brand.name]));
 	const active = keys.filter(isActive);
 	const inactive = keys.filter((key) => !isActive(key));
+	const toReview = active.filter((key) => key.needsReview);
 
 	return (
 		<div className="max-w-6xl space-y-8">
@@ -144,6 +157,19 @@ function ApiKeysSettingsPage() {
 			</header>
 
 			{issuedKey && <IssuedKeyCard value={issuedKey} />}
+
+			{toReview.length > 0 && (
+				<Alert>
+					<IconAlertTriangle />
+					<AlertTitle>{tl("Clés à revoir", "Keys to Review")}</AlertTitle>
+					<AlertDescription>
+						{tl(
+							`${toReview.length} clé(s) ont été créées avant que Mentazia n’enregistre leur auteur. Elles fonctionnent toujours, mais ne seront pas révoquées automatiquement au départ de leur auteur : remplacez-les par de nouvelles clés, puis révoquez-les.`,
+							`${toReview.length} key(s) were created before Mentazia recorded who made them. They still work, but won’t be revoked automatically when their creator leaves: replace them with new keys, then revoke them.`,
+						)}
+					</AlertDescription>
+				</Alert>
+			)}
 
 			<DemoModeAlert>L’accès API est désactivé en mode démo.</DemoModeAlert>
 
@@ -210,6 +236,7 @@ function ApiKeysSettingsPage() {
 						organizationId={organization.id}
 						brands={brands}
 						expiryOptions={expiryOptions}
+						defaultExpiryDays={defaultExpiryDays}
 						onCreated={handleCreated}
 						onCancel={() => setCreatingOpen(false)}
 					/>
@@ -257,12 +284,14 @@ function CreateKeyForm({
 	organizationId,
 	brands,
 	expiryOptions,
+	defaultExpiryDays,
 	onCreated,
 	onCancel,
 }: {
 	organizationId: string;
 	brands: ApiKeysPageData["brands"];
 	expiryOptions: readonly number[];
+	defaultExpiryDays: number;
 	onCreated: (key: string) => void;
 	onCancel: () => void;
 }) {
@@ -270,7 +299,7 @@ function CreateKeyForm({
 	const [access, setAccess] = useState<ApiKeyAccess>("read");
 	const [restrictBrands, setRestrictBrands] = useState(false);
 	const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
-	const [expiresInDays, setExpiresInDays] = useState<string>("never");
+	const [expiresInDays, setExpiresInDays] = useState<string>(String(defaultExpiryDays));
 	const [creating, setCreating] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 
@@ -287,7 +316,7 @@ function CreateKeyForm({
 					// Null, not `[]`: unrestricted is the absence of a restriction. The
 					// server rejects `[]` rather than reading it as "all".
 					brandIds: restrictBrands ? selectedBrands : null,
-					expiresInDays: expiresInDays === "never" ? null : Number(expiresInDays),
+					expiresInDays: Number(expiresInDays),
 				},
 			});
 			trackEvent("api_key_created", { access, restricted: restrictBrands });
@@ -323,18 +352,16 @@ function CreateKeyForm({
 					<div className="space-y-2">
 						<Label htmlFor="key-expiry">Expire</Label>
 						<Select
-							items={{
-								never: "Never",
-								...Object.fromEntries(expiryOptions.map((days) => [String(days), `In ${days} days`])),
-							}}
+							items={Object.fromEntries(
+								expiryOptions.map((days) => [String(days), tl(`Dans ${days} jours`, `In ${days} days`)]),
+							)}
 							value={expiresInDays}
-							onValueChange={(value) => setExpiresInDays(value ?? "never")}
+							onValueChange={(value) => setExpiresInDays(value ?? String(defaultExpiryDays))}
 						>
 							<SelectTrigger id="key-expiry" className="w-full">
 								<SelectValue />
 							</SelectTrigger>
 							<SelectContent>
-								<SelectItem value="never">Jamais</SelectItem>
 								{expiryOptions.map((days) => (
 									<SelectItem key={days} value={String(days)}>
 										Dans {days} jours
@@ -522,16 +549,17 @@ function KeyTable({
 	return (
 		<Card className={cn("gap-0 overflow-hidden py-0", inactive && "bg-muted/40 text-muted-foreground")}>
 			{/* Fixed widths so the two tables line up as one grid when stacked. */}
-			<Table className="min-w-[58rem] table-fixed [&_td]:px-4 [&_th]:px-4">
+			<Table className="min-w-[66rem] table-fixed [&_td]:px-4 [&_th]:px-4">
 				<TableHeader>
 					<TableRow className="hover:bg-transparent">
-						<TableHead className="w-[22%]">Nom</TableHead>
-						<TableHead className="w-[10%]">Clé</TableHead>
-						<TableHead className="w-[14%]">Accès</TableHead>
-						<TableHead className="w-[12%]">Marques</TableHead>
+						<TableHead className="w-[17%]">Nom</TableHead>
+						<TableHead className="w-[9%]">Clé</TableHead>
+						<TableHead className="w-[11%]">Accès</TableHead>
+						<TableHead className="w-[11%]">Marques</TableHead>
+						<TableHead className="w-[15%]">{tl("Créée par", "Created By")}</TableHead>
 						<TableHead className="w-[10%]">Créées</TableHead>
 						<TableHead className="w-[10%]">Dernière utilisation</TableHead>
-						<TableHead className="w-[15%]">{inactive ? "Motif" : "Expire"}</TableHead>
+						<TableHead className="w-[10%]">{inactive ? "Motif" : "Expire"}</TableHead>
 						<TableHead className="w-[7%] text-right">
 							<span className="sr-only">Actions</span>
 						</TableHead>
@@ -552,6 +580,9 @@ function KeyTable({
 							<TableCell>
 								<BrandsCell names={key.brandIds?.map((id) => brandNames.get(id) ?? id) ?? null} />
 							</TableCell>
+							<TableCell>
+								<CreatorCell createdBy={key.createdBy} needsReview={key.needsReview} />
+							</TableCell>
 							<TableCell className="whitespace-nowrap">{formatDate(key.createdAt)}</TableCell>
 							<TableCell className="whitespace-nowrap">{formatDate(key.lastUsedAt, "Never")}</TableCell>
 							<TableCell>
@@ -567,6 +598,17 @@ function KeyTable({
 				</TableBody>
 			</Table>
 		</Card>
+	);
+}
+
+/** The issuer, or a visible flag for a key made before issuers were recorded. */
+function CreatorCell({ createdBy, needsReview }: { createdBy: string | null; needsReview: boolean }) {
+	if (createdBy) return <span className="block truncate">{createdBy}</span>;
+	if (!needsReview) return <span className="text-muted-foreground">—</span>;
+	return (
+		<Badge variant="outline" className="border-amber-300 text-amber-800">
+			{tl("Inconnu, à revoir", "Unknown, Review")}
+		</Badge>
 	);
 }
 

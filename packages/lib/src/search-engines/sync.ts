@@ -8,6 +8,7 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { db } from "../db/db";
 import { brandSearchSettings, brandSearchSnapshots, brands } from "../db/schema";
+import { SEALED } from "../sealed-contexts";
 import { openSecret } from "../secret-box";
 import { parseRobots } from "../site-audit/robots";
 import { normalizeAuditUrl, safeFetch } from "../site-audit/safe-fetch";
@@ -233,7 +234,7 @@ export async function bingAccess(
 ): Promise<{ apiKey: string; siteUrl: string } | { code: "no-key" | "key-unreadable" | "no-site" }> {
 	const settings = await searchSettings(brandId);
 	if (!settings?.bingApiKey) return { code: "no-key" };
-	const apiKey = openSecret(settings.bingApiKey);
+	const apiKey = openSecret(settings.bingApiKey, SEALED.bingApiKey);
 	if (!apiKey) return { code: "key-unreadable" };
 	if (!settings.bingSiteUrl) return { code: "no-site" };
 	return { apiKey, siteUrl: settings.bingSiteUrl };
@@ -241,7 +242,7 @@ export async function bingAccess(
 
 export async function syncBing(brandId: string): Promise<{ ok: boolean; code?: string }> {
 	const settings = await searchSettings(brandId);
-	const apiKey = settings?.bingApiKey ? openSecret(settings.bingApiKey) : null;
+	const apiKey = settings?.bingApiKey ? openSecret(settings.bingApiKey, SEALED.bingApiKey) : null;
 	if (!settings?.bingApiKey) return { ok: false, code: "no-key" };
 	if (!apiKey) {
 		// Sealed with another server secret: the customer has to enter the key again.

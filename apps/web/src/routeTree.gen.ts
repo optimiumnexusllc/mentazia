@@ -41,6 +41,7 @@ import { Route as AuthLoginRouteImport } from './routes/auth/login'
 import { Route as AuthLogoutRouteImport } from './routes/auth/logout'
 import { Route as AuthRegisterRouteImport } from './routes/auth/register'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth/reset-password'
+import { Route as AuthSecurityRouteImport } from './routes/auth/security'
 import { Route as BadgeTokenRouteImport } from './routes/badge.$token'
 import { Route as CasUsageIndexRouteImport } from './routes/cas-usage.index'
 import { Route as CasUsageSlugRouteImport } from './routes/cas-usage.$slug'
@@ -85,6 +86,7 @@ import { Route as AuthedAdminCaseStudiesRouteImport } from './routes/_authed/adm
 import { Route as AuthedAdminIntegrationsRouteImport } from './routes/_authed/admin/integrations'
 import { Route as AuthedAdminLeadsRouteImport } from './routes/_authed/admin/leads'
 import { Route as AuthedAdminMaintenanceRouteImport } from './routes/_authed/admin/maintenance'
+import { Route as AuthedAdminSecurityRouteImport } from './routes/_authed/admin/security'
 import { Route as AuthedAdminToolsRouteImport } from './routes/_authed/admin/tools'
 import { Route as AuthedAdminUsersRouteImport } from './routes/_authed/admin/users'
 import { Route as AuthedAdminWorkflowsRouteImport } from './routes/_authed/admin/workflows'
@@ -393,6 +395,11 @@ const AuthResetPasswordRoute = AuthResetPasswordRouteImport.update({
   path: '/auth/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthSecurityRoute = AuthSecurityRouteImport.update({
+  id: '/auth/security',
+  path: '/auth/security',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BadgeTokenRoute = BadgeTokenRouteImport.update({
   id: '/badge/$token',
   path: '/badge/$token',
@@ -616,6 +623,11 @@ const AuthedAdminLeadsRoute = AuthedAdminLeadsRouteImport.update({
 const AuthedAdminMaintenanceRoute = AuthedAdminMaintenanceRouteImport.update({
   id: '/maintenance',
   path: '/maintenance',
+  getParentRoute: () => AuthedAdminRoute,
+} as any)
+const AuthedAdminSecurityRoute = AuthedAdminSecurityRouteImport.update({
+  id: '/security',
+  path: '/security',
   getParentRoute: () => AuthedAdminRoute,
 } as any)
 const AuthedAdminToolsRoute = AuthedAdminToolsRouteImport.update({
@@ -1465,6 +1477,7 @@ export interface FileRoutesByFullPath {
   '/auth/logout': typeof AuthLogoutRoute
   '/auth/register': typeof AuthRegisterRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
+  '/auth/security': typeof AuthSecurityRoute
   '/badge/$token': typeof BadgeTokenRoute
   '/cas-usage/$slug': typeof CasUsageSlugRoute
   '/comparatifs/$slug': typeof ComparatifsSlugRoute
@@ -1506,6 +1519,7 @@ export interface FileRoutesByFullPath {
   '/admin/integrations': typeof AuthedAdminIntegrationsRoute
   '/admin/leads': typeof AuthedAdminLeadsRoute
   '/admin/maintenance': typeof AuthedAdminMaintenanceRoute
+  '/admin/security': typeof AuthedAdminSecurityRoute
   '/admin/tools': typeof AuthedAdminToolsRoute
   '/admin/users': typeof AuthedAdminUsersRoute
   '/admin/workflows': typeof AuthedAdminWorkflowsRoute
@@ -1686,6 +1700,7 @@ export interface FileRoutesByTo {
   '/auth/logout': typeof AuthLogoutRoute
   '/auth/register': typeof AuthRegisterRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
+  '/auth/security': typeof AuthSecurityRoute
   '/badge/$token': typeof BadgeTokenRoute
   '/cas-usage/$slug': typeof CasUsageSlugRoute
   '/comparatifs/$slug': typeof ComparatifsSlugRoute
@@ -1727,6 +1742,7 @@ export interface FileRoutesByTo {
   '/admin/integrations': typeof AuthedAdminIntegrationsRoute
   '/admin/leads': typeof AuthedAdminLeadsRoute
   '/admin/maintenance': typeof AuthedAdminMaintenanceRoute
+  '/admin/security': typeof AuthedAdminSecurityRoute
   '/admin/tools': typeof AuthedAdminToolsRoute
   '/admin/users': typeof AuthedAdminUsersRoute
   '/admin/workflows': typeof AuthedAdminWorkflowsRoute
@@ -1909,6 +1925,7 @@ export interface FileRoutesById {
   '/auth/logout': typeof AuthLogoutRoute
   '/auth/register': typeof AuthRegisterRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
+  '/auth/security': typeof AuthSecurityRoute
   '/badge/$token': typeof BadgeTokenRoute
   '/cas-usage/$slug': typeof CasUsageSlugRoute
   '/comparatifs/$slug': typeof ComparatifsSlugRoute
@@ -1950,6 +1967,7 @@ export interface FileRoutesById {
   '/_authed/admin/integrations': typeof AuthedAdminIntegrationsRoute
   '/_authed/admin/leads': typeof AuthedAdminLeadsRoute
   '/_authed/admin/maintenance': typeof AuthedAdminMaintenanceRoute
+  '/_authed/admin/security': typeof AuthedAdminSecurityRoute
   '/_authed/admin/tools': typeof AuthedAdminToolsRoute
   '/_authed/admin/users': typeof AuthedAdminUsersRoute
   '/_authed/admin/workflows': typeof AuthedAdminWorkflowsRoute
@@ -2135,6 +2153,7 @@ export interface FileRouteTypes {
     | '/auth/logout'
     | '/auth/register'
     | '/auth/reset-password'
+    | '/auth/security'
     | '/badge/$token'
     | '/cas-usage/$slug'
     | '/comparatifs/$slug'
@@ -2176,6 +2195,7 @@ export interface FileRouteTypes {
     | '/admin/integrations'
     | '/admin/leads'
     | '/admin/maintenance'
+    | '/admin/security'
     | '/admin/tools'
     | '/admin/users'
     | '/admin/workflows'
@@ -2356,6 +2376,7 @@ export interface FileRouteTypes {
     | '/auth/logout'
     | '/auth/register'
     | '/auth/reset-password'
+    | '/auth/security'
     | '/badge/$token'
     | '/cas-usage/$slug'
     | '/comparatifs/$slug'
@@ -2397,6 +2418,7 @@ export interface FileRouteTypes {
     | '/admin/integrations'
     | '/admin/leads'
     | '/admin/maintenance'
+    | '/admin/security'
     | '/admin/tools'
     | '/admin/users'
     | '/admin/workflows'
@@ -2578,6 +2600,7 @@ export interface FileRouteTypes {
     | '/auth/logout'
     | '/auth/register'
     | '/auth/reset-password'
+    | '/auth/security'
     | '/badge/$token'
     | '/cas-usage/$slug'
     | '/comparatifs/$slug'
@@ -2619,6 +2642,7 @@ export interface FileRouteTypes {
     | '/_authed/admin/integrations'
     | '/_authed/admin/leads'
     | '/_authed/admin/maintenance'
+    | '/_authed/admin/security'
     | '/_authed/admin/tools'
     | '/_authed/admin/users'
     | '/_authed/admin/workflows'
@@ -2799,6 +2823,7 @@ export interface RootRouteChildren {
   AuthLogoutRoute: typeof AuthLogoutRoute
   AuthRegisterRoute: typeof AuthRegisterRoute
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
+  AuthSecurityRoute: typeof AuthSecurityRoute
   BadgeTokenRoute: typeof BadgeTokenRoute
   CasUsageSlugRoute: typeof CasUsageSlugRoute
   ComparatifsSlugRoute: typeof ComparatifsSlugRoute
@@ -3127,6 +3152,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/auth/security': {
+      id: '/auth/security'
+      path: '/auth/security'
+      fullPath: '/auth/security'
+      preLoaderRoute: typeof AuthSecurityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/badge/$token': {
       id: '/badge/$token'
       path: '/badge/$token'
@@ -3433,6 +3465,13 @@ declare module '@tanstack/react-router' {
       path: '/maintenance'
       fullPath: '/admin/maintenance'
       preLoaderRoute: typeof AuthedAdminMaintenanceRouteImport
+      parentRoute: typeof AuthedAdminRoute
+    }
+    '/_authed/admin/security': {
+      id: '/_authed/admin/security'
+      path: '/security'
+      fullPath: '/admin/security'
+      preLoaderRoute: typeof AuthedAdminSecurityRouteImport
       parentRoute: typeof AuthedAdminRoute
     }
     '/_authed/admin/tools': {
@@ -4473,6 +4512,7 @@ interface AuthedAdminRouteChildren {
   AuthedAdminIntegrationsRoute: typeof AuthedAdminIntegrationsRoute
   AuthedAdminLeadsRoute: typeof AuthedAdminLeadsRoute
   AuthedAdminMaintenanceRoute: typeof AuthedAdminMaintenanceRoute
+  AuthedAdminSecurityRoute: typeof AuthedAdminSecurityRoute
   AuthedAdminToolsRoute: typeof AuthedAdminToolsRoute
   AuthedAdminUsersRoute: typeof AuthedAdminUsersRoute
   AuthedAdminWorkflowsRoute: typeof AuthedAdminWorkflowsRoute
@@ -4491,6 +4531,7 @@ const AuthedAdminRouteChildren: AuthedAdminRouteChildren = {
   AuthedAdminIntegrationsRoute: AuthedAdminIntegrationsRoute,
   AuthedAdminLeadsRoute: AuthedAdminLeadsRoute,
   AuthedAdminMaintenanceRoute: AuthedAdminMaintenanceRoute,
+  AuthedAdminSecurityRoute: AuthedAdminSecurityRoute,
   AuthedAdminToolsRoute: AuthedAdminToolsRoute,
   AuthedAdminUsersRoute: AuthedAdminUsersRoute,
   AuthedAdminWorkflowsRoute: AuthedAdminWorkflowsRoute,
@@ -4826,6 +4867,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthLogoutRoute: AuthLogoutRoute,
   AuthRegisterRoute: AuthRegisterRoute,
   AuthResetPasswordRoute: AuthResetPasswordRoute,
+  AuthSecurityRoute: AuthSecurityRoute,
   BadgeTokenRoute: BadgeTokenRoute,
   CasUsageSlugRoute: CasUsageSlugRoute,
   ComparatifsSlugRoute: ComparatifsSlugRoute,

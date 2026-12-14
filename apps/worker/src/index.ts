@@ -48,6 +48,7 @@ import {
 } from "./jobs/revenue";
 import { MAINTENANCE_CRON } from "./jobs/schedule-maintenance";
 import { SEARCH_ENGINES_CRON, SEARCH_ENGINES_QUEUE, searchEnginesEnabled } from "./jobs/search-engines";
+import { SECURITY_MAINTENANCE_CRON, SECURITY_MAINTENANCE_QUEUE } from "./jobs/security";
 import { VERIFY_FACTS_QUEUE, VERIFY_FACTS_QUEUE_OPTIONS } from "./jobs/verify-facts";
 import { weeklyDigestEnabled } from "./jobs/weekly-digest";
 import { configureMentionAnalyzer, mentionAnalyzer } from "./mention-judge";
@@ -209,6 +210,8 @@ async function main() {
 	await boss.createQueue(AGENT_FEEDS_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 60 * 2 });
 	// A page that fails keeps its served version and is read again the next night.
 	await boss.createQueue(EDGE_REFRESH_QUEUE, { retryLimit: 0, expireInSeconds: 60 * 60 * 2 });
+	// Reminders are marked once sent, so a rerun never repeats one.
+	await boss.createQueue(SECURITY_MAINTENANCE_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 10 });
 	await boss.createQueue(BAROMETER_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 60 * 3 });
 	await boss.createQueue(INTEGRATION_CHECKS_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 10 });
 	await boss.createQueue(BILLING_WATCH_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 5 });
@@ -270,6 +273,7 @@ async function main() {
 	await boss.schedule(MOBILE_MONEY_QUEUE, MOBILE_MONEY_CRON, { source: "scheduled" }, { tz: "UTC" });
 	console.log("Scheduled product feed refresh (nightly 04:17 UTC)");
 	await boss.schedule(EDGE_REFRESH_QUEUE, EDGE_REFRESH_CRON, { source: "scheduled" }, { tz: "UTC" });
+	await boss.schedule(SECURITY_MAINTENANCE_QUEUE, SECURITY_MAINTENANCE_CRON, { source: "scheduled" }, { tz: "UTC" });
 	console.log("Scheduled Edge AI page refresh (nightly 03:41 UTC)");
 	console.log("Scheduled AI shopping extraction (every 15 minutes)");
 

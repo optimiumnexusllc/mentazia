@@ -13,6 +13,7 @@ import {
 	type StripeMode,
 	type WebhookSecretSource,
 } from "../db/schema-billing";
+import { SEALED } from "../sealed-contexts";
 import { openSecret, sealSecret } from "../secret-box";
 
 export type { BillingAuditOutcome, StripeMode, WebhookSecretSource };
@@ -68,7 +69,7 @@ export async function readStoredWebhook(mode: StripeMode, now = new Date()): Pro
 	const row = await storedRow(mode);
 	if (!row) return null;
 	const grace = row.previousSecretExpiresAt && row.previousSecretExpiresAt > now ? row.previousSecretExpiresAt : null;
-	const hasSecret = openSecret(row.secretSealed) !== null;
+	const hasSecret = openSecret(row.secretSealed, SEALED.billingWebhookSecret) !== null;
 	return {
 		mode: row.mode,
 		accountId: row.accountId,
@@ -107,7 +108,7 @@ export async function saveStoredWebhook(input: SaveWebhookInput, now = new Date(
 		await db.update(billingConfigWebhook).set(base).where(eq(billingConfigWebhook.mode, input.mode));
 		return;
 	}
-	const sealed = sealSecret(input.secret);
+	const sealed = sealSecret(input.secret, SEALED.billingWebhookSecret);
 	const rotation = existing
 		? {
 				previousSecretSealed: existing.secretSealed,
@@ -143,11 +144,11 @@ export async function storedWebhookSecrets(mode: StripeMode, now = new Date()): 
 	const row = await storedRow(mode);
 	if (!row) return { secrets: [], envAccepted: true };
 	const secrets: CandidateSecret[] = [];
-	const current = openSecret(row.secretSealed);
+	const current = openSecret(row.secretSealed, SEALED.billingWebhookSecret);
 	if (current) secrets.push({ source: "stored", secret: current });
 	else console.error(`[billing] ${mode}: ${UNREADABLE_SECRET_MESSAGE}`);
 	if (row.previousSecretSealed && row.previousSecretExpiresAt && row.previousSecretExpiresAt > now) {
-		const previous = openSecret(row.previousSecretSealed);
+		const previous = openSecret(row.previousSecretSealed, SEALED.billingWebhookSecret);
 		if (previous) secrets.push({ source: "previous", secret: previous });
 	}
 	return { secrets, envAccepted: envAccepted(current !== null, row.createdAt, now) };

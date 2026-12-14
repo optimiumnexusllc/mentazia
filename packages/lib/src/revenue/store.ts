@@ -11,6 +11,7 @@ import {
 	revenueRefunds,
 	revenueSettings,
 } from "../db/schema-roi";
+import { SEALED } from "../sealed-contexts";
 import { openSecret, sealSecret } from "../secret-box";
 import type { StoredOrder } from "./dedupe";
 import { isCurrencyCode, type ManualRate, type ReferenceRate } from "./fx";
@@ -67,7 +68,7 @@ export async function setShopifySecret(brandId: string, secret: string | null, n
 	await db
 		.update(revenueSettings)
 		.set({
-			shopifySecret: secret ? sealSecret(secret) : null,
+			shopifySecret: secret ? sealSecret(secret, SEALED.shopifySecret) : null,
 			shopifySecretHint: secret ? secretHint(secret) : null,
 			shopifyShop: null,
 			shopifyError: null,
@@ -79,7 +80,7 @@ export async function setShopifySecret(brandId: string, secret: string | null, n
 }
 
 export function openShopifySecret(settings: RevenueSettings): string | null {
-	return settings.shopifySecret ? openSecret(settings.shopifySecret) : null;
+	return settings.shopifySecret ? openSecret(settings.shopifySecret, SEALED.shopifySecret) : null;
 }
 
 export async function updateRevenueSettings(

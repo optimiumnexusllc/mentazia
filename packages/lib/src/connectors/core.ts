@@ -24,6 +24,7 @@ import {
 	type ConnectorCapabilities,
 	type ConnectorPlatform,
 } from "../db/schema-cms";
+import { SEALED } from "../sealed-contexts";
 import { verifiedDomain } from "../search-engines/site-ownership";
 import { openSecret, sealSecret } from "../secret-box";
 import type { HttpOptions } from "./http";
@@ -95,11 +96,11 @@ export async function connectorRow(brandId: string, platform: ConnectorPlatform)
 }
 
 export function sealCredentials(credentials: unknown): string {
-	return sealSecret(JSON.stringify(credentials));
+	return sealSecret(JSON.stringify(credentials), SEALED.connectorCredentials);
 }
 
 export function openCredentials<C>(definition: ConnectorDefinition<unknown, C>, sealed: string): C {
-	const plain = openSecret(sealed);
+	const plain = openSecret(sealed, SEALED.connectorCredentials);
 	if (!plain) throw new ApplyError("connector-auth");
 	try {
 		return definition.credentialsSchema.parse(JSON.parse(plain));
