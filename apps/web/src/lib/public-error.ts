@@ -22,10 +22,10 @@ const INTERNAL_NAMES = new Set([
 	"ReferenceError",
 	"SyntaxError",
 	"RangeError",
+	"EvalError",
+	"URIError",
 	"AggregateError",
 ]);
-
-const INTERNAL_PROPERTIES = ["query", "params", "severity", "routine", "schema", "table", "constraint", "detail"];
 
 // Driver and SQL wording that a hand-written message never carries: matches "Failed query: select …",
 // "duplicate key value violates unique constraint", "OFFSET must not be negative"; keeps "Forbidden: Client access is read-only".
@@ -33,11 +33,29 @@ const INTERNAL_PROPERTIES = ["query", "params", "severity", "routine", "schema",
 const INTERNAL_WORDING =
 	/Failed query|\bparams:|violates .*constraint|duplicate key|\b(relation|column) "|syntax error at or near|invalid input syntax|must not be negative|ECONNREFUSED|ETIMEDOUT/i;
 
+/** What a database driver puts on its errors, whatever it names them; no app error class carries these. */
+function fromDriver(error: Error): boolean {
+	return (
+		Object.hasOwn(error, "severity") ||
+		Object.hasOwn(error, "routine") ||
+		(Object.hasOwn(error, "query") && Object.hasOwn(error, "params"))
+	);
+}
+
+/**
+ * An error class of its own (ApplyError, ClientAccessError, BillingAccessError…), once
+ * the runtime and driver classes are ruled out, carries a message written for the
+ * reader; its cause is for the server log, not the browser.
+ */
+function isDomainError(error: Error): boolean {
+	return error.constructor !== Error;
+}
+
 function looksInternal(error: unknown, depth = 0): boolean {
 	if (!(error instanceof Error) || depth > MAX_CAUSE_DEPTH) return false;
 	if (INTERNAL_NAMES.has(error.name) || INTERNAL_NAMES.has(error.constructor?.name ?? "")) return true;
-	if (INTERNAL_PROPERTIES.some((key) => Object.hasOwn(error, key))) return true;
-	if (INTERNAL_WORDING.test(error.message)) return true;
+	if (fromDriver(error) || INTERNAL_WORDING.test(error.message)) return true;
+	if (isDomainError(error)) return false;
 	return looksInternal(error.cause, depth + 1);
 }
 
