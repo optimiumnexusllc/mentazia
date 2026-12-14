@@ -70,9 +70,14 @@ const SECURITY_HEADERS: Record<string, string> = {
 const CSP = "Content-Security-Policy";
 const STATIC_PAGE_POLICY = staticPagePolicy(SECURITY_HEADERS[CSP] ?? "");
 
+/** The policy hosted-route.ts gives files served from a customer token: nothing may run. */
+const SANDBOXED_POLICY = "default-src 'none'; sandbox";
+
 function addSecurityHeaders(response: Response): Response {
-	// A page sent without React keeps its stricter policy (no inline script but the site's own).
-	const keepPolicy = response.headers.get(CSP) === STATIC_PAGE_POLICY;
+	// A response that set its own, stricter policy keeps it: pages sent without React (no inline
+	// script but the site's own) and sandboxed hosted files (`default-src 'none'; sandbox`).
+	const own = response.headers.get(CSP);
+	const keepPolicy = own === STATIC_PAGE_POLICY || own === SANDBOXED_POLICY;
 	for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
 		if (key === CSP && keepPolicy) continue;
 		response.headers.set(key, value);
