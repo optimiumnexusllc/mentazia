@@ -59,9 +59,19 @@ app.{$DOMAIN}, www.{$DOMAIN} {
 		}
 	}
 	# Access log (JSON) so "Trafic IA" can read which AI crawlers and assistants reach the site.
+	# Tokens in URLs (share links, feeds, webhooks, password resets, ?token=…) are masked as
+	# [token], the same rules as packages/lib/src/security/redact-url.ts.
 	log {
 		output stdout
-		format json
+		format filter {
+			wrap json
+			fields {
+				# One rule (a field takes a single filter): the kept prefix is group 1, the token follows.
+				request>uri regexp "(^/(?:partage|pitch|badge|accept-invitation|api/feeds?|api/hosted|api/brand-mcp|api/badge|api/badge-qr|api/badge-sticker|api/revenue/shopify|api/auth/reset-password)/|^/api/mobile-money/webhook/[^/?]+/|/(?:mz[a-z]?_|elmo_)|[?&][^=&]*(?i:token|code|key|secret|signature|password)[^=&]*=|[?&](?i:sig|state)=)[^/?&]+" "${1}[token]"
+				request>headers>Authorization delete
+				request>headers>Cookie delete
+			}
+		}
 	}
 }
 

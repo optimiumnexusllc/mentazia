@@ -47,7 +47,7 @@ ENV_THEMES=(
 	"mail|E-mails (Resend)|0"
 	"google|Connexion avec Google|0"
 	"seo|Référencement (facultatif)|1"
-	"turnstile|Protection anti-robots Cloudflare Turnstile (facultatif)|1"
+	"turnstile|Protection anti-robots Cloudflare Turnstile (indispensable si l'inscription est ouverte à tous)|1"
 )
 REQUIRED_KEYS=(CLORO_API_KEY OPENROUTER_API_KEY STRIPE_SECRET_KEY RESEND_API_KEY GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET)
 

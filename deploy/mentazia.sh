@@ -37,6 +37,9 @@
 #   sudo ./deploy/mentazia.sh indexnow       Envoie les pages du site vitrine à Bing (IndexNow)
 #   sudo ./deploy/mentazia.sh maintenance on ["message"] | off | status
 #                                            Mode maintenance (aussi dans /admin/maintenance)
+#   sudo ./deploy/mentazia.sh security [check|reset-2fa <email>|reseal]
+#                                            Réglages de sécurité, 2FA perdue d'un admin, rechiffrement
+#   sudo ./deploy/mentazia.sh rotate-secret  Change la clé maîtresse (BETTER_AUTH_SECRET) sans perte
 #   sudo ./deploy/mentazia.sh doctor [--json]  Bilan de santé complet (services, disque, certificats…)
 #   sudo ./deploy/mentazia.sh monitor install | test | status | remove
 #                                            Supervision toutes les 5 min, alerte e-mail au changement d'état

@@ -169,6 +169,26 @@ gl_check_smoke() {
 	esac
 }
 
+# packages/lib/scripts/security.ts check: SSO, Turnstile with open signup, admin 2FA, ADMIN_API_KEYS…
+gl_check_security() {
+	local code=0 out
+	if ((GOLIVE_QUICK)); then
+		gl_add security todo "Réglages de sécurité" "non vérifié (--quick)" "$(gl_mentazia security check)"
+		return 0
+	fi
+	out="$(security_tool check 2>&1)" || code=$?
+	case "$code" in
+	0)
+		local warnings detail="aucun réglage bloquant"
+		warnings="$(grep -c '^\[warning\]' <<<"$out" || true)"
+		((warnings > 0)) && detail+=" ($warnings avertissement(s))"
+		gl_add security ok "Réglages de sécurité" "$detail" "$(gl_mentazia security check)"
+		;;
+	1) gl_add security blocker "Réglages de sécurité" "$(grep '^\[blocking\]' <<<"$out" | sed 's/^\[blocking\] //' | paste -sd ';' - | cut -c1-300)" "$(gl_mentazia config), puis $(gl_mentazia security check)" ;;
+	*) gl_add security todo "Réglages de sécurité" "la vérification n'a pas pu tourner (code $code)" "$(gl_mentazia security check)" ;;
+	esac
+}
+
 # ── Paiements ────────────────────────────────────────────────────────────────
 gl_check_stripe_prices() {
 	local output
@@ -594,6 +614,7 @@ golive_run() {
 	gl_check_web "$domain"
 	gl_check_app
 	gl_check_smoke
+	has_fn security_tool && gl_check_security
 	gl_check_stripe
 	gl_check_mobile_money
 	gl_check_email

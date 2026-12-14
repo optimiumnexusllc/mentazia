@@ -38,6 +38,7 @@ ready_for_launch() {
 	route https://api.indexnow.org/indexnow 202 ""
 	backup_remote_configured() { return 0; }
 	backup_verify() { return 0; }
+	security_tool() { echo "[warning] Cache de session"; return 0; }
 	local id
 	for id in "${GOLIVE_MANUAL_IDS[@]}"; do echo "$id 2026-12-01" >>"$MENTAZIA_STATE_DIR/go-live-confirmed"; done
 	GOLIVE_QUICK=0 GOLIVE_NO_EMAIL=0
@@ -265,6 +266,16 @@ test_failing_smoke_blocks() {
 	golive_run >/dev/null || true
 	check equals "$(status_of smoke)" blocker
 	check grep -q -- '--free --json' "$FAKE_DIR/docker.log"
+}
+
+test_security_settings_block_or_pass() {
+	ready_for_launch
+	golive_run >/dev/null || true
+	check equals "$(status_of security)" ok
+	security_tool() { echo "[blocking] Turnstile absent alors que l'inscription est ouverte à tous"; return 1; }
+	golive_run >/dev/null || true
+	check equals "$(status_of security)" blocker
+	check grep -q 'Turnstile absent' "$MONITOR_PUBLIC_DIR/go-live-latest.json"
 }
 
 echo "golive.sh"

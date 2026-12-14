@@ -64,7 +64,10 @@ EOF
 {
 	printf '{\n\tadmin off\n\tauto_https off\n}\n'
 	sed -n '/^(security_headers) {/,/^}/p' "$ROOT/deploy/Caddyfile"
-	printf 'http://127.0.0.1:%s {\n\timport security_headers\n\treverse_proxy 127.0.0.1:%s\n}\n' "$port_proxy" "$port_app"
+	printf 'http://127.0.0.1:%s {\n\timport security_headers\n\treverse_proxy 127.0.0.1:%s\n' "$port_proxy" "$port_app"
+	# The production access log block, written to a file so the masking can be read back.
+	sed -n '/^\tlog {/,/^\t}/p' "$ROOT/deploy/Caddyfile" | sed "s#output stdout#output file $WORK/access.log#"
+	printf '}\n'
 } >"$WORK/Caddyfile"
 python3 "$WORK/app.py" "$port_app" &
 pids+=($!)
@@ -85,4 +88,17 @@ verdict "Referrer-Policy" "Referrer-Policy absent" has "$asset" "Referrer-Policy
 verdict "Permissions-Policy" "Permissions-Policy absent" has "$asset" "Permissions-Policy: camera=()"
 verdict "HSTS sans preload par défaut" "HSTS" has "$asset" "Strict-Transport-Security: max-age=63072000; includeSubDomains"
 if has "$asset" "Server:" || has "$asset" "X-Powered-By:"; then fail "Server ou X-Powered-By divulgué"; else pass "ni Server ni X-Powered-By"; fi
+
+# Tokens never reach the access log.
+for path in "/partage/s3cr3tShare?tab=1" "/api/mobile-money/webhook/pawapay/s3cr3tHook" "/x/mzw_s3cr3tKey" \
+	"/cb?code=s3cr3tCode&state=s3cr3tState&page=2" "/api/auth/reset-password/s3cr3tReset?callbackURL=/a"; do
+	curl -fsS -o /dev/null -H "Authorization: Bearer s3cr3tBearer" -H "Cookie: s=s3cr3tCookie" "http://127.0.0.1:$port_proxy$path" || true
+done
+for _ in $(seq 1 25); do [[ "$(grep -c . "$WORK/access.log" 2>/dev/null)" -ge 5 ]] && break; sleep 0.2; done
+if [[ -s "$WORK/access.log" ]] && ! grep -q 's3cr3t' "$WORK/access.log"; then pass "jetons masqués dans le journal d'accès"; else
+	fail "jeton présent dans le journal d'accès"
+	grep -o '"uri":"[^"]*"' "$WORK/access.log" 2>/dev/null || true
+fi
+verdict "page conservée dans le journal" "paramètres ordinaires perdus" grep -q 'page=2' "$WORK/access.log"
+verdict "chemin lisible dans le journal" "chemin illisible" grep -q '/partage/\[token\]' "$WORK/access.log"
 exit "$failed"

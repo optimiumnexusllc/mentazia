@@ -14,6 +14,8 @@ cmd_admin() {
 		compose exec -T postgres psql -U mentazia -d mentazia -tAq -v email="$email" | grep -c . || true)"
 	((updated > 0)) || die "Aucun compte pour $email. Inscrivez-vous d'abord sur l'application."
 	ok "$email est administrateur (pages /admin : utilisateurs, leads, files de tâches)"
+	[[ "$(get_env ADMIN_TWO_FACTOR)" == off ]] ||
+		echo "  À sa prochaine visite de /admin, il devra activer la double authentification (application TOTP)."
 }
 
 sql() { compose exec -T postgres psql -U mentazia -d mentazia -tAq "$@"; }
@@ -99,4 +101,66 @@ cmd_smoke() {
 		esac
 	fi
 	exit "$code"
+}
+
+# ── Sécurité de l'application (docs/features/securite.md) ────────────────────
+# Runs packages/lib/scripts/security.ts in the tools container; returns its exit code.
+security_tool() {
+	local tty=()
+	[[ -t 1 ]] || tty=(-T)
+	compose --profile tools build tools >/dev/null
+	compose --profile tools run --rm --no-deps "${tty[@]}" tools pnpm --silent -C packages/lib run security "$@"
+}
+
+# security check | reset-2fa <email> | reseal
+cmd_security() {
+	require_root
+	require_repo
+	[[ -f "$ENV_FILE" ]] || die "Pas de .env : lancez d'abord « install »."
+	local action="${1:-check}" code=0
+	case "$action" in
+	check)
+		step "Réglages de sécurité de l'application"
+		security_tool check || code=$?
+		((code == 0)) && ok "Aucun réglage bloquant" || warn "Au moins un réglage bloque la mise en ligne : corrigez le .env (« config »), puis relancez."
+		return "$code"
+		;;
+	reset-2fa)
+		[[ "${2:-}" =~ ^[^@[:space:]]+@[^@[:space:]]+$ ]] || die "Usage : sudo ./deploy/mentazia.sh security reset-2fa admin@exemple.com"
+		confirm "Retirer la double authentification de ${2} et fermer toutes ses sessions ?" || die "Abandon."
+		security_tool reset-2fa "$2"
+		ok "Double authentification retirée : ${2} devra la réactiver à sa prochaine connexion à /admin."
+		;;
+	reseal) security_tool reseal ;;
+	*) die "Usage : sudo ./deploy/mentazia.sh security [check|reset-2fa <email>|reseal]" ;;
+	esac
+}
+
+# Replaces BETTER_AUTH_SECRET: the old one stays readable as BETTER_AUTH_SECRET_PREVIOUS while every
+# stored secret is re-encrypted under the new one, then it is removed. Sessions are signed out.
+cmd_rotate_secret() {
+	require_root
+	require_repo
+	[[ -f "$ENV_FILE" ]] || die "Pas de .env : lancez d'abord « install »."
+	[[ -z "$(get_env BETTER_AUTH_SECRET_PREVIOUS)" ]] ||
+		die "Une rotation est déjà en cours (BETTER_AUTH_SECRET_PREVIOUS présent) : relancez « security reseal », puis retirez la variable avec « config »."
+	confirm "Changer la clé maîtresse ? Tous les utilisateurs devront se reconnecter." || die "Abandon."
+	local backup_id
+	backup_id="$(backup_before pre-rotate-secret)" || die "Sauvegarde impossible : rien n'a été changé."
+	ok "Sauvegarde : $backup_id"
+	set_env BETTER_AUTH_SECRET_PREVIOUS "$(get_env BETTER_AUTH_SECRET)"
+	set_env BETTER_AUTH_SECRET "$(openssl rand -hex 32)"
+	step "Redémarrage avec la nouvelle clé (l'ancienne reste lisible)"
+	cmd_restart
+	step "Rechiffrement des secrets enregistrés"
+	if security_tool reseal; then
+		set_env BETTER_AUTH_SECRET_PREVIOUS ""
+		cmd_restart
+		record_history rotate-secret - - ok
+		ok "Clé maîtresse changée ; l'ancienne n'est plus acceptée."
+	else
+		record_history rotate-secret - - failed
+		warn "Rechiffrement incomplet : l'ancienne clé reste acceptée (BETTER_AUTH_SECRET_PREVIOUS)."
+		die "Lisez l'erreur ci-dessus, puis relancez « sudo ./deploy/mentazia.sh security reseal »."
+	fi
 }
