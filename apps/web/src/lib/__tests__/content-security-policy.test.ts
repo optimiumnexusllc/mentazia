@@ -14,6 +14,12 @@ describe("contentSecurityPolicy", () => {
 		expect(directive).not.toContain("'unsafe-inline'");
 	});
 
+	it("lets a known inline script run by its hash next to the nonce (the public site's script)", () => {
+		const directive = scriptSrc(contentSecurityPolicy("abc123==", ["'sha256-AAAA'"]));
+		expect(directive).toContain("'nonce-abc123==' 'sha256-AAAA' 'strict-dynamic'");
+		expect(directive).not.toContain("'unsafe-inline'");
+	});
+
 	it("falls back to inline scripts only without a nonce (the dev server)", () => {
 		expect(scriptSrc(contentSecurityPolicy())).toContain("'unsafe-inline'");
 	});

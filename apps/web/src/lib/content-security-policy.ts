@@ -9,17 +9,18 @@ import { AD_TAG_CSP } from "@workspace/ui/lib/ad-tags";
 
 const SCRIPT_HOSTS = `https://*.clarity.ms https://*.posthog.com https://*.crisp.chat https://challenges.cloudflare.com ${AD_TAG_CSP.script}`;
 
-function scriptSource(nonce: string | undefined): string {
+function scriptSource(nonce: string | undefined, hashes: readonly string[]): string {
 	// Hosts stay for browsers without 'strict-dynamic' (they ignore it and use the list); the others ignore the list.
+	// Hashes allow known inline scripts added after rendering, which carry no nonce (the public site's script).
 	return nonce
-		? `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' ${SCRIPT_HOSTS}`
+		? `script-src 'self' 'nonce-${nonce}' ${hashes.map((hash) => `${hash} `).join("")}'strict-dynamic' ${SCRIPT_HOSTS}`
 		: `script-src 'self' 'unsafe-inline' ${SCRIPT_HOSTS}`;
 }
 
-export function contentSecurityPolicy(nonce?: string): string {
+export function contentSecurityPolicy(nonce?: string, scriptHashes: readonly string[] = []): string {
 	return [
 		"default-src 'self'",
-		scriptSource(nonce),
+		scriptSource(nonce, scriptHashes),
 		`style-src 'self' 'unsafe-inline' https://*.crisp.chat ${AD_TAG_CSP.style}`,
 		"img-src 'self' data: https: https://c.bing.com",
 		`font-src 'self' data: https://*.crisp.chat ${AD_TAG_CSP.font}`,

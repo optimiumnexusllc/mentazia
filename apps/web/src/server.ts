@@ -18,7 +18,7 @@ import { decideHost, hostsFromEnv, requestLocale } from "./lib/site-routing";
 import { markdownLocation, markdownRequestOf, markdownResponse, routingUrl } from "./marketing/brand/markdown";
 import { isOgPath, ogImageResponse, ogPageOf } from "./marketing/og-image";
 import { localeOfPath } from "./marketing/paths";
-import { servePublicPage, staticPagePolicy, staticPagesEnabled } from "./marketing/static-html";
+import { SITE_SCRIPT_HASH, servePublicPage, staticPagePolicy, staticPagesEnabled } from "./marketing/static-html";
 
 const HOSTS = hostsFromEnv();
 
@@ -73,7 +73,8 @@ function addSecurityHeaders(response: Response): Response {
 	const keepPolicy = own === STATIC_PAGE_POLICY || own === SANDBOXED_POLICY;
 	for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
 		if (key === CSP && keepPolicy) continue;
-		response.headers.set(key, key === CSP ? contentSecurityPolicy(cspNonces.getStore()) : value);
+		// Public pages that React hydrates get the site script appended after rendering, without the nonce.
+		response.headers.set(key, key === CSP ? contentSecurityPolicy(cspNonces.getStore(), [SITE_SCRIPT_HASH]) : value);
 	}
 	return response;
 }
