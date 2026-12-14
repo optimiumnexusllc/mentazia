@@ -148,14 +148,7 @@ cmd_status() {
 		warn "https://app.${domain:-?} ne répond pas encore depuis Internet (DNS ou certificat en cours ?)"
 	fi
 	report_missing_keys
-	local last
-	# Backup names embed a sortable timestamp, so the last name in order is the newest.
-	last="$(find "$BACKUP_DIR" -maxdepth 1 -name 'mentazia-*.dump' 2>/dev/null | sort | tail -n 1)"
-	if [[ -n "$last" ]]; then
-		ok "Dernière sauvegarde : $(basename "$last")"
-	else
-		warn "Aucune sauvegarde pour l'instant"
-	fi
+	backup_status_report
 }
 
 cmd_logs() {

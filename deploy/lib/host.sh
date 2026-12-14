@@ -64,15 +64,7 @@ configure_firewall() {
 }
 
 install_cron() {
-	step "Sauvegardes automatiques"
-	cat >"$CRON_FILE" <<EOF
-# Mentazia : sauvegarde de la base chaque nuit à 03:17, conservation $BACKUP_KEEP_DAYS jours.
-SHELL=/bin/bash
-PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-17 3 * * * root $APP_DIR/deploy/mentazia.sh backup >> /var/log/mentazia-backup.log 2>&1
-EOF
-	chmod 644 "$CRON_FILE"
-	ok "Sauvegarde quotidienne programmée dans $BACKUP_DIR"
+	backup_setup || warn "Sauvegardes à finaliser : « sudo $APP_DIR/deploy/mentazia.sh backup setup »."
 }
 
 # ── DNS ──────────────────────────────────────────────────────────────────────

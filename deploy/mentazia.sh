@@ -8,8 +8,10 @@
 #   sudo ./deploy/mentazia.sh logs [service] Journaux (web, worker, caddy, postgres…)
 #   sudo ./deploy/mentazia.sh restart        Redémarre après modification du .env
 #   sudo ./deploy/mentazia.sh config         Ouvre le .env dans un éditeur puis redémarre
-#   sudo ./deploy/mentazia.sh backup         Sauvegarde la base (automatique chaque nuit)
-#   sudo ./deploy/mentazia.sh restore <fich> Restaure une sauvegarde
+#   sudo ./deploy/mentazia.sh backup [list|verify|status|password|setup|help]
+#                                            Sauvegardes chiffrées locales et hors site (chaque nuit)
+#   sudo ./deploy/mentazia.sh restore <id> | --from-remote
+#                                            Restaure une sauvegarde (ou reprise sur serveur neuf)
 #   sudo ./deploy/mentazia.sh admin <email>  Donne les droits admin à un compte
 #   sudo ./deploy/mentazia.sh stripe-setup [--dry-run|--yes]   Aligne les offres et prix Stripe sur le code
 #   sudo ./deploy/mentazia.sh stripe-verify [--wait]
@@ -45,7 +47,7 @@ done
 unset _module
 
 usage() {
-	sed -n '2,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+	sed -n '2,27p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 main() {
@@ -58,7 +60,7 @@ main() {
 	logs) cmd_logs "$@" ;;
 	restart) cmd_restart ;;
 	config) cmd_config ;;
-	backup) cmd_backup ;;
+	backup) cmd_backup "$@" ;;
 	restore) cmd_restore "$@" ;;
 	admin) cmd_admin "$@" ;;
 	stripe-setup) cmd_stripe_setup "$@" ;;
