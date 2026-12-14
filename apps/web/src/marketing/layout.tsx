@@ -23,7 +23,6 @@ const NAV: Array<{ path: Localized; label: Localized }> = [
 	{ path: PAGES.features, label: { fr: "Fonctionnalités", en: "Features" } },
 	{ path: PAGES.services, label: { fr: "Accompagnement", en: "Services" } },
 	{ path: PAGES.pricing, label: { fr: "Tarifs", en: "Pricing" } },
-	{ path: PAGES.industries, label: { fr: "Secteurs", en: "Industries" } },
 	{ path: PAGES.guide, label: { fr: "Guide GEO", en: "GEO guide" } },
 	{ path: PAGES.resources, label: { fr: "Ressources", en: "Resources" } },
 ];
@@ -70,7 +69,7 @@ function SiteHeader({ alternate }: { alternate: Localized }) {
 				</a>
 				<nav
 					aria-label={l({ fr: "Navigation principale", en: "Main navigation" })}
-					className="hidden items-center gap-6 text-sm md:flex"
+					className="hidden items-center gap-5 whitespace-nowrap text-sm lg:flex"
 				>
 					{NAV.map((item) => (
 						<a key={item.path.fr} href={l(item.path)} className="text-muted-foreground hover:text-foreground">
@@ -82,7 +81,7 @@ function SiteHeader({ alternate }: { alternate: Localized }) {
 					<LanguageLinks alternate={alternate} className="hidden sm:inline-flex" />
 					<a
 						href={`${APP_URL}/auth/login`}
-						className="hidden text-sm text-muted-foreground hover:text-foreground sm:inline"
+						className="hidden whitespace-nowrap text-sm text-muted-foreground hover:text-foreground sm:inline"
 					>
 						{l({ fr: "Se connecter", en: "Sign in" })}
 					</a>
@@ -90,7 +89,7 @@ function SiteHeader({ alternate }: { alternate: Localized }) {
 						{l({ fr: "Test IA gratuit", en: "Free AI Check" })}
 					</a>
 					{/* Escape closes it and gives focus back to its toggle: site-script.js, so it works without React too. */}
-					<details className="relative md:hidden" data-menu>
+					<details className="relative lg:hidden" data-menu>
 						<summary
 							className="flex size-10 cursor-pointer list-none items-center justify-center rounded-md"
 							aria-label={l({ fr: "Menu de navigation", en: "Navigation menu" })}
@@ -178,6 +177,7 @@ function SiteFooter() {
 						{ href: l(PAGES.methodology), label: l({ fr: "Méthodologie", en: "Methodology" }) },
 						{ href: l(PAGES.caseStudies), label: l({ fr: "Études de cas", en: "Case studies" }) },
 						{ href: l(PAGES.barometer), label: l({ fr: "Baromètre IA", en: "AI barometer" }) },
+						{ href: l(PAGES.industries), label: l({ fr: "Secteurs", en: "Industries" }) },
 						{ href: l(PAGES.locations), label: l({ fr: "Villes", en: "Locations" }) },
 						{ href: l(PAGES.countries), label: l({ fr: "Pays", en: "Countries" }) },
 						{ href: l(PAGES.compare), label: l({ fr: "Comparatifs", en: "Comparisons" }) },
