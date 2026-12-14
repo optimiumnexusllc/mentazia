@@ -128,6 +128,7 @@ import { Route as EnResourcesSlugRouteImport } from './routes/en/resources/$slug
 import { Route as EnResourcesRssDotxmlRouteImport } from './routes/en/resources/rss[.]xml'
 import { Route as EnUseCasesIndexRouteImport } from './routes/en/use-cases/index'
 import { Route as EnUseCasesSlugRouteImport } from './routes/en/use-cases/$slug'
+import { Route as AuthedAdminBillingIndexRouteImport } from './routes/_authed/admin/billing.index'
 import { Route as AuthedAdminServicesIndexRouteImport } from './routes/_authed/admin/services.index'
 import { Route as AuthedAdminServicesIdRouteImport } from './routes/_authed/admin/services.$id'
 import { Route as AuthedAppOrgOrgRouteImport } from './routes/_authed/app/org/$org'
@@ -826,6 +827,11 @@ const EnUseCasesSlugRoute = EnUseCasesSlugRouteImport.update({
   id: '/en/use-cases/$slug',
   path: '/en/use-cases/$slug',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthedAdminBillingIndexRoute = AuthedAdminBillingIndexRouteImport.update({
+  id: '/billing/',
+  path: '/billing/',
+  getParentRoute: () => AuthedAdminRoute,
 } as any)
 const AuthedAdminServicesIndexRoute =
   AuthedAdminServicesIndexRouteImport.update({
@@ -1531,6 +1537,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/prompts/$promptId': typeof ApiV1PromptsPromptIdRouteWithChildren
   '/api/v1/reports/$reportId': typeof ApiV1ReportsReportIdRoute
   '/api/v1/tools/analyze': typeof ApiV1ToolsAnalyzeRoute
+  '/admin/billing/': typeof AuthedAdminBillingIndexRoute
   '/admin/services/': typeof AuthedAdminServicesIndexRoute
   '/api/plausible/event/': typeof ApiPlausibleEventIndexRoute
   '/api/v1/brands/': typeof ApiV1BrandsIndexRoute
@@ -1745,6 +1752,7 @@ export interface FileRoutesByTo {
   '/api/v1/prompts/$promptId': typeof ApiV1PromptsPromptIdRouteWithChildren
   '/api/v1/reports/$reportId': typeof ApiV1ReportsReportIdRoute
   '/api/v1/tools/analyze': typeof ApiV1ToolsAnalyzeRoute
+  '/admin/billing': typeof AuthedAdminBillingIndexRoute
   '/admin/services': typeof AuthedAdminServicesIndexRoute
   '/api/plausible/event': typeof ApiPlausibleEventIndexRoute
   '/api/v1/brands': typeof ApiV1BrandsIndexRoute
@@ -1963,6 +1971,7 @@ export interface FileRoutesById {
   '/api/v1/prompts/$promptId': typeof ApiV1PromptsPromptIdRouteWithChildren
   '/api/v1/reports/$reportId': typeof ApiV1ReportsReportIdRoute
   '/api/v1/tools/analyze': typeof ApiV1ToolsAnalyzeRoute
+  '/_authed/admin/billing/': typeof AuthedAdminBillingIndexRoute
   '/_authed/admin/services/': typeof AuthedAdminServicesIndexRoute
   '/api/plausible/event/': typeof ApiPlausibleEventIndexRoute
   '/api/v1/brands/': typeof ApiV1BrandsIndexRoute
@@ -2183,6 +2192,7 @@ export interface FileRouteTypes {
     | '/api/v1/prompts/$promptId'
     | '/api/v1/reports/$reportId'
     | '/api/v1/tools/analyze'
+    | '/admin/billing/'
     | '/admin/services/'
     | '/api/plausible/event/'
     | '/api/v1/brands/'
@@ -2397,6 +2407,7 @@ export interface FileRouteTypes {
     | '/api/v1/prompts/$promptId'
     | '/api/v1/reports/$reportId'
     | '/api/v1/tools/analyze'
+    | '/admin/billing'
     | '/admin/services'
     | '/api/plausible/event'
     | '/api/v1/brands'
@@ -2614,6 +2625,7 @@ export interface FileRouteTypes {
     | '/api/v1/prompts/$promptId'
     | '/api/v1/reports/$reportId'
     | '/api/v1/tools/analyze'
+    | '/_authed/admin/billing/'
     | '/_authed/admin/services/'
     | '/api/plausible/event/'
     | '/api/v1/brands/'
@@ -3658,6 +3670,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EnUseCasesSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authed/admin/billing/': {
+      id: '/_authed/admin/billing/'
+      path: '/billing'
+      fullPath: '/admin/billing/'
+      preLoaderRoute: typeof AuthedAdminBillingIndexRouteImport
+      parentRoute: typeof AuthedAdminRoute
+    }
     '/_authed/admin/services/': {
       id: '/_authed/admin/services/'
       path: '/services'
@@ -4358,6 +4377,7 @@ interface AuthedAdminRouteChildren {
   AuthedAdminWorkflowsRoute: typeof AuthedAdminWorkflowsRoute
   AuthedAdminIndexRoute: typeof AuthedAdminIndexRoute
   AuthedAdminServicesIdRoute: typeof AuthedAdminServicesIdRoute
+  AuthedAdminBillingIndexRoute: typeof AuthedAdminBillingIndexRoute
   AuthedAdminServicesIndexRoute: typeof AuthedAdminServicesIndexRoute
   AuthedAdminBillingSuiviOrganizationIdRoute: typeof AuthedAdminBillingSuiviOrganizationIdRoute
   AuthedAdminBillingSuiviIndexRoute: typeof AuthedAdminBillingSuiviIndexRoute
@@ -4374,6 +4394,7 @@ const AuthedAdminRouteChildren: AuthedAdminRouteChildren = {
   AuthedAdminWorkflowsRoute: AuthedAdminWorkflowsRoute,
   AuthedAdminIndexRoute: AuthedAdminIndexRoute,
   AuthedAdminServicesIdRoute: AuthedAdminServicesIdRoute,
+  AuthedAdminBillingIndexRoute: AuthedAdminBillingIndexRoute,
   AuthedAdminServicesIndexRoute: AuthedAdminServicesIndexRoute,
   AuthedAdminBillingSuiviOrganizationIdRoute:
     AuthedAdminBillingSuiviOrganizationIdRoute,

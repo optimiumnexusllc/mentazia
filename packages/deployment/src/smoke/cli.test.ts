@@ -5,7 +5,7 @@ import { allIntegrationChecks } from "../integration-checks";
 import { parseArgs, runSmoke } from "./cli";
 
 const DFS_PASSWORD = "dfs-pass-0123456789";
-const STRIPE_KEY = "sk_live_51Hsecretsecretsecret";
+const STRIPE_KEY = "rk_live_51Hsecretsecretsecret";
 const RESEND_KEY = "re_resendSecretKey12345";
 const CLORO_KEY = "cloro-key-abcdef123456";
 const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });

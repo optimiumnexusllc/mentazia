@@ -447,13 +447,15 @@ export const ENV_REGISTRY: EnvVarSpec[] = [
 		name: "STRIPE_SECRET_KEY",
 		scope: "server",
 		requiredBy: ["cloud"],
-		description: "Stripe secret API key (sk_...) for subscription billing.",
+		description: "Stripe server key for subscription billing; a restricted key (rk_...) is recommended.",
 	},
+	// The webhook created from /admin/billing stores its own secret (sealed) and is tried first.
 	{
 		name: "STRIPE_WEBHOOK_SECRET",
 		scope: "server",
-		requiredBy: ["cloud"],
-		description: "Stripe webhook signing secret (whsec_...) for verifying billing webhooks.",
+		requiredBy: "optional",
+		description:
+			"Signing secret (whsec_...) of a Stripe webhook created by hand; the one created from /admin/billing takes priority.",
 	},
 	{
 		name: "RESEND_API_KEY",

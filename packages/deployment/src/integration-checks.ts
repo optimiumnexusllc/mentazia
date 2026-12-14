@@ -1,5 +1,6 @@
 /** Billing and e-mail probes, then every integration of the instance in one list. */
 
+import { readStoredWebhook } from "@workspace/lib/billing/config-store";
 import type { CheckContext, IntegrationCheck } from "@workspace/lib/proof";
 import { libChecks } from "@workspace/lib/proof";
 import { resendDomainsShape, stripePriceListShape } from "@workspace/lib/proof/shapes";
@@ -64,10 +65,12 @@ export const stripeCheck: IntegrationCheck = {
 			throw new Error(`prix absents : ${absent.join(", ")}. Lancez « deploy/mentazia.sh stripe-setup »`);
 		}
 		const mode = key.startsWith("sk_live_") || key.startsWith("rk_live_") ? "live" : "test";
+		const stored = await readStoredWebhook(mode).catch(() => null);
 		const warnings = [
-			process.env.STRIPE_WEBHOOK_SECRET
+			process.env.STRIPE_WEBHOOK_SECRET || stored?.hasSecret
 				? null
-				: "STRIPE_WEBHOOK_SECRET absent : les abonnements ne seront pas synchronisés",
+				: "aucun secret de webhook : créez le webhook sur /admin/billing (ou STRIPE_WEBHOOK_SECRET)",
+			key.startsWith("sk_") ? "clé à accès complet : préférez une clé restreinte (rk_)" : null,
 			mode === "test" && process.env.DEPLOYMENT_MODE === "cloud" ? "clé de test sur une instance cloud" : null,
 		].filter((value): value is string => value !== null);
 		return {

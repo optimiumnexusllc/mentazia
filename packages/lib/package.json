@@ -42,6 +42,7 @@
 		"./db/schema-portfolio": "./src/db/schema-portfolio.ts",
 		"./db/schema-proof": "./src/db/schema-proof.ts",
 		"./db/schema-billing": "./src/db/schema-billing.ts",
+		"./billing/config-store": "./src/billing/config-store.ts",
 		"./billing/alerts": "./src/billing/alerts.ts",
 		"./billing/backfill": "./src/billing/backfill.ts",
 		"./billing/dashboard": "./src/billing/dashboard.ts",
