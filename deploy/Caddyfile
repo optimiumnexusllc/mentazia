@@ -4,16 +4,43 @@
 	email {$ACME_EMAIL}
 }
 
+# Security headers on every host. The app (apps/web/src/server.ts) already
+# sends its CSP, X-Frame-Options, nosniff, Referrer-Policy and Permissions-Policy
+# on the pages it renders; the "?" fields only fill in what a response lacks
+# (static assets, redirects, errors), so Caddy never contradicts the app's CSP.
+# HSTS is the exception: one value for every host, including the bare-domain
+# redirect, from MENTAZIA_HSTS (no "preload" by default: see
+# docs/exploitation/livraison.md before adding it).
+(security_headers) {
+	header {
+		Strict-Transport-Security "{$MENTAZIA_HSTS:max-age=63072000; includeSubDomains}"
+		-Server
+		-X-Powered-By
+		defer
+	}
+	header ?X-Content-Type-Options "nosniff"
+	header ?Referrer-Policy "strict-origin-when-cross-origin"
+	header ?X-Frame-Options "DENY"
+	header ?Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()"
+}
+
 # The app (sign-in, dashboards, API) and the public site (www) are served by
 # the same container; it keeps each page on its own host (see PUBLIC_SITE_URL).
 # Compression: Nitro already sends Brotli or gzip copies of /assets/*, which
 # Caddy passes through untouched; pages and feeds are compressed here.
 app.{$DOMAIN}, www.{$DOMAIN} {
+	import security_headers
 	encode zstd gzip
 	# The public site only receives small forms (the app checks its own uploads).
 	@site host www.{$DOMAIN}
 	request_body @site {
 		max_size 1MB
+	}
+	# The app's largest accepted body is an 8 MB AI-crawler log upload
+	# (packages/lib/src/ai-bots/batch.ts); MENTAZIA_MAX_BODY leaves headroom.
+	@app host app.{$DOMAIN}
+	request_body @app {
+		max_size {$MENTAZIA_MAX_BODY:16MB}
 	}
 	reverse_proxy web:3000
 	# Access log (JSON) so "Trafic IA" can read which AI crawlers and assistants reach the site.
@@ -29,5 +56,6 @@ app.{$DOMAIN}, www.{$DOMAIN} {
 # the path and query. To make the bare domain canonical instead, change those
 # two values and swap the hosts here; never serve the same page on both.
 {$DOMAIN} {
+	import security_headers
 	redir https://www.{$DOMAIN}{uri} 301
 }

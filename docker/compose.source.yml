@@ -1,0 +1,27 @@
+# Added to docker-compose.mentazia.yml by deploy/mentazia.sh when
+# MENTAZIA_VERSION=source (the default when no signed release is used): the
+# images are built on the server from the code next to the compose file.
+x-build: &build
+  context: .
+  dockerfile: docker/Dockerfile
+  args:
+    VERSION: source
+    REVISION: ${MENTAZIA_SOURCE_REVISION:-unknown}
+
+services:
+  migrate:
+    build:
+      <<: *build
+      target: migrate
+  web:
+    build:
+      <<: *build
+      target: web
+  worker:
+    build:
+      <<: *build
+      target: worker
+  tools:
+    build:
+      <<: *build
+      target: tools
