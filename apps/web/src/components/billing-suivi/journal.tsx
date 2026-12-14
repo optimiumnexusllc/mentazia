@@ -128,7 +128,7 @@ export function Journal() {
 		<Card>
 			<CardHeader>
 				<CardTitle>
-					<h2>{tl("Journal des Événements Stripe", "Stripe Event Log")}</h2>
+					<h2>{tl("Journal des événements Stripe", "Stripe Event Log")}</h2>
 				</CardTitle>
 				<CardDescription>
 					{tl(
@@ -169,7 +169,7 @@ export function Journal() {
 				<JournalBody pending={query.isPending} events={events} />
 				{query.hasNextPage ? (
 					<Button variant="outline" onClick={() => query.fetchNextPage()} disabled={query.isFetchingNextPage}>
-						{query.isFetchingNextPage ? tl("Chargement…", "Loading…") : tl("Afficher Plus", "Show More")}
+						{query.isFetchingNextPage ? tl("Chargement…", "Loading…") : tl("Afficher plus", "Show More")}
 					</Button>
 				) : null}
 			</CardContent>

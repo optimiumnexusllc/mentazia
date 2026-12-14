@@ -255,15 +255,15 @@ export function WebhookCard({ status }: { status: WebhookStatus }) {
 				<div className="flex flex-wrap items-center gap-2">
 					<Button onClick={() => setDialog("repair")} disabled={!canAct || status.repairPlan.length === 0}>
 						{inspection?.current
-							? tl("Réparer le Webhook", "Repair Webhook")
-							: tl("Créer le Webhook", "Create Webhook")}
+							? tl("Réparer le webhook", "Repair Webhook")
+							: tl("Créer le webhook", "Create Webhook")}
 					</Button>
 					<Button
 						variant="outline"
 						onClick={() => setDialog("rotate")}
 						disabled={!canAct || status.secretSource !== "stored"}
 					>
-						{tl("Renouveler le Secret", "Rotate Secret")}
+						{tl("Renouveler le secret", "Rotate Secret")}
 					</Button>
 					{canAct && status.repairPlan.length === 0 ? (
 						<span className="text-muted-foreground">{tl("Rien à réparer.", "Nothing to repair.")}</span>
@@ -279,8 +279,8 @@ export function WebhookCard({ status }: { status: WebhookStatus }) {
 				mode={status.mode}
 				title={
 					dialog === "rotate"
-						? tl("Renouveler le Secret du Webhook", "Rotate the Webhook Secret")
-						: tl("Créer ou Réparer le Webhook", "Create or Repair the Webhook")
+						? tl("Renouveler le secret du webhook", "Rotate the Webhook Secret")
+						: tl("Créer ou réparer le webhook", "Create or Repair the Webhook")
 				}
 				actionLabel={dialog === "rotate" ? tl("Renouveler", "Rotate") : tl("Appliquer", "Apply")}
 				busy={busy}

@@ -167,7 +167,7 @@ function PermissionsTable({ permissions }: { permissions: ConnectionData["permis
 	return (
 		<div className="space-y-2">
 			<h3 className="text-sm font-medium">
-				{tl("Permissions Minimales d’une Clé Restreinte", "Minimum Restricted Key Permissions")}
+				{tl("Permissions minimales d’une clé restreinte", "Minimum Restricted Key Permissions")}
 			</h3>
 			<Table>
 				<TableHeader>

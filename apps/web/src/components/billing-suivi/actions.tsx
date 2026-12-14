@@ -114,7 +114,7 @@ export function BackfillButton({ mode, lastBackfill }: { mode: "test" | "live" |
 							{tl("Annuler", "Cancel")}
 						</Button>
 						<Button onClick={run} disabled={busy}>
-							{busy ? tl("Rattrapage en cours…", "Catching Up…") : tl("Lancer le Rattrapage", "Start Catch-Up")}
+							{busy ? tl("Rattrapage en cours…", "Catching Up…") : tl("Lancer le rattrapage", "Start Catch-Up")}
 						</Button>
 					</DialogFooter>
 				</DialogContent>
@@ -178,12 +178,12 @@ export function ExportsCard() {
 						<Input id={toId} type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} />
 					</div>
 					<Button onClick={() => download("events")} disabled={busy !== null || !from || !to}>
-						{busy === "events" ? tl("Export…", "Exporting…") : tl("Exporter les Événements", "Export Events")}
+						{busy === "events" ? tl("Export…", "Exporting…") : tl("Exporter les événements", "Export Events")}
 					</Button>
 					<Button variant="outline" onClick={() => download("subscriptions")} disabled={busy !== null}>
 						{busy === "subscriptions"
 							? tl("Export…", "Exporting…")
-							: tl("Exporter les Abonnements", "Export Subscriptions")}
+							: tl("Exporter les abonnements", "Export Subscriptions")}
 					</Button>
 				</div>
 				<StatusLine message={message} />

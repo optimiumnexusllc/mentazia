@@ -211,7 +211,7 @@ const Empty = ({ text }: { text: string }) => <p className="text-sm text-muted-f
 export function PlansTable({ data }: { data: BillingDashboard }) {
 	return (
 		<Section
-			title={tl("Abonnés par Offre", "Subscribers by Plan")}
+			title={tl("Abonnés par offre", "Subscribers by Plan")}
 			description={tl("Statut enregistré par le webhook Stripe.", "Status recorded by the Stripe webhook.")}
 		>
 			{data.plans.length === 0 ? (
@@ -223,8 +223,8 @@ export function PlansTable({ data }: { data: BillingDashboard }) {
 							<TableHead>{tl("Offre", "Plan")}</TableHead>
 							<TableHead>{tl("Période", "Period")}</TableHead>
 							<TableHead className="text-right">{tl("Actifs", "Active")}</TableHead>
-							<TableHead className="text-right">{tl("En Essai", "Trialing")}</TableHead>
-							<TableHead className="text-right">{tl("En Retard", "Past Due")}</TableHead>
+							<TableHead className="text-right">{tl("En essai", "Trialing")}</TableHead>
+							<TableHead className="text-right">{tl("En retard", "Past Due")}</TableHead>
 						</TableRow>
 					</TableHeader>
 					<TableBody>
@@ -252,7 +252,7 @@ function daysLeft(iso: string | null, now: string): number | null {
 export function DisputesTable({ disputes, now }: { disputes: DisputeView[]; now: string }) {
 	return (
 		<Section
-			title={tl("Litiges Ouverts", "Open Disputes")}
+			title={tl("Litiges ouverts", "Open Disputes")}
 			description={tl(
 				"Répondez dans le tableau de bord Stripe avant la date limite, sinon le litige est perdu.",
 				"Respond in the Stripe dashboard before the deadline, or the dispute is lost.",
@@ -268,7 +268,7 @@ export function DisputesTable({ disputes, now }: { disputes: DisputeView[]; now:
 							<TableHead>{tl("Montant", "Amount")}</TableHead>
 							<TableHead>{tl("Motif", "Reason")}</TableHead>
 							<TableHead>{tl("Statut", "Status")}</TableHead>
-							<TableHead>{tl("Répondre Avant", "Respond By")}</TableHead>
+							<TableHead>{tl("Répondre avant", "Respond By")}</TableHead>
 						</TableRow>
 					</TableHeader>
 					<TableBody>
@@ -303,7 +303,7 @@ export function DisputesTable({ disputes, now }: { disputes: DisputeView[]; now:
 export function DunningTable({ data }: { data: BillingDashboard }) {
 	return (
 		<Section
-			title={tl("Paiements Échoués et Relances", "Failed Payments and Dunning")}
+			title={tl("Paiements échoués et relances", "Failed Payments and Dunning")}
 			description={tl(
 				"Stripe relance la carte selon vos réglages ; le client a déjà reçu l’e-mail de paiement échoué de Mentazia.",
 				"Stripe retries the card per your settings; the customer already got Mentazia’s failed-payment e-mail.",
@@ -320,7 +320,7 @@ export function DunningTable({ data }: { data: BillingDashboard }) {
 							<TableHead>{tl("Statut", "Status")}</TableHead>
 							<TableHead>{tl("Montant Dû", "Amount Due")}</TableHead>
 							<TableHead className="text-right">{tl("Tentatives", "Attempts")}</TableHead>
-							<TableHead>{tl("Prochain Essai", "Next Retry")}</TableHead>
+							<TableHead>{tl("Prochain essai", "Next Retry")}</TableHead>
 						</TableRow>
 					</TableHeader>
 					<TableBody>
@@ -371,7 +371,7 @@ export function UpcomingTable({
 							<TableHead>{tl("Client", "Customer")}</TableHead>
 							<TableHead>{tl("Offre", "Plan")}</TableHead>
 							<TableHead>{dateHeader}</TableHead>
-							<TableHead className="text-right">{tl("Montant Prévu", "Expected Amount")}</TableHead>
+							<TableHead className="text-right">{tl("Montant prévu", "Expected Amount")}</TableHead>
 						</TableRow>
 					</TableHeader>
 					<TableBody>

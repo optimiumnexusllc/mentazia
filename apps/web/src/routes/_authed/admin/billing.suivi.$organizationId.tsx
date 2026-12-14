@@ -42,8 +42,8 @@ function Subscriptions({ data }: { data: CustomerPage }) {
 							<TableRow>
 								<TableHead>{tl("Offre", "Plan")}</TableHead>
 								<TableHead>{tl("Statut", "Status")}</TableHead>
-								<TableHead className="text-right">{tl("Revenu Mensuel", "Monthly Revenue")}</TableHead>
-								<TableHead>{tl("Fin de Période", "Period End")}</TableHead>
+								<TableHead className="text-right">{tl("Revenu mensuel", "Monthly Revenue")}</TableHead>
+								<TableHead>{tl("Fin de période", "Period End")}</TableHead>
 								<TableHead>{tl("Fin d’Essai", "Trial End")}</TableHead>
 							</TableRow>
 						</TableHeader>

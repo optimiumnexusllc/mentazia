@@ -50,7 +50,7 @@ function Body({ data }: { data: SuiviData }) {
 				<DisputesTable disputes={dashboard.disputes} now={dashboard.generatedAt} />
 				<DunningTable data={dashboard} />
 				<UpcomingTable
-					title={tl("Renouvellements des 30 Prochains Jours", "Renewals in the Next 30 Days")}
+					title={tl("Renouvellements des 30 prochains jours", "Renewals in the Next 30 Days")}
 					description={tl(
 						"Montant hors taxes et hors proratas, d’après le tarif de l’abonnement.",
 						"Amount before tax and prorations, from the subscription’s price.",
@@ -60,7 +60,7 @@ function Body({ data }: { data: SuiviData }) {
 					dateHeader={tl("Renouvellement", "Renewal")}
 				/>
 				<UpcomingTable
-					title={tl("Essais qui se Terminent", "Trials Ending")}
+					title={tl("Essais qui se terminent", "Trials Ending")}
 					description={tl("Dans les 14 prochains jours.", "In the next 14 days.")}
 					rows={dashboard.trialsEnding}
 					empty={tl("Aucun essai ne se termine bientôt.", "No trial ends soon.")}
@@ -87,7 +87,7 @@ function BillingSuivi() {
 		<div className="space-y-8">
 			<div className="flex flex-wrap items-start justify-between gap-4">
 				<div className="space-y-2">
-					<h1 className="text-3xl font-bold tracking-tight">{tl("Suivi des Paiements", "Payment Follow-Up")}</h1>
+					<h1 className="text-3xl font-bold tracking-tight">{tl("Suivi des paiements", "Payment Follow-Up")}</h1>
 					<p className="max-w-3xl text-muted-foreground">
 						{tl(
 							"Lu dans la base de Mentazia, alimentée par le webhook Stripe. Les montants restent dans leur devise : USD, EUR et FCFA ne sont jamais additionnés sans taux daté.",

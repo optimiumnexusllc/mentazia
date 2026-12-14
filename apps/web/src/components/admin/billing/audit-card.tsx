@@ -23,7 +23,7 @@ export function AuditCard({ entries }: { entries: Entry[] }) {
 	return (
 		<Card>
 			<CardHeader>
-				<CardTitle>{tl("Journal des Actions", "Action Log")}</CardTitle>
+				<CardTitle>{tl("Journal des actions", "Action Log")}</CardTitle>
 				<CardDescription>
 					{tl(
 						"Chaque action tentée sur cette page, refus compris : qui, quoi, quand, avant et après. Aucun secret n’y figure.",

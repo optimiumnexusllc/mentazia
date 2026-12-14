@@ -129,7 +129,7 @@ export function PricesCard({ preview }: { preview: PricePreview }) {
 	return (
 		<Card>
 			<CardHeader>
-				<CardTitle>{tl("Prix : Code et Stripe", "Prices: Code and Stripe")}</CardTitle>
+				<CardTitle>{tl("Prix : code et Stripe", "Prices: Code and Stripe")}</CardTitle>
 				<CardDescription>
 					{tl(
 						"Les montants sont définis dans le code (offres et module complémentaire). Chaque ligne compare le prix Stripe qui porte la clé de recherche avec ce montant, dans chaque devise.",
@@ -211,7 +211,7 @@ export function PricesCard({ preview }: { preview: PricePreview }) {
 			<ConfirmActionDialog
 				open={open}
 				mode={preview.mode}
-				title={tl("Synchroniser les Prix", "Synchronize Prices")}
+				title={tl("Synchroniser les prix", "Synchronize Prices")}
 				actionLabel={tl("Synchroniser", "Synchronize")}
 				busy={busy}
 				error={error}
