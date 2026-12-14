@@ -255,17 +255,31 @@ is_wizard_key() {
 	return 1
 }
 
+# Keys only this script writes: generated secrets, derived URLs, and the records of the verified
+# release (version, image digests, base images), which must never come from a file.
+is_internal_key() {
+	case "$1" in
+	POSTGRES_* | BETTER_AUTH_SECRET | BETTER_AUTH_SECRET_PREVIOUS | ELMO_ENCRYPTION_KEY | ELMO_ENCRYPTION_KEY_PREVIOUS | \
+		MONITOR_HEALTH_TOKEN | INDEXNOW_KEY | APP_URL | VITE_APP_URL | PUBLIC_SITE_URL | \
+		MENTAZIA_VERSION | MENTAZIA_PREVIOUS_VERSION | MENTAZIA_*_DIGEST | MENTAZIA_IMAGE_REPO | MENTAZIA_APP_ENV_FILE | \
+		MENTAZIA_ALLOW_UNSIGNED | MENTAZIA_STATE_DIR | CADDY_IMAGE) return 0 ;;
+	esac
+	return 1
+}
+
 # Keys of the answers file that the assistant does not ask about still land in .env as given;
-# internal secrets are generated here and never taken from a file.
+# internal keys are generated or recorded here and never taken from a file.
 apply_extra_answers() {
-	local key
+	local key refused=()
 	for key in "${!CONFIG_ANSWERS[@]}"; do
 		is_wizard_key "$key" && continue
-		case "$key" in
-		POSTGRES_PASSWORD | BETTER_AUTH_SECRET | ELMO_ENCRYPTION_KEY | INDEXNOW_KEY | APP_URL | VITE_APP_URL | PUBLIC_SITE_URL) continue ;;
-		esac
+		if is_internal_key "$key"; then
+			refused+=("$key")
+			continue
+		fi
 		set_env "$key" "${CONFIG_ANSWERS[$key]}"
 	done
+	((${#refused[@]} == 0)) || warn "Ignoré dans le fichier de réponses (valeurs gérées par le script) : ${refused[*]}"
 }
 
 configure_env() {

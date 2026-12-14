@@ -54,6 +54,26 @@ configure "$SANDBOX/answers.env" >/dev/null
 configure "" >/dev/null
 assert_eq "$(sha256sum <"$APP/.env")" "$first" "empreinte du .env" && pass
 
+test_case "fichier de réponses : clés internes (images, digests, secrets générés) ignorées"
+answers
+cat >>"$SANDBOX/answers.env" <<'A'
+CADDY_IMAGE=evil/caddy:latest
+POSTGRES_IMAGE=evil/postgres:16
+MENTAZIA_WEB_DIGEST=sha256:0000000000000000000000000000000000000000000000000000000000000000
+MENTAZIA_VERSION=9.9.9
+MENTAZIA_IMAGE_REPO=ghcr.io/evil
+POSTGRES_APP_PASSWORD=chosen
+MONITOR_HEALTH_TOKEN=chosen
+BETTER_AUTH_SECRET_PREVIOUS=chosen
+MENTAZIA_APP_ENV_FILE=.env
+MENTAZIA_RELEASE_REPO=owner/mentazia
+A
+out="$(configure "$SANDBOX/answers.env")"
+assert_rc $? 0 && assert_contains "$out" "Ignoré dans le fichier de réponses" &&
+	assert_file_contains "$APP/.env" "MENTAZIA_RELEASE_REPO=owner/mentazia" &&
+	! grep -qE '^(CADDY_IMAGE|POSTGRES_IMAGE|MENTAZIA_WEB_DIGEST|MENTAZIA_IMAGE_REPO|MONITOR_HEALTH_TOKEN|BETTER_AUTH_SECRET_PREVIOUS|MENTAZIA_APP_ENV_FILE)=.' "$APP/.env" &&
+	! grep -qE '^(MENTAZIA_VERSION=9|POSTGRES_APP_PASSWORD=chosen)' "$APP/.env" && pass
+
 test_case "clé au mauvais format refusée sans afficher la valeur"
 answers
 sed -i 's/^STRIPE_SECRET_KEY=.*/STRIPE_SECRET_KEY=pk_live_wrongwrongwrong123/' "$SANDBOX/answers.env"
