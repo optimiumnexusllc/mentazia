@@ -13,7 +13,7 @@ import { buttonVariants } from "@workspace/ui/components/button";
 import { Spinner } from "@workspace/ui/components/spinner";
 import { useEffect, useState } from "react";
 import { money } from "@/components/currency";
-import { formatDay } from "@/components/mobile-money/checkout-form";
+import { formatDay } from "@/components/mobile-money/format";
 import { forgetPaywall } from "@/lib/billing/queries";
 import { pageHead } from "@/lib/route-head";
 import { getMobileMoneyPaymentFn, type PaymentStatusView } from "@/server/mobile-money-fn";

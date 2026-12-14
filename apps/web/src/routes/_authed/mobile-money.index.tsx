@@ -13,7 +13,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/componen
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@workspace/ui/components/table";
 import { z } from "zod";
 import { money } from "@/components/currency";
-import { formatDay, MobileMoneyCheckoutForm } from "@/components/mobile-money/checkout-form";
+import { MobileMoneyCheckoutForm } from "@/components/mobile-money/checkout-form";
+import { formatDay } from "@/components/mobile-money/format";
 import { PaymentStatusBadge } from "@/components/mobile-money/payment-status";
 import { pageHead } from "@/lib/route-head";
 import { getMobileMoneyOptionsFn, type MobileMoneyPage } from "@/server/mobile-money-fn";

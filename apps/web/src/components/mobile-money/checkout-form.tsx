@@ -18,17 +18,10 @@ import { ChoiceGroup } from "@/components/choice-group";
 import { money } from "@/components/currency";
 import { useWriteErrorMessage } from "@/lib/write-errors";
 import { type MobileMoneyPage, startMobileMoneyCheckoutFn } from "@/server/mobile-money-fn";
+import { formatDay } from "./format";
 
 const FULL_YEAR: PrepaidMonths = 12;
 const DEFAULT_MONTHS: PrepaidMonths = 1;
-
-export function formatDay(iso: string | Date): string {
-	return new Date(iso).toLocaleDateString(getLocale() === "en" ? "en-GB" : "fr-FR", {
-		day: "numeric",
-		month: "long",
-		year: "numeric",
-	});
-}
 
 function cfa(amount: number, currency: MobileMoneyCurrency): string {
 	return money(amount, currency === "XOF" ? "xof" : "xaf");

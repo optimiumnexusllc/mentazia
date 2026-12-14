@@ -4,7 +4,7 @@ import { tl } from "@workspace/i18n";
 import { Alert, AlertDescription, AlertTitle } from "@workspace/ui/components/alert";
 import { buttonVariants } from "@workspace/ui/components/button";
 import type { PrepaidSummary } from "@/server/mobile-money-core";
-import { formatDay } from "./checkout-form";
+import { formatDay } from "./format";
 
 /** Whether the prepaid period, not a card subscription, is what the organization's plan rests on. */
 export function prepaidInEffect(state: { prepaid: PrepaidSummary | null; subscription: unknown }): boolean {

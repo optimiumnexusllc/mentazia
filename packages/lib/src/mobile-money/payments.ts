@@ -21,8 +21,9 @@ import { isPaidPlanKey, type PaidPlanKey } from "@workspace/config/plans";
 import { and, eq, gte, inArray, sql } from "drizzle-orm";
 import { db } from "../db/db";
 import type { DbConnection } from "../db/db-connection";
+import { subscription } from "../db/schema";
 import { mobileMoneyPayments, prepaidPlans } from "../db/schema-mobile-money";
-import { getOrgBillingState } from "../entitlements/service";
+import { getOrgBillingState, selectRelevantSubscription } from "../entitlements/service";
 import { providerClient, providersForCountry } from "./config-store";
 import { journal } from "./journal";
 import type { FetchLike, MobileMoneyProvider, VerifiedTransaction } from "./types";
@@ -432,8 +433,9 @@ async function grantPeriod(tx: DbConnection, payment: PaymentRow, now: Date): Pr
 		.from(prepaidPlans)
 		.where(eq(prepaidPlans.organizationId, payment.organizationId))
 		.for("update");
-	const state = await getOrgBillingState(payment.organizationId, { mode: "cloud", now, conn: tx });
-	const rule = stripeRule(state.subscription);
+	const cards = await tx.select().from(subscription).where(eq(subscription.referenceId, payment.organizationId));
+	const card = selectRelevantSubscription(cards);
+	const rule = stripeRule(card);
 	if (rule.blocked) {
 		await journal(
 			{
@@ -442,7 +444,7 @@ async function grantPeriod(tx: DbConnection, payment: PaymentRow, now: Date): Pr
 				provider: payment.provider,
 				paymentId: payment.id,
 				organizationId: payment.organizationId,
-				detail: { stripeStatus: state.subscription?.status ?? null },
+				detail: { stripeStatus: card?.status ?? null },
 			},
 			tx,
 		);
