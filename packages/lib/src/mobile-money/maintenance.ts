@@ -1,26 +1,34 @@
 /**
- * What the worker does on a schedule: ask providers about payments still pending
- * (a webhook can be lost, a customer can close the page), expire the ones that
- * never went through, and find the e-mails that are due. Every notice is claimed
+ * What the worker does on a schedule: ask providers about payments not settled
+ * yet (a webhook can be lost, a customer can close the page, a failed attempt can
+ * be followed by a paid one on the same page), expire the ones that never went
+ * through, follow refunds, start a prepaid period early when the card
+ * subscription it waited for was cancelled early, and find the e-mails that are due. Every notice is claimed
  * with a conditional update before it is sent, so two workers never send it twice.
  */
 
 import { PREPAID_REMINDER_DAYS, prepaidGraceEndsAt } from "@workspace/config/mobile-money";
-import { and, eq, gte, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { db } from "../db/db";
+import { subscription } from "../db/schema";
 import { mobileMoneyPayments, mobileMoneyWebhookReceipts, prepaidPlans } from "../db/schema-mobile-money";
+import { selectRelevantSubscription } from "../entitlements/service";
 import { journal } from "./journal";
-import { confirmPayment, type PaymentRow } from "./payments";
+import {
+	cardStillBilling,
+	confirmPayment,
+	lockOrganizationPeriod,
+	PENDING_WINDOW_MS,
+	type PaymentRow,
+} from "./payments";
+import { trackRefunds } from "./refunds";
 import type { FetchLike } from "./types";
 
 const MINUTE_MS = 60_000;
 const DAY_MS = 86_400_000;
-const PENDING_DAYS = 2;
 const RECHECK_MINUTES = 5;
 const RETENTION_DAYS = 90;
 const FRESHNESS_DAYS = 3;
-/** A mobile money approval takes minutes; after two days the customer has given up. */
-export const PENDING_WINDOW_MS = PENDING_DAYS * DAY_MS;
 const RECHECK_AFTER_MS = RECHECK_MINUTES * MINUTE_MS;
 const BATCH = 50;
 /** Webhook digests older than this cannot be replayed usefully: the payment was settled long ago. */
@@ -35,6 +43,8 @@ export interface ReconcileResult {
 	failed: number;
 	expired: number;
 	errors: number;
+	refunds: number;
+	rescheduled: number;
 }
 
 export async function reconcilePending(options: { now?: Date; fetchImpl?: FetchLike } = {}): Promise<ReconcileResult> {
@@ -45,26 +55,79 @@ export async function reconcilePending(options: { now?: Date; fetchImpl?: FetchL
 		.from(mobileMoneyPayments)
 		.where(
 			and(
-				eq(mobileMoneyPayments.status, "pending"),
+				or(
+					eq(mobileMoneyPayments.status, "pending"),
+					// A failed attempt can be followed by a paid one on the same page: asked again for two days.
+					and(
+						inArray(mobileMoneyPayments.status, ["failed", "expired"]),
+						isNotNull(mobileMoneyPayments.paymentUrl),
+						gte(mobileMoneyPayments.createdAt, windowStart),
+					),
+				),
 				or(
 					isNull(mobileMoneyPayments.lastCheckedAt),
 					lt(mobileMoneyPayments.lastCheckedAt, new Date(now.getTime() - RECHECK_AFTER_MS)),
 				),
 			),
 		)
-		.orderBy(mobileMoneyPayments.createdAt)
+		// Never-checked first, then the longest unchecked: one stuck payment cannot hold up the batch.
+		.orderBy(sql`${mobileMoneyPayments.lastCheckedAt} asc nulls first`, mobileMoneyPayments.createdAt)
 		.limit(BATCH);
 
-	const empty: ReconcileResult = { checked: 0, activated: 0, failed: 0, expired: 0, errors: 0 };
+	const empty: ReconcileResult = { checked: 0, activated: 0, failed: 0, expired: 0, errors: 0, refunds: 0, rescheduled: 0 };
 	// One payment at a time: providers rate-limit, and nothing here is urgent.
 	const result = await due.reduce(
 		async (previous, { id }) => tally(await previous, id, now, windowStart, options.fetchImpl),
 		Promise.resolve(empty),
 	);
+	const refunds = await trackRefunds({ now, fetchImpl: options.fetchImpl });
+	const rescheduled = await startOrphanedPeriods(now);
 	await db
 		.delete(mobileMoneyWebhookReceipts)
 		.where(lt(mobileMoneyWebhookReceipts.receivedAt, new Date(now.getTime() - RECEIPT_RETENTION_MS)));
-	return result;
+	return { ...result, refunds, rescheduled };
+}
+
+/**
+ * A prepaid period scheduled to start when a card subscription ends, whose card
+ * subscription was cancelled before that: it starts now, with the same length,
+ * so the organization is never left without the plan it paid for.
+ */
+export async function startOrphanedPeriods(now = new Date()): Promise<number> {
+	const scheduled = await db
+		.select({ organizationId: prepaidPlans.organizationId })
+		.from(prepaidPlans)
+		.where(gt(prepaidPlans.periodStart, now));
+	const moved = await Promise.all(scheduled.map(({ organizationId }) => startEarly(organizationId, now)));
+	return moved.filter(Boolean).length;
+}
+
+async function startEarly(organizationId: string, now: Date): Promise<boolean> {
+	return db.transaction(async (tx) => {
+		await lockOrganizationPeriod(tx, organizationId);
+		const [row] = await tx.select().from(prepaidPlans).where(eq(prepaidPlans.organizationId, organizationId));
+		if (!row || row.periodStart.getTime() <= now.getTime()) return false;
+		const cards = await tx.select().from(subscription).where(eq(subscription.referenceId, organizationId));
+		if (cardStillBilling(selectRelevantSubscription(cards))) return false;
+		const periodEnd = new Date(row.periodEnd.getTime() - (row.periodStart.getTime() - now.getTime()));
+		await tx
+			.update(prepaidPlans)
+			.set({ periodStart: now, periodEnd, anchorDay: periodEnd.getUTCDate() })
+			.where(eq(prepaidPlans.organizationId, organizationId));
+		await journal(
+			{
+				kind: "period_rescheduled",
+				actor: "worker",
+				organizationId,
+				detail: {
+					before: { periodStart: row.periodStart.toISOString(), periodEnd: row.periodEnd.toISOString() },
+					after: { periodStart: now.toISOString(), periodEnd: periodEnd.toISOString() },
+				},
+			},
+			tx,
+		);
+		return true;
+	});
 }
 
 async function tally(
@@ -78,6 +141,7 @@ async function tally(
 	const stale = outcome?.state === "pending" && outcome.payment.createdAt < windowStart;
 	const expired = stale && outcome ? await expire(outcome.payment) : false;
 	return {
+		...result,
 		checked: result.checked + 1,
 		activated: result.activated + (outcome?.state === "activated" ? 1 : 0),
 		failed: result.failed + (outcome?.state === "failed" ? 1 : 0),

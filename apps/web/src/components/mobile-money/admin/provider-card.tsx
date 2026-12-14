@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@work
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
 import { Spinner } from "@workspace/ui/components/spinner";
+import { Textarea } from "@workspace/ui/components/textarea";
 import { useId, useState } from "react";
 import { CopyButton } from "@/components/copy-button";
 import {
@@ -91,7 +92,9 @@ export function ProviderCard({ config, onChange }: { config: AdminProviderView; 
 				<ProviderForm config={config} onChange={onChange} />
 				<ConnectionControls config={config} onChange={onChange} />
 				{config.webhookUrl && <WebhookSection config={config} webhookUrl={config.webhookUrl} onChange={onChange} />}
-				{config.configured && <TestPayment provider={config.provider} countries={config.countries} />}
+				{config.configured && (
+					<TestPayment provider={config.provider} countries={config.countries} live={config.mode === "live"} />
+				)}
 			</CardContent>
 		</Card>
 	);
@@ -102,6 +105,7 @@ function ProviderForm({ config, onChange }: { config: AdminProviderView; onChang
 	const [credentials, setCredentials] = useState<Record<string, string>>({});
 	const [countries, setCountries] = useState<string[]>(config.countries);
 	const [mode, setMode] = useState(config.mode);
+	const [testOrganizations, setTestOrganizations] = useState(config.testOrganizationIds.join("\n"));
 	const [confirming, setConfirming] = useState(false);
 	const typedCredentials = Object.values(credentials).some((value) => value.trim());
 	const label = MOBILE_MONEY_PROVIDER_LABELS[config.provider];
@@ -113,6 +117,10 @@ function ProviderForm({ config, onChange }: { config: AdminProviderView; onChang
 				mode,
 				countries,
 				credentials: typedCredentials ? credentials : null,
+				testOrganizationIds: testOrganizations
+					.split(/[\s,]+/)
+					.map((entry) => entry.trim())
+					.filter(Boolean),
 				confirmText,
 			},
 		});
@@ -146,6 +154,21 @@ function ProviderForm({ config, onChange }: { config: AdminProviderView; onChang
 			))}
 			{config.provider === "cinetpay" && <ModeChoice name={`${formId}-mode`} mode={mode} onChange={setMode} />}
 			<CountryChoice supported={config.supportedCountries} countries={countries} onChange={setCountries} />
+			<div className="space-y-1">
+				<Label htmlFor={`${formId}-test-orgs`}>{tl("Organisations de test", "Test Organizations")}</Label>
+				<Textarea
+					id={`${formId}-test-orgs`}
+					rows={2}
+					value={testOrganizations}
+					onChange={(event) => setTestOrganizations(event.target.value)}
+				/>
+				<p className="text-xs text-muted-foreground">
+					{tl(
+						"Identifiants d’organisation, un par ligne. En mode test, seules ces organisations voient ce prestataire, car les paiements de test se confirment seuls ; leurs paiements de test activent l’offre. Ignoré en mode live.",
+						"Organization IDs, one per line. In test mode only these organizations see this provider, since test payments confirm by themselves; their test payments start the plan. Ignored in live mode.",
+					)}
+				</p>
+			</div>
 			<Button type="submit" size="sm">
 				{tl("Enregistrer", "Save")}
 			</Button>
@@ -271,13 +294,21 @@ function ConnectionControls({ config, onChange }: { config: AdminProviderView; o
 				<Button
 					size="sm"
 					variant={config.enabled ? "outline" : "default"}
-					disabled={!config.configured || (!config.enabled && !config.testOk)}
+					disabled={!config.configured || (!config.enabled && (!config.testOk || config.mode !== "live"))}
 					onClick={() => setConfirming(true)}
 				>
 					{config.enabled ? tl("Désactiver", "Disable") : tl("Activer", "Enable")}
 				</Button>
 				<span className="text-sm text-muted-foreground">{testSummary(config)}</span>
 			</div>
+			{config.mode !== "live" && (
+				<p className="text-xs text-muted-foreground">
+					{tl(
+						"Un compte de test ne peut pas être activé pour les clients : essayez-le avec « Paiement d’essai » ou les organisations de test.",
+						"A test account can’t be enabled for customers: try it with “Test Payment” or the test organizations.",
+					)}
+				</p>
+			)}
 			{shown && (
 				<Alert variant={config.testOk ? "default" : "destructive"}>
 					<AlertDescription>{shown}</AlertDescription>
@@ -300,7 +331,7 @@ function ConnectionControls({ config, onChange }: { config: AdminProviderView; o
 							)
 				}
 				subject={config.provider}
-				live={config.mode === "live" && !config.enabled}
+				live={config.mode === "live"}
 				actionLabel={config.enabled ? tl("Désactiver", "Disable") : tl("Activer", "Enable")}
 				destructive={config.enabled}
 				onConfirm={toggle}
@@ -363,25 +394,27 @@ function WebhookSection({
 }
 
 /** A small real payment through the provider, end to end; it grants no plan. */
-function TestPayment({ provider, countries }: { provider: MobileMoneyProviderId; countries: string[] }) {
+function TestPayment({
+	provider,
+	countries,
+	live,
+}: {
+	provider: MobileMoneyProviderId;
+	countries: string[];
+	live: boolean;
+}) {
 	const id = useId();
 	const [country, setCountry] = useState(countries[0] ?? "");
 	const [amount, setAmount] = useState(String(TEST_AMOUNT));
-	const [busy, setBusy] = useState(false);
-	const [error, setError] = useState<string | null>(null);
+	const [confirming, setConfirming] = useState(false);
 	if (countries.length === 0) return null;
+	const label = MOBILE_MONEY_PROVIDER_LABELS[provider];
 
-	const start = async () => {
-		setBusy(true);
-		setError(null);
-		try {
-			const { url } = await startMobileMoneyTestPaymentFn({ data: { provider, country, amount: Number(amount) } });
-			window.open(url, "_blank", "noopener");
-		} catch (cause) {
-			setError(cause instanceof Error ? cause.message : String(cause));
-		} finally {
-			setBusy(false);
-		}
+	const start = async (confirmText: string) => {
+		const { url } = await startMobileMoneyTestPaymentFn({
+			data: { provider, country, amount: Number(amount), confirmText },
+		});
+		window.open(url, "_blank", "noopener");
 	};
 
 	return (
@@ -421,16 +454,30 @@ function TestPayment({ provider, countries }: { provider: MobileMoneyProviderId;
 						onChange={(event) => setAmount(event.target.value)}
 					/>
 				</div>
-				<Button size="sm" variant="outline" disabled={busy} onClick={() => void start()}>
-					{busy ? <Spinner /> : null}
+				<Button size="sm" variant="outline" onClick={() => setConfirming(true)}>
 					{tl("Ouvrir le paiement d’essai", "Open Test Payment")}
 				</Button>
 			</div>
-			{error && (
-				<p role="alert" className="text-sm text-destructive">
-					{error}
-				</p>
-			)}
+			<ConfirmDialog
+				open={confirming}
+				title={tl(`Paiement d’essai ${label}`, `${label} Test Payment`)}
+				description={
+					live
+						? tl(
+								`Compte live : ${amount} FCFA seront réellement débités du portefeuille utilisé. Le paiement n’accorde aucune offre ; remboursez-le ensuite si besoin.`,
+								`Live account: ${amount} CFA will really be taken from the wallet used. The payment grants no plan; refund it afterwards if needed.`,
+							)
+						: tl(
+								"Compte de test : aucun argent réel ne circule et le paiement n’accorde aucune offre.",
+								"Test account: no real money moves and the payment grants no plan.",
+							)
+				}
+				subject={provider}
+				live={live}
+				actionLabel={tl("Ouvrir", "Open")}
+				onConfirm={start}
+				onClose={() => setConfirming(false)}
+			/>
 		</div>
 	);
 }

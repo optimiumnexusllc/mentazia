@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { resolveEntitlements, type SubscriptionSnapshot } from "./entitlements";
 import {
 	addMonths,
+	convertDuration,
 	derivePrepaidStanding,
 	extendPrepaid,
 	maskPhone,
@@ -72,11 +73,11 @@ describe("prepaid periods", () => {
 		expect(period.periodEnd.toISOString()).toBe("2027-04-01T00:00:00.000Z");
 	});
 
-	it("starts again from now after the period has ended", () => {
+	it("starts again from now once the period and its grace have ended", () => {
 		const current = {
 			plan: "pro" as const,
 			periodStart: new Date("2026-11-01T00:00:00Z"),
-			periodEnd: new Date("2026-12-12T00:00:00Z"),
+			periodEnd: new Date("2026-12-05T00:00:00Z"),
 		};
 		expect(extendPrepaid({ current, plan: "pro", months: 1, now: NOW }).periodStart).toEqual(NOW);
 	});
@@ -89,6 +90,41 @@ describe("prepaid periods", () => {
 		const plainMonth = addMonths(NOW, 1);
 		expect(period.periodStart).toEqual(NOW);
 		expect(period.periodEnd.getTime() - plainMonth.getTime()).toBeGreaterThan(days(daysLeft + daysLeft));
+	});
+
+	it("renews during the grace days from the end of the period, not from the payment", () => {
+		const end = new Date(NOW.getTime() - days(2));
+		const current = { plan: "pro" as const, periodStart: new Date("2026-11-12T10:00:00Z"), periodEnd: end };
+		const renewal = extendPrepaid({ current, plan: "pro", months: 1, now: NOW });
+		expect(renewal.periodEnd.toISOString()).toBe(addMonths(end, 1).toISOString());
+		// Changing plan in the grace days gives no credit for them either.
+		const change = extendPrepaid({ current, plan: "basic", months: 1, now: NOW });
+		expect(change.periodStart).toEqual(end);
+		expect(change.periodEnd.toISOString()).toBe(addMonths(end, 1).toISOString());
+	});
+
+	it("keeps the day of the month across renewals from the 31st", () => {
+		const first = extendPrepaid({ current: null, plan: "pro", months: 1, now: new Date("2027-01-31T08:00:00Z") });
+		expect(first.periodEnd.toISOString()).toBe("2027-02-28T08:00:00.000Z");
+		const second = extendPrepaid({ current: first, plan: "pro", months: 1, now: new Date("2027-02-20T08:00:00Z") });
+		expect(second.periodEnd.toISOString()).toBe("2027-03-31T08:00:00.000Z");
+	});
+
+	it("records what each purchase is worth, so a refund can take back exactly that", () => {
+		const first = extendPrepaid({ current: null, plan: "pro", months: 1, now: NOW });
+		expect(first.grantedMs).toBe(first.periodEnd.getTime() - NOW.getTime());
+		const renewal = extendPrepaid({ current: first, plan: "pro", months: QUARTER, now: NOW });
+		expect(renewal.grantedMs).toBe(renewal.periodEnd.getTime() - first.periodEnd.getTime());
+		const change = extendPrepaid({ current: renewal, plan: "basic", months: 1, now: NOW });
+		const credit = convertDuration(renewal.periodEnd.getTime() - NOW.getTime(), "pro", "basic");
+		expect(change.grantedMs).toBe(change.periodEnd.getTime() - (NOW.getTime() + credit));
+	});
+
+	it("converts time between plans at their monthly prices, both ways", () => {
+		const month = days(30);
+		const agencyAsStarter = convertDuration(month, "agency", "starter");
+		expect(agencyAsStarter).toBeGreaterThan(month);
+		expect(Math.abs(convertDuration(agencyAsStarter, "starter", "agency") - month)).toBeLessThan(DAY / 1000);
 	});
 
 	it("never overlaps a card subscription that is set to end", () => {
@@ -109,10 +145,19 @@ describe("prepaid periods", () => {
 describe("prepaid entitlements", () => {
 	const ends = (offsetDays: number) => new Date(NOW.getTime() + days(offsetDays));
 	const resolve = (
-		prepaid: { plan: string; periodEnd: Date } | null,
+		prepaid: { plan: string; periodStart?: Date; periodEnd: Date } | null,
 		subscription: SubscriptionSnapshot | null = null,
+		extra: { premiumAddonQuantity?: number; freePlan?: boolean } = {},
 	) =>
-		resolveEntitlements({ mode: "cloud", subscription, prepaid, premiumAddonQuantity: 0, overrides: null, now: NOW });
+		resolveEntitlements({
+			mode: "cloud",
+			subscription,
+			prepaid,
+			premiumAddonQuantity: extra.premiumAddonQuantity ?? 0,
+			freePlan: extra.freePlan,
+			overrides: null,
+			now: NOW,
+		});
 
 	it("grants the plan like an active subscription", () => {
 		expect(resolve({ plan: "pro", periodEnd: ends(1) })).toMatchObject({
@@ -130,11 +175,24 @@ describe("prepaid entitlements", () => {
 		});
 	});
 
-	it("falls back to the free plan once the grace is over", () => {
-		expect(resolve({ plan: "pro", periodEnd: ends(-(PREPAID_GRACE_DAYS + 1)) })).toMatchObject({
-			planKey: "free",
-			standing: "active",
-		});
+	it("meets the paywall once the grace is over, rather than a free plan nobody chose", () => {
+		const over = { plan: "pro", periodEnd: ends(-(PREPAID_GRACE_DAYS + 1)) };
+		expect(resolve(over)).toMatchObject({ planKey: null, standing: "none", trackingActive: false });
+		// The free plan, taken under its one-per-person rule, still applies.
+		expect(resolve(over, null, { freePlan: true })).toMatchObject({ planKey: "free", standing: "active" });
+	});
+
+	it("grants nothing before a scheduled period starts", () => {
+		const scheduled = { plan: "pro", periodStart: ends(5), periodEnd: ends(35) };
+		expect(resolve(scheduled)).toMatchObject({ planKey: null, standing: "none" });
+		expect(resolve({ ...scheduled, periodStart: ends(-1) }).planKey).toBe("pro");
+	});
+
+	it("does not count a card add-on left over from an old subscription during a prepaid period", () => {
+		const ADDON = 5;
+		const prepaid = resolve({ plan: "business", periodEnd: ends(10) }, null, { premiumAddonQuantity: ADDON });
+		const card = resolve(null, { status: "active", plan: "business", periodEnd: ends(10) }, { premiumAddonQuantity: ADDON });
+		expect(card.premiumPool - prepaid.premiumPool).toBe(ADDON);
 	});
 
 	it("lets a live card subscription win", () => {

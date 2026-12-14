@@ -24,11 +24,9 @@ import {
 	type PaymentView,
 	paymentForOrganization,
 	paymentView,
+	shouldAskProvider,
 } from "./mobile-money-core";
 
-/** The return page asks at most this often; the worker covers the rest. */
-const RECHECK_MS = 10_000;
-const POLL_WINDOW_MS = 172_800_000;
 const MAX_ID = 200;
 const COUNTRY_CODE_LENGTH = 2;
 const MAX_PROVIDER = 20;
@@ -153,12 +151,7 @@ export const getMobileMoneyPaymentFn = createServerFn({ method: "GET" })
 		const payment = await paymentForOrganization(data.paymentId);
 		if (!payment) throw new Error("Payment not found");
 		const organizationSlug = await paymentAccess(session, payment.organizationId);
-		const now = Date.now();
-		const due =
-			payment.status === "pending" &&
-			now - payment.createdAt.getTime() < POLL_WINDOW_MS &&
-			(!payment.lastCheckedAt || now - payment.lastCheckedAt.getTime() >= RECHECK_MS);
-		if (!due) return { ...paymentView(payment), organizationSlug };
+		if (!shouldAskProvider(payment)) return { ...paymentView(payment), organizationSlug };
 		const outcome = await confirmPayment(payment.id, { actor: `poll:${session.user.id}` });
 		if (outcome?.state === "activated") await notifyActivated(payment.id);
 		return { ...paymentView(outcome?.payment ?? payment), organizationSlug };

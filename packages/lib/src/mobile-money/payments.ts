@@ -4,6 +4,10 @@
  * confirms it with the reference, currency and amount Mentazia expected, and the
  * status change from pending is a single conditional update, so a payment
  * activates once however many webhooks, polls and reconciliations race for it.
+ * Payments of one organization are granted one at a time (an advisory lock on
+ * the organization), so two first purchases confirmed together both count. A
+ * payment that cannot be activated automatically (test mode, paid very late,
+ * provider unreachable for days) goes to "review" rather than being dropped.
  */
 
 import { randomBytes } from "node:crypto";
@@ -19,12 +23,13 @@ import {
 } from "@workspace/config/mobile-money";
 import { isPaidPlanKey, type PaidPlanKey } from "@workspace/config/plans";
 import { and, eq, gte, inArray, sql } from "drizzle-orm";
+import { isUniqueViolation } from "../db/unique-names";
 import { db } from "../db/db";
 import type { DbConnection } from "../db/db-connection";
 import { subscription } from "../db/schema";
-import { mobileMoneyPayments, prepaidPlans } from "../db/schema-mobile-money";
+import { mobileMoneyPayments, mobileMoneyProviders, prepaidPlans } from "../db/schema-mobile-money";
 import { getOrgBillingState, selectRelevantSubscription } from "../entitlements/service";
-import { providerClient, providersForCountry } from "./config-store";
+import { providerClient, providerServes, providersForCountry } from "./config-store";
 import { journal } from "./journal";
 import type { FetchLike, MobileMoneyProvider, VerifiedTransaction } from "./types";
 
@@ -33,6 +38,16 @@ export type PaymentRow = typeof mobileMoneyPayments.$inferSelect;
 const REFERENCE_BYTES = 10;
 const MAX_CHECKOUTS_PER_HOUR = 10;
 const HOUR_MS = 3_600_000;
+const DAY_MS = 86_400_000;
+const CHECK_DAYS = 2;
+const LATE_DAYS = 7;
+/** How long the worker keeps asking about a payment that is not settled: an approval takes minutes, two days is plenty. */
+export const PENDING_WINDOW_MS = CHECK_DAYS * DAY_MS;
+/**
+ * A payment confirmed this long after it was started is not activated on its own
+ * (the offer, the price or the organization may have changed): an administrator decides.
+ */
+export const LATE_PAYMENT_MS = LATE_DAYS * DAY_MS;
 /** Card subscriptions in these states are still billing the organization. */
 const LIVE_STRIPE_STATUSES = new Set(["active", "trialing", "past_due"]);
 
@@ -53,6 +68,11 @@ interface StripeLike {
 	status: string | null;
 	cancelAtPeriodEnd: boolean | null;
 	periodEnd: Date | null;
+}
+
+/** Whether a card subscription is still billing the organization, so a prepaid period must wait for it. */
+export function cardStillBilling(card: Pick<StripeLike, "status"> | null): boolean {
+	return Boolean(card && LIVE_STRIPE_STATUSES.has(card.status ?? ""));
 }
 
 /**
@@ -109,8 +129,12 @@ async function checkoutBlocker(input: StartCheckoutInput, now: Date): Promise<Ch
 	return null;
 }
 
-async function pickProvider(country: string, requested: MobileMoneyProviderId | null | undefined) {
-	const available = await providersForCountry(country);
+async function pickProvider(
+	country: string,
+	requested: MobileMoneyProviderId | null | undefined,
+	organizationId: string,
+) {
+	const available = await providersForCountry(country, organizationId);
 	if (requested) return available.includes(requested) ? requested : null;
 	return available[0] ?? null;
 }
@@ -119,9 +143,9 @@ export async function startCheckout(input: StartCheckoutInput): Promise<StartChe
 	const now = input.now ?? new Date();
 	const blocker = await checkoutBlocker(input, now);
 	if (blocker) return { ok: false, error: blocker };
-	const provider = await pickProvider(input.country, input.provider);
+	const provider = await pickProvider(input.country, input.provider, input.organizationId);
 	const loaded = provider ? await providerClient(provider, input.fetchImpl) : null;
-	if (!provider || !loaded) return { ok: false, error: "no_provider" };
+	if (!provider || !loaded || !providerServes(loaded.row, input.organizationId)) return { ok: false, error: "no_provider" };
 
 	const plan = input.plan as PaidPlanKey;
 	const currency = mobileMoneyCurrency(input.country) as MobileMoneyCurrency;
@@ -232,12 +256,16 @@ export async function startTestPayment(input: {
 
 export type Mismatch = "reference" | "currency" | "amount";
 
-/** The provider's word against what Mentazia asked for. Paying more is accepted (fees may be added); less is not. */
+/**
+ * The provider's word against what Mentazia asked for. Paying more is accepted
+ * (fees may be added); less is not, and an answer that does not name our
+ * reference is not an answer about this payment.
+ */
 export function compareWithExpected(
 	payment: Pick<PaymentRow, "reference" | "currency" | "amount">,
 	verified: VerifiedTransaction,
 ): Mismatch | null {
-	if (verified.reference !== null && verified.reference !== payment.reference) return "reference";
+	if (verified.reference !== payment.reference) return "reference";
 	if ((verified.currency ?? "").toUpperCase() !== payment.currency) return "currency";
 	if (verified.amount === null || verified.amount < payment.amount) return "amount";
 	return null;
@@ -249,7 +277,7 @@ export type ConfirmOutcome =
 	| { state: "pending" | "failed" | "review"; payment: PaymentRow }
 	| { state: "error"; message: string; payment: PaymentRow };
 
-const FINAL_STATUSES = new Set(["succeeded", "refunded", "refund_pending"]);
+const FINAL_STATUSES = new Set(["succeeded", "refunded", "refund_pending", "refund_unknown", "refund_failed"]);
 
 async function loadPayment(paymentId: string): Promise<PaymentRow | null> {
 	const [row] = await db.select().from(mobileMoneyPayments).where(eq(mobileMoneyPayments.id, paymentId));
@@ -267,29 +295,36 @@ export async function findPaymentByReference(
 	return row ?? null;
 }
 
+export interface ConfirmOptions {
+	actor: string;
+	fetchImpl?: FetchLike;
+	now?: Date;
+	/** The provider's id of the attempt a notification is about, checked first. */
+	transactionId?: string | null;
+}
+
 /** Asks the provider about a payment and acts on the answer. `actor` is who asked: webhook, poll, worker or an admin. */
-export async function confirmPayment(
-	paymentId: string,
-	options: { actor: string; fetchImpl?: FetchLike; now?: Date },
-): Promise<ConfirmOutcome | null> {
+export async function confirmPayment(paymentId: string, options: ConfirmOptions): Promise<ConfirmOutcome | null> {
 	const payment = await loadPayment(paymentId);
 	if (!payment) return null;
 	if (FINAL_STATUSES.has(payment.status)) return { state: "already_done", payment };
+	const now = options.now ?? new Date();
 	const provider = isMobileMoneyProviderId(payment.provider) ? payment.provider : null;
 	const loaded = provider ? await providerClient(provider, options.fetchImpl) : null;
-	if (!loaded) return { state: "error", message: "provider_not_configured", payment };
+	// Always counted as checked, so one payment that cannot be asked about never holds up the others.
+	await markChecked(payment.id, now);
+	if (!loaded) return unverifiable(payment, "provider_not_configured", options.actor, now);
+	// Asked with the keys of the other mode, the provider would not know the payment, or worse, know another one.
+	if (loaded.row.mode !== payment.mode) return unverifiable(payment, "provider_mode_changed", options.actor, now);
 
-	const now = options.now ?? new Date();
 	let verified: VerifiedTransaction;
 	try {
-		verified = await loaded.client.verify(payment.reference);
+		verified = await loaded.client.verify(payment.reference, { transactionId: options.transactionId });
 	} catch (error) {
 		const message = error instanceof Error ? error.message : "verify_failed";
-		await markChecked(payment.id, now);
 		await journal({ kind: "verify_failed", actor: options.actor, provider, paymentId, detail: { message } });
-		return { state: "error", message, payment };
+		return unverifiable(payment, message, options.actor, now);
 	}
-	await markChecked(payment.id, now);
 	await journal({
 		kind: "verified",
 		actor: options.actor,
@@ -304,6 +339,20 @@ export async function confirmPayment(
 		},
 	});
 	return applyVerification(payment, verified, options.actor, now);
+}
+
+/**
+ * The provider could not be asked. Within the checking window the worker tries
+ * again; past it the payment waits for an administrator instead of being
+ * forgotten, since the money may have been taken.
+ */
+async function unverifiable(payment: PaymentRow, message: string, actor: string, now: Date): Promise<ConfirmOutcome> {
+	const overdue = now.getTime() - payment.createdAt.getTime() > PENDING_WINDOW_MS;
+	if (overdue && payment.status === "pending") {
+		const settled = await settleUnpaid(payment, "review", `unverifiable:${message}`, actor);
+		return settled.state === "review" ? settled : { state: "error", message, payment };
+	}
+	return { state: "error", message, payment };
 }
 
 async function markChecked(paymentId: string, now: Date): Promise<void> {
@@ -337,8 +386,13 @@ async function applyVerification(
 		});
 		return settleUnpaid(payment, "review", `mismatch:${mismatch}`, actor);
 	}
-	return activate(payment, verified, actor, now);
+	if (now.getTime() - payment.createdAt.getTime() > LATE_PAYMENT_MS) {
+		return settleUnpaid(payment, "review", "late_payment", actor);
+	}
+	return activatePayment(payment.id, { verified, actor, now });
 }
+
+const UNSETTLED = ["pending", "expired", "failed"];
 
 /** A payment that was not made, or not as expected, never changes a plan; a later success still can. */
 async function settleUnpaid(
@@ -347,15 +401,30 @@ async function settleUnpaid(
 	reason: string,
 	actor: string,
 ): Promise<ConfirmOutcome> {
+	// A failure never overrides a review; a review can follow any unsettled state.
+	const from = status === "failed" ? ["pending", "expired"] : [...UNSETTLED, "review"];
 	const [row] = await db
 		.update(mobileMoneyPayments)
 		.set({ status, failureReason: reason })
-		.where(and(eq(mobileMoneyPayments.id, payment.id), inArray(mobileMoneyPayments.status, ["pending", "expired"])))
+		.where(and(eq(mobileMoneyPayments.id, payment.id), inArray(mobileMoneyPayments.status, from)))
 		.returning();
-	if (row && status === "failed") {
-		await journal({ kind: "failed", actor, provider: payment.provider, paymentId: payment.id, detail: { reason } });
+	if (row) {
+		await journal({
+			kind: status === "failed" ? "failed" : "review",
+			actor,
+			provider: payment.provider,
+			paymentId: payment.id,
+			organizationId: payment.organizationId,
+			detail: { reason },
+		});
 	}
-	return { state: status, payment: row ?? payment };
+	return outcomeOf(row ?? (await loadPayment(payment.id)) ?? payment);
+}
+
+function outcomeOf(payment: PaymentRow): ConfirmOutcome {
+	const { status } = payment;
+	if (status === "pending" || status === "failed" || status === "review") return { state: status, payment };
+	return { state: "already_done", payment };
 }
 
 export interface ActivationInput {
@@ -366,73 +435,103 @@ export interface ActivationInput {
 	manualReason?: string;
 }
 
-async function activate(
-	payment: PaymentRow,
-	verified: VerifiedTransaction,
-	actor: string,
-	now: Date,
-): Promise<ConfirmOutcome> {
-	return activatePayment(payment.id, { verified, actor, now });
-}
+const ACTIVATABLE = ["pending", "failed", "expired", "review"];
+
+type Activation = { kind: "activated"; payment: PaymentRow } | { kind: "test_mode"; payment: PaymentRow } | null;
 
 /**
  * Marks the payment paid and extends the organization's prepaid period, in one
  * transaction. The conditional update is the idempotency guard: only the first
- * caller gets the row back, every other one reads `already_done`.
+ * caller gets the row back, every other one reads `already_done`. A payment made
+ * on a test account grants nothing unless its organization is listed for tests,
+ * and a provider transaction already used by another payment is never granted twice.
  */
 export async function activatePayment(paymentId: string, input: ActivationInput): Promise<ConfirmOutcome> {
-	const outcome = await db.transaction(async (tx) => {
-		const [claimed] = await tx
-			.update(mobileMoneyPayments)
-			.set({
-				status: "succeeded",
-				activatedAt: input.now,
-				failureReason: null,
-				providerTransactionId: input.verified.providerTransactionId ?? undefined,
-				paymentMethod: input.verified.paymentMethod,
-				payerPhoneMasked: maskPhone(input.verified.phone),
-			})
-			.where(
-				and(
-					eq(mobileMoneyPayments.id, paymentId),
-					inArray(mobileMoneyPayments.status, ["pending", "failed", "expired", "review"]),
-				),
-			)
-			.returning();
-		if (!claimed) return null;
-		const granted = claimed.purpose === "test" ? claimed : await grantPeriod(tx, claimed, input.now);
-		await journal(
-			{
-				kind: input.manualReason ? "manual_activation" : "activated",
-				actor: input.actor,
-				provider: claimed.provider,
-				paymentId,
-				organizationId: claimed.organizationId,
-				detail: {
-					reference: claimed.reference,
-					plan: granted.plan,
-					periodEnd: granted.periodEnd?.toISOString() ?? null,
-					...(input.manualReason ? { reason: input.manualReason } : {}),
-				},
-			},
-			tx,
-		);
-		return granted;
-	});
-	if (outcome) return { state: "activated", payment: outcome };
+	let outcome: Activation;
+	try {
+		outcome = await db.transaction((tx) => claimAndGrant(tx, paymentId, input));
+	} catch (error) {
+		if (!isUniqueViolation(error)) throw error;
+		const payment = await loadPayment(paymentId);
+		if (!payment) throw error;
+		return settleUnpaid(payment, "review", "duplicate_transaction", input.actor);
+	}
+	if (outcome?.kind === "test_mode") {
+		return settleUnpaid(outcome.payment, "review", "test_mode", input.actor);
+	}
+	if (outcome) return { state: "activated", payment: outcome.payment };
 	const current = await loadPayment(paymentId);
 	if (!current) throw new Error(`Payment not found: ${paymentId}`);
 	return { state: "already_done", payment: current };
 }
 
-async function grantPeriod(tx: DbConnection, payment: PaymentRow, now: Date): Promise<PaymentRow> {
-	if (!payment.organizationId || !payment.plan || !isPaidPlanKey(payment.plan)) return payment;
-	// Locks the organization's row so two payments activating together both count.
-	const [current] = await tx
+/** Test payments are only for listed organizations: anyone else's would be a free plan. */
+async function grantsInTestMode(tx: DbConnection, payment: PaymentRow): Promise<boolean> {
+	if (payment.mode === "live") return true;
+	if (!payment.organizationId) return false;
+	const [row] = await tx.select().from(mobileMoneyProviders).where(eq(mobileMoneyProviders.provider, payment.provider));
+	return Boolean(row?.testOrganizationIds.includes(payment.organizationId));
+}
+
+async function claimAndGrant(tx: DbConnection, paymentId: string, input: ActivationInput): Promise<Activation> {
+	const [pending] = await tx
 		.select()
-		.from(prepaidPlans)
-		.where(eq(prepaidPlans.organizationId, payment.organizationId))
-		.for("update");
+		.from(mobileMoneyPayments)
+		.where(and(eq(mobileMoneyPayments.id, paymentId), inArray(mobileMoneyPayments.status, ACTIVATABLE)));
+	if (!pending) return null;
+	if (pending.purpose === "subscription" && !(await grantsInTestMode(tx, pending))) {
+		return { kind: "test_mode", payment: pending };
+	}
+	const [claimed] = await tx
+		.update(mobileMoneyPayments)
+		.set({
+			status: "succeeded",
+			activatedAt: input.now,
+			failureReason: null,
+			providerTransactionId: input.verified.providerTransactionId || undefined,
+			paymentMethod: input.verified.paymentMethod,
+			payerPhoneMasked: maskPhone(input.verified.phone),
+		})
+		.where(and(eq(mobileMoneyPayments.id, paymentId), inArray(mobileMoneyPayments.status, ACTIVATABLE)))
+		.returning();
+	if (!claimed) return null;
+	const grant = claimed.purpose === "test" ? { payment: claimed, before: null } : await grantPeriod(tx, claimed, input.now);
+	await journal(
+		{
+			kind: input.manualReason ? "manual_activation" : "activated",
+			actor: input.actor,
+			provider: claimed.provider,
+			paymentId,
+			organizationId: claimed.organizationId,
+			detail: {
+				reference: claimed.reference,
+				plan: grant.payment.plan,
+				before: { periodEnd: grant.before?.toISOString() ?? null },
+				after: { periodEnd: grant.payment.periodEnd?.toISOString() ?? null },
+				...(input.manualReason ? { reason: input.manualReason } : {}),
+			},
+		},
+		tx,
+	);
+	return { kind: "activated", payment: grant.payment };
+}
+
+/**
+ * Serializes every change to one organization's prepaid period, including its
+ * first one, when there is no row yet for FOR UPDATE to lock.
+ */
+export async function lockOrganizationPeriod(tx: DbConnection, organizationId: string): Promise<void> {
+	await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`prepaid:${organizationId}`}))`);
+}
+
+async function grantPeriod(
+	tx: DbConnection,
+	payment: PaymentRow,
+	now: Date,
+): Promise<{ payment: PaymentRow; before: Date | null }> {
+	if (!payment.organizationId || !payment.plan || !isPaidPlanKey(payment.plan)) return { payment, before: null };
+	await lockOrganizationPeriod(tx, payment.organizationId);
+	const [current] = await tx.select().from(prepaidPlans).where(eq(prepaidPlans.organizationId, payment.organizationId));
 	const cards = await tx.select().from(subscription).where(eq(subscription.referenceId, payment.organizationId));
 	const card = selectRelevantSubscription(cards);
 	const rule = stripeRule(card);
@@ -449,7 +548,7 @@ async function grantPeriod(tx: DbConnection, payment: PaymentRow, now: Date): Pr
 			tx,
 		);
 	}
-	const period = extendPrepaid({
+	const { grantedMs, ...period } = extendPrepaid({
 		current: current && isPaidPlanKey(current.plan) ? { ...current, plan: current.plan } : null,
 		plan: payment.plan,
 		months: (payment.months ?? 1) as PrepaidMonths,
@@ -465,10 +564,10 @@ async function grantPeriod(tx: DbConnection, payment: PaymentRow, now: Date): Pr
 		});
 	const [updated] = await tx
 		.update(mobileMoneyPayments)
-		.set({ periodStart: period.periodStart, periodEnd: period.periodEnd })
+		.set({ periodStart: period.periodStart, periodEnd: period.periodEnd, grantedMs })
 		.where(eq(mobileMoneyPayments.id, payment.id))
 		.returning();
-	return updated;
+	return { payment: updated, before: current?.periodEnd ?? null };
 }
 
 /**

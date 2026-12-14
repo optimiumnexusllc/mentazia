@@ -64,8 +64,8 @@ export function MobileMoneyBillingSection({
 					<AlertTitle>{tl("Période payée terminée", "Paid Period Over")}</AlertTitle>
 					<AlertDescription>
 						{tl(
-							`Le suivi continue jusqu’au ${formatDay(prepaid.graceEndsAt)}. Sans renouvellement d’ici là, l’organisation repasse à l’offre gratuite.`,
-							`Tracking goes on until ${formatDay(prepaid.graceEndsAt)}. Without a renewal by then, the organization returns to the free plan.`,
+							`Le suivi continue jusqu’au ${formatDay(prepaid.graceEndsAt)}. Sans renouvellement d’ici là, le suivi s’arrête.`,
+							`Tracking goes on until ${formatDay(prepaid.graceEndsAt)}. Without a renewal by then, tracking stops.`,
 						)}
 					</AlertDescription>
 				</Alert>

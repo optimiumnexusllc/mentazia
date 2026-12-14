@@ -1,7 +1,8 @@
 /**
  * E-mails of prepaid mobile money periods: the receipt, the reminders before the
- * end (with the renewal link), and the notice that the organization is back on
- * the free plan. Organization names are escaped before they reach the markup.
+ * end (with the renewal link), and the notice that the paid period is over.
+ * Dates are those of the periods, in UTC, and say so. Organization names are
+ * escaped before they reach the markup.
  */
 
 import { formatMoney } from "@workspace/config/currency";
@@ -36,6 +37,12 @@ function day(date: Date): string {
 		year: "numeric",
 		timeZone: "UTC",
 	});
+}
+
+/** The exact end of a period: the date alone can be the day before or after where the reader is. */
+export function endsAt(date: Date): string {
+	const time = date.toLocaleTimeString(tl("fr-FR", "en-GB"), { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
+	return tl(`${day(date)} à ${time} UTC`, `${day(date)} at ${time} UTC`);
 }
 
 function money(amount: number, currency: string): string {
@@ -81,7 +88,7 @@ export function prepaidReceiptEmail(input: ReceiptInput): EmailContent {
 				.join(" · "),
 		],
 		[tl("Date du paiement", "Payment date"), day(input.paidAt)],
-		[tl("Offre active jusqu’au", "Plan active until"), day(input.periodEnd)],
+		[tl("Offre active jusqu’au", "Plan active until"), endsAt(input.periodEnd)],
 		[tl("Référence", "Reference"), input.reference],
 	];
 	const table = `<table style="border-collapse:collapse;width:100%;">${rows
@@ -126,7 +133,7 @@ export interface ReminderInput {
 
 export function prepaidReminderEmail(input: ReminderInput): EmailContent {
 	const org = escapeHtml(input.orgName);
-	const when = day(input.periodEnd);
+	const when = endsAt(input.periodEnd);
 	const soon = input.daysLeft <= 1;
 	const lead = soon
 		? tl(
@@ -138,8 +145,8 @@ export function prepaidReminderEmail(input: ReminderInput): EmailContent {
 				`The ${planName(input.plan)} plan for ${org} ends on ${when}.`,
 			);
 	const after = tl(
-		`Sans renouvellement, le suivi continue encore ${PREPAID_GRACE_DAYS} jours, puis l’organisation repasse à l’offre gratuite. Vos données restent consultables.`,
-		`Without a renewal, tracking goes on for ${PREPAID_GRACE_DAYS} more days, then the organization returns to the free plan. Your data stays readable.`,
+		`Sans renouvellement, le suivi continue encore ${PREPAID_GRACE_DAYS} jours, puis il s’arrête. Vos données restent consultables.`,
+		`Without a renewal, tracking goes on for ${PREPAID_GRACE_DAYS} more days, then it stops. Your data stays readable.`,
 	);
 	return {
 		subject: soon
@@ -164,8 +171,8 @@ export function prepaidReminderEmail(input: ReminderInput): EmailContent {
 export function prepaidEndedEmail(input: { orgName: string; url: string }): EmailContent {
 	const org = escapeHtml(input.orgName);
 	const sentence = tl(
-		`La période payée de l’organisation ${org} est terminée : elle est revenue à l’offre gratuite (1 marque, suivi hebdomadaire). Vos données restent consultables, et un nouveau paiement rétablit votre offre aussitôt confirmé.`,
-		`The paid period for ${org} has ended: it is back on the free plan (1 brand, weekly tracking). Your data stays readable, and a new payment restores your plan as soon as it is confirmed.`,
+		`La période payée de l’organisation ${org} est terminée et le suivi est arrêté. Vos données restent consultables, et un nouveau paiement rétablit votre offre aussitôt confirmé. Vous pouvez aussi choisir une autre offre depuis l’application.`,
+		`The paid period for ${org} has ended and tracking has stopped. Your data stays readable, and a new payment restores your plan as soon as it is confirmed. You can also choose another plan in the app.`,
 	);
 	return {
 		subject: tl(
@@ -173,7 +180,7 @@ export function prepaidEndedEmail(input: { orgName: string; url: string }): Emai
 			`Your Mentazia plan has ended (${input.orgName})`,
 		),
 		html: layout(
-			tl("Retour à l’offre gratuite", "Back on the free plan"),
+			tl("Votre période payée est terminée", "Your paid period has ended"),
 			[sentence],
 			input.url,
 			tl("Renouveler", "Renew"),

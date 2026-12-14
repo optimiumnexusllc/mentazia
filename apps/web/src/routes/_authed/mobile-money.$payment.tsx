@@ -19,6 +19,8 @@ import { pageHead } from "@/lib/route-head";
 import { getMobileMoneyPaymentFn, type PaymentStatusView } from "@/server/mobile-money-fn";
 
 const POLL_MS = 4_000;
+/** A failed attempt can be followed by a paid one on the provider's page: the page keeps asking for a while. */
+const POLLED_STATUSES = new Set(["pending", "failed"]);
 /** Past this, the page stops asking; the worker keeps checking and the receipt arrives by e-mail. */
 const GIVE_UP_MS = 600_000;
 
@@ -36,7 +38,7 @@ function PaymentReturnPage() {
 		queryKey: ["mobile-money-payment", paymentId],
 		queryFn: () => getMobileMoneyPaymentFn({ data: { paymentId } }),
 		refetchInterval: (current) =>
-			current.state.data?.status === "pending" && Date.now() - startedAt < GIVE_UP_MS ? POLL_MS : false,
+			POLLED_STATUSES.has(current.state.data?.status ?? "") && Date.now() - startedAt < GIVE_UP_MS ? POLL_MS : false,
 	});
 	const payment = query.data;
 
@@ -133,7 +135,7 @@ function PaymentOutcome({ payment, timedOut }: { payment: PaymentStatusView; tim
 			/>
 		);
 	}
-	if (payment.status === "refunded" || payment.status === "refund_pending") {
+	if (payment.status.startsWith("refund")) {
 		return (
 			<Alert>
 				<AlertTitle>{tl("Paiement remboursé", "Payment Refunded")}</AlertTitle>
@@ -152,8 +154,8 @@ function PaymentOutcome({ payment, timedOut }: { payment: PaymentStatusView; tim
 				<AlertTitle>{tl("Paiement à vérifier", "Payment Under Review")}</AlertTitle>
 				<AlertDescription>
 					{tl(
-						`Le montant ou la devise reçus ne correspondent pas à ce qui était attendu. Notre équipe vérifie et vous recontacte ; référence ${payment.reference}.`,
-						`The amount or currency received doesn’t match what was expected. Our team is checking and will get back to you; reference ${payment.reference}.`,
+						`Ce paiement ne peut pas être activé automatiquement. Notre équipe vérifie et vous recontacte ; référence ${payment.reference}.`,
+						`This payment can’t be activated automatically. Our team is checking and will get back to you; reference ${payment.reference}.`,
 					)}
 				</AlertDescription>
 			</Alert>
@@ -165,8 +167,8 @@ function PaymentOutcome({ payment, timedOut }: { payment: PaymentStatusView; tim
 				<AlertTitle>{tl("Le paiement n’a pas abouti", "The Payment Didn’t Go Through")}</AlertTitle>
 				<AlertDescription>
 					{tl(
-						"Aucun montant n’a été validé pour ce paiement et votre offre n’a pas changé. Vous pouvez recommencer.",
-						"No amount was approved for this payment and your plan hasn’t changed. You can start again.",
+						"Aucun montant n’a été validé pour ce paiement et votre offre n’a pas changé. Si vous réessayez sur la page du prestataire, cette page le verra ; sinon vous pouvez recommencer.",
+						"No amount was approved for this payment and your plan hasn’t changed. If you try again on the provider’s page, this page will see it; otherwise you can start again.",
 					)}
 				</AlertDescription>
 			</Alert>

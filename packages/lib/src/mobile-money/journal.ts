@@ -19,13 +19,18 @@ export type JournalKind =
 	| "activated"
 	| "stripe_conflict"
 	| "failed"
+	| "review"
 	| "expired"
 	| "manual_check"
 	| "manual_activation"
 	| "refund_requested"
 	| "refunded"
 	| "refund_failed"
+	| "refund_unknown"
+	| "refund_found"
+	| "refund_completed"
 	| "refund_recorded"
+	| "period_rescheduled"
 	| "receipt_sent"
 	| "reminder_sent";
 

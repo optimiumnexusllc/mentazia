@@ -1,7 +1,7 @@
 /** Tables of the "mobile-money" feature. Kept apart from schema.ts so features can be built side by side. */
 
 import { sql } from "drizzle-orm";
-import { boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { organization } from "./schema-auth";
 
 /**
@@ -16,6 +16,11 @@ export const mobileMoneyProviders = pgTable("mobile_money_providers", {
 	sealedCredentials: text("sealed_credentials").notNull(),
 	credentialHint: text("credential_hint").notNull(),
 	countries: text("countries").array().notNull().default(sql`'{}'::text[]`),
+	/**
+	 * Organizations that may pay through this provider while it is in test mode,
+	 * where payments confirm by themselves: nobody else is ever offered a test account.
+	 */
+	testOrganizationIds: text("test_organization_ids").array().notNull().default(sql`'{}'::text[]`),
 	/** Part of the webhook address, so only the provider that was given it can reach the endpoint. */
 	webhookToken: text("webhook_token").notNull().unique(),
 	testedAt: timestamp("tested_at", { withTimezone: true }),
@@ -51,7 +56,11 @@ export const mobileMoneyPayments = pgTable(
 		amount: integer("amount").notNull(),
 		currency: text("currency").notNull(),
 		country: text("country").notNull(),
-		/** pending, succeeded, failed, expired, review (provider answer did not match), refunded, refund_pending */
+		/**
+		 * pending, succeeded, failed, expired, review (not activated automatically: answer did not match, test
+		 * mode, paid too late, duplicate), refund_unknown (refund asked, answer not known), refund_pending,
+		 * refunded, refund_failed
+		 */
 		status: text("status").notNull().default("pending"),
 		providerTransactionId: text("provider_transaction_id"),
 		paymentUrl: text("payment_url"),
@@ -61,12 +70,21 @@ export const mobileMoneyPayments = pgTable(
 		/** What this payment granted, once activated. */
 		periodStart: timestamp("period_start", { withTimezone: true }),
 		periodEnd: timestamp("period_end", { withTimezone: true }),
+		/** Time on `plan` this payment added: a refund takes back this value, converted to the plan then running. */
+		grantedMs: bigint("granted_ms", { mode: "number" }),
 		activatedAt: timestamp("activated_at", { withTimezone: true }),
 		lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }),
 		checkCount: integer("check_count").notNull().default(0),
 		receiptSentAt: timestamp("receipt_sent_at", { withTimezone: true }),
 		refundedAt: timestamp("refunded_at", { withTimezone: true }),
 		refundReference: text("refund_reference"),
+		refundRequestedAt: timestamp("refund_requested_at", { withTimezone: true }),
+		/** Whether the refund takes back what the payment granted, decided when it is asked. */
+		refundRevoke: boolean("refund_revoke").notNull().default(false),
+		/** An end date the administrator set for the period instead of the computed one. */
+		refundRevokeUntil: timestamp("refund_revoke_until", { withTimezone: true }),
+		/** Set once the period has been shortened for this payment, so it never happens twice. */
+		revokedAt: timestamp("revoked_at", { withTimezone: true }),
 		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 		updatedAt: timestamp("updated_at", { withTimezone: true })
 			.defaultNow()
@@ -91,6 +109,8 @@ export const prepaidPlans = pgTable("prepaid_plans", {
 	plan: text("plan").notNull(),
 	periodStart: timestamp("period_start", { withTimezone: true }).notNull(),
 	periodEnd: timestamp("period_end", { withTimezone: true }).notNull(),
+	/** The day of the month renewals land on, so a period bought on the 31st does not drift. */
+	anchorDay: integer("anchor_day"),
 	lastPaymentId: uuid("last_payment_id"),
 	/** The period end each notice was sent for: extending the period makes the reminders due again. */
 	reminder7SentFor: timestamp("reminder_7_sent_for", { withTimezone: true }),

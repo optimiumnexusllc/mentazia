@@ -2,7 +2,8 @@
  * /admin/billing/mobile-money: instance administrators only. Secrets go in and
  * never come back out (the hint is all that is returned). Every action that
  * touches money or the payment setup asks for a typed confirmation, stricter in
- * live mode, and lands in the journal with who did it.
+ * live mode, and lands in the journal with who did it. "Live" is always worked
+ * out on the server from the keys, never taken from the form.
  */
 
 import { createServerFn } from "@tanstack/react-start";
@@ -18,6 +19,7 @@ import {
 	type JournalItem,
 	listPayments,
 	listProviderConfigs,
+	modeAfterSave,
 	type PaymentListItem,
 	type ProviderConfigView,
 	paymentJournal,
@@ -30,6 +32,7 @@ import {
 	saveProviderConfig,
 	setProviderEnabled,
 	startTestPayment,
+	storedProviderMode,
 	testProviderConfig,
 	withoutTrailingSlashes,
 } from "@workspace/lib/mobile-money";
@@ -51,9 +54,22 @@ const COUNTRY_CODE_LENGTH = 2;
 const AMOUNT_STEP = 5;
 const MAX_FILTER = 30;
 const MAX_COUNTRIES = 20;
+const MAX_TEST_ORGANIZATIONS = 20;
+const MAX_ID = 200;
 
 const providerSchema = z.string().refine(isMobileMoneyProviderId, { message: "Unknown provider" });
 const paymentIdSchema = z.string().uuid();
+const confirmSchema = z.string().max(MAX_TEXT).optional();
+/** An end date for the prepaid period typed by the administrator, when the value to take back cannot be computed. */
+const revokeUntilSchema = z.string().date().nullable().optional();
+
+function revokeUntil(value: string | null | undefined): Date | null {
+	return value ? new Date(`${value}T23:59:59Z`) : null;
+}
+
+async function isLive(provider: MobileMoneyProviderId): Promise<boolean> {
+	return (await storedProviderMode(provider)) === "live";
+}
 
 /** What the administrator must type: the provider's id, or in live mode "LIVE " and the id. */
 export function expectedConfirmation(subject: string, live: boolean): string {
@@ -114,17 +130,22 @@ export const saveMobileMoneyProviderFn = createServerFn({ method: "POST" })
 			mode: z.enum(["test", "live"]),
 			countries: z.array(z.string().length(COUNTRY_CODE_LENGTH)).max(MAX_COUNTRIES),
 			credentials: z.record(z.string(), z.string().max(MAX_SECRET)).nullable(),
-			confirmText: z.string().max(MAX_TEXT).optional(),
+			testOrganizationIds: z.array(z.string().max(MAX_ID)).max(MAX_TEST_ORGANIZATIONS).optional(),
+			confirmText: confirmSchema,
 		}),
 	)
 	.handler(async ({ data }): Promise<AdminProviderView> => {
 		const session = await requireAdmin();
-		assertConfirmed(data.confirmText, data.provider, data.mode === "live");
+		const provider = data.provider as MobileMoneyProviderId;
+		// A live Flutterwave key under a "test" choice is still live: the confirmation follows the key.
+		const mode = modeAfterSave(provider, data.credentials, data.mode, await storedProviderMode(provider));
+		assertConfirmed(data.confirmText, data.provider, mode === "live");
 		const result = await saveProviderConfig({
-			provider: data.provider as MobileMoneyProviderId,
+			provider,
 			mode: data.mode,
 			countries: data.countries,
 			credentials: data.credentials,
+			testOrganizationIds: data.testOrganizationIds,
 			actor: session.user.id,
 		});
 		if (!result.ok) throw new Error(result.error);
@@ -139,15 +160,13 @@ export const testMobileMoneyProviderFn = createServerFn({ method: "POST" })
 	});
 
 export const setMobileMoneyProviderEnabledFn = createServerFn({ method: "POST" })
-	.validator(
-		z.object({ provider: providerSchema, enabled: z.boolean(), confirmText: z.string().max(MAX_TEXT).optional() }),
-	)
+	.validator(z.object({ provider: providerSchema, enabled: z.boolean(), confirmText: confirmSchema }))
 	.handler(async ({ data }): Promise<AdminProviderView> => {
 		const session = await requireAdmin();
-		const configs = await listProviderConfigs();
-		const live = configs.find((config) => config.provider === data.provider)?.mode === "live";
-		if (data.enabled) assertConfirmed(data.confirmText, data.provider, live);
-		const result = await setProviderEnabled(data.provider as MobileMoneyProviderId, data.enabled, session.user.id);
+		const provider = data.provider as MobileMoneyProviderId;
+		// Switching off stops customers' payments too: confirmed like switching on.
+		assertConfirmed(data.confirmText, data.provider, await isLive(provider));
+		const result = await setProviderEnabled(provider, data.enabled, session.user.id);
 		if (!result.ok) throw new Error(result.error);
 		return providerView(result.config);
 	});
@@ -192,7 +211,14 @@ export const activateMobileMoneyPaymentFn = createServerFn({ method: "POST" })
 	});
 
 export const refundMobileMoneyPaymentFn = createServerFn({ method: "POST" })
-	.validator(z.object({ paymentId: paymentIdSchema, revoke: z.boolean(), confirmText: z.string().max(MAX_TEXT) }))
+	.validator(
+		z.object({
+			paymentId: paymentIdSchema,
+			revoke: z.boolean(),
+			revokeUntil: revokeUntilSchema,
+			confirmText: z.string().max(MAX_TEXT),
+		}),
+	)
 	.handler(async ({ data }) => {
 		const session = await requireAdmin();
 		const { reference, live } = await paymentMode(data.paymentId);
@@ -201,6 +227,7 @@ export const refundMobileMoneyPaymentFn = createServerFn({ method: "POST" })
 			paymentId: data.paymentId,
 			actor: `admin:${session.user.id}`,
 			revoke: data.revoke,
+			revokeUntil: revokeUntil(data.revokeUntil),
 		});
 		if (!result.ok) throw new Error(result.error);
 		return result;
@@ -212,6 +239,7 @@ export const recordMobileMoneyRefundFn = createServerFn({ method: "POST" })
 			paymentId: paymentIdSchema,
 			reference: z.string().min(1).max(MAX_TEXT),
 			revoke: z.boolean(),
+			revokeUntil: revokeUntilSchema,
 			confirmText: z.string().max(MAX_TEXT),
 		}),
 	)
@@ -224,6 +252,7 @@ export const recordMobileMoneyRefundFn = createServerFn({ method: "POST" })
 			actor: `admin:${session.user.id}`,
 			reference: data.reference,
 			revoke: data.revoke,
+			revokeUntil: revokeUntil(data.revokeUntil),
 		});
 		if (!result.ok) throw new Error(result.error);
 		return result;
@@ -254,12 +283,16 @@ export const startMobileMoneyTestPaymentFn = createServerFn({ method: "POST" })
 				.min(MIN_TEST_AMOUNT)
 				.max(MAX_TEST_AMOUNT)
 				.refine((value) => value % AMOUNT_STEP === 0, { message: "Multiple of 5" }),
+			confirmText: confirmSchema,
 		}),
 	)
 	.handler(async ({ data }): Promise<{ url: string; paymentId: string }> => {
 		const session = await requireAdmin();
+		const provider = data.provider as MobileMoneyProviderId;
+		// On a live account this takes real money from the administrator's wallet.
+		assertConfirmed(data.confirmText, data.provider, await isLive(provider));
 		const result = await startTestPayment({
-			provider: data.provider as MobileMoneyProviderId,
+			provider,
 			amount: data.amount,
 			country: data.country.toUpperCase(),
 			actor: `admin:${session.user.id}`,

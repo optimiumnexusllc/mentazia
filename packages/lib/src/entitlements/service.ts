@@ -53,7 +53,9 @@ function toEntitlements(
 	return resolveEntitlements({
 		freePlan,
 		mode,
-		prepaid: prepaidRow ? { plan: prepaidRow.plan, periodEnd: prepaidRow.periodEnd } : null,
+		prepaid: prepaidRow
+			? { plan: prepaidRow.plan, periodStart: prepaidRow.periodStart, periodEnd: prepaidRow.periodEnd }
+			: null,
 		subscription: subscriptionRow
 			? {
 					status: subscriptionRow.status ?? "incomplete",

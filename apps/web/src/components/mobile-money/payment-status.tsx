@@ -9,7 +9,9 @@ const STATUS: Record<string, { label: () => string; variant: Variant }> = {
 	failed: { label: () => tl("Échoué", "Failed"), variant: "destructive" },
 	expired: { label: () => tl("Expiré", "Expired"), variant: "outline" },
 	review: { label: () => tl("À vérifier", "Needs Review"), variant: "destructive" },
+	refund_unknown: { label: () => tl("Remboursement incertain", "Refund Unconfirmed"), variant: "destructive" },
 	refund_pending: { label: () => tl("Remboursement en cours", "Refund Pending"), variant: "outline" },
+	refund_failed: { label: () => tl("Remboursement échoué", "Refund Failed"), variant: "destructive" },
 	refunded: { label: () => tl("Remboursé", "Refunded"), variant: "outline" },
 };
 
