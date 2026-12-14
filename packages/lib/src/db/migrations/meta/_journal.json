@@ -351,6 +351,13 @@
       "when": 1797217997896,
       "tag": "0049_public_tool_counters",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1797235620880,
+      "tag": "0050_billing_config",
+      "breakpoints": true
     }
   ]
 }
