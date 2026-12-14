@@ -86,6 +86,3 @@ Thumbs.db
 *.log
 **/*.log
 e2e/artifacts
-
-# Server backups (dumps, .env copies, restic repository): never in an image
-backups
