@@ -66,7 +66,10 @@ export function UseCasePage({ useCase }: { useCase: UseCase }) {
 						links={[
 							...industries.map((industry) => ({ href: l(industryPath(industry.slug)), label: l(industry.name) })),
 							...others.map((other) => ({ href: l(useCasePath(other.slug)), label: l(other.name) })),
-							{ href: l(comparePath(BEST_TOOLS.slug)), label: l({ fr: "Meilleurs outils GEO 2026", en: "Best GEO tools 2026" }) },
+							{
+								href: l(comparePath(BEST_TOOLS.slug)),
+								label: l({ fr: "Meilleurs outils GEO 2026", en: "Best GEO tools 2026" }),
+							},
 							{ href: l(PAGES.pricing), label: l({ fr: "Tarifs", en: "Pricing" }) },
 						]}
 					/>

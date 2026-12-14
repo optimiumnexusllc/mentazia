@@ -1,8 +1,8 @@
 import { IconMapPin, IconMessageChatbot } from "@tabler/icons-react";
 import { currencyForCountry, formatMoney, planPrice } from "@workspace/config/currency";
 import { PLANS } from "@workspace/config/plans";
-import { languageName, marketFor, marketsByRegion, regionName } from "@workspace/lib/markets";
 import { getLocale } from "@workspace/i18n";
+import { languageName, marketFor, marketsByRegion, regionName } from "@workspace/lib/markets";
 import { CITIES, INDUSTRIES } from "../content";
 import { CtaBand, l, MarketingShell, quote } from "../layout";
 import { countryPath, industryPath, type Localized, locationPath, PAGES } from "../paths";
@@ -166,7 +166,12 @@ function WhatWeMeasure({ country }: { country: Country }) {
 				en: "Bing documents no market for this country: depending on the provider, Copilot may be read unlocalized there. Mentazia flags every such answer.",
 			};
 	return (
-		<Section title={l({ fr: `Ce que Mentazia mesure ${country.inName.fr}`, en: `What Mentazia measures ${country.inName.en}` })}>
+		<Section
+			title={l({
+				fr: `Ce que Mentazia mesure ${country.inName.fr}`,
+				en: `What Mentazia measures ${country.inName.en}`,
+			})}
+		>
 			<ul className="list-disc space-y-2 pl-6 text-lg">
 				<li>
 					{l({
@@ -175,7 +180,10 @@ function WhatWeMeasure({ country }: { country: Country }) {
 					})}
 				</li>
 				<li>
-					{l({ fr: `Langues proposées pour ce pays : ${listed}.`, en: `Languages offered for this country: ${listed}.` })}
+					{l({
+						fr: `Langues proposées pour ce pays : ${listed}.`,
+						en: `Languages offered for this country: ${listed}.`,
+					})}
 				</li>
 				<li>{l(copilot)}</li>
 				<li>
@@ -229,9 +237,14 @@ function Related({ country }: { country: Country }) {
 		<>
 			<Section title={l({ fr: "Secteurs à suivre en priorité", en: "Industries to track first" })}>
 				<p className="text-sm text-muted-foreground">
-					{l({ fr: "Notre sélection, selon les questions que posent les clients de ces secteurs.", en: "Our pick, based on the questions customers in these industries ask." })}
+					{l({
+						fr: "Notre sélection, selon les questions que posent les clients de ces secteurs.",
+						en: "Our pick, based on the questions customers in these industries ask.",
+					})}
 				</p>
-				<PillLinks links={industries.map((industry) => ({ href: l(industryPath(industry.slug)), label: l(industry.name) }))} />
+				<PillLinks
+					links={industries.map((industry) => ({ href: l(industryPath(industry.slug)), label: l(industry.name) }))}
+				/>
 			</Section>
 			{cities.length > 0 && (
 				<Section title={l({ fr: "Par ville", en: "By city" })}>
@@ -273,7 +286,10 @@ export function CountryPage({ country }: { country: Country }) {
 				<SourceList sources={countrySources(country)} />
 			</div>
 			<CtaBand
-				title={l({ fr: `Testez votre visibilité IA ${country.inName.fr}`, en: `Check your AI visibility ${country.inName.en}` })}
+				title={l({
+					fr: `Testez votre visibilité IA ${country.inName.fr}`,
+					en: `Check your AI visibility ${country.inName.en}`,
+				})}
 				text={l({ fr: "Gratuit, sans compte, en moins d’une minute.", en: "Free, no account, in under a minute." })}
 			/>
 		</MarketingShell>
@@ -338,4 +354,3 @@ function CardLinkInline() {
 		</a>
 	);
 }
-

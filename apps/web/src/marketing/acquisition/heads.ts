@@ -38,8 +38,8 @@ const COPY_BY_KIND: { [K in ComparePage["kind"]]: (page: PageOf<K>) => Copy } = 
 		return {
 			title: { fr: `Mentazia vs ${name} : comparatif 2026`, en: `Mentazia vs ${name}: 2026 comparison` },
 			description: {
-				fr: `Prix, IA suivies, pays et fonctions de ${name} et de Mentazia, ${VERIFIED_LABEL.fr} sur leurs pages officielles, et ce que chacun fait mieux.`,
-				en: `Prices, AI engines, countries and features of ${name} and Mentazia, ${VERIFIED_LABEL.en} on their official pages, and what each does better.`,
+				fr: `Prix, IA suivies, pays et fonctions de ${name} et de Mentazia, ${VERIFIED_LABEL.fr} sur leurs sites, et ce que chacun fait mieux.`,
+				en: `Prices, AI engines, countries and features of ${name} and Mentazia, ${VERIFIED_LABEL.en} on their sites, and what each does best.`,
 			},
 			h1: { fr: `Mentazia vs ${name} : comparatif honnête`, en: `Mentazia vs ${name}: an honest comparison` },
 		};
@@ -67,7 +67,7 @@ const COPY_BY_KIND: { [K in ComparePage["kind"]]: (page: PageOf<K>) => Copy } = 
 				en: `Best GEO tools 2026: ${count} platforms compared`,
 			},
 			description: {
-				fr: `Profound, Peec AI, AthenaHQ, Scrunch, Otterly.AI, Ahrefs, Semrush et Mentazia : prix et fonctions ${VERIFIED_LABEL.fr}, et pour qui chacun est le bon choix.`,
+				fr: `Profound, Peec AI, AthenaHQ, Scrunch, Otterly.AI, Ahrefs, Semrush et Mentazia : prix et fonctions ${VERIFIED_LABEL.fr}, et pour qui chacun convient.`,
 				en: `Profound, Peec AI, AthenaHQ, Scrunch, Otterly.AI, Ahrefs, Semrush and Mentazia: prices and features ${VERIFIED_LABEL.en}, and who each one suits.`,
 			},
 			h1: { fr: "Les meilleurs outils de GEO en 2026", en: "The best GEO tools in 2026" },
@@ -186,16 +186,12 @@ export function useCasesHead() {
 }
 
 export function useCaseCopy(useCase: UseCase): { title: Localized; description: Localized } {
-	const first = (text: string) => {
-		const sentence = text.split(". ")[0];
-		return sentence.endsWith(".") ? sentence : `${sentence}.`;
-	};
 	return {
 		title: {
 			fr: `${useCase.name.fr} : visibilité IA avec Mentazia`,
 			en: `${useCase.name.en}: AI visibility with Mentazia`,
 		},
-		description: { fr: first(useCase.intro.fr), en: first(useCase.intro.en) },
+		description: useCase.description,
 	};
 }
 

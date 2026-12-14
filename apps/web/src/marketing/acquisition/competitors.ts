@@ -149,7 +149,10 @@ export const COMPETITORS: Competitor[] = [
 		},
 		faq: [
 			{
-				q: { fr: "Profound propose-t-il encore une offre à prix public ?", en: "Does Profound still have a publicly priced plan?" },
+				q: {
+					fr: "Profound propose-t-il encore une offre à prix public ?",
+					en: "Does Profound still have a publicly priced plan?",
+				},
 				a: {
 					fr: "Pas pour les nouvelles marques à la date de vérification : sa page tarifs indique que les offres Starter et Growth ont été retirées en septembre 2026 et ne montre que l’offre Enterprise sur devis.",
 					en: "Not for new brands at the verification date: its pricing page says the Starter and Growth plans were retired in September 2026 and shows only the custom-quoted Enterprise plan.",
@@ -435,7 +438,10 @@ export const COMPETITORS: Competitor[] = [
 				},
 			},
 			{
-				q: { fr: "Qu’est-ce qu’Agent Pages et y a-t-il un équivalent ?", en: "What is Agent Pages, and is there an equivalent?" },
+				q: {
+					fr: "Qu’est-ce qu’Agent Pages et y a-t-il un équivalent ?",
+					en: "What is Agent Pages, and is there an equivalent?",
+				},
 				a: {
 					fr: "Scrunch décrit Agent Pages comme une expérience optimisée servie aux agents IA, en Enterprise. Mentazia Edge sert aux robots des IA une version claire de vos pages, validée par vous, depuis Cloudflare, Vercel, Netlify, Fastly ou votre serveur.",
 					en: "Scrunch describes Agent Pages as an optimized experience served to AI agents, on Enterprise. Mentazia Edge serves AI crawlers a clean version of your pages, approved by you, from Cloudflare, Vercel, Netlify, Fastly or your server.",
@@ -483,7 +489,10 @@ export const COMPETITORS: Competitor[] = [
 				fr: "Audit GEO (explorabilité et contenu), recommandations, analyse des agents, API et MCP et connecteur Data Studio dès Standard.",
 				en: "GEO audit (crawlability and content), recommendations, agent analytics, API, MCP and Data Studio connector from Standard.",
 			},
-			enterprise: { fr: "SSO et conformité d’entreprise (Enterprise).", en: "SSO and enterprise compliance (Enterprise)." },
+			enterprise: {
+				fr: "SSO et conformité d’entreprise (Enterprise).",
+				en: "SSO and enterprise compliance (Enterprise).",
+			},
 			currency: { fr: "Dollars ou euros, hors taxes.", en: "US dollars or euros, excluding tax." },
 		},
 		better: [
@@ -613,7 +622,10 @@ export const COMPETITORS: Competitor[] = [
 		},
 		faq: [
 			{
-				q: { fr: "Faut-il un abonnement Ahrefs pour Brand Radar ?", en: "Do you need an Ahrefs subscription for Brand Radar?" },
+				q: {
+					fr: "Faut-il un abonnement Ahrefs pour Brand Radar ?",
+					en: "Do you need an Ahrefs subscription for Brand Radar?",
+				},
 				a: {
 					fr: "La page ne le dit pas clairement : les Custom Prompts sont inclus dans les offres Ahrefs payantes dès Lite, et les liens d’inscription passent par une offre Ahrefs avec l’option Brand Radar. Vérifiez auprès d’Ahrefs avant d’acheter.",
 					en: "The page does not say clearly: Custom Prompts are included in paid Ahrefs plans from Lite, and sign-up links go through an Ahrefs plan with the Brand Radar add-on. Check with Ahrefs before buying.",
@@ -634,7 +646,10 @@ export const COMPETITORS: Competitor[] = [
 		name: "Semrush AI Visibility Toolkit",
 		site: "https://www.semrush.com",
 		sources: [
-			{ label: "Semrush Knowledge Base — AI Visibility Toolkit", url: "https://www.semrush.com/kb/1493-ai-visibility-toolkit" },
+			{
+				label: "Semrush Knowledge Base — AI Visibility Toolkit",
+				url: "https://www.semrush.com/kb/1493-ai-visibility-toolkit",
+			},
 		],
 		keyword: { fr: "mentazia vs semrush ai toolkit", en: "mentazia vs semrush ai toolkit" },
 		intro: {
@@ -704,7 +719,10 @@ export const COMPETITORS: Competitor[] = [
 		},
 		faq: [
 			{
-				q: { fr: "Quels moteurs le suivi de prompts de Semrush couvre-t-il ?", en: "Which engines does Semrush’s prompt tracking cover?" },
+				q: {
+					fr: "Quels moteurs le suivi de prompts de Semrush couvre-t-il ?",
+					en: "Which engines does Semrush’s prompt tracking cover?",
+				},
 				a: {
 					fr: "Selon sa documentation : Google AI Mode et ChatGPT. Mentazia propose aussi Gemini, Claude, Copilot, AI Overviews, Perplexity, Mistral, DeepSeek, Qwen, Kimi, Grok et Meta.",
 					en: "Per its documentation: Google AI Mode and ChatGPT. Mentazia also offers Gemini, Claude, Copilot, AI Overviews, Perplexity, Mistral, DeepSeek, Qwen, Kimi, Grok and Meta.",

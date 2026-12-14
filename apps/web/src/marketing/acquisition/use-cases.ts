@@ -17,6 +17,7 @@ export interface UseCase {
 	keyword: Localized;
 	title: Localized;
 	intro: Localized;
+	description: Localized;
 	problems: Localized[];
 	does: UseCaseStep[];
 	journey: UseCaseStep[];
@@ -37,6 +38,10 @@ export const USE_CASES: UseCase[] = [
 		intro: {
 			fr: "Vos clients demandent conseil à ChatGPT, Gemini ou Google AI avant de vous contacter, et aucun de vos tableaux de bord actuels ne montre ce qu’ils y lisent. Mentazia vous donne une mesure quotidienne, comparée à vos concurrents, et la relie à vos ventes.",
 			en: "Your customers ask ChatGPT, Gemini or Google AI for advice before contacting you, and none of your current dashboards shows what they read there. Mentazia gives you a daily measurement, compared with competitors, and ties it to your sales.",
+		},
+		description: {
+			fr: "Mesurez chaque jour si ChatGPT, Gemini et Google AI recommandent votre marque face à vos concurrents, et reliez cette visibilité à vos ventes.",
+			en: "Measure daily whether ChatGPT, Gemini and Google AI recommend your brand over competitors, and tie that visibility to your sales.",
 		},
 		problems: [
 			{
@@ -135,6 +140,10 @@ export const USE_CASES: UseCase[] = [
 			fr: "Vos clients vous demandent ce que les IA disent d’eux. Mentazia vous donne de quoi le leur montrer avant la signature, puis de quoi suivre, améliorer et rendre compte de leur visibilité, sans multiplier les outils.",
 			en: "Your clients ask you what AI says about them. Mentazia gives you what you need to show them before they sign, then to track, improve and report on their visibility, without piling up tools.",
 		},
+		description: {
+			fr: "Audits de prospection à vos couleurs, portefeuille par risque, rapports en marque blanche et accès client : le GEO pour les agences, de la vente au suivi.",
+			en: "White-label pitch audits, a portfolio ranked by risk, branded reports and client access: GEO for agencies, from the sale to delivery.",
+		},
 		problems: [
 			{
 				fr: "Convaincre un prospect sans données sur sa propre marque.",
@@ -205,7 +214,10 @@ export const USE_CASES: UseCase[] = [
 		industries: ["agences"],
 		faq: [
 			{
-				q: { fr: "À partir de quelle offre la marque blanche est-elle incluse ?", en: "Which plan includes white label?" },
+				q: {
+					fr: "À partir de quelle offre la marque blanche est-elle incluse ?",
+					en: "Which plan includes white label?",
+				},
 				a: {
 					fr: "Dès l’offre Pro, avec le tableau de bord partagé, le rapport automatique et les flux de données. L’offre Agency couvre 25 marques.",
 					en: "From the Pro plan, with the shared dashboard, automatic report and data feeds. The Agency plan covers 25 brands.",
@@ -231,6 +243,10 @@ export const USE_CASES: UseCase[] = [
 		intro: {
 			fr: "Les assistants IA proposent des produits, des marchands et des prix. Mentazia montre lesquels ils recommandent à vos clients, prépare votre catalogue pour eux et relie leurs visites à vos commandes.",
 			en: "AI assistants suggest products, merchants and prices. Mentazia shows which ones they recommend to your customers, prepares your catalog for them and ties their visits to your orders.",
+		},
+		description: {
+			fr: "Voyez quels produits ChatGPT, Gemini et Google recommandent, publiez un flux produits pour les IA et reliez leurs visites à vos commandes.",
+			en: "See which products ChatGPT, Gemini and Google recommend, publish a product feed for AI and tie their visits to your orders.",
 		},
 		problems: [
 			{
@@ -309,7 +325,10 @@ export const USE_CASES: UseCase[] = [
 				},
 			},
 			{
-				q: { fr: "Mentazia modifie-t-il mes fiches sans mon accord ?", en: "Does Mentazia change my product pages without consent?" },
+				q: {
+					fr: "Mentazia modifie-t-il mes fiches sans mon accord ?",
+					en: "Does Mentazia change my product pages without consent?",
+				},
 				a: {
 					fr: "Non. Tout contenu est créé en brouillon ; la publication directe doit être autorisée par un administrateur et confirmée à chaque fois, et chaque modification s’annule.",
 					en: "No. Content is created as a draft; direct publishing must be allowed by an admin and confirmed each time, and every change can be undone.",
@@ -328,6 +347,10 @@ export const USE_CASES: UseCase[] = [
 		intro: {
 			fr: "Un taux erroné, une garantie mal décrite ou une agence fermée citée par une IA peut coûter un client, voire poser un problème de conformité. Mentazia repère ces erreurs, montre leur source et garde une trace de chaque action menée sur votre site.",
 			en: "A wrong rate, a misdescribed coverage or a closed branch named by AI can cost a customer, or even raise a compliance issue. Mentazia catches these errors, shows their source and keeps a record of every action taken on your site.",
+		},
+		description: {
+			fr: "Repérez les taux, frais et garanties erronés que les IA donnent sur vos offres, trouvez leur source et gardez une trace de chaque correction.",
+			en: "Catch the wrong rates, fees and coverage AI gives about your products, find their source and keep a record of every correction.",
 		},
 		problems: [
 			{
@@ -406,7 +429,10 @@ export const USE_CASES: UseCase[] = [
 				},
 			},
 			{
-				q: { fr: "Peut-on corriger directement une réponse de ChatGPT ?", en: "Can you correct a ChatGPT answer directly?" },
+				q: {
+					fr: "Peut-on corriger directement une réponse de ChatGPT ?",
+					en: "Can you correct a ChatGPT answer directly?",
+				},
 				a: {
 					fr: "Non, aucun outil ne le peut. On corrige les sources que l’IA lit (votre site, les comparateurs, la presse) et on vérifie ensuite que l’erreur disparaît des réponses.",
 					en: "No, no tool can. You correct the sources AI reads (your site, comparison sites, press) and then check that the error disappears from answers.",
@@ -425,6 +451,10 @@ export const USE_CASES: UseCase[] = [
 		intro: {
 			fr: "Pas d’équipe marketing, pas de temps à perdre : Mentazia commence gratuitement, vous dit quoi faire en priorité et prépare les fichiers à poser sur votre site.",
 			en: "No marketing team, no time to waste: Mentazia starts for free, tells you what to do first and prepares the files to put on your site.",
+		},
+		description: {
+			fr: "Test IA et audit gratuits, offre Free puis Starter à 29 $ ou 15 000 FCFA, fichiers prêts à poser : être cité par ChatGPT sans équipe marketing.",
+			en: "Free AI check and audit, Free plan then Starter at $29 or 15,000 CFA francs, ready-made files: get named by ChatGPT without a marketing team.",
 		},
 		problems: [
 			{
@@ -496,7 +526,10 @@ export const USE_CASES: UseCase[] = [
 		industries: ["cabinets", "hotellerie", "sante"],
 		faq: [
 			{
-				q: { fr: "Combien coûte Mentazia pour une petite entreprise ?", en: "How much does Mentazia cost a small business?" },
+				q: {
+					fr: "Combien coûte Mentazia pour une petite entreprise ?",
+					en: "How much does Mentazia cost a small business?",
+				},
 				a: {
 					fr: "L’offre Free est gratuite, sans carte. L’offre Starter coûte 29 $ par mois, ou 15 000 FCFA dans la zone franc CFA.",
 					en: "The Free plan is free, with no card. The Starter plan costs $29 a month, or 15,000 CFA francs in the CFA franc zone.",

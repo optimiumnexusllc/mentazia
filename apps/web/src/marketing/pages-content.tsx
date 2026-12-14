@@ -3,12 +3,12 @@ import { BRAND } from "@workspace/config/brand";
 import { getLocale } from "@workspace/i18n";
 import { buttonVariants } from "@workspace/ui/components/button";
 import { fillQuestion, packFor } from "@/lib/sector-packs";
+import { COUNTRIES } from "./acquisition/countries";
+import { USE_CASES } from "./acquisition/use-cases";
 import { CITIES, type City, GLOSSARY, INDUSTRIES, type Industry, type Term } from "./content";
 import { GUIDE_FAQ, GUIDE_INTRO, GUIDE_SECTIONS, GUIDE_TITLE, GUIDE_UPDATED } from "./guide";
 import { Breadcrumbs, CtaBand, l, MarketingShell, quote } from "./layout";
 import { FaqList } from "./pages-main";
-import { COUNTRIES } from "./acquisition/countries";
-import { USE_CASES } from "./acquisition/use-cases";
 import { countryPath, industryPath, locationPath, PAGES, termPath, useCasePath } from "./paths";
 
 const home = () => ({ name: l({ fr: "Accueil", en: "Home" }), href: l(PAGES.home) });
@@ -372,7 +372,10 @@ export function LocationPage({ city }: { city: City }) {
 							href={l(countryPath(country.slug))}
 							className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
 						>
-							{l({ fr: `Langues, usage de l’IA et prix ${country.inName.fr}`, en: `Languages, AI use and prices ${country.inName.en}` })}
+							{l({
+								fr: `Langues, usage de l’IA et prix ${country.inName.fr}`,
+								en: `Languages, AI use and prices ${country.inName.en}`,
+							})}
 							<IconArrowRight className="size-4" />
 						</a>
 					</p>

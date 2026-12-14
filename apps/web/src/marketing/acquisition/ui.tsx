@@ -115,11 +115,7 @@ export function PillLinks({ links }: { links: Array<{ href: string; label: strin
 	return (
 		<div className="flex flex-wrap gap-2">
 			{links.map((link) => (
-				<a
-					key={link.href}
-					href={link.href}
-					className="rounded-full border px-3 py-1 text-sm hover:border-primary/40"
-				>
+				<a key={link.href} href={link.href} className="rounded-full border px-3 py-1 text-sm hover:border-primary/40">
 					{link.label}
 				</a>
 			))}

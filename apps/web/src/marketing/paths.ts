@@ -44,11 +44,17 @@ export const caseStudyPath = (slug: string): Localized => ({
 	en: `/en/case-studies/${slug}`,
 });
 
-export const comparePath = (slug: Localized): Localized => ({ fr: `/comparatifs/${slug.fr}`, en: `/en/compare/${slug.en}` });
+export const comparePath = (slug: Localized): Localized => ({
+	fr: `/comparatifs/${slug.fr}`,
+	en: `/en/compare/${slug.en}`,
+});
 
 export const countryPath = (slug: Localized): Localized => ({ fr: `/pays/${slug.fr}`, en: `/en/countries/${slug.en}` });
 
-export const useCasePath = (slug: Localized): Localized => ({ fr: `/cas-usage/${slug.fr}`, en: `/en/use-cases/${slug.en}` });
+export const useCasePath = (slug: Localized): Localized => ({
+	fr: `/cas-usage/${slug.fr}`,
+	en: `/en/use-cases/${slug.en}`,
+});
 
 export const termPath = (slug: Localized): Localized => ({
 	fr: `/glossaire/${slug.fr}`,

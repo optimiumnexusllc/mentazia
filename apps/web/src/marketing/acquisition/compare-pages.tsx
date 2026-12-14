@@ -5,7 +5,18 @@ import { BEST_FAQ, BEST_TOOLS, COMPARE_INDEX_INTRO, COMPARE_PAGES, type CompareP
 import { COMPETITORS, type Competitor, competitorById, VERIFIED_ON } from "./competitors";
 import { compareCopy } from "./heads";
 import { CRITERIA, type CriterionId, mentaziaColumn } from "./mentazia";
-import { CardLink, CheckList, Disclosure, ExternalLink, formatDate, Hero, PillLinks, Section, SourceList, sectionCrumbs } from "./ui";
+import {
+	CardLink,
+	CheckList,
+	Disclosure,
+	ExternalLink,
+	formatDate,
+	Hero,
+	PillLinks,
+	Section,
+	SourceList,
+	sectionCrumbs,
+} from "./ui";
 
 type Column = { name: string; values: Record<CriterionId, Localized> };
 
@@ -13,7 +24,15 @@ const MENTAZIA = "Mentazia";
 /** Alternatives shown beside the original tool in the at-a-glance table. */
 const GLANCE_ALTERNATIVES = 2;
 
-function ComparisonTable({ columns, rows, caption }: { columns: Column[]; rows: readonly CriterionId[]; caption: string }) {
+function ComparisonTable({
+	columns,
+	rows,
+	caption,
+}: {
+	columns: Column[];
+	rows: readonly CriterionId[];
+	caption: string;
+}) {
 	const labels = new Map(CRITERIA.map((criterion) => [criterion.id, criterion.label]));
 	return (
 		<div className="overflow-x-auto rounded-2xl border">
@@ -145,7 +164,10 @@ function AlternativesBody({ page }: { page: Extract<ComparePage, { kind: "altern
 								<p className="mt-2 text-muted-foreground">{l(pick.why)}</p>
 								{competitor && (
 									<p className="mt-3 flex flex-wrap gap-4 text-sm">
-										<a href={l(comparePath(vsPageOf(competitor).slug))} className="font-medium text-primary hover:underline">
+										<a
+											href={l(comparePath(vsPageOf(competitor).slug))}
+											className="font-medium text-primary hover:underline"
+										>
 											{l({ fr: `Mentazia vs ${competitor.name}`, en: `Mentazia vs ${competitor.name}` })}
 										</a>
 										<ExternalLink href={competitor.site}>
@@ -209,7 +231,10 @@ function BestBody() {
 			</Section>
 			<Section title={l({ fr: "Tableau comparatif", en: "Comparison table" })}>
 				<ComparisonTable
-					caption={l({ fr: "Selon les pages officielles de chaque outil", en: "According to each tool’s official pages" })}
+					caption={l({
+						fr: "Selon les pages officielles de chaque outil",
+						en: "According to each tool’s official pages",
+					})}
 					rows={["price", "free", "engines", "geo"]}
 					columns={tools.map((tool) => ({ name: tool.name, values: tool.values }))}
 				/>

@@ -1,7 +1,7 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
+import { ComparePageView } from "@/marketing/acquisition/compare-pages";
 import { comparePageFor } from "@/marketing/acquisition/comparisons";
 import { compareHead } from "@/marketing/acquisition/heads";
-import { ComparePageView } from "@/marketing/acquisition/compare-pages";
 
 export const Route = createFileRoute("/comparatifs/$slug")({
 	loader: ({ params }) => {

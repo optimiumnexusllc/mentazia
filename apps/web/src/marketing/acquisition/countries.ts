@@ -116,8 +116,14 @@ export const COUNTRIES: Country[] = [
 			en: "With more mobile lines than people and four in ten online, search happens on the phone first. Abidjan brands are often compared with regional or French players: if AI finds no clear Ivorian source about you, it names them instead. Tracking from Côte d’Ivoire, in French, shows who AI really recommends to your customers.",
 		},
 		questions: [
-			{ fr: "Quelle banque ouvre un compte en ligne rapidement à Abidjan ?", en: "Which bank opens an account online quickly in Abidjan?" },
-			{ fr: "Quelle école de commerce choisir en Côte d’Ivoire ?", en: "Which business school should I choose in Côte d’Ivoire?" },
+			{
+				fr: "Quelle banque ouvre un compte en ligne rapidement à Abidjan ?",
+				en: "Which bank opens an account online quickly in Abidjan?",
+			},
+			{
+				fr: "Quelle école de commerce choisir en Côte d’Ivoire ?",
+				en: "Which business school should I choose in Côte d’Ivoire?",
+			},
 		],
 	},
 	{
@@ -148,7 +154,10 @@ export const COUNTRIES: Country[] = [
 		},
 		questions: [
 			{ fr: "Quelle clinique privée est recommandée à Dakar ?", en: "Which private clinic is recommended in Dakar?" },
-			{ fr: "Quel hôtel choisir à Saly pour un séminaire ?", en: "Which hotel should I choose in Saly for a corporate retreat?" },
+			{
+				fr: "Quel hôtel choisir à Saly pour un séminaire ?",
+				en: "Which hotel should I choose in Saly for a corporate retreat?",
+			},
 		],
 	},
 	{
@@ -271,7 +280,10 @@ export const COUNTRIES: Country[] = [
 			en: "Trade and transport drive the economy, with Cotonou as a regional gateway: questions from buyers in neighbouring Nigeria and the wider region often come in English. Tracking questions in French and English from Benin shows who AI recommends in both cases.",
 		},
 		questions: [
-			{ fr: "Quel transitaire choisir au port de Cotonou ?", en: "Which freight forwarder to choose at the port of Cotonou?" },
+			{
+				fr: "Quel transitaire choisir au port de Cotonou ?",
+				en: "Which freight forwarder to choose at the port of Cotonou?",
+			},
 			{ fr: "Quel hôtel à Cotonou pour un voyage d’affaires ?", en: "Which hotel in Cotonou for a business trip?" },
 		],
 	},
@@ -306,7 +318,10 @@ export const COUNTRIES: Country[] = [
 		},
 		questions: [
 			{ fr: "Quelle entreprise de logistique fiable à Lomé ?", en: "Which reliable logistics company in Lomé?" },
-			{ fr: "Quel service de paiement en ligne utiliser au Togo ?", en: "Which online payment service to use in Togo?" },
+			{
+				fr: "Quel service de paiement en ligne utiliser au Togo ?",
+				en: "Which online payment service to use in Togo?",
+			},
 		],
 	},
 	{
@@ -336,7 +351,10 @@ export const COUNTRIES: Country[] = [
 			en: "Seven in ten Gabonese are online and two in three speak French: one of the most connected and French-speaking markets in Central Africa. AI is asked in French there; a Libreville brand can measure its place against CEMAC players and international groups.",
 		},
 		questions: [
-			{ fr: "Quel hôtel choisir à Libreville pour une conférence ?", en: "Which hotel to choose in Libreville for a conference?" },
+			{
+				fr: "Quel hôtel choisir à Libreville pour une conférence ?",
+				en: "Which hotel to choose in Libreville for a conference?",
+			},
 			{ fr: "Quelle banque au Gabon pour un expatrié ?", en: "Which bank in Gabon for an expatriate?" },
 		],
 	},
@@ -398,7 +416,10 @@ export const COUNTRIES: Country[] = [
 			en: "The largest French-speaking country by number of speakers according to the OIF, with nearly 35 million internet users: a large market, still thinly covered by the sources AI cites. Mentazia reads answers in French, Lingala or Swahili; prices there are shown in US dollars.",
 		},
 		questions: [
-			{ fr: "Quelle banque choisir à Kinshasa pour une entreprise ?", en: "Which bank to choose in Kinshasa for a company?" },
+			{
+				fr: "Quelle banque choisir à Kinshasa pour une entreprise ?",
+				en: "Which bank to choose in Kinshasa for a company?",
+			},
 			{ fr: "Quelle université privée à Lubumbashi ?", en: "Which private university in Lubumbashi?" },
 		],
 	},
@@ -492,7 +513,10 @@ export const COUNTRIES: Country[] = [
 		},
 		questions: [
 			{ fr: "Où dormir à Nosy Be en famille ?", en: "Where to stay in Nosy Be with family?" },
-			{ fr: "Quelle entreprise de développement web à Antananarivo ?", en: "Which web development company in Antananarivo?" },
+			{
+				fr: "Quelle entreprise de développement web à Antananarivo ?",
+				en: "Which web development company in Antananarivo?",
+			},
 		],
 	},
 	{
@@ -555,8 +579,14 @@ export const COUNTRIES: Country[] = [
 			en: "One in two Tunisians speaks French according to the OIF, and more than eight in ten are online. Tunisian digital service firms and clinics also serve European clients: their questions come in French from France, so tracking both countries pays off.",
 		},
 		questions: [
-			{ fr: "Quelle clinique à Tunis pour une chirurgie esthétique ?", en: "Which clinic in Tunis for cosmetic surgery?" },
-			{ fr: "Quelle société offshore de développement en Tunisie ?", en: "Which offshore development company in Tunisia?" },
+			{
+				fr: "Quelle clinique à Tunis pour une chirurgie esthétique ?",
+				en: "Which clinic in Tunis for cosmetic surgery?",
+			},
+			{
+				fr: "Quelle société offshore de développement en Tunisie ?",
+				en: "Which offshore development company in Tunisia?",
+			},
 		],
 	},
 	{
@@ -681,7 +711,10 @@ export const COUNTRIES: Country[] = [
 		},
 		questions: [
 			{ fr: "Quelle banque privée à Genève ?", en: "Which private bank in Geneva?" },
-			{ fr: "Quelle fiduciaire à Lausanne pour une PME ?", en: "Which accounting firm in Lausanne for a small business?" },
+			{
+				fr: "Quelle fiduciaire à Lausanne pour une PME ?",
+				en: "Which accounting firm in Lausanne for a small business?",
+			},
 		],
 	},
 	{
@@ -714,7 +747,10 @@ export const COUNTRIES: Country[] = [
 			en: "In Quebec, ChatGPT clearly leads, but Copilot and Gemini each account for a notable share of users. Mentazia reads from Canada in French, with Copilot localized on Bing’s fr-CA market, and can track the same brand in English for the rest of the country. The connectivity figures below cover all of Canada.",
 		},
 		questions: [
-			{ fr: "Quelle agence web à Montréal pour un site transactionnel ?", en: "Which web agency in Montreal for an ecommerce site?" },
+			{
+				fr: "Quelle agence web à Montréal pour un site transactionnel ?",
+				en: "Which web agency in Montreal for an ecommerce site?",
+			},
 			{ fr: "Quel courtier immobilier à Québec ?", en: "Which real estate broker in Quebec City?" },
 		],
 	},
@@ -748,7 +784,10 @@ export const COUNTRIES: Country[] = [
 			en: "It is the default market of most GEO tools, and the benchmark for an African or European brand selling to the U.S. or to its diaspora there. Mentazia reads in English or Spanish, with Copilot localized (Bing’s en-US and es-US markets); a .com brand must choose this country in its settings.",
 		},
 		questions: [
-			{ fr: "Best money transfer app to send money to Senegal?", en: "Best money transfer app to send money to Senegal?" },
+			{
+				fr: "Best money transfer app to send money to Senegal?",
+				en: "Best money transfer app to send money to Senegal?",
+			},
 			{ fr: "Best African fashion brands online?", en: "Best African fashion brands online?" },
 		],
 	},

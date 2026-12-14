@@ -1,7 +1,7 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { COUNTRIES } from "@/marketing/acquisition/countries";
-import { countryHead } from "@/marketing/acquisition/heads";
 import { CountryPage } from "@/marketing/acquisition/country-pages";
+import { countryHead } from "@/marketing/acquisition/heads";
 
 export const Route = createFileRoute("/en/countries/$slug")({
 	loader: ({ params }) => {

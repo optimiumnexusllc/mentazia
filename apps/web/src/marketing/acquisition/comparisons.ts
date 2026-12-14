@@ -214,7 +214,10 @@ export const BEST_FAQ: Faq[] = [
 		},
 	},
 	{
-		q: { fr: "Pourquoi croire un comparatif publié par Mentazia ?", en: "Why trust a comparison published by Mentazia?" },
+		q: {
+			fr: "Pourquoi croire un comparatif publié par Mentazia ?",
+			en: "Why trust a comparison published by Mentazia?",
+		},
 		a: {
 			fr: "Vous n’avez pas à nous croire sur parole : chaque fait sur un concurrent renvoie à sa page officielle, avec la date de vérification, et nous indiquons ce que chaque outil fait mieux que Mentazia. Mentazia est partie prenante ; vérifiez les sources avant de choisir.",
 			en: "You don’t have to take our word for it: every fact about a competitor links to its official page, with the verification date, and we state what each tool does better than Mentazia. Mentazia is an interested party; check the sources before choosing.",

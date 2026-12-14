@@ -1,7 +1,7 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
-import { USE_CASES } from "@/marketing/acquisition/use-cases";
 import { useCaseHead } from "@/marketing/acquisition/heads";
 import { UseCasePage } from "@/marketing/acquisition/use-case-pages";
+import { USE_CASES } from "@/marketing/acquisition/use-cases";
 
 export const Route = createFileRoute("/en/use-cases/$slug")({
 	loader: ({ params }) => {
