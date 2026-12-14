@@ -18,8 +18,9 @@
 #   MENTAZIA_GITHUB_TOKEN     read access to the release files of a private repository
 #   MENTAZIA_ALLOW_UNSIGNED=1 environment only, never in .env: accept images whose signature cannot be checked
 
-RELEASE_STATE_DIR="${RELEASE_STATE_DIR:-$APP_DIR/.mentazia/releases}"
-RELEASE_BIN_DIR="${RELEASE_BIN_DIR:-$APP_DIR/.mentazia/bin}"
+# STATE_DIR (common.sh, /var/lib/mentazia) when defined, else next to the app.
+RELEASE_STATE_DIR="${RELEASE_STATE_DIR:-${STATE_DIR:-$APP_DIR/.mentazia}/releases}"
+RELEASE_BIN_DIR="${RELEASE_BIN_DIR:-${STATE_DIR:-$APP_DIR/.mentazia}/bin}"
 RELEASE_WORKFLOW_PATH=".github/workflows/release.yml"
 RELEASE_OIDC_ISSUER="https://token.actions.githubusercontent.com"
 RELEASE_GITHUB_API="${RELEASE_GITHUB_API:-https://api.github.com}"
@@ -199,7 +200,7 @@ release_prune() {
 }
 
 # ── Images ───────────────────────────────────────────────────────────────────
-# Prints the verified digest of image:version, pulled and tagged locally.
+# Prints the verified digest of image:version, pulled and tagged locally (messages on stderr).
 _release_fetch_image() {
 	local cosign="$1" image="$2" version="$3" digest
 	digest="$(_release_resolve_digest "$image:$version")" || {
@@ -233,7 +234,7 @@ _release_verify_image() {
 		--certificate-identity "$(_release_identity "$version")" \
 		--certificate-oidc-issuer "$RELEASE_OIDC_ISSUER" \
 		"$ref" 2>&1 >/dev/null)"; then
-		ok "Signature vérifiée : ${ref%%@*}"
+		ok "Signature vérifiée : ${ref%%@*}" >&2
 		return 0
 	fi
 	[[ -n "$output" ]] && warn "cosign : ${output##*$'\n'}"

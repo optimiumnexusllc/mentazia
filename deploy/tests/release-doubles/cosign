@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Test double for cosign: a reference (or blob bundle) is "signed" by an identity
+# when "<identity> <reference>" is a line of $FAKE/signed.
+set -u
+printf 'cosign %s\n' "$*" >>"$FAKE/calls"
+cmd="$1"
+shift
+identity="" issuer="" bundle="" target=""
+while (($#)); do
+	case "$1" in
+	--certificate-identity) identity="$2"; shift 2 ;;
+	--certificate-oidc-issuer) issuer="$2"; shift 2 ;;
+	--bundle) bundle="$2"; shift 2 ;;
+	*) target="$1"; shift ;;
+	esac
+done
+[[ "$issuer" == "https://token.actions.githubusercontent.com" ]] || { echo "bad issuer" >&2; exit 1; }
+case "$cmd" in
+verify) grep -qxF "$identity $target" "$FAKE/signed" || { echo "Error: no matching signatures" >&2; exit 1; } ;;
+verify-blob)
+	grep -qxF "$identity $(cat "$bundle") $(sha256sum "$target" | cut -d' ' -f1)" "$FAKE/signed" ||
+		{ echo "Error: invalid signature" >&2; exit 1; }
+	;;
+*) exit 1 ;;
+esac
