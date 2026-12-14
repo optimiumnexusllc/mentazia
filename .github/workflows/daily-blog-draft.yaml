@@ -20,15 +20,15 @@ jobs:
       pull-requests: write
     steps:
       - name: Checkout Elmo
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 1
 
       - name: Set up pnpm
-        uses: pnpm/action-setup@v6.1.1
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Set up Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           cache: pnpm
@@ -66,7 +66,7 @@ jobs:
       # Reviewed 2026-07-24. Keep this SHA pinned and review upstream changes
       # before updating it; these files become instructions for the writing agent.
       - name: Checkout pinned marketing skills
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: coreyhaines31/marketingskills
           ref: c21a984a56da10fb6085e6334f6f60929220a4da
@@ -91,7 +91,7 @@ jobs:
           done
 
       - name: Draft a new post
-        uses: anthropics/claude-code-action@v1
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           show_full_output: true
@@ -159,7 +159,7 @@ jobs:
         run: pnpm --filter @workspace/www build
 
       - name: Create pull request
-        uses: peter-evans/create-pull-request@v8
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8
         with:
           token: ${{ github.token }}
           branch: automation/daily-aeo-blog-${{ github.run_id }}
