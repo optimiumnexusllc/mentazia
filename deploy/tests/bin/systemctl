@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
-# Test double: records the call and succeeds.
+# Test double: records the call and succeeds; « show ssh.socket » answers FAKE_SSH_SOCKET_LISTEN.
 echo "systemctl $*" >>"${FAKE_LOG:-/dev/null}"
+[[ "${1:-}" == show && "${2:-}" == ssh.socket ]] && printf '%s\n' "${FAKE_SSH_SOCKET_LISTEN:-}"
 exit 0

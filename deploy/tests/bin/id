@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Test double for « id -nG user » (FAKE_SUDO_USERS are in the sudo group, other names do not exist);
+# everything else goes to the real id.
+if [[ "${1:-}" == -nG && -n "${2:-}" ]]; then
+	for user in ${FAKE_SUDO_USERS:-}; do [[ "$user" == "$2" ]] && { echo "$2 sudo"; exit 0; }; done
+	[[ "$2" == root ]] && { echo root; exit 0; }
+	exit 1
+fi
+if [[ "${1:-}" == -u && -n "${2:-}" && "$2" != root ]]; then exit 1; fi
+PATH="${ORIGINAL_PATH:-/usr/bin:/bin}" exec id "$@"
