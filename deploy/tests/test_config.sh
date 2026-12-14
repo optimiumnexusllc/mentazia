@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Configuration assistant: answers file, format checks, idempotence, secrets never shown or passed as arguments.
+# shellcheck disable=SC2016 # single-quoted code and literal dollars are passed to an inner bash on purpose
+# shellcheck source=/dev/null
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 answers() {

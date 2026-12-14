@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # update / rollback: mandatory backup, zero-downtime switch, automatic rollback when health fails.
+# shellcheck source=/dev/null
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 # Stand-ins for the other experts' modules, following the shared contract.
@@ -33,7 +34,7 @@ release_previous() { get_env MENTAZIA_PREVIOUS_VERSION; }
 R
 }
 
-running_labels() { local id; for id in $(cat "$FAKE_STATE/web.list"); do cat "$FAKE_STATE/c_$id"; done | paste -sd, -; }
+running_labels() { local id; while read -r id; do cat "$FAKE_STATE/c_$id"; done <"$FAKE_STATE/web.list" | paste -sd, -; }
 
 prepare() {
 	write_env

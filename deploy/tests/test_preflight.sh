@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Pre-flight checks: blocking failures, warnings, JSON output and exit codes.
+# shellcheck source=/dev/null
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 good_dns() {

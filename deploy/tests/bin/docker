@@ -44,7 +44,9 @@ compose() {
 	shift
 	case "$sub" in
 	version) [[ "${1:-}" == --short ]] && echo "${FAKE_COMPOSE_VERSION:-2.29.0}" || echo "Docker Compose version v${FAKE_COMPOSE_VERSION:-2.29.0}" ;;
-	ps) [[ "${1:-}" == -q ]] && { [[ "${2:-web}" == web ]] && cat "$S/web.list"; } || cat "$S/web.list" ;;
+	ps)
+		if [[ "${1:-}" != -q || "${2:-web}" == web ]]; then cat "$S/web.list"; fi
+		;;
 	build)
 		n=$(($(cat "$S/builds" 2>/dev/null || echo 0) + 1))
 		echo "$n" >"$S/builds"
@@ -67,7 +69,7 @@ compose() {
 			elif [[ ! -s "$S/web.list" ]]; then
 				new_web
 			elif ((!norecreate)) && ((${#services[@]})); then
-				for id in $(cat "$S/web.list"); do remove_web "$id"; done
+				: >"$S/web.list"
 				new_web
 			fi
 		fi

@@ -200,7 +200,8 @@ main() {
 		die "Aucune installation dans $DIR à mettre à jour : relancez sans --update."
 	fi
 
-	local repo tag asset base work layout
+	local repo tag asset base layout work
+	WORK_DIR=""
 	repo="$(resolve_repo "$REPO")"
 	tag="${VERSION:-$(latest_version "$repo")}"
 	[[ "$tag" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.]+)?$ ]] || die "Numéro de version invalide : $tag"
@@ -209,7 +210,8 @@ main() {
 	say "Mentazia $tag depuis $repo"
 
 	work="$(mktemp -d)"
-	trap 'rm -rf "$work"' EXIT
+	WORK_DIR="$work"
+	trap 'rm -rf "${WORK_DIR:-}"' EXIT
 	download "$base/$SUMS" "$work/$SUMS" || die "Fichier $SUMS introuvable pour $tag : installation refusée."
 	# The archive is named after the version with or without its « v ».
 	asset="mentazia-$tag.tar.gz"
@@ -245,6 +247,7 @@ main() {
 	local cmd=(install --version "${tag#v}")
 	[[ "$UPDATE" == 1 ]] && cmd=(update "${tag#v}")
 	export MENTAZIA_RELEASE_REPO="$repo"
+	rm -rf "$WORK_DIR"
 	# Piped through `curl | sudo bash`, stdin is this script: questions are read from the terminal.
 	if { : </dev/tty; } 2>/dev/null; then
 		exec "$DIR/deploy/mentazia.sh" "${cmd[@]}" "${PASS[@]}" </dev/tty
