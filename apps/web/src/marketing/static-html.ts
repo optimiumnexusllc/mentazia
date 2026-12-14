@@ -115,7 +115,8 @@ export async function servePublicPage(
 	if (personal || headers.has("set-cookie")) headers.set("cache-control", NOT_SHARED);
 	// The same HTML for every visitor: browsers may reuse it briefly, then revalidate in the background.
 	else if (stripped && !headers.has("cache-control")) headers.set("cache-control", STATIC_CACHE);
-	const body = withSiteScript((stripped ?? html).replace(PRIVATE_MARKER, "").replace(STATIC_MARKER, ""));
+	// A page React will hydrate keeps its head as rendered, markers included, so hydration finds what it expects.
+	const body = withSiteScript(stripped ? stripped.replace(PRIVATE_MARKER, "") : html);
 	const page = new Response(request.method === "HEAD" ? null : body, {
 		status: response.status,
 		statusText: response.statusText,

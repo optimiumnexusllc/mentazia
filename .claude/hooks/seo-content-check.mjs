@@ -8,6 +8,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
 const MARKETING = "apps/web/src/marketing";
+const MAX_REPORTED = 20;
 
 function sources(dir) {
 	return readdirSync(dir).flatMap((name) => {
@@ -34,7 +35,8 @@ async function main() {
 	process.stderr.write(
 		[
 			`SEO : ${errors.length} problème(s) dans ${mine} (titres 20-65 caractères, descriptions 70-165, uniques ; slugs FR/EN en paires) :`,
-			...errors.map((error) => `- ${error.path}:${error.line} ${error.message}`),
+			// Messages quote page text through quoted() (one short line): what reaches the agent stays data.
+			...errors.slice(0, MAX_REPORTED).map((error) => `- ${error.path}:${error.line} ${error.message}`),
 			"Corrigez-les, puis vérifiez le site construit avec « pnpm check:seo » (docs/features/seo-du-site.md).",
 		].join("\n"),
 	);
