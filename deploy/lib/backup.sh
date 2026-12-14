@@ -17,6 +17,7 @@ RESTIC_MIN_VERSION="0.16.0"
 BACKUP_PASSWORD_FILE="${BACKUP_PASSWORD_FILE:-/etc/mentazia/backup-password}"
 BACKUP_CRON_FILE="${BACKUP_CRON_FILE:-/etc/cron.d/mentazia-backup}"
 BACKUP_LOG_FILE="${BACKUP_LOG_FILE:-/var/log/mentazia-backup.log}"
+BACKUP_LOGROTATE_FILE="${BACKUP_LOGROTATE_FILE:-/etc/logrotate.d/mentazia-backup}"
 BACKUP_DB_NAME="${BACKUP_DB_NAME:-mentazia}"
 BACKUP_DB_USER="${BACKUP_DB_USER:-mentazia}"
 BACKUP_HEALTH_TIMEOUT="${BACKUP_HEALTH_TIMEOUT:-300}"
@@ -268,22 +269,28 @@ _bk_pg_dump() {
 # exactly those of the dump. The dump is left uncompressed on purpose: restic compresses it (zstd)
 # and deduplicates it against the previous nights, which a pre-compressed dump would defeat.
 _bk_dump_database() {
-	local dir="$1" snapshot="" facts="" rc=0
-	coproc BK_PSQL { _bk_psql 2>&1; }
-	printf 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;\nSELECT pg_export_snapshot();\n' >&"${BK_PSQL[1]}"
-	read -r -t 60 snapshot <&"${BK_PSQL[0]}" || snapshot=""
+	local dir="$1" snapshot="" facts="" rc=0 pid wfd rfd
+	# A psql session kept open on two FIFOs holds the exported snapshot while pg_dump reads it.
+	mkfifo -m 600 "$dir/.psql-in" "$dir/.psql-out" || return 1
+	_bk_psql <"$dir/.psql-in" >"$dir/.psql-out" 2>&1 &
+	pid=$!
+	exec {wfd}>"$dir/.psql-in" {rfd}<"$dir/.psql-out"
+	printf 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;\nSELECT pg_export_snapshot();\n' >&"$wfd"
+	read -r -t 60 snapshot <&"$rfd" || snapshot=""
 	if [[ "$snapshot" =~ ^[0-9A-Fa-f-]+$ ]]; then
-		_bk_facts_sql | tr '\n' ' ' >&"${BK_PSQL[1]}"
-		printf '\n' >&"${BK_PSQL[1]}"
-		read -r -t 900 facts <&"${BK_PSQL[0]}" || facts=""
-		_bk_pg_dump --snapshot="$snapshot" >"$dir/database.dump" || rc=1
-		printf 'COMMIT;\n' >&"${BK_PSQL[1]}"
+		{
+			_bk_facts_sql | tr '\n' ' '
+			printf '\n'
+		} >&"$wfd"
+		read -r -t 900 facts <&"$rfd" || facts=""
+		_bk_pg_dump --snapshot="$snapshot" >"$dir/database.dump" {wfd}>&- {rfd}<&- || rc=1
+		printf 'COMMIT;\n' >&"$wfd"
 	else
 		rc=2
 	fi
-	local input_fd="${BK_PSQL[1]}"
-	exec {input_fd}>&-
-	wait "$BK_PSQL_PID" 2>/dev/null || true
+	exec {wfd}>&- {rfd}<&-
+	wait "$pid" 2>/dev/null || true
+	rm -f "$dir/.psql-in" "$dir/.psql-out"
 	if ((rc == 2)); then
 		warn "Instantané PostgreSQL indisponible : sauvegarde sans instantané partagé (comptes approximatifs)."
 		_bk_pg_dump >"$dir/database.dump" || rc=1
@@ -772,7 +779,7 @@ _bk_wait_postgres() {
 _bk_restore_database() {
 	local dump="$1" suffix="$2" db="$BACKUP_DB_NAME"
 	_bk_wait_postgres || return 1
-	if ! printf 'DROP DATABASE IF EXISTS "%s_restore";\nCREATE DATABASE "%s_restore" TEMPLATE template0 OWNER "%s";\n' \
+	if ! printf 'SET client_min_messages = warning;\nDROP DATABASE IF EXISTS "%s_restore";\nCREATE DATABASE "%s_restore" TEMPLATE template0 OWNER "%s";\n' \
 		"$db" "$db" "$BACKUP_DB_USER" | _bk_psql postgres >/dev/null; then
 		_bk_err "Création de la base de restauration impossible."
 		return 1
@@ -810,6 +817,14 @@ _bk_app_healthy() {
 	local container
 	container="$(compose ps -q web 2>/dev/null)" || return 1
 	[[ -n "$container" && "$(docker inspect -f '{{.State.Health.Status}}' "$container" 2>/dev/null)" == healthy ]]
+}
+
+# Re-applies the schema and the database roles (pg_restore --no-owner leaves them to migrate).
+_bk_run_migrations() {
+	compose run --rm migrate >/dev/null 2>&1 || {
+		_bk_err "Les migrations ont échoué sur la base restaurée."
+		return 1
+	}
 }
 
 _bk_wait_app() {
@@ -974,8 +989,7 @@ _bk_apply_restore() {
 	fi
 	[[ "$RS_WITH_CERTS" == 1 ]] && _bk_restore_caddy "$dir/caddy-data.tar.gz"
 	_bk_step "Migrations et redémarrage"
-	compose up -d >/dev/null || warn "Redémarrage incomplet (voir « status »)."
-	if ! _bk_wait_app; then
+	if ! { _bk_run_migrations && compose up -d >/dev/null && _bk_wait_app; }; then
 		_bk_rollback_restore "$suffix" "$RS_WITH_ENV"
 		_bk_alert "Restauration Mentazia annulée" "La restauration de $(_bk_manifest_field "$dir/manifest.json" id) a été annulée : l'application ne répondait pas. Base précédente remise en service. Sauvegarde de sécurité : $safety."
 		_bk_err "Base précédente remise en service. La base restaurée est gardée sous ${BACKUP_DB_NAME}_failed_$suffix pour analyse."
@@ -1003,8 +1017,7 @@ _bk_restore_legacy_dump() {
 		compose up -d >/dev/null 2>&1 || true
 		die "Restauration en échec : base en service inchangée."
 	}
-	compose up -d >/dev/null || true
-	if ! _bk_wait_app; then
+	if ! { _bk_run_migrations && compose up -d >/dev/null && _bk_wait_app; }; then
 		_bk_rollback_restore "$suffix" 0
 		die "L'application ne répondait pas : base précédente remise en service."
 	fi
@@ -1173,8 +1186,8 @@ EOF
 		sed -i '/mentazia.sh backup/d; /sauvegarde de la base chaque nuit/d' "$CRON_FILE"
 		grep -qE '^[^#A-Z]' "$CRON_FILE" || rm -f "$CRON_FILE"
 	fi
-	if [[ -d /etc/logrotate.d ]]; then
-		printf '%s {\n\tweekly\n\trotate 8\n\tcompress\n\tmissingok\n\tnotifempty\n}\n' "$BACKUP_LOG_FILE" >/etc/logrotate.d/mentazia-backup
+	if [[ -d "$(dirname "$BACKUP_LOGROTATE_FILE")" ]]; then
+		printf '%s {\n\tweekly\n\trotate 8\n\tcompress\n\tmissingok\n\tnotifempty\n}\n' "$BACKUP_LOG_FILE" >"$BACKUP_LOGROTATE_FILE"
 	fi
 	ok "Sauvegarde planifiée ($nightly) et vérification hebdomadaire ($weekly)"
 }
