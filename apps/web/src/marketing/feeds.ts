@@ -14,6 +14,7 @@ import { CITIES, FEATURES, GLOSSARY, HOME_FAQ, INDUSTRIES } from "./content";
 import { GUIDE_FAQ, GUIDE_INTRO, GUIDE_SECTIONS, GUIDE_TITLE, GUIDE_UPDATED } from "./guide";
 import { PRICING_FAQ } from "./pages-main";
 import { APP_URL, absolute, industryPath, type Localized, locationPath, PAGES, termPath } from "./paths";
+import { articlePages } from "./resources/feed";
 import {
 	HOW_FAQ,
 	HOW_INTRO,
@@ -35,6 +36,7 @@ export function allPages(): Localized[] {
 		...CITIES.map((city) => locationPath(city.slug)),
 		...GLOSSARY.map((term) => termPath(term.slug)),
 		...acquisitionPages(),
+		...articlePages(),
 	];
 }
 

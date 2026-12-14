@@ -24,9 +24,11 @@ import {
 	locationPath,
 	PAGES,
 	type PageKey,
+	resourcePath,
 	termPath,
 	useCasePath,
 } from "../paths";
+import { ARTICLES } from "../resources/articles";
 import { BOILERPLATE, type BrandSettings, factText, officialFacts, WHAT_IT_DOES } from "./facts";
 
 export const GOOGLE_AI_FEATURES_URL = "https://developers.google.com/search/docs/appearance/ai-features";
@@ -93,14 +95,23 @@ const PAGE_LABELS: Partial<Record<PageKey, PageLabel>> = {
 			en: "Mentazia against Profound, Peec AI, AthenaHQ, Scrunch, Otterly, Ahrefs and Semrush, with dated sources",
 		},
 	},
+	resources: { title: { fr: "Ressources : articles sur le GEO", en: "Resources: articles on GEO" } },
 	countries: { title: { fr: "Visibilité IA par pays", en: "AI visibility by country" } },
 	useCases: { title: { fr: "Cas d’usage", en: "Use cases" } },
 };
 
 const START_HERE: readonly PageKey[] = ["press", "home", "howItWorks", "features", "pricing", "services", "about"];
 const FREE_TOOLS: readonly PageKey[] = ["aiCheck", "audit"];
-const RESOURCES: readonly PageKey[] = ["guide", "methodology", "barometer", "caseStudies", "glossary", "compare"];
-const LISTINGS: readonly PageKey[] = ["industries", "locations", "countries", "useCases"];
+const RESOURCES: readonly PageKey[] = [
+	"guide",
+	"methodology",
+	"barometer",
+	"caseStudies",
+	"glossary",
+	"compare",
+	"resources",
+];
+const LISTINGS: readonly PageKey[] = ["industries", "locations", "countries", "useCases", "resources"];
 const CURATED = new Set<PageKey>([...START_HERE, ...FREE_TOOLS, ...RESOURCES, ...LISTINGS]);
 
 const mdLink = (title: string, path: string, note?: string) =>
@@ -177,6 +188,13 @@ export function mentaziaLlmsTxt(settings: BrandSettings): string {
 		"",
 		pageLink("locations", "en"),
 		...CITIES.map((city) => mdLink(`GEO in ${city.name}, ${city.country.en}`, locationPath(city.slug).en)),
+		"",
+		"## Resources",
+		"",
+		pageLink("resources", "en"),
+		...ARTICLES.map((article) =>
+			mdLink(article.body.en.title, resourcePath(article.slug).en, article.body.en.description),
+		),
 		"",
 		"## Comparisons",
 		"",

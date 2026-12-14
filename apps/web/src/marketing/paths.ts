@@ -29,6 +29,7 @@ export const PAGES = {
 	compare: { fr: "/comparatifs", en: "/en/compare" },
 	countries: { fr: "/pays", en: "/en/countries" },
 	useCases: { fr: "/cas-usage", en: "/en/use-cases" },
+	resources: { fr: "/ressources", en: "/en/resources" },
 } as const satisfies Record<string, Localized>;
 
 export type PageKey = keyof typeof PAGES;
@@ -57,6 +58,11 @@ export const useCasePath = (slug: Localized): Localized => ({
 	en: `/en/use-cases/${slug.en}`,
 });
 
+export const resourcePath = (slug: Localized): Localized => ({
+	fr: `/ressources/${slug.fr}`,
+	en: `/en/resources/${slug.en}`,
+});
+
 export const termPath = (slug: Localized): Localized => ({
 	fr: `/glossaire/${slug.fr}`,
 	en: `/en/glossary/${slug.en}`,
@@ -81,6 +87,7 @@ const MARKETING_PREFIXES = [
 	"/comparatifs/",
 	"/pays/",
 	"/cas-usage/",
+	"/ressources/",
 	"/en/",
 ];
 const MARKETING_EXACT = new Set<string>(Object.values(PAGES).flatMap((page) => [page.fr, page.en]));
