@@ -7,7 +7,9 @@
 //   - SELECT, INSERT, UPDATE, DELETE on the tables of "public" and use of their
 //     sequences, now and for the tables later migrations create (default privileges);
 //   - owner of the "pgboss" schema: pg-boss creates its tables and one
-//     partition per queue at run time.
+//     partition per queue at run time;
+//   - SELECT on drizzle.__drizzle_migrations (read by /admin/instance and the
+//     detailed /api/health), nothing else in that schema.
 // Idempotent: every run converges to that state (and applies a new password).
 // Without MENTAZIA_DB_APP_PASSWORD it does nothing and the app keeps the owner role.
 import pg from "pg";
@@ -50,6 +52,15 @@ async function grantPublicSchema() {
 	await client.query(`${forOwner} GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ${R}`);
 	await client.query(`${forOwner} GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO ${R}`);
 	await client.query(`${forOwner} GRANT EXECUTE ON FUNCTIONS TO ${R}`);
+}
+
+const MIGRATIONS_TABLE = "drizzle.__drizzle_migrations";
+
+async function grantMigrationsRead() {
+	const { rows } = await client.query("SELECT to_regclass($1) IS NOT NULL AS present", [MIGRATIONS_TABLE]);
+	if (!rows[0].present) return;
+	await client.query(`GRANT USAGE ON SCHEMA drizzle TO ${R}`);
+	await client.query(`GRANT SELECT ON ${MIGRATIONS_TABLE} TO ${R}`);
 }
 
 // pg-boss runs `CREATE SCHEMA IF NOT EXISTS` until it is installed, which
@@ -116,6 +127,7 @@ try {
 	await client.query("SELECT pg_advisory_xact_lock(hashtext('mentazia-db-roles'))");
 	await ensureRole();
 	await grantPublicSchema();
+	await grantMigrationsRead();
 	await handOverBossSchema();
 	await bossInstallWindow();
 	await client.query("COMMIT");
