@@ -1,7 +1,11 @@
-# Dependencies
+# Build context for docker/Dockerfile. Nothing here may carry a secret into an
+# image layer: environment files, keys, backups and git history stay out.
+
+# Dependencies (installed inside the image from the lockfile)
 node_modules
 **/node_modules
 .pnpm-store
+**/.pnpm-store
 
 # Build outputs
 .next
@@ -24,26 +28,61 @@ build
 **/.git
 .gitignore
 **/.gitignore
+.gitattributes
 
-# IDE
+# IDE and agents
 .idea
 **/.idea
 .vscode
 **/.vscode
 .cursor
 **/.cursor
+.cursor-plugin
+.cursorignore
+.claude
+**/.claude
 *.swp
 **/*.swp
 *.swo
 **/*.swo
 
-# Environment files (use Docker env vars instead)
+# Environment files and secrets: never in the context, examples included.
 .env
 **/.env
 .env.*
 **/.env.*
-!.env.example
-!**/.env.example
+*.pem
+**/*.pem
+*.key
+**/*.key
+*.p12
+**/*.p12
+*.pfx
+**/*.pfx
+id_rsa*
+**/id_rsa*
+id_ed25519*
+**/id_ed25519*
+.netrc
+**/.netrc
+.npmrc
+**/.npmrc
+.pgpass
+**/.pgpass
+credentials*.json
+**/credentials*.json
+service-account*.json
+**/service-account*.json
+*.sigstore.json
+**/*.sigstore.json
+
+# Server state: database backups and dumps
+backups
+**/backups
+*.dump
+**/*.dump
+*.sql.gz
+**/*.sql.gz
 
 # Test files
 coverage
@@ -59,24 +98,32 @@ coverage
 __tests__
 **/__tests__
 
-# Documentation
+# Documentation (the public site's articles are content, kept below)
 docs
 *.md
 **/*.md
-!README.md
-!**/README.md
+!apps/web/src/marketing/resources/articles/*.md
 
-# Docker (don't copy init scripts into build)
+# Deployment and CI files: the image never needs them
+.github
+deploy
+docker-compose*.yml
+docker/Dockerfile
 docker/init-scripts
+.dockerignore
+.changeset
 
 # Directories not needed in Docker builds
 e2e
 .elmo
 **/.elmo
 apps/cli
-
-# pnpm config (use-node-version breaks Alpine/MUSL Docker builds)
-.npmrc
+apps/www
+packages/docs
+evals
+plugins
+skills
+mcp
 
 # Misc
 .DS_Store
