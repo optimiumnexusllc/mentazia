@@ -5,6 +5,7 @@
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { DEFAULT_APP_NAME, MCP_PATH } from "@workspace/config/constants";
+import { Alert, AlertDescription, AlertTitle } from "@workspace/ui/components/alert";
 import { Badge } from "@workspace/ui/components/badge";
 import { Card } from "@workspace/ui/components/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@workspace/ui/components/table";
@@ -175,6 +176,22 @@ function McpSettingsPage() {
 
 			<section className="space-y-3">
 				<h2 className="text-lg font-semibold">Se connecter</h2>
+				<Alert>
+					<AlertTitle>Lecture seule sauf accord explicite</AlertTitle>
+					<AlertDescription>
+						<p>
+							Une connexion OAuth ne fait que lire, sauf si vous cochez « Autoriser aussi les modifications » sur
+							l’écran d’autorisation. Un client connecté avant l’arrivée de cette case est passé en lecture seule : ses
+							outils d’écriture ne sont plus proposés, sans message d’erreur.
+						</p>
+						<p>
+							Pour lui rendre l’écriture, retirez le serveur du client (par exemple{" "}
+							<InlineCode>claude mcp remove {id}</InlineCode>), ajoutez-le de nouveau avec la commande ci-dessous, puis
+							cochez la case en vous connectant. Le retirer compte : le client s’enregistre alors de nouveau, et seul un
+							nouvel enregistrement peut demander l’écriture.
+						</p>
+					</AlertDescription>
+				</Alert>
 				<Tabs defaultValue={clients[0].value}>
 					<TabsList>
 						{clients.map((client) => (

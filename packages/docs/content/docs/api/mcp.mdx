@@ -328,5 +328,10 @@ would then be refused:
 A read-write key can create and edit prompts over MCP, but no tool deletes data and no tool changes
 billing — those are [REST API](/docs/api) concerns or reserved for an instance admin key entirely.
 
-A connection you signed in from acts as you and reaches everything you can, so scopes are a property
-of a key rather than of the sign-in.
+A connection you signed in from acts as you and reaches the organizations and brands you can, but it
+only reads unless you tick **Also allow changes** on the authorization screen when you sign in.
+
+A client connected before that box existed can only read: its write tools are no longer offered,
+without an error. To let it write again, remove the server from the client (for Claude Code,
+`claude mcp remove elmo`), add it again, and tick the box when you sign in. Removing it matters:
+the client then registers again, and only a new registration can ask for write access.
