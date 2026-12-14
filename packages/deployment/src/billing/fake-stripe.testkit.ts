@@ -4,7 +4,12 @@
  * a webhook secret only on creation.
  */
 
-import type Stripe from "stripe";
+import Stripe from "stripe";
+
+/** A real SDK client that never calls the network, for signing and verifying test webhook deliveries. */
+export function offlineStripe(): Stripe {
+	return new Stripe("sk_test_placeholder0000");
+}
 
 export interface FakePrice {
 	id: string;
