@@ -51,7 +51,7 @@ function isDomainError(error: Error): boolean {
 	return error.constructor !== Error;
 }
 
-function looksInternal(error: unknown, depth = 0): boolean {
+export function looksInternal(error: unknown, depth = 0): boolean {
 	if (!(error instanceof Error) || depth > MAX_CAUSE_DEPTH) return false;
 	if (INTERNAL_NAMES.has(error.name) || INTERNAL_NAMES.has(error.constructor?.name ?? "")) return true;
 	if (fromDriver(error) || INTERNAL_WORDING.test(error.message)) return true;
@@ -75,10 +75,9 @@ export type PublicErrorOutcome =
 	| { kind: "replace"; error: Error; reference: string };
 
 /** Decides what the browser sees; the caller logs the original when it is replaced. */
-export function toPublicError(error: unknown): PublicErrorOutcome {
+export function toPublicError(error: unknown, reference = errorReference()): PublicErrorOutcome {
 	if (!(error instanceof Error)) return { kind: "pass", error };
 	if (looksInternal(error)) {
-		const reference = errorReference();
 		return { kind: "replace", error: new Error(internalErrorMessage(reference)), reference };
 	}
 	if ("cause" in error) {
