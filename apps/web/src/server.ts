@@ -11,6 +11,14 @@ import { AD_TAG_CSP } from "@workspace/ui/lib/ad-tags";
 import { auth } from "./lib/auth/server";
 import { maintenanceResponse } from "./lib/maintenance-gate";
 import { decideHost, hostsFromEnv, requestLocale } from "./lib/site-routing";
+import {
+	markdownLocation,
+	markdownRequestOf,
+	renderMarkdown,
+	routingUrl,
+	withMarkdownAlternate,
+} from "./marketing/brand/markdown";
+import { localeOfPath } from "./marketing/paths";
 import { serveStatic } from "./marketing/static-html";
 
 const HOSTS = hostsFromEnv();
@@ -81,6 +89,12 @@ function indexNowKeyFile(request: Request): Response | null {
 	});
 }
 
+/** Content pages lose the app runtime; pages of the site name their Markdown version. */
+async function sitePage(request: Request, response: Response, servesSite: boolean): Promise<Response> {
+	const page = STATIC_MARKETING_PAGES ? await serveStatic(response) : response;
+	return servesSite ? withMarkdownAlternate(request, page) : page;
+}
+
 async function isAdminRequest(request: Request): Promise<boolean> {
 	const session = await auth.api.getSession({ headers: request.headers });
 	return session?.user.role === "admin";
@@ -95,13 +109,16 @@ export default createServerEntry(
 				// Before any host redirect: Bing fetches the key file on the public site's own host.
 				const keyFile = indexNowKeyFile(request);
 				if (keyFile) return addSecurityHeaders(keyFile);
-				const decision = decideHost(new URL(request.url), HOSTS);
+				const markdown = markdownRequestOf(request);
+				const decision = decideHost(routingUrl(request, markdown), HOSTS);
 				if (decision.redirect) {
+					const location = markdown?.suffix ? markdownLocation(decision.redirect.location) : decision.redirect.location;
 					return addSecurityHeaders(
-						new Response(null, { status: decision.redirect.status, headers: { Location: decision.redirect.location } }),
+						new Response(null, { status: decision.redirect.status, headers: { Location: location } }),
 					);
 				}
-				const locale = requestLocale(request, decision.onSite);
+				const servesSite = decision.onSite || !HOSTS;
+				const locale = markdown ? localeOfPath(markdown.page) : requestLocale(request, decision.onSite);
 				return runWithLocale(locale, async () => {
 					const paused = await maintenanceResponse({
 						request,
@@ -112,8 +129,11 @@ export default createServerEntry(
 						contactEmail: BRAND.supportEmail,
 					});
 					if (paused) return addSecurityHeaders(paused);
-					const response = await handler.fetch(request);
-					return addSecurityHeaders(STATIC_MARKETING_PAGES ? await serveStatic(response) : response);
+					if (markdown && servesSite) {
+						const page = await renderMarkdown(request, markdown.page, (inner) => handler.fetch(inner));
+						if (page) return addSecurityHeaders(page);
+					}
+					return addSecurityHeaders(await sitePage(request, await handler.fetch(request), servesSite));
 				});
 			}),
 	}),

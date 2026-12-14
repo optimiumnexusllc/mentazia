@@ -96,8 +96,8 @@ export function checkCopy(check: AuditCheck): CheckCopy {
 		"llms-txt": () => ({
 			title: "llms.txt",
 			why: tl(
-				"Un standard émergent : un résumé en Markdown de votre site, pensé pour les IA.",
-				"An emerging standard: a Markdown summary of your site written for AI.",
+				"Une proposition encore débattue : un résumé en Markdown de votre site, pensé pour les IA. Google ne l’utilise pas ; son effet sur les autres assistants n’est pas démontré.",
+				"A proposal still under debate: a Markdown summary of your site written for AI. Google does not use it; its effect on other assistants is unproven.",
 			),
 			fix: tl(
 				"Publiez /llms.txt avec votre description, vos offres et les liens vers vos pages clés.",

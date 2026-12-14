@@ -12,19 +12,24 @@ import { Card, CardContent } from "@workspace/ui/components/card";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
 import { cn } from "@workspace/ui/lib/utils";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { SiteAuditReport } from "@/components/site-audit/site-audit-report";
 import { l, MarketingShell } from "@/marketing/layout";
 import { APP_URL, PAGES } from "@/marketing/paths";
 import { runPublicSiteAuditFn } from "@/server/site-audit-fn";
 import { AUDIT_FAQ } from "./audit-faq";
+import { type FormError, formError } from "./form-error";
 
 export function PublicAuditPage() {
 	const [url, setUrl] = useState("");
 	const [email, setEmail] = useState("");
 	const [pending, setPending] = useState(false);
-	const [error, setError] = useState<string | null>(null);
+	const [error, setError] = useState<FormError | null>(null);
 	const [result, setResult] = useState<SiteAuditResult | null>(null);
+	const resultHeading = useRef<HTMLHeadingElement>(null);
+	useEffect(() => {
+		if (result) resultHeading.current?.focus();
+	}, [result]);
 
 	const submit = async (event: FormEvent) => {
 		event.preventDefault();
@@ -33,7 +38,12 @@ export function PublicAuditPage() {
 		try {
 			setResult(await runPublicSiteAuditFn({ data: { url, email } }));
 		} catch (cause) {
-			setError(cause instanceof Error ? cause.message : tl("L’audit a échoué.", "The audit failed."));
+			const next = formError(
+				cause,
+				tl("L’audit a échoué. Réessayez dans un instant.", "The audit failed. Try again in a moment."),
+			);
+			setError(next);
+			if (next.field) document.getElementById(next.field === "email" ? "audit-email" : "audit-url")?.focus();
 		} finally {
 			setPending(false);
 		}
@@ -42,7 +52,7 @@ export function PublicAuditPage() {
 	return (
 		<MarketingShell alternate={PAGES.audit}>
 			<div className="bg-gradient-to-b from-indigo-50/70 to-background">
-				<main className="mx-auto max-w-4xl px-6 pb-20">
+				<div className="mx-auto max-w-4xl px-6 pb-20">
 					<section className="pt-10 pb-8 text-center">
 						<p className="mb-4 inline-flex items-center gap-1.5 rounded-full border bg-background px-3 py-1 text-xs font-medium text-primary">
 							<IconSparkles className="size-3.5" />
@@ -61,12 +71,18 @@ export function PublicAuditPage() {
 
 					<Card className="mx-auto max-w-2xl shadow-lg">
 						<CardContent className="pt-6">
-							<form onSubmit={submit} className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+							<form
+								onSubmit={submit}
+								aria-busy={pending}
+								className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+							>
 								<div className="grid gap-1.5">
 									<Label htmlFor="audit-url">{tl("Votre site", "Your website")}</Label>
 									<Input
 										id="audit-url"
 										required
+										aria-describedby={error ? "audit-error" : undefined}
+										aria-invalid={error?.field === "url" || undefined}
 										inputMode="url"
 										autoComplete="url"
 										placeholder="exemple.com"
@@ -80,6 +96,8 @@ export function PublicAuditPage() {
 										id="audit-email"
 										type="email"
 										required
+										aria-describedby={error ? "audit-error" : undefined}
+										aria-invalid={error?.field === "email" || undefined}
 										autoComplete="email"
 										placeholder={tl("vous@entreprise.com", "you@company.com")}
 										value={email}
@@ -92,15 +110,18 @@ export function PublicAuditPage() {
 								</Button>
 							</form>
 							<p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
-								<IconLock className="size-3.5" />
+								<IconLock className="size-3.5 shrink-0" aria-hidden />
 								{tl(
 									"Nous vous enverrons votre rapport et quelques conseils GEO. Désinscription en un clic.",
 									"We’ll send you your report and a few GEO tips. Unsubscribe in one click.",
 								)}
 							</p>
+							<p role="status" className="sr-only">
+								{pending ? tl("Audit en cours, 30 secondes environ.", "Audit running, about 30 seconds.") : ""}
+							</p>
 							{error && (
-								<p role="alert" className="mt-3 text-sm text-destructive">
-									{error}
+								<p id="audit-error" role="alert" className="mt-3 text-sm text-destructive">
+									{error.message}
 								</p>
 							)}
 						</CardContent>
@@ -120,7 +141,15 @@ export function PublicAuditPage() {
 					</p>
 
 					{result && (
-						<section className="mt-10 space-y-6">
+						<section aria-labelledby="audit-result" className="mt-10 space-y-6">
+							<h2
+								id="audit-result"
+								ref={resultHeading}
+								tabIndex={-1}
+								className="text-2xl font-bold tracking-tight outline-none"
+							>
+								{tl("Résultat de l’audit", "Audit result")}
+							</h2>
 							<SiteAuditReport result={result} />
 							<NextStep />
 						</section>
@@ -129,7 +158,7 @@ export function PublicAuditPage() {
 					{!result && <WhatWeCheck />}
 
 					<Faq />
-				</main>
+				</div>
 			</div>
 		</MarketingShell>
 	);
@@ -167,7 +196,9 @@ function Faq() {
 				{AUDIT_FAQ.map((faq) => ({ question: l(faq.q), answer: l(faq.a) })).map((item) => (
 					<details key={item.question} className="group p-5">
 						<summary className="cursor-pointer list-none font-medium">
-							<span className="mr-2 inline-block text-primary transition-transform group-open:rotate-90">›</span>
+							<span aria-hidden className="mr-2 inline-block text-primary transition-transform group-open:rotate-90">
+								›
+							</span>
 							{item.question}
 						</summary>
 						<p className="mt-3 text-sm leading-relaxed text-muted-foreground">{item.answer}</p>
@@ -197,13 +228,18 @@ function WhatWeCheck() {
 		],
 	];
 	return (
-		<section className="mt-12 grid gap-4 sm:grid-cols-3">
-			{items.map(([title, text]) => (
-				<div key={title} className="rounded-xl border bg-background p-5">
-					<h3 className="font-semibold">{title}</h3>
-					<p className="mt-1 text-sm text-muted-foreground">{text}</p>
-				</div>
-			))}
+		<section aria-labelledby="audit-checks" className="mt-12">
+			<h2 id="audit-checks" className="text-2xl font-bold tracking-tight">
+				{tl("Ce que l’audit vérifie", "What the Audit Checks")}
+			</h2>
+			<div className="mt-6 grid gap-4 sm:grid-cols-3">
+				{items.map(([title, text]) => (
+					<div key={title} className="rounded-xl border bg-background p-5">
+						<h3 className="font-semibold">{title}</h3>
+						<p className="mt-1 text-sm text-muted-foreground">{text}</p>
+					</div>
+				))}
+			</div>
 		</section>
 	);
 }

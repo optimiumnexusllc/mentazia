@@ -57,8 +57,8 @@ export function homeHead() {
 			en: "Mentazia · Be the brand AI recommends",
 		},
 		description: {
-			fr: "Mesurez chaque jour si ChatGPT, Gemini, Claude, Perplexity et Google AI recommandent votre marque face à vos concurrents, et améliorez votre visibilité IA.",
-			en: "Measure daily whether ChatGPT, Gemini, Claude, Perplexity and Google AI recommend your brand versus competitors, and grow your AI visibility. Free check.",
+			fr: "Mesurez chaque jour si les IA de votre choix (ChatGPT, Gemini, Claude, Perplexity, Google AI…) recommandent votre marque face à vos concurrents.",
+			en: "Measure daily whether the AI engines you choose (ChatGPT, Gemini, Claude, Perplexity, Google AI…) recommend your brand versus your competitors.",
 		},
 		jsonLd: [softwareLd(locale), faqLd(HOME_FAQ, locale)],
 	});
@@ -73,8 +73,8 @@ export function featuresHead() {
 			en: "Features: AI Visibility Tracking · Mentazia",
 		},
 		description: {
-			fr: "Suivi quotidien sur 12 IA, part de voix, sentiment, sources citées, audit technique, trafic IA, alertes, rapports en marque blanche, badge GEO, API et MCP.",
-			en: "Daily tracking on 12 AIs, share of voice, sentiment, cited sources, site audit, AI traffic, alerts, white-label reports, GEO badge, API and MCP.",
+			fr: "Suivi des IA de votre choix (ChatGPT, Gemini, Claude, Perplexity…), part de voix, sentiment, sources citées, audit technique, alertes, rapports, API et MCP.",
+			en: "Tracking on the AI engines you choose (ChatGPT, Gemini, Claude, Perplexity…), share of voice, sentiment, cited sources, site audit, alerts, reports, API and MCP.",
 		},
 		jsonLd: [softwareLd(locale)],
 	});

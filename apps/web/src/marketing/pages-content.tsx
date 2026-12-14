@@ -3,11 +3,15 @@ import { BRAND } from "@workspace/config/brand";
 import { getLocale } from "@workspace/i18n";
 import { buttonVariants } from "@workspace/ui/components/button";
 import { fillQuestion, packFor } from "@/lib/sector-packs";
+import { COUNTRIES } from "./acquisition/countries";
+import { USE_CASES } from "./acquisition/use-cases";
+import { NOT_CLAIMED } from "./brand/facts";
 import { CITIES, type City, GLOSSARY, INDUSTRIES, type Industry, type Term } from "./content";
 import { GUIDE_FAQ, GUIDE_INTRO, GUIDE_SECTIONS, GUIDE_TITLE, GUIDE_UPDATED } from "./guide";
 import { Breadcrumbs, CtaBand, l, MarketingShell, quote } from "./layout";
 import { FaqList } from "./pages-main";
-import { industryPath, locationPath, PAGES, termPath } from "./paths";
+import { countryPath, industryPath, locationPath, PAGES, termPath, useCasePath } from "./paths";
+import { GuideFurtherReading } from "./resources/pages";
 
 const home = () => ({ name: l({ fr: "Accueil", en: "Home" }), href: l(PAGES.home) });
 
@@ -86,6 +90,7 @@ export function GuidePage() {
 						<h2 className="text-2xl font-bold">{l({ fr: "Questions fréquentes sur le GEO", en: "GEO FAQ" })}</h2>
 						<FaqList faqs={GUIDE_FAQ} />
 					</section>
+					<GuideFurtherReading />
 				</article>
 			</div>
 			<CtaBand
@@ -149,8 +154,8 @@ function PackPreview({ sector }: { sector: string }) {
 			</h2>
 			<p className="text-muted-foreground">
 				{l({
-					fr: "Ajoutées en un clic à votre compte, adaptées à votre ville, puis suivies chaque jour sur 12 IA.",
-					en: "Added to your account in one click, adapted to your city, then tracked daily on 12 AIs.",
+					fr: "Ajoutées en un clic à votre compte, adaptées à votre ville, puis suivies chaque jour sur les IA de votre choix.",
+					en: "Added to your account in one click, adapted to your city, then tracked daily on the AI engines you choose.",
 				})}
 			</p>
 			<ol className="grid list-decimal gap-x-8 gap-y-2 pl-6 sm:grid-cols-2">
@@ -165,6 +170,7 @@ function PackPreview({ sector }: { sector: string }) {
 export function IndustryPage({ industry }: { industry: Industry }) {
 	const others = INDUSTRIES.filter((other) => other.slug.fr !== industry.slug.fr).slice(0, 6);
 	const cities = CITIES.filter((city) => city.focus.includes(industry.slug.fr));
+	const useCases = USE_CASES.filter((useCase) => useCase.industries.includes(industry.slug.fr));
 	return (
 		<MarketingShell alternate={industryPath(industry.slug)}>
 			<PageHero
@@ -226,6 +232,20 @@ export function IndustryPage({ industry }: { industry: Industry }) {
 						))}
 					</ul>
 				</section>
+				{useCases.length > 0 && (
+					<p>
+						{useCases.map((useCase) => (
+							<a
+								key={useCase.slug.fr}
+								href={l(useCasePath(useCase.slug))}
+								className="mr-4 inline-flex items-center gap-1 font-medium text-primary hover:underline"
+							>
+								{l({ fr: "Cas d’usage :", en: "Use case:" })} {l(useCase.name)}
+								<IconArrowRight className="size-4" />
+							</a>
+						))}
+					</p>
+				)}
 				{cities.length > 0 && (
 					<section className="space-y-4">
 						<h2 className="text-2xl font-bold">{l({ fr: "Par ville", en: "By city" })}</h2>
@@ -300,6 +320,7 @@ export function LocationPage({ city }: { city: City }) {
 	const industries = city.focus
 		.map((slug) => INDUSTRIES.find((industry) => industry.slug.fr === slug))
 		.filter((industry): industry is Industry => Boolean(industry));
+	const country = COUNTRIES.find((candidate) => candidate.cities.includes(city.slug));
 	return (
 		<MarketingShell alternate={locationPath(city.slug)}>
 			<PageHero
@@ -348,6 +369,20 @@ export function LocationPage({ city }: { city: City }) {
 						))}
 					</div>
 				</section>
+				{country && (
+					<p>
+						<a
+							href={l(countryPath(country.slug))}
+							className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+						>
+							{l({
+								fr: `Langues, usage de l’IA et prix ${country.inName.fr}`,
+								en: `Languages, AI use and prices ${country.inName.en}`,
+							})}
+							<IconArrowRight className="size-4" />
+						</a>
+					</p>
+				)}
 				<section className="space-y-4">
 					<h2 className="text-2xl font-bold">{l({ fr: "Comment ça marche", en: "How it works" })}</h2>
 					<ol className="list-decimal space-y-2 pl-6 text-lg">
@@ -359,8 +394,8 @@ export function LocationPage({ city }: { city: City }) {
 						</li>
 						<li>
 							{l({
-								fr: "Mentazia les pose chaque jour à 12 IA et mesure qui est recommandé.",
-								en: "Mentazia asks them daily to 12 AIs and measures who gets recommended.",
+								fr: "Mentazia les pose chaque jour aux IA de votre choix et mesure qui est recommandé.",
+								en: "Mentazia asks them daily to the AI engines you choose and measures who gets recommended.",
 							})}
 						</li>
 						<li>
@@ -486,6 +521,26 @@ export function AboutPage() {
 							fr: `Mentazia est édité par ${BRAND.legalEntity}, société à responsabilité limitée de l’État du Delaware (États-Unis). Le produit est conçu en français et en anglais, d’abord pour les marchés francophones d’Afrique et d’Europe.`,
 							en: `Mentazia is published by ${BRAND.legalEntity}, a Delaware (United States) limited liability company. The product is built in French and English, first for French-speaking markets in Africa and Europe.`,
 						})}
+					</p>
+				</section>
+				<section className="space-y-3">
+					<h2 className="text-2xl font-bold">
+						{l({ fr: "Ce que nous ne promettons pas", en: "What We Don’t Promise" })}
+					</h2>
+					<p>{l(NOT_CLAIMED)}</p>
+				</section>
+				<section className="space-y-3">
+					<h2 className="text-2xl font-bold">
+						{l({ fr: "Presse et faits officiels", en: "Press and Official Facts" })}
+					</h2>
+					<p>
+						{l({
+							fr: "Offres et prix, marchés, langues, logos à télécharger et contact presse sont réunis sur une seule page, tenue à jour à partir du catalogue de facturation.",
+							en: "Plans and prices, markets, languages, downloadable logos and the press contact are on one page, kept up to date from the billing catalog.",
+						})}{" "}
+						<a href={l(PAGES.press)} className="text-primary hover:underline">
+							{l({ fr: "Mentazia en bref", en: "Mentazia at a glance" })}
+						</a>
 					</p>
 				</section>
 				<section className="space-y-3">

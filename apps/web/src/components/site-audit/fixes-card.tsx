@@ -57,7 +57,7 @@ export function FixesCard({ result }: { result: SiteAuditResult }) {
 	return (
 		<Card className="border-primary/30">
 			<CardHeader>
-				<CardTitle className="flex items-center gap-2">
+				<CardTitle role="heading" aria-level={3} className="flex items-center gap-2">
 					<IconWand className="size-5 text-primary" />
 					{tl("Corrections prêtes à copier", "Ready-to-paste fixes")}
 				</CardTitle>

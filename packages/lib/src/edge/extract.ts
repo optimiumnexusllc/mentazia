@@ -263,6 +263,35 @@ function countWords(markdown: string): number {
 	return markdown.split(SPACES).filter((word) => WORDLIKE.test(word)).length;
 }
 
+/** An element's content as Markdown, written the same way as a page's (links made absolute against `url`). */
+export function elementMarkdown(root: Element, url: string): string {
+	return blocksOf(root, { base: new URL(url), depth: 0 })
+		.replace(BLANK_LINES, "\n\n")
+		.trim()
+		.slice(0, MAX_MARKDOWN);
+}
+
+/**
+ * A page's `<main>` as Markdown, for sites whose markup is known to put all of
+ * the page's own content there (Mentazia's own site). Null without a `<main>`.
+ */
+export function extractMain(html: string, url: string): Omit<ExtractedPage, "sourceHash" | "words"> | null {
+	const { document } = parseHTML(html);
+	stripInjected(document);
+	const main = document.querySelector("main");
+	if (!main) return null;
+	// Decorative marks (separators, icons) that assistive technology skips too.
+	Array.from(main.querySelectorAll('[aria-hidden="true"]')).forEach((node) => {
+		node.remove();
+	});
+	return {
+		title: pageTitle(document),
+		description: metaDescription(document),
+		lang: document.documentElement?.getAttribute("lang")?.trim() || null,
+		markdown: elementMarkdown(main, url),
+	};
+}
+
 export function extractPage(html: string, url: string): ExtractedPage {
 	const { document } = parseHTML(html);
 	stripInjected(document);

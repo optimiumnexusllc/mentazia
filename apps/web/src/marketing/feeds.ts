@@ -9,10 +9,22 @@ import { SERVICE_OFFERS } from "@workspace/config/geo-services";
 import { AGENCY_TOOLS_PLANS, PLAN_KEYS, PLANS } from "@workspace/config/plans";
 import { AI_CRAWLERS } from "@workspace/lib/site-audit/crawlers";
 import { LEGAL_CONTENT } from "@/lib/legal-content";
+import { acquisitionPages } from "./acquisition/pages";
 import { CITIES, FEATURES, GLOSSARY, HOME_FAQ, INDUSTRIES } from "./content";
 import { GUIDE_FAQ, GUIDE_INTRO, GUIDE_SECTIONS, GUIDE_TITLE, GUIDE_UPDATED } from "./guide";
-import { APP_URL, absolute, industryPath, type Localized, locationPath, PAGES, type PageKey, termPath } from "./paths";
+import {
+	APP_URL,
+	absolute,
+	industryPath,
+	type Localized,
+	locationPath,
+	PAGES,
+	type PageKey,
+	resourcePath,
+	termPath,
+} from "./paths";
 import { PRICING_FAQ } from "./pricing-faq";
+import { ARTICLES } from "./resources/articles";
 import {
 	HOW_FAQ,
 	HOW_INTRO,
@@ -46,7 +58,17 @@ export const PAGE_UPDATED: Partial<Record<PageKey, string>> = {
 	methodology: "2026-12-13",
 	caseStudies: "2026-12-13",
 	barometer: "2026-12-13",
+	press: "2026-12-14",
+	compare: "2026-12-14",
+	countries: "2026-12-14",
+	useCases: "2026-12-14",
+	resources: ARTICLES.map((article) => article.updated)
+		.sort()
+		.at(-1),
 };
+
+/** Comparisons, countries and use cases: their data and text were last revised together. */
+const ACQUISITION_UPDATED = "2026-12-14";
 
 export interface SitemapEntry {
 	path: Localized;
@@ -68,6 +90,8 @@ export function sitemapEntries(): SitemapEntry[] {
 		...INDUSTRIES.map((industry) => ({ path: industryPath(industry.slug), updated: section("industries") })),
 		...CITIES.map((city) => ({ path: locationPath(city.slug), updated: section("locations") })),
 		...GLOSSARY.map((term) => ({ path: termPath(term.slug), updated: section("glossary") })),
+		...acquisitionPages().map((path) => ({ path, updated: ACQUISITION_UPDATED })),
+		...ARTICLES.map((article) => ({ path: resourcePath(article.slug), updated: article.updated })),
 	];
 }
 

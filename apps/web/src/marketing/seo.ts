@@ -8,6 +8,8 @@
 import { BRAND } from "@workspace/config/brand";
 import { PLAN_KEYS, PLANS } from "@workspace/config/plans";
 import { getLocale, type Locale } from "@workspace/i18n";
+import { markdownPath } from "@workspace/lib/edge/paths";
+import { brandSettingsFromEnv } from "./brand/facts";
 import type { Faq, Term } from "./content";
 import { absolute, type Localized, SITE_URL } from "./paths";
 import { STATIC_META } from "./static-html";
@@ -29,22 +31,9 @@ export function jsonLdScript(data: object): { type: string; children: string } {
 	return { type: "application/ld+json", children: JSON.stringify(data).replace(OPENING_ANGLE, "\\u003c") };
 }
 
-/** Profiles listed in ORGANIZATION_SAME_AS (comma-separated https URLs); none exist until the operator sets them. */
-export function parseSameAs(value: string | undefined): string[] {
-	return (value ?? "")
-		.split(",")
-		.map((item) => item.trim())
-		.filter((item) => {
-			try {
-				return new URL(item).protocol === "https:";
-			} catch {
-				return false;
-			}
-		});
-}
-
 function sameAs(): string[] {
-	if (typeof window === "undefined") return parseSameAs(process.env.ORGANIZATION_SAME_AS);
+	// Profiles listed in BRAND_SAME_AS; none until the operator sets them.
+	if (typeof window === "undefined") return brandSettingsFromEnv().sameAs;
 	// The browser has no server environment: reuse what the server rendered, so hydration changes nothing.
 	const scripts = [...document.querySelectorAll('script[type="application/ld+json"]')];
 	const organization = scripts.flatMap(graphOf).find((node) => node["@id"] === ORG_ID);
@@ -70,14 +59,6 @@ export function organizationLd(): object {
 		logo: { "@type": "ImageObject", url: LOGO, width: LOGO_SIZE, height: LOGO_SIZE },
 		email: BRAND.supportEmail,
 		description: BRAND.description,
-		address: {
-			"@type": "PostalAddress",
-			streetAddress: "251 Little Falls Drive",
-			addressLocality: "Wilmington",
-			addressRegion: "DE",
-			postalCode: "19808",
-			addressCountry: "US",
-		},
 		areaServed: ["CI", "SN", "CM", "FR", "BE", "CH", "CA", "MA", "TN", "Worldwide"],
 		knowsAbout: [
 			"Generative Engine Optimization",
@@ -122,8 +103,8 @@ export function softwareLd(locale: Locale): object {
 		publisher: { "@id": ORG_ID },
 		description:
 			locale === "fr"
-				? "Plateforme de GEO : suivi quotidien de la visibilité d’une marque dans 12 IA, part de voix, sentiment, sources citées, audit technique et rapports en marque blanche."
-				: "GEO platform: daily tracking of a brand’s visibility in 12 AIs, share of voice, sentiment, cited sources, site audit and white-label reports.",
+				? "Plateforme de GEO : suivi de la visibilité d’une marque dans les IA de votre choix (ChatGPT, Gemini, Claude, Perplexity, Google AI…), part de voix, sentiment, sources citées, audit technique et rapports en marque blanche."
+				: "GEO platform: tracking of a brand’s visibility in the AI engines you choose (ChatGPT, Gemini, Claude, Perplexity, Google AI…), share of voice, sentiment, cited sources, site audit and white-label reports.",
 		offers: {
 			"@type": "AggregateOffer",
 			priceCurrency: "USD",
@@ -315,6 +296,7 @@ export function marketingHead(input: MarketingHeadInput) {
 			{ rel: "alternate", hrefLang: "fr", href: absolute(input.path.fr) },
 			{ rel: "alternate", hrefLang: "en", href: absolute(input.path.en) },
 			{ rel: "alternate", hrefLang: "x-default", href: absolute(input.path.fr) },
+			{ rel: "alternate", type: "text/markdown", href: absolute(markdownPath(input.path[locale])) },
 		],
 		scripts: [jsonLdScript(graph)],
 	};

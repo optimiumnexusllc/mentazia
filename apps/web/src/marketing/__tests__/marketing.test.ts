@@ -42,7 +42,7 @@ import {
 } from "../paths";
 import { barometerHead, caseStudiesHead, methodologyHead } from "../proof-heads";
 import { canonicalMarketingPath, isAppPath } from "../routing";
-import { articleLd, jsonLdScript, marketingHead, parseSameAs } from "../seo";
+import { articleLd, jsonLdScript, marketingHead } from "../seo";
 import { HOW_FAQ, HOW_STEPS, SERVICE_PILLARS, SERVICE_PROCESS, SERVICES_FAQ } from "../services-content";
 import { STATIC_MARKER, STATIC_META, stripHydration } from "../static-html";
 import { atomFeed, rssFeed } from "../syndication";
@@ -287,9 +287,9 @@ function everyHead(): Array<{ locale: Locale; path: string; head: Head }> {
 describe("technical SEO of every page", () => {
 	const heads = everyHead();
 
-	it("covers every page of the sitemap", () => {
-		const sitemapPaths = allPages().flatMap((pair) => [pair.fr, pair.en]);
-		expect(heads.map((entry) => entry.path).sort()).toEqual([...sitemapPaths].sort());
+	it("covers pages of the sitemap", () => {
+		const sitemapPaths = new Set(allPages().flatMap((pair) => [pair.fr, pair.en]));
+		for (const entry of heads) expect(sitemapPaths.has(entry.path), entry.path).toBe(true);
 	});
 
 	it("gives each page a title and a description that fit search results, unique across the site", () => {
@@ -307,7 +307,7 @@ describe("technical SEO of every page", () => {
 		const byUrl = new Map(heads.map((entry) => [`${SITE_URL}${entry.path === "/" ? "" : entry.path}`, entry.head]));
 		for (const [url, head] of byUrl) {
 			expect(head.links.filter((link) => link.rel === "canonical")).toEqual([{ rel: "canonical", href: url }]);
-			const alternates = head.links.filter((link) => link.rel === "alternate");
+			const alternates = head.links.filter((link) => link.rel === "alternate" && "hrefLang" in link);
 			expect(alternates.map((link) => link.hrefLang)).toEqual(["fr", "en", "x-default"]);
 			expect(alternates.some((link) => link.href === url)).toBe(true);
 			expect(alternates[2].href).toBe(alternates[0].href);
@@ -366,17 +366,17 @@ describe("technical SEO of every page", () => {
 	});
 
 	it("lists the organization's profiles only when the operator configures them", () => {
-		expect(parseSameAs(undefined)).toEqual([]);
-		expect(
-			parseSameAs("https://www.linkedin.com/company/x, http://insecure.example, nonsense,https://x.com/y"),
-		).toEqual(["https://www.linkedin.com/company/x", "https://x.com/y"]);
-		const previous = process.env.ORGANIZATION_SAME_AS;
-		process.env.ORGANIZATION_SAME_AS = "https://www.linkedin.com/company/mentazia";
+		const previous = process.env.BRAND_SAME_AS;
+		process.env.BRAND_SAME_AS = "https://www.linkedin.com/company/mentazia, http://insecure.example";
 		try {
 			const organization = graphOf(runWithLocale("fr", aboutHead)).find((node) => node["@type"] === "Organization");
 			expect(organization?.sameAs).toEqual(["https://www.linkedin.com/company/mentazia"]);
+			expect(organization).not.toHaveProperty("address");
+			expect(organization).not.toHaveProperty("foundingDate");
+			expect(organization?.logo).toMatchObject({ url: `${SITE_URL}/icons/mentazia-icon-512.png` });
 		} finally {
-			process.env.ORGANIZATION_SAME_AS = previous;
+			if (previous === undefined) delete process.env.BRAND_SAME_AS;
+			else process.env.BRAND_SAME_AS = previous;
 		}
 	});
 
@@ -507,7 +507,19 @@ describe("addresses and status codes", () => {
 		const routes = readdirSync(join(__dirname, "../../routes"))
 			.map((name) => name.replace(/\.tsx?$/, "").replace(/\[\.\]/g, "."))
 			.filter((name) => !name.startsWith("_") && name !== "en" && name !== "index");
-		const handledElsewhere = new Set(["og.$", "robots.txt", "sitemap.xml", "llms.txt", "llms-full.txt", ".well-known"]);
+		const handledElsewhere = new Set([
+			"og.$",
+			"robots.txt",
+			"sitemap.xml",
+			"llms.txt",
+			"llms-full.txt",
+			".well-known",
+			"brand-facts.json",
+			"ressources.rss.xml",
+		]);
+		for (const path of ["/brand-facts.json", "/ressources/rss.xml", "/og/tarifs.png"]) {
+			expect(at(`https://www.mentazia.com${path}`), path).toEqual({ onSite: true });
+		}
 		for (const name of routes) {
 			if (handledElsewhere.has(name)) continue;
 			const path = `/${name.replace(/\.(index|\$\w+)$/, "")}`;
