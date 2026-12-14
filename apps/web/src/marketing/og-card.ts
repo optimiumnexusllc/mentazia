@@ -85,17 +85,20 @@ export function ogCard({ path, title, description, iconDataUri }: OgCardInput): 
 			: null,
 		h("div", { style: STYLE.name }, BRAND.name),
 	);
-	return h(
-		OgFrame,
-		{ accentColors: [BRAND.color, BRAND.accent], footer: new URL(BRAND.siteUrl).host.replace(WWW, "") },
-		h("div", { style: STYLE.header }, brand, label ? h(OgLabel, null, label) : null),
+	const children = [
+		h("div", { key: "header", style: STYLE.header }, brand, label ? h(OgLabel, null, label) : null),
 		h(
 			"div",
-			{ style: STYLE.body },
+			{ key: "body", style: STYLE.body },
 			h("div", { style: { ...STYLE.title, fontSize: size, letterSpacing: size * STYLE.titleTracking } }, heading),
 			h("div", { style: STYLE.description }, text),
 		),
-	);
+	];
+	return h(OgFrame, {
+		accentColors: [BRAND.color, BRAND.accent],
+		footer: new URL(BRAND.siteUrl).host.replace(WWW, ""),
+		children,
+	});
 }
 
 const CARD_EXTENSION = ".png";

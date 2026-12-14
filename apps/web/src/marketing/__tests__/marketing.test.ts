@@ -334,7 +334,7 @@ describe("technical SEO of every page", () => {
 	});
 
 	it("serves content pages without JavaScript and keeps it where a form or a calculator needs it", () => {
-		const interactive = new Set(
+		const interactive = new Set<string>(
 			[PAGES.pricing, PAGES.services, PAGES.audit, PAGES.aiCheck, PAGES.methodology].flatMap((page) => [
 				page.fr,
 				page.en,
@@ -353,7 +353,7 @@ describe("technical SEO of every page", () => {
 		const organization = graph.find((node) => node["@type"] === "Organization");
 		expect(organization).toMatchObject({ legalName: BRAND.legalEntity, url: SITE_URL });
 		expect(organization).not.toHaveProperty("sameAs");
-		const software = graph.find((node) => node["@type"] === "SoftwareApplication") as {
+		const software = graph.find((node) => node["@type"] === "SoftwareApplication") as unknown as {
 			offers: { lowPrice: number; offers: Array<{ name: string; price: number; priceCurrency: string }> };
 		};
 		expect(software.offers.offers).toEqual(
@@ -381,7 +381,7 @@ describe("technical SEO of every page", () => {
 	});
 
 	it("declares a FAQ only where the page shows one, a term set for the glossary and an article for the guide", () => {
-		const withFaq = new Set(
+		const withFaq = new Set<string>(
 			[PAGES.home, PAGES.pricing, PAGES.guide, PAGES.howItWorks, PAGES.services, PAGES.audit].flatMap((page) => [
 				page.fr,
 				page.en,
@@ -410,7 +410,7 @@ describe("technical SEO of every page", () => {
 		}
 		const crumbs = graphOf(runWithLocale("en", () => industryHead(INDUSTRIES[0]))).find(
 			(node) => node["@type"] === "BreadcrumbList",
-		) as { itemListElement: Array<{ position: number; item: string }> };
+		) as unknown as { itemListElement: Array<{ position: number; item: string }> };
 		expect(crumbs.itemListElement.map((item) => item.position)).toEqual([1, 2, 3]);
 		for (const item of crumbs.itemListElement) expect(item.item.startsWith(SITE_URL)).toBe(true);
 	});

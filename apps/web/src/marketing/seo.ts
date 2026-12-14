@@ -31,7 +31,7 @@ export function jsonLdScript(data: object): { type: string; children: string } {
 	return { type: "application/ld+json", children: JSON.stringify(data).replace(OPENING_ANGLE, "\\u003c") };
 }
 
-function sameAs(): string[] {
+function sameAs(): readonly string[] {
 	// Profiles listed in BRAND_SAME_AS; none until the operator sets them.
 	if (typeof window === "undefined") return brandSettingsFromEnv().sameAs;
 	// The browser has no server environment: reuse what the server rendered, so hydration changes nothing.
