@@ -8,12 +8,7 @@
  */
 
 import Stripe from "stripe";
-import {
-	countSubscribers,
-	executeCatalogSync,
-	readCatalogState,
-	type SyncAction,
-} from "../src/billing/catalog-sync";
+import { countSubscribers, executeCatalogSync, readCatalogState, type SyncAction } from "../src/billing/catalog-sync";
 import { stripeKeyInfo } from "../src/billing/stripe-key";
 import { requiredWebhookEventTypes, WEBHOOK_PATH } from "../src/billing/webhook-events";
 
@@ -23,7 +18,9 @@ const DESCRIBE: { [K in SyncAction["kind"]]: Describe<K> } = {
 	"create-product": (action) => `+ product ${action.name}`,
 	"reactivate-product": (action) => `~ product ${action.productId} reactivated`,
 	"create-price": (action) =>
-		action.replaces ? `+ ${action.lookupKey} (new price, the lookup key moves from ${action.replaces})` : `+ ${action.lookupKey}`,
+		action.replaces
+			? `+ ${action.lookupKey} (new price, the lookup key moves from ${action.replaces})`
+			: `+ ${action.lookupKey}`,
 	"add-currencies": (action) =>
 		`~ ${action.lookupKey} → ${action.priceId} (+ ${Object.keys(action.amounts).join(", ").toUpperCase()})`,
 	"reactivate-price": (action) => `~ ${action.lookupKey} → ${action.priceId} reactivated`,

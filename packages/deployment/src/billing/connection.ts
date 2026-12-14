@@ -63,7 +63,10 @@ export function accountView(account: Stripe.Account): AccountView {
 	};
 }
 
-export async function readStripeConnection(client: ConnectionClient, key: StripeKeyInfo): Promise<StripeConnectionView> {
+export async function readStripeConnection(
+	client: ConnectionClient,
+	key: StripeKeyInfo,
+): Promise<StripeConnectionView> {
 	const [account, tax] = await Promise.all([
 		probe(async () => accountView(await client.accounts.retrieve(null))),
 		probe(async () => ({ status: (await client.tax.settings.retrieve()).status })),

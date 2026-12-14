@@ -73,7 +73,8 @@ export function billingWebhookUrl(appUrl: string | undefined): WebhookUrlResult 
 	} catch {
 		return { ok: false, reason: "invalid" };
 	}
-	const local = parsed.hostname === "localhost" || parsed.hostname.endsWith(".localhost") || parsed.hostname === "127.0.0.1";
+	const local =
+		parsed.hostname === "localhost" || parsed.hostname.endsWith(".localhost") || parsed.hostname === "127.0.0.1";
 	if (parsed.protocol !== "https:" || local) return { ok: false, reason: "not-https" };
 	return { ok: true, url: `${parsed.origin}${WEBHOOK_PATH}` };
 }

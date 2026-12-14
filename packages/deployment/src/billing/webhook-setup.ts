@@ -99,9 +99,18 @@ function endpointIssues(current: EndpointSummary, options: InspectOptions, expec
 	return issues;
 }
 
-const BLOCKING: ReadonlySet<WebhookIssue["code"]> = new Set(["absent", "duplicate", "missing-events", "disabled", "wrong-url"]);
+const BLOCKING: ReadonlySet<WebhookIssue["code"]> = new Set([
+	"absent",
+	"duplicate",
+	"missing-events",
+	"disabled",
+	"wrong-url",
+]);
 
-export function inspectWebhookEndpoints(endpoints: readonly EndpointSummary[], options: InspectOptions): WebhookInspection {
+export function inspectWebhookEndpoints(
+	endpoints: readonly EndpointSummary[],
+	options: InspectOptions,
+): WebhookInspection {
 	const expected = options.apiVersion ?? WEBHOOK_API_VERSION;
 	const matching = endpoints.filter((endpoint) => endpoint.url === options.url || endpoint.taggedByUs);
 	const current =
@@ -141,7 +150,11 @@ function needsUpdate(endpoint: EndpointSummary, url: string, events: readonly st
  * events and status; otherwise (or on a rotation) creates a fresh one. Every other endpoint at our address
  * or tagged as ours is deleted, so each event arrives once.
  */
-export function planWebhookRepair(inspection: WebhookInspection, storedEndpointId: string | null, options: RepairOptions): WebhookAction[] {
+export function planWebhookRepair(
+	inspection: WebhookInspection,
+	storedEndpointId: string | null,
+	options: RepairOptions,
+): WebhookAction[] {
 	const expected = options.apiVersion ?? WEBHOOK_API_VERSION;
 	const events = [...options.required];
 	const keep = options.rotate

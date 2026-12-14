@@ -7,6 +7,7 @@
 
 import {
 	applyWebhookPlan,
+	billingWebhookUrl,
 	type CatalogClient,
 	type ConnectionClient,
 	countSubscribers,
@@ -20,14 +21,13 @@ import {
 	type PasswordCheck,
 	planFingerprint,
 	planWebhookRepair,
+	RESTRICTED_KEY_PERMISSIONS,
 	readCatalogState,
 	readStripeConnection,
-	RESTRICTED_KEY_PERMISSIONS,
 	requiredWebhookEvents,
 	type StripeConnectionView,
 	type StripeKeyInfo,
 	type SyncAction,
-	billingWebhookUrl,
 	type WebhookAction,
 	type WebhookClient,
 	type WebhookInspection,
@@ -126,7 +126,10 @@ const OTHER_MESSAGES: Record<Exclude<ActionRefusal, GuardRefusal>, { fr: string;
 };
 
 function refused<T>(refusal: ActionRefusal): ActionResult<T> {
-	const message = refusal in OTHER_MESSAGES ? OTHER_MESSAGES[refusal as keyof typeof OTHER_MESSAGES] : GUARD_MESSAGES[refusal as GuardRefusal];
+	const message =
+		refusal in OTHER_MESSAGES
+			? OTHER_MESSAGES[refusal as keyof typeof OTHER_MESSAGES]
+			: GUARD_MESSAGES[refusal as GuardRefusal];
 	return { ok: false, refusal, message };
 }
 
@@ -401,7 +404,11 @@ export async function runPriceSync(
 		summary: result.failed
 			? `${result.done.length} étape(s) faite(s), échec : ${outcome.failed?.message}`
 			: `${result.done.length} étape(s) faite(s) sur ${state.actions.length}`,
-		before: state.rows.map((row) => ({ lookupKey: row.desired.lookupKey, priceId: row.existing?.id ?? null, status: row.status })),
+		before: state.rows.map((row) => ({
+			lookupKey: row.desired.lookupKey,
+			priceId: row.existing?.id ?? null,
+			status: row.status,
+		})),
 		after: outcome.done,
 	});
 	return { ok: true, value: outcome };

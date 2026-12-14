@@ -85,7 +85,10 @@ export interface ExistingPrice {
 function productOf(price: Stripe.Price): { id: string; active: boolean | null } {
 	const product = price.product;
 	if (typeof product === "string") return { id: product, active: null };
-	return { id: product.id, active: "deleted" in product && product.deleted ? false : (product as Stripe.Product).active };
+	return {
+		id: product.id,
+		active: "deleted" in product && product.deleted ? false : (product as Stripe.Product).active,
+	};
 }
 
 export function summarizePrice(price: Stripe.Price): ExistingPrice {
@@ -223,7 +226,11 @@ function priceActions(row: DiffRow): SyncAction[] {
 	return actions;
 }
 
-function productActions(rows: readonly DiffRow[], products: readonly CatalogProduct[], priceSteps: readonly SyncAction[]): SyncAction[] {
+function productActions(
+	rows: readonly DiffRow[],
+	products: readonly CatalogProduct[],
+	priceSteps: readonly SyncAction[],
+): SyncAction[] {
 	const needed = new Set(priceSteps.flatMap((step) => (step.kind === "create-price" ? [step.productKey] : [])));
 	const byKey = new Map(products.map((product) => [product.key, product]));
 	const names = new Map(rows.map((row) => [row.desired.productKey, row.desired.productName]));
@@ -232,10 +239,12 @@ function productActions(rows: readonly DiffRow[], products: readonly CatalogProd
 		if (!product) return [{ kind: "create-product", productKey: key, name: names.get(key) ?? key }];
 		return product.active ? [] : [{ kind: "reactivate-product", productId: product.id, productKey: key }];
 	});
-	const reactivated = new Set(fromCatalog.flatMap((step) => (step.kind === "reactivate-product" ? [step.productId] : [])));
+	const reactivated = new Set(
+		fromCatalog.flatMap((step) => (step.kind === "reactivate-product" ? [step.productId] : [])),
+	);
 	const fromPrices = rows.flatMap((row): SyncAction[] => {
 		const existing = row.existing;
-		if (!existing || existing.productActive !== false || row.status === "changed" || reactivated.has(existing.productId)) {
+		if (existing?.productActive !== false || row.status === "changed" || reactivated.has(existing.productId)) {
 			return [];
 		}
 		reactivated.add(existing.productId);
@@ -284,7 +293,10 @@ function chunk<T>(items: readonly T[], size: number): T[][] {
 }
 
 /** Active and archived prices alike, so an archived catalog price shows as such rather than as absent. */
-export async function fetchCatalogPrices(client: CatalogClient, lookupKeys = catalogLookupKeys()): Promise<ExistingPrice[]> {
+export async function fetchCatalogPrices(
+	client: CatalogClient,
+	lookupKeys = catalogLookupKeys(),
+): Promise<ExistingPrice[]> {
 	const pages = await Promise.all(
 		chunk(lookupKeys, LOOKUP_KEYS_PER_LIST).map((keys) =>
 			client.prices.list({
@@ -415,7 +427,11 @@ export async function executeCatalogSync(
 ): Promise<{ done: SyncStepResult[]; failed: { action: SyncAction; message: string } | null }> {
 	// An active product wins over an archived one with the same catalog key.
 	const ordered = [...products].sort((a, b) => Number(a.active) - Number(b.active));
-	const context: RunContext = { client, mode, productIds: new Map(ordered.map((product) => [product.key, product.id])) };
+	const context: RunContext = {
+		client,
+		mode,
+		productIds: new Map(ordered.map((product) => [product.key, product.id])),
+	};
 	type Outcome = { done: SyncStepResult[]; failed: { action: SyncAction; message: string } | null };
 	return actions.reduce<Promise<Outcome>>(
 		async (previous, action) => {
