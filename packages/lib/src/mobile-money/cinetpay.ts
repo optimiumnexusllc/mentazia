@@ -16,8 +16,8 @@ import {
 	type CinetPayCredentials,
 	type ConnectionTest,
 	type FetchLike,
-	type MobileMoneyProvider,
 	ProviderError,
+	type SyncWebhookProvider,
 	type VerifiedTransaction,
 	type WebhookCheck,
 } from "./types";
@@ -79,7 +79,7 @@ export function cinetPaySignature(form: URLSearchParams, secretKey: string): str
 	return hmacSha256Hex(secretKey, CINETPAY_SIGNED_FIELDS.map((name) => form.get(name) ?? "").join(""));
 }
 
-export function createCinetPay(credentials: CinetPayCredentials, fetchImpl: FetchLike = fetch): MobileMoneyProvider {
+export function createCinetPay(credentials: CinetPayCredentials, fetchImpl: FetchLike = fetch): SyncWebhookProvider {
 	const account = { apikey: credentials.apiKey, site_id: credentials.siteId };
 
 	async function createCheckout(request: CheckoutRequest): Promise<CheckoutLink> {

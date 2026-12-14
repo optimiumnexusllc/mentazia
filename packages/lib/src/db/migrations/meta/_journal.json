@@ -386,6 +386,13 @@
       "when": 1797238969646,
       "tag": "0054_mobile_money_fixes",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1797241582588,
+      "tag": "0055_pawapay",
+      "breakpoints": true
     }
   ]
 }

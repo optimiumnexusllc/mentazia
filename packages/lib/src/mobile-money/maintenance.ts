@@ -13,6 +13,7 @@ import { db } from "../db/db";
 import { subscription } from "../db/schema";
 import { mobileMoneyPayments, mobileMoneyWebhookReceipts, prepaidPlans } from "../db/schema-mobile-money";
 import { selectRelevantSubscription } from "../entitlements/service";
+import { refreshProviderAccount } from "./config-store";
 import { journal } from "./journal";
 import {
 	cardStillBilling,
@@ -89,11 +90,21 @@ export async function reconcilePending(options: { now?: Date; fetchImpl?: FetchL
 		Promise.resolve(empty),
 	);
 	const refunds = await trackRefunds({ now, fetchImpl: options.fetchImpl });
+	await refreshAccounts(now, options.fetchImpl);
 	const rescheduled = await startOrphanedPeriods(now);
 	await db
 		.delete(mobileMoneyWebhookReceipts)
 		.where(lt(mobileMoneyWebhookReceipts.receivedAt, new Date(now.getTime() - RECEIPT_RETENTION_MS)));
 	return { ...result, refunds, rescheduled };
+}
+
+/** Keeps pawaPay's countries, limits and wallet availability current; an unreachable API keeps the last known state. */
+async function refreshAccounts(now: Date, fetchImpl: FetchLike | undefined): Promise<void> {
+	try {
+		await refreshProviderAccount("pawapay", { now, fetchImpl });
+	} catch (error) {
+		console.error("[mobile-money] pawaPay account refresh failed", error instanceof Error ? error.message : error);
+	}
 }
 
 /**

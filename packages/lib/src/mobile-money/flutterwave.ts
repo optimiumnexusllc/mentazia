@@ -24,10 +24,10 @@ import {
 	type ConnectionTest,
 	type FetchLike,
 	type FlutterwaveCredentials,
-	type MobileMoneyProvider,
 	ProviderError,
 	type RefundResult,
 	type RefundState,
+	type SyncWebhookProvider,
 	type VerifiedTransaction,
 	type WebhookCheck,
 } from "./types";
@@ -80,7 +80,7 @@ function isoDay(date: Date): string {
 export function createFlutterwave(
 	credentials: FlutterwaveCredentials,
 	fetchImpl: FetchLike = fetch,
-): MobileMoneyProvider {
+): SyncWebhookProvider {
 	const auth = { Authorization: `Bearer ${credentials.secretKey}` };
 
 	async function createCheckout(request: CheckoutRequest): Promise<CheckoutLink> {
@@ -187,10 +187,11 @@ export function createFlutterwave(
 	}
 
 	async function findRefunds(input: {
-		providerTransactionId: string;
+		providerTransactionId: string | null;
 		since: Date;
 		until: Date;
 	}): Promise<RefundState[]> {
+		if (!input.providerTransactionId) throw new ProviderError("A Flutterwave refund lookup needs the transaction id");
 		const query = new URLSearchParams({
 			from: isoDay(input.since),
 			to: isoDay(input.until),

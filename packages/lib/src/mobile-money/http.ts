@@ -28,14 +28,15 @@ export interface JsonResponse {
 export async function callJson(
 	fetchImpl: FetchLike,
 	url: string,
-	init: { method: "GET" | "POST"; headers?: Record<string, string>; body?: unknown },
+	/** `rawBody` is sent as is: a signed request must send exactly the bytes it signed. */
+	init: { method: "GET" | "POST"; headers?: Record<string, string>; body?: unknown; rawBody?: string },
 ): Promise<JsonResponse> {
 	let response: Response;
 	try {
 		response = await fetchImpl(url, {
 			method: init.method,
 			headers: { Accept: "application/json", "Content-Type": "application/json", ...init.headers },
-			body: init.body === undefined ? undefined : JSON.stringify(init.body),
+			body: init.rawBody ?? (init.body === undefined ? undefined : JSON.stringify(init.body)),
 			signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
 		});
 	} catch (error) {

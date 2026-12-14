@@ -32,6 +32,7 @@ import { getOrgBillingState, selectRelevantSubscription } from "../entitlements/
 import { providerClient, providerServes, providersForCountry } from "./config-store";
 import { journal } from "./journal";
 import type { FetchLike, MobileMoneyProvider, VerifiedTransaction } from "./types";
+import { walletBlocker, walletsFor } from "./wallets";
 
 export type PaymentRow = typeof mobileMoneyPayments.$inferSelect;
 
@@ -62,7 +63,9 @@ export type CheckoutBlocker =
 	| "no_provider"
 	| "unsupported_country"
 	| "too_many"
-	| "invalid_offer";
+	| "invalid_offer"
+	| "over_limit"
+	| "wallets_closed";
 
 interface StripeLike {
 	status: string | null;
@@ -94,6 +97,7 @@ export interface StartCheckoutInput {
 	plan: string;
 	months: PrepaidMonths;
 	country: string;
+	/** Ignored: the country's preferred provider is used. */
 	provider?: MobileMoneyProviderId | null;
 	customer: { email: string; name: string };
 	appUrl: string;
@@ -129,13 +133,9 @@ async function checkoutBlocker(input: StartCheckoutInput, now: Date): Promise<Ch
 	return null;
 }
 
-async function pickProvider(
-	country: string,
-	requested: MobileMoneyProviderId | null | undefined,
-	organizationId: string,
-) {
+/** The preferred provider of the country (pawaPay before Flutterwave), whatever the browser asked for. */
+async function pickProvider(country: string, organizationId: string) {
 	const available = await providersForCountry(country, organizationId);
-	if (requested) return available.includes(requested) ? requested : null;
 	return available[0] ?? null;
 }
 
@@ -143,7 +143,7 @@ export async function startCheckout(input: StartCheckoutInput): Promise<StartChe
 	const now = input.now ?? new Date();
 	const blocker = await checkoutBlocker(input, now);
 	if (blocker) return { ok: false, error: blocker };
-	const provider = await pickProvider(input.country, input.provider, input.organizationId);
+	const provider = await pickProvider(input.country, input.organizationId);
 	const loaded = provider ? await providerClient(provider, input.fetchImpl) : null;
 	if (!provider || !loaded || !providerServes(loaded.row, input.organizationId))
 		return { ok: false, error: "no_provider" };
@@ -151,10 +151,12 @@ export async function startCheckout(input: StartCheckoutInput): Promise<StartChe
 	const plan = input.plan as PaidPlanKey;
 	const currency = mobileMoneyCurrency(input.country) as MobileMoneyCurrency;
 	const amount = prepaidAmount(plan, input.months, currency);
+	const walletProblem = provider === "pawapay" ? walletBlocker(walletsFor(loaded.row, input.country), amount) : null;
+	if (walletProblem) return { ok: false, error: walletProblem };
 	const [payment] = await db
 		.insert(mobileMoneyPayments)
 		.values({
-			reference: newPaymentReference(),
+			reference: loaded.client.newReference?.() ?? newPaymentReference(),
 			organizationId: input.organizationId,
 			createdByUserId: input.userId,
 			provider,
@@ -242,7 +244,7 @@ export async function startTestPayment(input: {
 	const [payment] = await db
 		.insert(mobileMoneyPayments)
 		.values({
-			reference: newPaymentReference(),
+			reference: loaded.client.newReference?.() ?? newPaymentReference(),
 			createdByUserId: input.actor,
 			purpose: "test",
 			provider: input.provider,
@@ -339,7 +341,7 @@ export async function confirmPayment(paymentId: string, options: ConfirmOptions)
 			message: verified.message,
 		},
 	});
-	return applyVerification(payment, verified, options.actor, now);
+	return applyVerification(payment, verified, options.actor, now, loaded.client.abandonedAfterMs);
 }
 
 /**
@@ -368,8 +370,14 @@ async function applyVerification(
 	verified: VerifiedTransaction,
 	actor: string,
 	now: Date,
+	abandonedAfterMs?: number,
 ): Promise<ConfirmOutcome> {
 	if (verified.status === "failed") return settleUnpaid(payment, "failed", verified.message, actor);
+	// Not a final verdict either: a failed payment is still asked about for two days.
+	const age = now.getTime() - payment.createdAt.getTime();
+	if (verified.status === "not_found" && abandonedAfterMs !== undefined && age > abandonedAfterMs) {
+		return settleUnpaid(payment, "failed", "abandoned", actor);
+	}
 	if (verified.status !== "succeeded") return { state: "pending", payment };
 	const mismatch = compareWithExpected(payment, verified);
 	if (mismatch) {

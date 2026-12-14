@@ -15,6 +15,18 @@ import {
 } from "drizzle-orm/pg-core";
 import { organization } from "./schema-auth";
 
+export interface StoredSigningKey {
+	keyId: string;
+	publicKeyPem: string;
+	sealedPrivateKey: string;
+	createdAt: string;
+}
+
+export interface StoredSigningKeys {
+	active: StoredSigningKey | null;
+	pending: StoredSigningKey | null;
+}
+
 /**
  * One row per aggregator. Credentials are sealed with secret-box and never leave
  * the server; the hint is what the console shows. A provider takes payments only
@@ -37,6 +49,17 @@ export const mobileMoneyProviders = pgTable("mobile_money_providers", {
 	testedAt: timestamp("tested_at", { withTimezone: true }),
 	testOk: boolean("test_ok").notNull().default(false),
 	testMessage: text("test_message"),
+	/**
+	 * Our keys for signed requests (pawaPay). The private half is sealed; "pending" is shown
+	 * to the administrator until they confirm it was added in the provider's dashboard.
+	 */
+	signingKeys: jsonb("signing_keys").$type<StoredSigningKeys>(),
+	/** The account's active configuration as the provider last gave it (pawaPay: countries, wallets, limits). */
+	accountConfig: jsonb("account_config").$type<Record<string, unknown>>(),
+	accountConfigAt: timestamp("account_config_at", { withTimezone: true }),
+	/** Wallet availability (operational, delayed, closed) as last read. */
+	availability: jsonb("availability").$type<Record<string, unknown>[]>(),
+	availabilityAt: timestamp("availability_at", { withTimezone: true }),
 	updatedBy: text("updated_by"),
 	createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 	updatedAt: timestamp("updated_at", { withTimezone: true })

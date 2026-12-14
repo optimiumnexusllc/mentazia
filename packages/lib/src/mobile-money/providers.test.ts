@@ -170,7 +170,10 @@ describe("Flutterwave", () => {
 		]);
 		const refund = await createFlutterwave(FLW, impl).refund?.({
 			providerTransactionId: String(FLW_ID),
+			paymentReference: REQUEST.reference,
 			amount: AMOUNT,
+			currency: "XOF",
+			refundId: null,
 		});
 		expect(calls[0].url).toBe(`${FLUTTERWAVE_API}/transactions/${FLW_ID}/refund`);
 		expect(refund).toMatchObject({ status: "refund_pending", refundReference: String(REFUND_ID) });
@@ -184,13 +187,22 @@ describe("Flutterwave", () => {
 		const { impl } = fakeFetch([{ body: { status: "success", data: { id: REFUND_ID, status: "completed" } } }]);
 		const refund = await createFlutterwave(FLW, impl).refund?.({
 			providerTransactionId: String(FLW_ID),
+			paymentReference: REQUEST.reference,
 			amount: AMOUNT,
+			currency: "XOF",
+			refundId: null,
 		});
 		expect(refund?.status).toBe("refund_pending");
 	});
 
 	it("tells a refused refund from one whose answer was lost", async () => {
-		const input = { providerTransactionId: String(FLW_ID), amount: AMOUNT };
+		const input = {
+			providerTransactionId: String(FLW_ID),
+			paymentReference: REQUEST.reference,
+			amount: AMOUNT,
+			currency: "XOF",
+			refundId: null,
+		};
 		const refused = fakeFetch([
 			{ status: BAD_REQUEST, body: { status: "error", message: "Refund amount exceeds", data: null } },
 		]);
