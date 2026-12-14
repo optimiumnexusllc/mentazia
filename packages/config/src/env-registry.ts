@@ -523,6 +523,20 @@ export const ENV_REGISTRY: EnvVarSpec[] = [
 		description:
 			"DataForSEO spend allowed per brand and month for the AI demand page when no plan applies (self-hosted). Default 5; 0 turns paid calls off.",
 	},
+	{
+		name: "MONITOR_HEALTH_TOKEN",
+		scope: "server",
+		requiredBy: "optional",
+		description:
+			"Bearer token that unlocks the detailed /api/health answer (version, migrations, worker, maintenance, missing settings) for the server's own monitoring. Written by `mentazia.sh monitor install`; without it /api/health only ever says ok or unavailable.",
+	},
+	{
+		name: "MENTAZIA_STATE_DIR",
+		scope: "server",
+		requiredBy: "optional",
+		description:
+			"Directory holding the host's state.json and go-live reports, mounted read-only into the web container, read by /admin/instance. Default /var/lib/mentazia.",
+	},
 ];
 
 /**

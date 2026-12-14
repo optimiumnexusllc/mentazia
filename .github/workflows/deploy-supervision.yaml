@@ -1,0 +1,36 @@
+# Supervision and go-live scripts (deploy/lib/monitor.sh, deploy/lib/golive.sh): shellcheck, then their
+# tests against doubles of docker, curl and openssl (no container, no network).
+
+name: Deploy Scripts (Supervision)
+
+on:
+  push:
+    branches: [main]
+    paths: ["deploy/**", ".github/workflows/deploy-supervision.yaml"]
+  pull_request:
+    branches: [main]
+    paths: ["deploy/**", ".github/workflows/deploy-supervision.yaml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  supervision:
+    name: Monitor and Go-Live
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Shellcheck
+        run: shellcheck -x deploy/lib/monitor.sh deploy/lib/golive.sh deploy/tests/monitor*.sh deploy/tests/golive*.sh deploy/tests/monitor-fakes/*
+      - name: Monitor tests
+        run: bash deploy/tests/monitor.test.sh
+      - name: Go-live tests
+        run: bash deploy/tests/golive.test.sh

@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Test double for curl: answers from $FAKE_DIR/http/<url with non-alphanumerics as _>.{code,headers,body,redirect},
+# logs every call (argv only) to curl.log, header files (-H @file) to curl.headers.log and bodies to curl.bodies.log.
+out="" format="" dump="" fail=0 url="" data="" params=()
+printf '%s\n' "$*" >>"$FAKE_DIR/curl.log"
+while (($#)); do
+	case "$1" in
+	-o) out="$2" && shift ;;
+	-w) format="$2" && shift ;;
+	-D) dump="$2" && shift ;;
+	-H)
+		[[ "$2" == @* ]] && cat "${2#@}" >>"$FAKE_DIR/curl.headers.log"
+		shift
+		;;
+	--max-time | --retry | -X) shift ;;
+	--data-binary | -d) data="$2" && shift ;;
+	--data-urlencode) params+=("$2") && shift ;;
+	--*) ;;
+	-*) [[ "$1" == *f* ]] && fail=1 ;;
+	*) url="$1" ;;
+	esac
+	shift
+done
+if [[ "$data" == @- ]]; then
+	{
+		printf '>>> %s\n' "$url"
+		cat
+		printf '\n'
+	} >>"$FAKE_DIR/curl.bodies.log"
+fi
+((${#params[@]})) && printf '%s ? %s\n' "$url" "${params[*]}" >>"$FAKE_DIR/curl.params.log"
+key="$(printf '%s' "$url" | sed 's/[^A-Za-z0-9]/_/g')"
+base="$FAKE_DIR/http/$key"
+if [[ ! -f "$base.code" ]]; then
+	[[ -n "$format" ]] && printf '%b' "${format//%\{http_code\}/000}" | sed 's/%{redirect_url}//'
+	exit 7
+fi
+code="$(cat "$base.code")"
+redirect="$(cat "$base.redirect" 2>/dev/null || true)"
+if [[ "$dump" == - ]]; then
+	printf 'HTTP/1.1 %s\r\n' "$code"
+	[[ -f "$base.headers" ]] && sed 's/$/\r/' "$base.headers"
+	printf '\r\n'
+fi
+if [[ -z "$out" && -f "$base.body" ]] && ! ((fail && code >= 400)); then
+	cat "$base.body"
+fi
+if [[ -n "$format" ]]; then
+	format="${format//%\{http_code\}/$code}"
+	printf '%b' "${format//%\{redirect_url\}/$redirect}"
+fi
+((fail && code >= 400)) && exit 22
+exit 0

@@ -334,6 +334,8 @@ export const EN_EXTRA: Record<string, string> = {
 	Baromètre: "Barometer",
 	"État des services externes de l’instance : IA, Google, Bing, DataForSEO, Stripe, Resend.":
 		"Status of the instance's external services: AI, Google, Bing, DataForSEO, Stripe, Resend.",
+	"État du serveur : version, services, disque, sauvegardes, certificats et mise en service.":
+		"Server status: version, services, disk, backups, certificates and go-live.",
 	"Générer et publier les études de cas des marques qui l’ont accepté.":
 		"Generate and publish case studies for brands that agreed.",
 	"Autoriser ou refuser la publication d’une étude de cas sur vos résultats.":

@@ -35,6 +35,9 @@
 #   sudo ./deploy/mentazia.sh indexnow       Envoie les pages du site vitrine à Bing (IndexNow)
 #   sudo ./deploy/mentazia.sh maintenance on ["message"] | off | status
 #                                            Mode maintenance (aussi dans /admin/maintenance)
+#   sudo ./deploy/mentazia.sh doctor [--json]  Bilan de santé complet (services, disque, certificats…)
+#   sudo ./deploy/mentazia.sh monitor install | test | status | remove
+#                                            Supervision toutes les 5 min, alerte e-mail au changement d'état
 #
 # Options communes : --yes (confirme d'avance), --non-interactive, --config fichier (réponses CLÉ=valeur,
 # droits 600). Ne passez jamais un secret en argument : utilisez --config ou l'assistant.
@@ -64,7 +67,7 @@ done
 unset _module
 
 usage() {
-	sed -n '2,40p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+	sed -n '2,43p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 # shellcheck disable=SC2034 # ASSUME_YES and CONFIG_FILE are read by the modules

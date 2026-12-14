@@ -126,6 +126,7 @@ install_cron() {
 SHELL=/bin/bash
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 17 3 * * * root $APP_DIR/deploy/mentazia.sh backup >> /var/log/mentazia-backup.log 2>&1
+$(has_fn monitor_cron_line && monitor_cron_line)
 EOF
 	chmod 644 "$CRON_FILE"
 	ok "Sauvegarde quotidienne programmée dans $BACKUP_DIR"
