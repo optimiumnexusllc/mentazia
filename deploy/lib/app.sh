@@ -388,6 +388,8 @@ is_admin() {
 
 # The account gets a random password nobody knows; the owner chooses theirs through a one-time reset
 # link (Better Auth, valid 1 h), sent by e-mail or shown once on this terminal — never written to a log.
+# An existing account whose address was never confirmed is not promoted (returns 1): anyone may have
+# signed up with the owner's address.
 invite_admin() {
 	local email="$1" force="${2:-0}" delivery=link output url
 	[[ -n "$(get_env RESEND_API_KEY)" ]] && delivery=email
@@ -402,6 +404,11 @@ invite_admin() {
 	fi
 	step "Compte administrateur ($email)"
 	if ! output="$(tools_run pnpm --silent -C packages/deployment exec tsx scripts/create-admin.ts --email "$email" --delivery "$delivery")"; then
+		if grep -q '^ACCOUNT=unverified' <<<"$output"; then
+			warn "Le compte $email existe mais son adresse n'a jamais été confirmée : il n'a PAS été rendu administrateur (quelqu'un d'autre a pu l'ouvrir avec votre adresse)."
+			info "Si ce compte est le vôtre : connectez-vous sur https://app.$(get_env DOMAIN)/auth/login (« Mot de passe oublié » si besoin), confirmez l'adresse avec le lien reçu par e-mail, puis relancez « sudo $APP_DIR/deploy/mentazia.sh admin-invite $email »."
+			return 1
+		fi
 		warn "Création du compte administrateur impossible (voir ci-dessus)."
 		info "Solution de repli : créez votre compte sur https://app.$(get_env DOMAIN)/auth/register puis « sudo $APP_DIR/deploy/mentazia.sh admin $email »."
 		return 0
@@ -428,7 +435,7 @@ cmd_admin_invite() {
 	require_repo
 	local email="${1:-$(get_env ADMIN_EMAIL)}"
 	validate_value email "$email" || die "Usage : sudo $APP_DIR/deploy/mentazia.sh admin-invite votre@email.com"
-	invite_admin "$email" 1
+	invite_admin "$email" 1 || exit 1
 }
 
 # ── Résumé ───────────────────────────────────────────────────────────────────
@@ -515,7 +522,7 @@ cmd_install() {
 	wait_healthy
 	close_boss_install_window
 	install_cron
-	invite_admin "$(get_env ADMIN_EMAIL)"
+	invite_admin "$(get_env ADMIN_EMAIL)" || true
 	step "Sauvegarde initiale"
 	local backup_id
 	if backup_id="$(backup_before initial)"; then
