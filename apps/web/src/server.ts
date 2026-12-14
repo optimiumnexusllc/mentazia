@@ -2,6 +2,8 @@ import "../instrument.server.mjs";
 import * as Sentry from "@sentry/tanstackstart-react";
 import handler, { createServerEntry } from "@tanstack/react-start/server-entry";
 import { BRAND } from "@workspace/config/brand";
+import { CRISP_WEBSITE_ID } from "@workspace/config/constants";
+import { getDeploymentModeFromEnv } from "@workspace/config/env";
 import { runWithLocale } from "@workspace/i18n/server";
 import { cachedMaintenance } from "@workspace/lib/maintenance/store";
 import { startCredentialRefresh } from "@workspace/lib/secrets";
@@ -17,8 +19,16 @@ import {
 	withMarkdownAlternate,
 } from "./marketing/brand/markdown";
 import { localeOfPath } from "./marketing/paths";
+import { serveStatic } from "./marketing/static-html";
 
 const HOSTS = hostsFromEnv();
+
+// Analytics and the chat widget start from the React root, so while one is configured every page keeps it.
+const STATIC_MARKETING_PAGES =
+	!import.meta.env.DEV &&
+	!(process.env.VITE_POSTHOG_KEY && !process.env.DISABLE_TELEMETRY) &&
+	!process.env.VITE_CLARITY_PROJECT_ID &&
+	!(["cloud", "demo"].includes(getDeploymentModeFromEnv()) && (process.env.VITE_CRISP_WEBSITE_ID || CRISP_WEBSITE_ID));
 
 // Not awaited: the app has to serve sign-in and settings whether or not the
 // credential store is reachable.
@@ -79,6 +89,12 @@ function indexNowKeyFile(request: Request): Response | null {
 	});
 }
 
+/** Content pages lose the app runtime; pages of the site name their Markdown version. */
+async function sitePage(request: Request, response: Response, servesSite: boolean): Promise<Response> {
+	const page = STATIC_MARKETING_PAGES ? await serveStatic(response) : response;
+	return servesSite ? withMarkdownAlternate(request, page) : page;
+}
+
 async function isAdminRequest(request: Request): Promise<boolean> {
 	const session = await auth.api.getSession({ headers: request.headers });
 	return session?.user.role === "admin";
@@ -117,8 +133,7 @@ export default createServerEntry(
 						const page = await renderMarkdown(request, markdown.page, (inner) => handler.fetch(inner));
 						if (page) return addSecurityHeaders(page);
 					}
-					const response = await handler.fetch(request);
-					return addSecurityHeaders(servesSite ? withMarkdownAlternate(request, response) : response);
+					return addSecurityHeaders(await sitePage(request, await handler.fetch(request), servesSite));
 				});
 			}),
 	}),

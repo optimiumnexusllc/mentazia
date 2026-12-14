@@ -1,45 +1,65 @@
 /**
  * Head tags for the marketing site: one canonical URL per language, hreflang
- * pairs, Open Graph and Twitter cards, and schema.org JSON-LD. Search engines
- * and AI assistants read these first, so every page states plainly what it is.
+ * pairs, Open Graph and Twitter cards with an image drawn for each page, and
+ * schema.org JSON-LD. Search engines and AI assistants read these first, so
+ * every page states plainly what it is, and only what the page itself shows.
  */
 
 import { BRAND } from "@workspace/config/brand";
 import { PLAN_KEYS, PLANS } from "@workspace/config/plans";
 import { getLocale, type Locale } from "@workspace/i18n";
 import { markdownPath } from "@workspace/lib/edge/paths";
+import { brandSettingsFromEnv } from "./brand/facts";
 import type { Faq, Term } from "./content";
 import { absolute, type Localized, SITE_URL } from "./paths";
+import { STATIC_META } from "./static-html";
 
-const ORG_ID = `${SITE_URL}/#organization`;
-const SITE_ID = `${SITE_URL}/#website`;
-const LOGO = `${BRAND.appUrl}/icons/mentazia-icon-512.png`;
+export const ORG_ID = `${SITE_URL}/#organization`;
+export const SITE_ID = `${SITE_URL}/#website`;
+const LOGO = `${SITE_URL}/icons/mentazia-icon-512.png`;
+const LOGO_SIZE = 512;
+/** Google shows at most this many characters of an article headline. */
+const HEADLINE_MAX = 110;
+// "<" anywhere in the JSON: matches the "<" of "</script>", nothing in "a > b".
+const OPENING_ANGLE = /</g;
+export const OG_IMAGE_WIDTH = 1200;
+export const OG_IMAGE_HEIGHT = 630;
+const BRAND_SUFFIX = ` · ${BRAND.name}`;
 
 /** JSON inside <script> must not be able to close the tag. */
 export function jsonLdScript(data: object): { type: string; children: string } {
-	return { type: "application/ld+json", children: JSON.stringify(data).replace(/</g, "\\u003c") };
+	return { type: "application/ld+json", children: JSON.stringify(data).replace(OPENING_ANGLE, "\\u003c") };
+}
+
+function sameAs(): readonly string[] {
+	// Profiles listed in BRAND_SAME_AS; none until the operator sets them.
+	if (typeof window === "undefined") return brandSettingsFromEnv().sameAs;
+	// The browser has no server environment: reuse what the server rendered, so hydration changes nothing.
+	const scripts = [...document.querySelectorAll('script[type="application/ld+json"]')];
+	const organization = scripts.flatMap(graphOf).find((node) => node["@id"] === ORG_ID);
+	return organization?.sameAs ?? [];
+}
+
+function graphOf(script: Element): Array<{ "@id"?: string; sameAs?: string[] }> {
+	try {
+		return JSON.parse(script.textContent ?? "")["@graph"] ?? [];
+	} catch {
+		return [];
+	}
 }
 
 export function organizationLd(): object {
+	const profiles = sameAs();
 	return {
 		"@type": "Organization",
 		"@id": ORG_ID,
 		name: BRAND.name,
 		legalName: BRAND.legalEntity,
 		url: SITE_URL,
-		logo: { "@type": "ImageObject", url: LOGO, width: 512, height: 512 },
+		logo: { "@type": "ImageObject", url: LOGO, width: LOGO_SIZE, height: LOGO_SIZE },
 		email: BRAND.supportEmail,
 		description: BRAND.description,
-		foundingDate: "2026",
-		address: {
-			"@type": "PostalAddress",
-			streetAddress: "251 Little Falls Drive",
-			addressLocality: "Wilmington",
-			addressRegion: "DE",
-			postalCode: "19808",
-			addressCountry: "US",
-		},
-		areaServed: ["FR", "CI", "SN", "CM", "MA", "TN", "BE", "CA", "Worldwide"],
+		areaServed: ["CI", "SN", "CM", "FR", "BE", "CH", "CA", "MA", "TN", "Worldwide"],
 		knowsAbout: [
 			"Generative Engine Optimization",
 			"Answer Engine Optimization",
@@ -48,6 +68,7 @@ export function organizationLd(): object {
 			"Google AI Overviews",
 			"Perplexity",
 		],
+		...(profiles.length > 0 ? { sameAs: profiles } : {}),
 	};
 }
 
@@ -66,7 +87,10 @@ export function websiteLd(locale: Locale): object {
 	};
 }
 
+/** The product with the prices of the paid plans, monthly, as the pricing page lists them in dollars. */
 export function softwareLd(locale: Locale): object {
+	const pricing = absolute(locale === "fr" ? "/tarifs" : "/en/pricing");
+	const prices = PLAN_KEYS.map((key) => PLANS[key].monthlyPriceUsd);
 	return {
 		"@type": "SoftwareApplication",
 		"@id": `${SITE_URL}/#software`,
@@ -74,36 +98,40 @@ export function softwareLd(locale: Locale): object {
 		applicationCategory: "BusinessApplication",
 		applicationSubCategory: "Generative Engine Optimization",
 		operatingSystem: "Web",
-		url: BRAND.appUrl,
+		url: SITE_URL,
 		inLanguage: ["fr", "en"],
 		publisher: { "@id": ORG_ID },
 		description:
 			locale === "fr"
-				? "Plateforme de GEO : suivi quotidien de la visibilité d’une marque dans 12 IA, part de voix, sentiment, sources citées, audit technique et rapports en marque blanche."
-				: "GEO platform: daily tracking of a brand’s visibility in 12 AIs, share of voice, sentiment, cited sources, site audit and white-label reports.",
+				? "Plateforme de GEO : suivi de la visibilité d’une marque dans les IA de votre choix (ChatGPT, Gemini, Claude, Perplexity, Google AI…), part de voix, sentiment, sources citées, audit technique et rapports en marque blanche."
+				: "GEO platform: tracking of a brand’s visibility in the AI engines you choose (ChatGPT, Gemini, Claude, Perplexity, Google AI…), share of voice, sentiment, cited sources, site audit and white-label reports.",
 		offers: {
 			"@type": "AggregateOffer",
 			priceCurrency: "USD",
-			lowPrice: Math.min(...PLAN_KEYS.map((key) => PLANS[key].monthlyPriceUsd)),
-			highPrice: Math.max(...PLAN_KEYS.map((key) => PLANS[key].monthlyPriceUsd)),
+			lowPrice: Math.min(...prices),
+			highPrice: Math.max(...prices),
 			offerCount: PLAN_KEYS.length,
+			url: pricing,
 			offers: PLAN_KEYS.map((key) => ({
 				"@type": "Offer",
 				name: PLANS[key].name,
 				price: PLANS[key].monthlyPriceUsd,
 				priceCurrency: "USD",
+				availability: "https://schema.org/InStock",
 				priceSpecification: {
 					"@type": "UnitPriceSpecification",
 					price: PLANS[key].monthlyPriceUsd,
 					priceCurrency: "USD",
-					unitText: "MONTH",
+					unitCode: "MON",
+					referenceQuantity: { "@type": "QuantitativeValue", value: 1, unitCode: "MON" },
 				},
-				url: absolute(locale === "fr" ? "/tarifs" : "/en/pricing"),
+				url: pricing,
 			})),
 		},
 	};
 }
 
+/** Only for a FAQ shown on the page, with the same questions and answers. */
 export function faqLd(faqs: Faq[], locale: Locale): object {
 	return {
 		"@type": "FAQPage",
@@ -115,6 +143,7 @@ export function faqLd(faqs: Faq[], locale: Locale): object {
 	};
 }
 
+/** Only for a page that shows the same trail (see Breadcrumbs in layout.tsx). */
 export function breadcrumbLd(items: Array<{ name: string; path: string }>): object {
 	return {
 		"@type": "BreadcrumbList",
@@ -138,13 +167,80 @@ export function termLd(term: Term, locale: Locale, path: string, setPath: string
 	};
 }
 
+export interface ArticleInput {
+	path: string;
+	headline: string;
+	description: string;
+	locale: Locale;
+	/** ISO dates as shown on the page. */
+	datePublished: string;
+	dateModified?: string;
+	/** A named person when the page credits one; the organization otherwise. */
+	author?: { name: string; url?: string; jobTitle?: string };
+	image?: string;
+	section?: string | string[];
+	keywords?: string[];
+}
+
+/** An article (guide, resource, case study), credited to its real author or to the organization. */
+export function articleLd(input: ArticleInput): object {
+	const url = absolute(input.path);
+	return {
+		"@type": "Article",
+		"@id": `${url}#article`,
+		headline: input.headline.slice(0, HEADLINE_MAX),
+		description: input.description,
+		inLanguage: input.locale,
+		datePublished: input.datePublished,
+		dateModified: input.dateModified ?? input.datePublished,
+		author: input.author
+			? { "@type": "Person", ...input.author }
+			: { "@type": "Organization", "@id": ORG_ID, name: BRAND.name, url: SITE_URL },
+		publisher: { "@id": ORG_ID },
+		mainEntityOfPage: { "@id": `${url}#webpage` },
+		image: input.image ?? ogImageUrl(input.path, input.headline, input.description),
+		...(input.section ? { articleSection: input.section } : {}),
+		...(input.keywords?.length ? { keywords: input.keywords.join(", ") } : {}),
+	};
+}
+
+/** The page title without the trailing brand, for cards that already show the brand. */
+export function bareTitle(title: string): string {
+	return title.endsWith(BRAND_SUFFIX) ? title.slice(0, -BRAND_SUFFIX.length) : title;
+}
+
+/** The share image drawn for a page (routes/og.$.ts), on the public site's host. */
+export function ogImageUrl(path: string, title: string, description: string): string {
+	const file = path === "/" ? "/index" : path;
+	const query = new URLSearchParams({ title: bareTitle(title), description });
+	return `${SITE_URL}/og${file}.png?${query.toString()}`;
+}
+
 export interface MarketingHeadInput {
 	path: Localized;
 	title: Localized;
 	description: Localized;
-	/** schema.org nodes for this page; the Organization and WebSite nodes are always added. */
+	/** schema.org nodes for this page; the Organization, WebSite and WebPage nodes are always added. */
 	jsonLd?: object[];
 	ogType?: "website" | "article";
+	/** Dates for an article, as shown on the page. */
+	article?: { publishedTime: string; modifiedTime?: string };
+	/** The page needs JavaScript (a form, a calculator); every other page is served as plain HTML. */
+	interactive?: boolean;
+}
+
+function webPageLd(url: string, title: string, description: string, image: string, locale: Locale): object {
+	return {
+		"@type": "WebPage",
+		"@id": `${url}#webpage`,
+		url,
+		name: title,
+		description,
+		inLanguage: locale,
+		isPartOf: { "@id": SITE_ID },
+		about: { "@id": ORG_ID },
+		primaryImageOfPage: { "@type": "ImageObject", url: image, width: OG_IMAGE_WIDTH, height: OG_IMAGE_HEIGHT },
+	};
 }
 
 /** The full head for a marketing page, in the request's language. */
@@ -153,27 +249,47 @@ export function marketingHead(input: MarketingHeadInput) {
 	const title = input.title[locale];
 	const description = input.description[locale];
 	const url = absolute(input.path[locale]);
-	const ogImage = `${BRAND.appUrl}/api/og?${new URLSearchParams({ title, description }).toString()}`;
+	const image = ogImageUrl(input.path[locale], title, description);
 	const graph = {
 		"@context": "https://schema.org",
-		"@graph": [organizationLd(), websiteLd(locale), ...(input.jsonLd ?? [])],
+		"@graph": [
+			organizationLd(),
+			websiteLd(locale),
+			webPageLd(url, title, description, image, locale),
+			...(input.jsonLd ?? []),
+		],
 	};
+	const articleMeta = input.article
+		? [
+				{ property: "article:published_time", content: input.article.publishedTime },
+				{ property: "article:modified_time", content: input.article.modifiedTime ?? input.article.publishedTime },
+				{ property: "article:publisher", content: SITE_URL },
+			]
+		: [];
 	return {
 		meta: [
 			{ title },
 			{ name: "description", content: description },
-			{ name: "robots", content: "index, follow, max-image-preview:large, max-snippet:-1" },
-			{ property: "og:type", content: input.ogType ?? "website" },
+			{ name: "robots", content: "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" },
+			{ property: "og:site_name", content: BRAND.name },
+			{ property: "og:type", content: input.ogType ?? (input.article ? "article" : "website") },
 			{ property: "og:url", content: url },
 			{ property: "og:title", content: title },
 			{ property: "og:description", content: description },
-			{ property: "og:image", content: ogImage },
+			{ property: "og:image", content: image },
+			{ property: "og:image:type", content: "image/png" },
+			{ property: "og:image:width", content: String(OG_IMAGE_WIDTH) },
+			{ property: "og:image:height", content: String(OG_IMAGE_HEIGHT) },
+			{ property: "og:image:alt", content: bareTitle(title) },
 			{ property: "og:locale", content: locale === "fr" ? "fr_FR" : "en_US" },
 			{ property: "og:locale:alternate", content: locale === "fr" ? "en_US" : "fr_FR" },
+			...articleMeta,
 			{ name: "twitter:card", content: "summary_large_image" },
 			{ name: "twitter:title", content: title },
 			{ name: "twitter:description", content: description },
-			{ name: "twitter:image", content: ogImage },
+			{ name: "twitter:image", content: image },
+			{ name: "twitter:image:alt", content: bareTitle(title) },
+			...(input.interactive ? [] : [{ ...STATIC_META }]),
 		],
 		links: [
 			{ rel: "canonical", href: url },

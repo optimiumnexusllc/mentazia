@@ -120,6 +120,23 @@ jobs:
             exit 1
           fi
 
+      # Starts the built site on two local hosts, as in production, and checks
+      # every page of its sitemap: titles, descriptions, h1, canonical, hreflang,
+      # internal links, images, JSON-LD, robots and status codes. The database
+      # is the one the integration tests migrated; the keys are stubs.
+      - name: SEO check of the public site
+        run: pnpm check:seo
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/elmo_test
+          DEPLOYMENT_MODE: local
+          BETTER_AUTH_SECRET: ci-only-secret-for-the-seo-check-0000
+          ELMO_ENCRYPTION_KEY: Y2ktb25seS1rZXktZm9yLXRoZS1zZW8tY2hlY2sxMjM=
+          DISABLE_TELEMETRY: "1"
+          SCRAPE_TARGETS: stub:stub
+          ONBOARDING_LLM_TARGET: stub:stub
+          TYPESAFE_API_KEY: stub
+          OPENAI_API_KEY: stub
+
       # Last, because the browser is only needed by the Storybook suite — it
       # runs in Vitest browser mode (see apps/web/vitest.config.ts). A broken
       # build shouldn't pay for the install. The cache key matches e2e.yaml's

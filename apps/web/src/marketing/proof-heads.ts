@@ -1,7 +1,8 @@
 import { getLocale } from "@workspace/i18n";
 import type { PublicStudyView } from "@/server/case-studies-public-fn";
-import { absolute, caseStudyPath, PAGES } from "./paths";
-import { breadcrumbLd, marketingHead } from "./seo";
+import { fitDescription, fitTitle } from "./heads";
+import { caseStudyPath, PAGES } from "./paths";
+import { articleLd, breadcrumbLd, marketingHead } from "./seo";
 
 const HOME = { fr: "Accueil", en: "Home" };
 const crumb = (name: { fr: string; en: string }, path: { fr: string; en: string }) => ({
@@ -12,6 +13,7 @@ const crumb = (name: { fr: string; en: string }, path: { fr: string; en: string 
 export function methodologyHead() {
 	return marketingHead({
 		path: PAGES.methodology,
+		interactive: true,
 		title: { fr: "Méthodologie de mesure · Mentazia", en: "Measurement Methodology · Mentazia" },
 		description: {
 			fr: "Comment Mentazia mesure la visibilité des marques dans les IA : moteurs, fréquence, pays, intervalle de confiance, vérification des robots et limites.",
@@ -42,20 +44,27 @@ export function caseStudyHead(study: PublicStudyView) {
 	const locale = getLocale() === "en" ? "en" : "fr";
 	return marketingHead({
 		path,
-		title: { fr: `${study.data.headline.fr} · Mentazia`, en: `${study.data.headline.en} · Mentazia` },
+		title: { fr: fitTitle([study.data.headline.fr]), en: fitTitle([study.data.headline.en]) },
 		description: {
-			fr: study.data.summary[0]?.fr ?? study.data.headline.fr,
-			en: study.data.summary[0]?.en ?? study.data.headline.en,
+			fr: fitDescription(study.data.summary[0]?.fr ?? study.data.headline.fr),
+			en: fitDescription(study.data.summary[0]?.en ?? study.data.headline.en),
 		},
 		ogType: "article",
+		// The weekly chart answers hover and focus.
+		interactive: true,
+		...(study.publishedAt ? { article: { publishedTime: study.publishedAt } } : {}),
 		jsonLd: [
-			{
-				"@type": "Article",
-				headline: study.data.headline[locale],
-				url: absolute(path[locale]),
-				datePublished: study.publishedAt ?? undefined,
-				author: { "@id": `${absolute("/")}/#organization` },
-			},
+			...(study.publishedAt
+				? [
+						articleLd({
+							path: path[locale],
+							headline: study.data.headline[locale],
+							description: study.data.summary[0]?.[locale] ?? study.data.headline[locale],
+							locale,
+							datePublished: study.publishedAt,
+						}),
+					]
+				: []),
 			breadcrumbLd([
 				crumb(HOME, PAGES.home),
 				crumb({ fr: "Études de cas", en: "Case studies" }, PAGES.caseStudies),

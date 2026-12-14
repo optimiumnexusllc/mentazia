@@ -47,6 +47,8 @@ export default defineConfig({
 			traceDeps: ["@takumi-rs/core"],
 			exportConditions: ["import"],
 			sourcemap: true,
+			// Brotli and gzip copies of /assets, served by Nitro to browsers that accept them; Caddy passes them through.
+			compressPublicAssets: { gzip: true, brotli: true },
 			alias: {
 				tslib: tslibEsm,
 			},

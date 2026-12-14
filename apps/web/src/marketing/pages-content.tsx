@@ -538,7 +538,7 @@ export function AboutPage() {
 							fr: "Offres et prix, marchés, langues, logos à télécharger et contact presse sont réunis sur une seule page, tenue à jour à partir du catalogue de facturation.",
 							en: "Plans and prices, markets, languages, downloadable logos and the press contact are on one page, kept up to date from the billing catalog.",
 						})}{" "}
-						<a href={l(PAGES.press)} className="text-primary hover:underline">
+						<a href={l(PAGES.press)} className="text-primary underline underline-offset-2">
 							{l({ fr: "Mentazia en bref", en: "Mentazia at a glance" })}
 						</a>
 					</p>

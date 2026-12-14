@@ -1,12 +1,51 @@
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
+import { BRAND } from "@workspace/config/brand";
+import { PLAN_KEYS, PLANS } from "@workspace/config/plans";
+import type { Locale } from "@workspace/i18n";
 import { runWithLocale } from "@workspace/i18n/server";
 import { describe, expect, it } from "vitest";
 import { decideHost, hostsFromEnv, requestLocale } from "@/lib/site-routing";
 import { CITIES, GLOSSARY, INDUSTRIES } from "../content";
-import { allPages, appRobots, llmsFullTxt, llmsTxt, siteRobots, siteSitemap } from "../feeds";
-import { howItWorksHead, servicesHead } from "../heads";
-import { isMarketingPath, localeOfPath, PAGES } from "../paths";
-import { jsonLdScript, marketingHead } from "../seo";
+import { allPages, appRobots, llmsFullTxt, llmsTxt, sitemapEntries, siteRobots, siteSitemap } from "../feeds";
+import { GUIDE_UPDATED } from "../guide";
+import {
+	aboutHead,
+	aiCheckHead,
+	auditHead,
+	featuresHead,
+	fitDescription,
+	fitTitle,
+	glossaryHead,
+	guideHead,
+	homeHead,
+	howItWorksHead,
+	industriesHead,
+	industryHead,
+	locationHead,
+	locationsHead,
+	pricingHead,
+	servicesHead,
+	termHead,
+} from "../heads";
+import { cardPath, sectionLabel } from "../og-card";
+import {
+	caseStudyPath,
+	industryPath,
+	isMarketingPath,
+	type Localized,
+	localeOfPath,
+	locationPath,
+	PAGES,
+	SITE_URL,
+	termPath,
+} from "../paths";
+import { barometerHead, caseStudiesHead, methodologyHead } from "../proof-heads";
+import { canonicalMarketingPath, isAppPath } from "../routing";
+import { articleLd, jsonLdScript, marketingHead } from "../seo";
 import { HOW_FAQ, HOW_STEPS, SERVICE_PILLARS, SERVICE_PROCESS, SERVICES_FAQ } from "../services-content";
+import { STATIC_MARKER, STATIC_META, stripHydration } from "../static-html";
+import { atomFeed, rssFeed } from "../syndication";
 
 const hosts = hostsFromEnv({ PUBLIC_SITE_URL: "https://www.mentazia.com", APP_URL: "https://app.mentazia.com" });
 const at = (url: string) => decideHost(new URL(url), hosts);
@@ -158,7 +197,11 @@ describe("seo", () => {
 			href: "https://www.mentazia.com/tarifs",
 		});
 		const graph = JSON.parse(head.scripts[0].children);
-		expect(graph["@graph"].map((node: { "@type": string }) => node["@type"])).toEqual(["Organization", "WebSite"]);
+		expect(graph["@graph"].map((node: { "@type": string }) => node["@type"])).toEqual([
+			"Organization",
+			"WebSite",
+			"WebPage",
+		]);
 	});
 
 	it("cannot be broken out of its script tag", () => {
@@ -201,5 +244,344 @@ describe("how it works and GEO services", () => {
 		const service = graph.find((node: { "@type": string }) => node["@type"] === "Service");
 		expect(service.hasOfferCatalog.itemListElement).toHaveLength(3);
 		expect(service.url).toBe("https://www.mentazia.com/en/geo-services");
+	});
+});
+
+type Head = ReturnType<typeof marketingHead>;
+type Node = Record<string, unknown> & { "@type": string };
+
+const graphOf = (head: Head): Node[] => JSON.parse(head.scripts[0].children)["@graph"];
+const metaOf = (head: Head, key: string) =>
+	head.meta.find((meta) => ("property" in meta && meta.property === key) || ("name" in meta && meta.name === key));
+
+/** Every page's head, built as its route builds it, in both languages. */
+function everyHead(): Array<{ locale: Locale; path: string; head: Head }> {
+	const builders: Array<[Localized, () => Head]> = [
+		[PAGES.home, homeHead],
+		[PAGES.features, featuresHead],
+		[PAGES.pricing, pricingHead],
+		[PAGES.guide, guideHead],
+		[PAGES.industries, industriesHead],
+		[PAGES.locations, locationsHead],
+		[PAGES.glossary, glossaryHead],
+		[PAGES.about, aboutHead],
+		[PAGES.howItWorks, howItWorksHead],
+		[PAGES.services, servicesHead],
+		[PAGES.audit, auditHead],
+		[PAGES.aiCheck, aiCheckHead],
+		[PAGES.methodology, methodologyHead],
+		[PAGES.caseStudies, caseStudiesHead],
+		[PAGES.barometer, barometerHead],
+		...INDUSTRIES.map((industry): [Localized, () => Head] => [
+			industryPath(industry.slug),
+			() => industryHead(industry),
+		]),
+		...CITIES.map((city): [Localized, () => Head] => [locationPath(city.slug), () => locationHead(city)]),
+		...GLOSSARY.map((term): [Localized, () => Head] => [termPath(term.slug), () => termHead(term)]),
+	];
+	return builders.flatMap(([path, build]) =>
+		(["fr", "en"] as const).map((locale) => ({ locale, path: path[locale], head: runWithLocale(locale, build) })),
+	);
+}
+
+describe("technical SEO of every page", () => {
+	const heads = everyHead();
+
+	it("covers pages of the sitemap", () => {
+		const sitemapPaths = new Set(allPages().flatMap((pair) => [pair.fr, pair.en]));
+		for (const entry of heads) expect(sitemapPaths.has(entry.path), entry.path).toBe(true);
+	});
+
+	it("gives each page a title and a description that fit search results, unique across the site", () => {
+		const titles = heads.map(({ head }) => (head.meta[0] as { title: string }).title);
+		const descriptions = heads.map(({ head }) => String(metaOf(head, "description")?.content));
+		for (const title of titles) expect(title.length, title).toBeGreaterThanOrEqual(20);
+		for (const title of titles) expect(title.length, title).toBeLessThanOrEqual(65);
+		for (const text of descriptions) expect(text.length, text).toBeGreaterThanOrEqual(70);
+		for (const text of descriptions) expect(text.length, text).toBeLessThanOrEqual(165);
+		expect(new Set(titles).size).toBe(titles.length);
+		expect(new Set(descriptions).size).toBe(descriptions.length);
+	});
+
+	it("names itself as canonical and pairs both languages, x-default on the French page", () => {
+		const byUrl = new Map(heads.map((entry) => [`${SITE_URL}${entry.path === "/" ? "" : entry.path}`, entry.head]));
+		for (const [url, head] of byUrl) {
+			expect(head.links.filter((link) => link.rel === "canonical")).toEqual([{ rel: "canonical", href: url }]);
+			const alternates = head.links.filter((link) => link.rel === "alternate" && "hrefLang" in link);
+			expect(alternates.map((link) => link.hrefLang)).toEqual(["fr", "en", "x-default"]);
+			expect(alternates.some((link) => link.href === url)).toBe(true);
+			expect(alternates[2].href).toBe(alternates[0].href);
+			for (const alternate of alternates) {
+				const other = byUrl.get(alternate.href);
+				expect(other, `${alternate.href} from ${url}`).toBeDefined();
+				expect(other?.links.some((link) => link.rel === "alternate" && link.href === url)).toBe(true);
+			}
+			expect(metaOf(head, "og:url")?.content).toBe(url);
+		}
+	});
+
+	it("shares an image drawn for the page, with complete Open Graph and Twitter tags", () => {
+		for (const { head, path } of heads) {
+			const image = String(metaOf(head, "og:image")?.content);
+			expect(image.startsWith(`${SITE_URL}/og${path === "/" ? "/index" : path}.png?`)).toBe(true);
+			expect(new URL(image).searchParams.get("title")).not.toContain(" · Mentazia");
+			expect(metaOf(head, "twitter:image")?.content).toBe(image);
+			for (const key of ["og:site_name", "og:image:width", "og:image:alt", "og:locale", "twitter:card"]) {
+				expect(metaOf(head, key), key).toBeDefined();
+			}
+			expect(String(metaOf(head, "robots")?.content)).not.toContain("noindex");
+		}
+	});
+
+	it("serves content pages without JavaScript and keeps it where a form or a calculator needs it", () => {
+		const interactive = new Set<string>(
+			[PAGES.pricing, PAGES.services, PAGES.audit, PAGES.aiCheck, PAGES.methodology].flatMap((page) => [
+				page.fr,
+				page.en,
+			]),
+		);
+		for (const { head, path } of heads) {
+			expect(
+				head.meta.some((meta) => "name" in meta && meta.name === STATIC_META.name),
+				path,
+			).toBe(!interactive.has(path));
+		}
+	});
+
+	it("describes the publisher, the site and the product with real prices", () => {
+		const graph = graphOf(runWithLocale("fr", homeHead));
+		const organization = graph.find((node) => node["@type"] === "Organization");
+		expect(organization).toMatchObject({ legalName: BRAND.legalEntity, url: SITE_URL });
+		expect(organization).not.toHaveProperty("sameAs");
+		const software = graph.find((node) => node["@type"] === "SoftwareApplication") as unknown as {
+			offers: { lowPrice: number; offers: Array<{ name: string; price: number; priceCurrency: string }> };
+		};
+		expect(software.offers.offers).toEqual(
+			PLAN_KEYS.map((key) =>
+				expect.objectContaining({ name: PLANS[key].name, price: PLANS[key].monthlyPriceUsd, priceCurrency: "USD" }),
+			),
+		);
+		expect(software.offers.lowPrice).toBe(Math.min(...PLAN_KEYS.map((key) => PLANS[key].monthlyPriceUsd)));
+		expect(graph.find((node) => node["@type"] === "WebSite")).toMatchObject({ "@id": `${SITE_URL}/#website` });
+	});
+
+	it("lists the organization's profiles only when the operator configures them", () => {
+		const previous = process.env.BRAND_SAME_AS;
+		process.env.BRAND_SAME_AS = "https://www.linkedin.com/company/mentazia, http://insecure.example";
+		try {
+			const organization = graphOf(runWithLocale("fr", aboutHead)).find((node) => node["@type"] === "Organization");
+			expect(organization?.sameAs).toEqual(["https://www.linkedin.com/company/mentazia"]);
+			expect(organization).not.toHaveProperty("address");
+			expect(organization).not.toHaveProperty("foundingDate");
+			expect(organization?.logo).toMatchObject({ url: `${SITE_URL}/icons/mentazia-icon-512.png` });
+		} finally {
+			if (previous === undefined) delete process.env.BRAND_SAME_AS;
+			else process.env.BRAND_SAME_AS = previous;
+		}
+	});
+
+	it("declares a FAQ only where the page shows one, a term set for the glossary and an article for the guide", () => {
+		const withFaq = new Set<string>(
+			[PAGES.home, PAGES.pricing, PAGES.guide, PAGES.howItWorks, PAGES.services, PAGES.audit].flatMap((page) => [
+				page.fr,
+				page.en,
+			]),
+		);
+		for (const { head, path } of heads) {
+			expect(
+				graphOf(head).some((node) => node["@type"] === "FAQPage"),
+				path,
+			).toBe(withFaq.has(path));
+		}
+		const glossary = graphOf(runWithLocale("en", glossaryHead)).find((node) => node["@type"] === "DefinedTermSet");
+		expect(glossary?.hasDefinedTerm).toHaveLength(GLOSSARY.length);
+		const term = graphOf(runWithLocale("fr", () => termHead(GLOSSARY[0]))).find(
+			(node) => node["@type"] === "DefinedTerm",
+		);
+		expect(term).toMatchObject({ name: GLOSSARY[0].term.fr, description: GLOSSARY[0].definition.fr });
+		const article = graphOf(runWithLocale("fr", guideHead)).find((node) => node["@type"] === "Article");
+		expect(article).toMatchObject({ datePublished: GUIDE_UPDATED, publisher: { "@id": `${SITE_URL}/#organization` } });
+	});
+
+	it("puts breadcrumbs in the structured data only on pages that show them, with absolute links", () => {
+		for (const page of [PAGES.home, PAGES.features, PAGES.pricing, PAGES.audit, PAGES.aiCheck]) {
+			const head = runWithLocale("fr", () => heads.find((entry) => entry.path === page.fr)?.head as Head);
+			expect(graphOf(head).some((node) => node["@type"] === "BreadcrumbList")).toBe(false);
+		}
+		const crumbs = graphOf(runWithLocale("en", () => industryHead(INDUSTRIES[0]))).find(
+			(node) => node["@type"] === "BreadcrumbList",
+		) as unknown as { itemListElement: Array<{ position: number; item: string }> };
+		expect(crumbs.itemListElement.map((item) => item.position)).toEqual([1, 2, 3]);
+		for (const item of crumbs.itemListElement) expect(item.item.startsWith(SITE_URL)).toBe(true);
+	});
+
+	it("builds articles for future resources with their real author and dates", () => {
+		const credited = articleLd({
+			path: "/ressources/exemple",
+			headline: "Titre",
+			description: "Résumé",
+			locale: "fr",
+			datePublished: "2026-12-01",
+			author: { name: "Auteur Réel" },
+		});
+		expect(credited).toMatchObject({
+			"@type": "Article",
+			dateModified: "2026-12-01",
+			author: { "@type": "Person", name: "Auteur Réel" },
+			mainEntityOfPage: { "@id": `${SITE_URL}/ressources/exemple#webpage` },
+		});
+		expect(
+			articleLd({
+				path: "/x",
+				headline: "T",
+				description: "D",
+				locale: "en",
+				datePublished: "2026-12-01",
+			}),
+		).toMatchObject({
+			author: { "@type": "Organization" },
+		});
+	});
+
+	it("fits generated titles and descriptions without cutting a word", () => {
+		expect(fitTitle(["A very long candidate title that can never fit within sixty-five characters", "Short one"])).toBe(
+			"Short one · Mentazia",
+		);
+		const cut = fitDescription(`${"mot ".repeat(60)}fin`);
+		expect(cut.length).toBeLessThanOrEqual(160);
+		expect(cut.endsWith("mot…")).toBe(true);
+	});
+});
+
+describe("sitemap and robots", () => {
+	const sitemap = siteSitemap([{ path: caseStudyPath("exemple"), updated: "2026-12-10" }]);
+	const urls = [...sitemap.matchAll(/<url>([\s\S]*?)<\/url>/g)].map((match) => match[1]);
+
+	it("dates every page and pairs every page with its other language, both listed", () => {
+		const locs = new Set(urls.map((url) => url.match(/<loc>([^<]+)<\/loc>/)?.[1]));
+		for (const url of urls) {
+			expect(url).toMatch(/<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/);
+			const alternates = [...url.matchAll(/hreflang="([^"]+)" href="([^"]+)"/g)];
+			expect(alternates.map((match) => match[1])).toEqual(["fr", "en", "x-default"]);
+			for (const [, , href] of alternates) expect(locs.has(href)).toBe(true);
+		}
+		expect(locs.has(`${SITE_URL}/etudes-de-cas/exemple`)).toBe(true);
+		expect(sitemap).toContain("<lastmod>2026-12-10</lastmod>");
+		expect(sitemapEntries().every((entry) => entry.updated <= new Date().toISOString().slice(0, 10))).toBe(true);
+	});
+
+	it("keeps private areas closed on the site and the whole app closed but its public pages", () => {
+		const robots = siteRobots(SITE_URL);
+		for (const path of ["/app/", "/admin/", "/api/", "/auth/", "/partage/", "/pitch/", "/_serverFn/"]) {
+			expect(robots).toContain(`Disallow: ${path}\n`);
+		}
+		expect(robots).not.toMatch(/Disallow: \/\n/);
+		const app = appRobots(SITE_URL, "https://app.mentazia.com");
+		expect(app).toContain("Allow: /legal/");
+		expect(app).toMatch(/Disallow: \/\n/);
+	});
+});
+
+describe("addresses and status codes", () => {
+	it("sends variants of a page to its one address with a permanent redirect", () => {
+		expect(at("https://www.mentazia.com/tarifs/").redirect).toEqual({
+			location: "https://www.mentazia.com/tarifs",
+			status: 301,
+		});
+		expect(at("https://www.mentazia.com/En/Pricing?x=1").redirect).toEqual({
+			location: "https://www.mentazia.com/en/pricing?x=1",
+			status: 301,
+		});
+		expect(at("https://www.mentazia.com/")).toEqual({ onSite: true });
+		expect(canonicalMarketingPath("/tarifs")).toBeNull();
+		expect(canonicalMarketingPath("/Auth/Login")).toBeNull();
+	});
+
+	it("answers a missing page of the site itself, with a 404, instead of sending it to the app", () => {
+		expect(at("https://www.mentazia.com/page-inconnue")).toEqual({ onSite: true });
+		expect(at("https://www.mentazia.com/og/tarifs.png")).toEqual({ onSite: true });
+		expect(at("https://www.mentazia.com/auth/login").redirect?.status).toBe(302);
+	});
+
+	it("knows every top-level route as either a page of the site or a part of the app", () => {
+		const routes = readdirSync(join(__dirname, "../../routes"))
+			.map((name) => name.replace(/\.tsx?$/, "").replace(/\[\.\]/g, "."))
+			.filter((name) => !name.startsWith("_") && name !== "en" && name !== "index");
+		const handledElsewhere = new Set([
+			"og.$",
+			"robots.txt",
+			"sitemap.xml",
+			"llms.txt",
+			"llms-full.txt",
+			".well-known",
+			"brand-facts.json",
+			"ressources.rss.xml",
+		]);
+		for (const path of ["/brand-facts.json", "/ressources/rss.xml", "/og/tarifs.png"]) {
+			expect(at(`https://www.mentazia.com${path}`), path).toEqual({ onSite: true });
+		}
+		for (const name of routes) {
+			if (handledElsewhere.has(name)) continue;
+			const path = `/${name.replace(/\.(index|\$\w+)$/, "")}`;
+			expect(isMarketingPath(path) || isAppPath(path), path).toBe(true);
+		}
+		for (const name of readdirSync(join(__dirname, "../../routes/_authed")).map((n) => n.replace(/\.tsx?$/, ""))) {
+			expect(isAppPath(`/${name}`), name).toBe(true);
+		}
+	});
+});
+
+describe("delivery of content pages", () => {
+	const html = `<html><head>${STATIC_MARKER}<link rel="modulepreload" href="/assets/a.js"/><link rel="stylesheet" href="/a.css"/><script type="application/ld+json">{"a":1}</script><script defer src="/api/plausible/js/script" data-domain="x"></script></head><body><h1>T</h1><script>self.$_TSR={}</script><script type="module" async src="/assets/index.js"></script></body></html>`;
+
+	it("drops the app runtime and keeps structured data, analytics by URL and the language choice", () => {
+		const out = stripHydration(html) ?? "";
+		expect(out).not.toContain("modulepreload");
+		expect(out).not.toContain('type="module"');
+		expect(out).not.toContain("$_TSR");
+		expect(out).not.toContain(STATIC_MARKER);
+		expect(out).toContain('<script type="application/ld+json">{"a":1}</script>');
+		expect(out).toContain("/api/plausible/js/script");
+		expect(out).toContain('<link rel="stylesheet" href="/a.css"/>');
+		expect(out).toContain("mentazia_locale");
+	});
+
+	it("leaves pages that keep JavaScript untouched", () => {
+		expect(stripHydration(html.replace(STATIC_MARKER, ""))).toBeNull();
+	});
+});
+
+describe("share images and feeds", () => {
+	it("draws a card only for a page of the site", () => {
+		expect(cardPath("index.png")).toBe("/");
+		expect(cardPath("en/pricing.png")).toBe("/en/pricing");
+		expect(cardPath("secteurs/banques.png")).toBe("/secteurs/banques");
+		expect(cardPath("app/secret.png")).toBeNull();
+		expect(cardPath("tarifs.jpg")).toBeNull();
+		expect(sectionLabel("/secteurs/banques")).toBe("Secteurs");
+		expect(sectionLabel("/en/glossary/geo")).toBe("Glossary");
+	});
+
+	it("writes RSS and Atom feeds, newest first and escaped", () => {
+		const input = {
+			title: "Ressources <GEO>",
+			description: "Articles & guides",
+			locale: "fr" as const,
+			path: "/ressources",
+			feedPath: "/ressources/rss.xml",
+			items: [
+				{ title: "Ancien", path: "/ressources/a", summary: "A & B", published: "2026-11-01" },
+				{ title: "Récent", path: "/ressources/b", summary: "C", published: "2026-12-01", author: "Auteur" },
+			],
+		};
+		const rss = rssFeed(input);
+		expect(rss).toContain("<title>Ressources &lt;GEO&gt;</title>");
+		expect(rss.indexOf("Récent")).toBeLessThan(rss.indexOf("Ancien"));
+		expect(rss).toContain(`<guid isPermaLink="true">${SITE_URL}/ressources/b</guid>`);
+		expect(rss).toContain("<description>A &amp; B</description>");
+		const atom = atomFeed(input);
+		expect(atom).toContain('<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="fr">');
+		expect(atom).toContain("<updated>2026-12-01T00:00:00.000Z</updated>");
+		expect(atom).toContain("<author><name>Auteur</name></author>");
 	});
 });
