@@ -13,9 +13,11 @@ import { db } from "../db/db";
 import type { DbConnection } from "../db/db-connection";
 import { brands, organizationSettings, subscription } from "../db/schema";
 import { organizationFreePlans } from "../db/schema-agency";
+import { prepaidPlans } from "../db/schema-mobile-money";
 
 type SubscriptionRow = typeof subscription.$inferSelect;
 type SettingsRow = typeof organizationSettings.$inferSelect;
+type PrepaidRow = typeof prepaidPlans.$inferSelect;
 
 /** For orgs with several subscription rows (canceled once, resubscribed). Unknown statuses rank last. */
 const STATUS_RANK: Record<string, number> = {
@@ -46,10 +48,12 @@ function toEntitlements(
 	settingsRow: SettingsRow | null,
 	now: Date,
 	freePlan: boolean,
+	prepaidRow: PrepaidRow | null,
 ): Entitlements {
 	return resolveEntitlements({
 		freePlan,
 		mode,
+		prepaid: prepaidRow ? { plan: prepaidRow.plan, periodEnd: prepaidRow.periodEnd } : null,
 		subscription: subscriptionRow
 			? {
 					status: subscriptionRow.status ?? "incomplete",
@@ -78,12 +82,15 @@ export interface OrgBillingState {
 	entitlements: Entitlements;
 	subscription: SubscriptionRow | null;
 	settings: SettingsRow | null;
+	/** A period paid in advance by mobile money, current or past. */
+	prepaid: PrepaidRow | null;
 }
 
 const UNLIMITED_STATE: OrgBillingState = {
 	entitlements: UNLIMITED_ENTITLEMENTS,
 	subscription: null,
 	settings: null,
+	prepaid: null,
 };
 
 /**
@@ -110,14 +117,16 @@ export async function getOrgBillingStates(
 	if (orgIds.length === 0) return result;
 	const now = options?.now ?? new Date();
 
-	const [subscriptionRows, settingsRows, freeRows] = await Promise.all([
+	const [subscriptionRows, settingsRows, freeRows, prepaidRows] = await Promise.all([
 		conn.select().from(subscription).where(inArray(subscription.referenceId, orgIds)),
 		conn.select().from(organizationSettings).where(inArray(organizationSettings.organizationId, orgIds)),
 		conn
 			.select({ organizationId: organizationFreePlans.organizationId })
 			.from(organizationFreePlans)
 			.where(inArray(organizationFreePlans.organizationId, orgIds)),
+		conn.select().from(prepaidPlans).where(inArray(prepaidPlans.organizationId, orgIds)),
 	]);
+	const prepaidByOrg = new Map(prepaidRows.map((row) => [row.organizationId, row]));
 	const freeOrgs = new Set(freeRows.map((row) => row.organizationId));
 
 	const subscriptionsByOrg = new Map<string, SubscriptionRow[]>();
@@ -131,10 +140,12 @@ export async function getOrgBillingStates(
 	for (const orgId of orgIds) {
 		const subscriptionRow = selectRelevantSubscription(subscriptionsByOrg.get(orgId) ?? []);
 		const settingsRow = settingsByOrg.get(orgId) ?? null;
+		const prepaidRow = prepaidByOrg.get(orgId) ?? null;
 		result.set(orgId, {
-			entitlements: toEntitlements(mode, subscriptionRow, settingsRow, now, freeOrgs.has(orgId)),
+			entitlements: toEntitlements(mode, subscriptionRow, settingsRow, now, freeOrgs.has(orgId), prepaidRow),
 			subscription: subscriptionRow,
 			settings: settingsRow,
+			prepaid: prepaidRow,
 		});
 	}
 	return result;

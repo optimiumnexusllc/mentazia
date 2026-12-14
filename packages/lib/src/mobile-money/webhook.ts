@@ -1,0 +1,94 @@
+/**
+ * A provider's notification is only a hint that something changed: once its
+ * signature checks out it makes Mentazia ask the provider, and the answer to that
+ * question is what counts. A delivery already processed (same provider, same
+ * bytes) is answered without doing anything again.
+ */
+
+import { isMobileMoneyProviderId } from "@workspace/config/mobile-money";
+import { and, eq } from "drizzle-orm";
+import { db } from "../db/db";
+import { mobileMoneyWebhookReceipts } from "../db/schema-mobile-money";
+import { providerClient, webhookTokenMatches } from "./config-store";
+import { journal } from "./journal";
+import { type ConfirmOutcome, confirmPayment, findPaymentByReference } from "./payments";
+import type { FetchLike } from "./types";
+
+const HTTP_OK = 200;
+const HTTP_UNAUTHORIZED = 401;
+const HTTP_NOT_FOUND = 404;
+const HTTP_BAD_REQUEST = 400;
+const HTTP_UNAVAILABLE = 503;
+
+export interface WebhookOutcome {
+	httpStatus: number;
+	body: Record<string, unknown>;
+	/** Whether the sender proved it holds the secret: rate limits treat the two differently. */
+	signed: boolean;
+	activatedPaymentId?: string;
+}
+
+async function alreadyProcessed(provider: string, digest: string): Promise<boolean> {
+	const [row] = await db
+		.select({ digest: mobileMoneyWebhookReceipts.digest })
+		.from(mobileMoneyWebhookReceipts)
+		.where(and(eq(mobileMoneyWebhookReceipts.provider, provider), eq(mobileMoneyWebhookReceipts.digest, digest)));
+	return Boolean(row);
+}
+
+export async function receiveWebhook(input: {
+	provider: string;
+	token: string;
+	headers: Headers;
+	rawBody: string;
+	fetchImpl?: FetchLike;
+}): Promise<WebhookOutcome> {
+	const { provider } = input;
+	if (!isMobileMoneyProviderId(provider) || !(await webhookTokenMatches(provider, input.token))) {
+		return { httpStatus: HTTP_NOT_FOUND, body: { error: "unknown_address" }, signed: false };
+	}
+	const loaded = await providerClient(provider, input.fetchImpl);
+	if (!loaded) return { httpStatus: HTTP_UNAVAILABLE, body: { error: "not_configured" }, signed: false };
+
+	const check = loaded.client.checkWebhook({ headers: input.headers, rawBody: input.rawBody });
+	if (!check.ok) {
+		await journal({ kind: "webhook_rejected", actor: "webhook", provider, detail: { reason: check.reason } });
+		const status = check.reason === "bad_signature" ? HTTP_UNAUTHORIZED : HTTP_BAD_REQUEST;
+		return { httpStatus: status, body: { error: check.reason }, signed: check.reason !== "bad_signature" };
+	}
+	if (await alreadyProcessed(provider, check.digest)) {
+		return { httpStatus: HTTP_OK, body: { ok: true, duplicate: true }, signed: true };
+	}
+	const payment = await findPaymentByReference(provider, check.reference);
+	if (!payment) {
+		await journal({ kind: "webhook_received", actor: "webhook", provider, detail: { unknownReference: true } });
+		return { httpStatus: HTTP_OK, body: { ok: true, ignored: true }, signed: true };
+	}
+	await journal({
+		kind: "webhook_received",
+		actor: "webhook",
+		provider,
+		paymentId: payment.id,
+		organizationId: payment.organizationId,
+	});
+	const outcome = await confirmPayment(payment.id, { actor: "webhook", fetchImpl: input.fetchImpl });
+	return settle(provider, check.digest, check.reference, outcome);
+}
+
+async function settle(
+	provider: string,
+	digest: string,
+	reference: string,
+	outcome: ConfirmOutcome | null,
+): Promise<WebhookOutcome> {
+	// A delivery the provider could not be asked about is not recorded, so its retry is processed again.
+	if (outcome?.state !== "error") {
+		await db.insert(mobileMoneyWebhookReceipts).values({ provider, digest, reference }).onConflictDoNothing();
+	}
+	return {
+		httpStatus: HTTP_OK,
+		body: { ok: true, state: outcome?.state ?? "unknown" },
+		signed: true,
+		activatedPaymentId: outcome?.state === "activated" ? outcome.payment.id : undefined,
+	};
+}
