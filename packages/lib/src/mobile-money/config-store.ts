@@ -330,6 +330,8 @@ export async function refreshProviderAccount(
 	if (provider !== "pawapay") return null;
 	const loaded = await providerClient(provider, options.fetchImpl);
 	if (!loaded) return null;
+	// The worker leaves alone an account whose token has not passed a test: it would only fail every ten minutes.
+	if (!options.force && !loaded.row.testOk) return view(provider, loaded.row);
 	const client = loaded.client as PawaPayClient;
 	const now = options.now ?? new Date();
 	const configAt = loaded.row.accountConfigAt?.getTime() ?? 0;
