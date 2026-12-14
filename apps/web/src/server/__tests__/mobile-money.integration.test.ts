@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createPublicKey, generateKeyPairSync, randomUUID } from "node:crypto";
 import { addMonths, PREPAID_GRACE_DAYS, type PrepaidMonths } from "@workspace/config/mobile-money";
 import { PLANS } from "@workspace/config/plans";
 import { activateFreePlan } from "@workspace/lib/agency";
@@ -14,8 +14,13 @@ import { getOrgEntitlements } from "@workspace/lib/entitlements";
 import {
 	activateManually,
 	claimDueNotices,
+	clearPawaPayKeyCache,
 	confirmPayment,
+	confirmSigningKey,
+	coveredCountries,
+	createSigningKey,
 	listProviderConfigs,
+	PAWAPAY_API,
 	prepaidPeriodRunning,
 	providersForCountry,
 	receiveWebhook,
@@ -24,10 +29,13 @@ import {
 	refundPayment,
 	saveProviderConfig,
 	setProviderEnabled,
+	signRequest,
 	startCheckout,
 	startOrphanedPeriods,
 	testProviderConfig,
 	trackRefunds,
+	verifyCallbackSignature,
+	webhookAddress,
 } from "@workspace/lib/mobile-money";
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -67,6 +75,8 @@ const fakeFetch = async (url: string, init?: RequestInit): Promise<Response> => 
 };
 
 function route(url: string, init?: RequestInit): Answer {
+	const pawaPayAnswer = pawaPayRoute(url, init);
+	if (pawaPayAnswer) return pawaPayAnswer;
 	if (url.endsWith("/balances")) return { body: { status: "success", data: [] } };
 	if (url.endsWith("/payments") && init?.method === "POST") {
 		const body = JSON.parse(String(init.body)) as { tx_ref: string };
@@ -712,5 +722,337 @@ describe("test accounts", () => {
 		expect((await pay(livePayment))?.state).toBe("review");
 		expect((await activateManually(livePayment.id, "admin-1", "seen in the dashboard"))?.state).toBe("review");
 		expect(await prepaidOf(customer)).toBeUndefined();
+	});
+});
+
+/** pawaPay as its v2 documentation answers: deposits and refunds by our ids, the account's configuration, its callback key. */
+const pawaPay = {
+	deposits: new Map<string, { status: string; amount: string; currency: string }>(),
+	refunds: new Map<string, { status: string; depositId: string }>(),
+	pages: [] as { body: Record<string, unknown>; headers: Headers }[],
+	refundPosts: 0,
+	loseRefund: false,
+};
+const PAWAPAY_TOKEN = "eyJhbGciOiJFUzI1NiJ9.integration-sandbox-token.signature";
+const PAWAPAY_KEY_ID = "HTTP_EC_P256_KEY:1";
+const PAWAPAY_KEYS = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+const PAWAPAY_PRIVATE = PAWAPAY_KEYS.privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+const PAWAPAY_PUBLIC = PAWAPAY_KEYS.publicKey.export({ type: "spki", format: "pem" }).toString();
+const APP_URL = "https://app.example";
+const HTTP_SERVER_ERROR = 500;
+const ABANDONED_LATER = 25 * MINUTE;
+const STILL_ON_PAGE = 5 * MINUTE;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+const PAWAPAY_ACCOUNT = {
+	companyName: "Example Merchant",
+	signatureConfiguration: { signedRequestsOnly: false, signedCallbacks: true },
+	countries: [
+		{
+			country: "CIV",
+			providers: [
+				{
+					provider: "ORANGE_CIV",
+					nameDisplayedToCustomer: "Orange Money",
+					currencies: [{ currency: "XOF", operationTypes: { DEPOSIT: { minAmount: "100", maxAmount: "2000000" } } }],
+				},
+			],
+		},
+		{
+			country: "CMR",
+			providers: [
+				{
+					provider: "MTN_MOMO_CMR",
+					currencies: [{ currency: "XAF", operationTypes: { DEPOSIT: { minAmount: "100", maxAmount: "2000000" } } }],
+				},
+			],
+		},
+		{
+			country: "GHA",
+			providers: [{ provider: "MTN_MOMO_GHA", currencies: [{ currency: "GHS", operationTypes: { DEPOSIT: {} } }] }],
+		},
+	],
+};
+
+function pawaPayDeposit(depositId: string): Answer {
+	const deposit = pawaPay.deposits.get(depositId);
+	if (!deposit) return { body: { status: "NOT_FOUND" } };
+	return {
+		body: {
+			status: "FOUND",
+			data: {
+				depositId,
+				...deposit,
+				country: "CIV",
+				payer: { type: "MMO", accountDetails: { phoneNumber: "2250734567890", provider: "ORANGE_CIV" } },
+				created: new Date().toISOString(),
+				providerTransactionId: `OP-${depositId.slice(0, 8)}`,
+			},
+		},
+	};
+}
+
+function pawaPayRefund(body: { refundId: string; depositId: string }): Answer {
+	pawaPay.refundPosts += 1;
+	const known = pawaPay.refunds.has(body.refundId);
+	if (!known) pawaPay.refunds.set(body.refundId, { status: "ACCEPTED", depositId: body.depositId });
+	if (pawaPay.loseRefund)
+		return { status: HTTP_SERVER_ERROR, body: { failureReason: { failureCode: "UNKNOWN_ERROR" } } };
+	return { body: { refundId: body.refundId, status: known ? "DUPLICATE_IGNORED" : "ACCEPTED" } };
+}
+
+function pawaPayRoute(url: string, init?: RequestInit): Answer | null {
+	if (!url.startsWith(PAWAPAY_API.test) && !url.startsWith(PAWAPAY_API.live)) return null;
+	const path = new URL(url).pathname;
+	if (path === "/v2/active-conf") return { body: PAWAPAY_ACCOUNT };
+	if (path === "/v2/availability") {
+		return {
+			body: [
+				{
+					country: "CIV",
+					providers: [
+						{ provider: "ORANGE_CIV", operationTypes: [{ operationType: "DEPOSIT", status: "OPERATIONAL" }] },
+					],
+				},
+			],
+		};
+	}
+	if (path === "/v2/public-key/http") return { body: [{ id: PAWAPAY_KEY_ID, key: PAWAPAY_PUBLIC }] };
+	if (path === "/v2/paymentpage") {
+		const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+		pawaPay.pages.push({ body, headers: new Headers(init?.headers) });
+		return { body: { redirectUrl: `https://sandbox.paywith.pawapay.io/?token=${String(body.depositId)}` } };
+	}
+	if (path === "/v2/refunds" && init?.method === "POST") return pawaPayRefund(JSON.parse(String(init.body)));
+	const refund = path.match(/^\/v2\/refunds\/(.+)$/)?.[1];
+	if (refund) {
+		const entry = pawaPay.refunds.get(refund);
+		return entry
+			? { body: { status: "FOUND", data: { refundId: refund, ...entry } } }
+			: { body: { status: "NOT_FOUND" } };
+	}
+	const deposit = path.match(/^\/v2\/deposits\/(.+)$/)?.[1];
+	return deposit ? pawaPayDeposit(deposit) : null;
+}
+
+async function pawaPayToken(): Promise<string> {
+	const [row] = await db.select().from(mobileMoneyProviders).where(eq(mobileMoneyProviders.provider, "pawapay"));
+	return row.webhookToken;
+}
+
+/** A callback as pawaPay sends it: signed with its key over the address configured in its dashboard. */
+async function pawaPayCallback(body: Record<string, unknown>, signer = PAWAPAY_PRIVATE) {
+	const token = await pawaPayToken();
+	const rawBody = JSON.stringify(body);
+	const headers = new Headers(
+		signRequest({
+			method: "POST",
+			url: webhookAddress(APP_URL, "pawapay", token),
+			body: rawBody,
+			contentType: "application/json",
+			keyId: PAWAPAY_KEY_ID,
+			privateKeyPem: signer,
+		}),
+	);
+	return receiveWebhook({ provider: "pawapay", token, headers, rawBody, appUrl: APP_URL, fetchImpl: fakeFetch });
+}
+
+async function configurePawaPay(mode: "test" | "live", testOrganizationIds: string[] = []) {
+	const saved = await saveProviderConfig({
+		provider: "pawapay",
+		mode,
+		countries: ["SN"],
+		credentials: { apiToken: PAWAPAY_TOKEN },
+		testOrganizationIds,
+		actor: "admin-1",
+	});
+	expect(saved.ok).toBe(true);
+	expect((await testProviderConfig("pawapay", "admin-1", fakeFetch)).testOk).toBe(true);
+	if (mode === "live") expect((await setProviderEnabled("pawapay", true, "admin-1")).ok).toBe(true);
+}
+
+// After the Flutterwave suites: starts again from no provider at all.
+describe("pawaPay", () => {
+	let tester = "";
+	let customer = "";
+
+	beforeAll(async () => {
+		await db.delete(mobileMoneyProviders);
+		await db.delete(mobileMoneyWebhookReceipts);
+		clearPawaPayKeyCache();
+		tester = await createOrg();
+		customer = await createOrg();
+		await configurePawaPay("test", [tester]);
+	});
+
+	it("reads the open countries from the account and keeps its sandbox for test organizations", async () => {
+		const configs = await listProviderConfigs();
+		expect(configs.map((config) => config.provider)).toEqual(["pawapay", "flutterwave"]);
+		const [view] = configs;
+		// Ghana collects in cedis, which Mentazia has no prices for; the form's "SN" is ignored.
+		expect(view.countries).toEqual(["CI", "CM"]);
+		expect(view.account?.config?.companyName).toBe("Example Merchant");
+		expect(JSON.stringify(view)).not.toContain(PAWAPAY_TOKEN);
+		expect(await setProviderEnabled("pawapay", true, "admin-1")).toEqual({ ok: false, error: "test_mode" });
+		expect(await providersForCountry("CI", customer)).toEqual([]);
+		expect(await providersForCountry("CI", tester)).toEqual(["pawapay"]);
+		expect(await providersForCountry("GH", tester)).toEqual([]);
+		await expect(checkout(customer)).rejects.toThrow("no_provider");
+	});
+
+	it("can no longer set up or switch on CinetPay, even with an old enabled row", async () => {
+		const saved = await saveProviderConfig({
+			provider: "cinetpay",
+			mode: "live",
+			countries: ["SN"],
+			credentials: { apiKey: "12345678901234567890", siteId: "445566", secretKey: "cinetpay-secret-key" },
+			actor: "admin-1",
+		});
+		expect(saved).toEqual({ ok: false, error: "provider_retired" });
+		await db.insert(mobileMoneyProviders).values({
+			provider: "cinetpay",
+			mode: "live",
+			enabled: true,
+			testOk: true,
+			sealedCredentials: "v1.x.y.z",
+			credentialHint: "site 445566",
+			countries: ["SN"],
+			webhookToken: `mzw_${randomUUID()}`,
+		});
+		expect(await providersForCountry("SN")).toEqual([]);
+		expect(await setProviderEnabled("cinetpay", true, "admin-1")).toEqual({ ok: false, error: "provider_retired" });
+		await db.delete(mobileMoneyProviders).where(eq(mobileMoneyProviders.provider, "cinetpay"));
+	});
+
+	it("opens the payment page with our UUID and activates once, only after asking pawaPay", async () => {
+		const payment = await checkout(tester);
+		expect(payment).toMatchObject({ provider: "pawapay", mode: "test", amount: PRO_MONTH_XOF, currency: "XOF" });
+		expect(payment.reference).toMatch(UUID);
+		expect(pawaPay.pages.at(-1)?.body).toMatchObject({
+			depositId: payment.reference,
+			amountDetails: { amount: String(PRO_MONTH_XOF), currency: "XOF" },
+			country: "CIV",
+			returnUrl: `${APP_URL}/api/mobile-money/return/${payment.id}`,
+		});
+
+		const callback = { depositId: payment.reference, status: "COMPLETED", amount: "149000.00", currency: "XOF" };
+		// The callback says COMPLETED, pawaPay asked directly says PROCESSING: nothing happens yet.
+		pawaPay.deposits.set(payment.reference, { status: "PROCESSING", amount: "149000.00", currency: "XOF" });
+		expect((await pawaPayCallback(callback)).body).toMatchObject({ state: "pending" });
+		const forger = generateKeyPairSync("ec", { namedCurve: "prime256v1" }).privateKey;
+		const forged = await pawaPayCallback(callback, forger.export({ type: "pkcs8", format: "pem" }).toString());
+		expect(forged.httpStatus).toBe(HTTP_UNAUTHORIZED);
+		expect((await paymentOf(payment.id)).status).toBe("pending");
+
+		pawaPay.deposits.set(payment.reference, { status: "COMPLETED", amount: "149000.00", currency: "XOF" });
+		const first = await pawaPayCallback(callback);
+		expect(first.activatedPaymentId).toBe(payment.id);
+		const replay = await pawaPayCallback(callback);
+		expect(replay.body).toMatchObject({ duplicate: true });
+		expect((await confirmPayment(payment.id, { actor: "poll", fetchImpl: fakeFetch }))?.state).toBe("already_done");
+		const row = await paymentOf(payment.id);
+		expect(row).toMatchObject({ status: "succeeded", paymentMethod: "ORANGE_CIV", payerPhoneMasked: "•••• 90" });
+		expect((await prepaidOf(tester)).periodEnd.getTime()).toBe(addMonths(row.periodStart as Date, 1).getTime());
+		expect((await getOrgEntitlements(tester, { mode: "cloud" })).planKey).toBe("pro");
+	});
+
+	it("extends the period with the next payment", async () => {
+		const before = (await prepaidOf(tester)).periodEnd;
+		const payment = await checkout(tester, THREE);
+		pawaPay.deposits.set(payment.reference, { status: "COMPLETED", amount: String(payment.amount), currency: "XOF" });
+		expect((await confirmPayment(payment.id, { actor: "poll", fetchImpl: fakeFetch }))?.state).toBe("activated");
+		expect((await prepaidOf(tester)).periodEnd.getTime()).toBe(addMonths(before, THREE).getTime());
+	});
+
+	it("waits while the customer is on the page, then counts an unknown deposit as abandoned", async () => {
+		const payment = await checkout(tester);
+		const at = (delay: number) => new Date(payment.createdAt.getTime() + delay);
+		const early = await confirmPayment(payment.id, { actor: "poll", fetchImpl: fakeFetch, now: at(STILL_ON_PAGE) });
+		expect(early?.state).toBe("pending");
+		const late = await confirmPayment(payment.id, { actor: "poll", fetchImpl: fakeFetch, now: at(ABANDONED_LATER) });
+		expect(late?.state).toBe("failed");
+		expect((await paymentOf(payment.id)).failureReason).toBe("abandoned");
+	});
+
+	it("signs financial requests only once the administrator confirms the key is in pawaPay", async () => {
+		const created = await createSigningKey("pawapay", "admin-1");
+		if (!created.ok) throw new Error(created.error);
+		const pending = created.config.signing?.pending;
+		expect(pending?.publicKeyPem).toContain("BEGIN PUBLIC KEY");
+		expect(JSON.stringify(created.config)).not.toContain("PRIVATE KEY");
+		const [row] = await db.select().from(mobileMoneyProviders).where(eq(mobileMoneyProviders.provider, "pawapay"));
+		expect(JSON.stringify(row.signingKeys)).not.toContain("PRIVATE KEY");
+
+		await checkout(tester);
+		expect(pawaPay.pages.at(-1)?.headers.has("signature")).toBe(false);
+		expect((await confirmSigningKey("pawapay", pending?.keyId ?? "", "admin-1")).ok).toBe(true);
+		const signed = await checkout(tester);
+		const page = pawaPay.pages.at(-1);
+		const check = await verifyCallbackSignature({
+			headers: page?.headers ?? new Headers(),
+			rawBody: JSON.stringify(page?.body),
+			url: `${PAWAPAY_API.test}/v2/paymentpage`,
+			keyFor: async (keyId) => (keyId === pending?.keyId ? createPublicKey(pending.publicKeyPem) : null),
+		});
+		expect(check).toEqual({ ok: true, keyId: pending?.keyId });
+		expect(signed.reference).toMatch(UUID);
+	});
+
+	it("refunds under one id of ours, never twice, and settles on pawaPay's signed refund callback", async () => {
+		const org = await createOrg();
+		await saveProviderConfig({
+			provider: "pawapay",
+			mode: "test",
+			countries: [],
+			testOrganizationIds: [tester, org],
+			actor: "admin-1",
+		});
+		const payment = await checkout(org);
+		pawaPay.deposits.set(payment.reference, { status: "COMPLETED", amount: "149000", currency: "XOF" });
+		await confirmPayment(payment.id, { actor: "poll", fetchImpl: fakeFetch });
+		const paidUntil = (await prepaidOf(org)).periodEnd;
+
+		pawaPay.loseRefund = true;
+		const lost = await refundPayment({ paymentId: payment.id, actor: "admin-1", revoke: true, fetchImpl: fakeFetch });
+		expect(lost).toEqual({ ok: false, error: "refund_unknown" });
+		const refundId = (await paymentOf(payment.id)).refundReference ?? "";
+		expect(refundId).toMatch(UUID);
+
+		pawaPay.loseRefund = false;
+		const again = await refundPayment({ paymentId: payment.id, actor: "admin-1", revoke: true, fetchImpl: fakeFetch });
+		expect(again).toEqual({ ok: true, status: "refund_pending" });
+		expect(pawaPay.refundPosts).toBe(1);
+		expect((await prepaidOf(org)).periodEnd.getTime()).toBeLessThan(paidUntil.getTime());
+
+		pawaPay.refunds.set(refundId, { status: "COMPLETED", depositId: payment.reference });
+		const settled = await pawaPayCallback({ refundId, status: "COMPLETED", amount: "149000.00", currency: "XOF" });
+		expect(settled.body).toMatchObject({ state: "refund_settled" });
+		expect((await paymentOf(payment.id)).status).toBe("refunded");
+	});
+
+	it("prefers pawaPay where it and Flutterwave both collect, and keeps Flutterwave for the rest", async () => {
+		await db.delete(mobileMoneyProviders);
+		await configurePawaPay("live");
+		await configureFlutterwave(SECRET_KEY);
+		expect(await providersForCountry("CI")).toEqual(["pawapay", "flutterwave"]);
+		expect(await providersForCountry("SN")).toEqual(["flutterwave"]);
+		expect(await coveredCountries()).toEqual({ CI: ["pawapay", "flutterwave"], CM: ["pawapay"], SN: ["flutterwave"] });
+
+		const org = await createOrg();
+		const ivorian = await checkout(org);
+		expect(ivorian).toMatchObject({ provider: "pawapay", mode: "live" });
+		const senegal = await startCheckout({
+			organizationId: org,
+			userId: "user-1",
+			plan: "pro",
+			months: 1,
+			country: "SN",
+			provider: "pawapay",
+			customer: { email: "owner@example.com", name: "Owner" },
+			appUrl: APP_URL,
+			locale: "fr",
+			fetchImpl: fakeFetch,
+		});
+		expect(senegal.ok && (await paymentOf(senegal.paymentId)).provider).toBe("flutterwave");
 	});
 });
