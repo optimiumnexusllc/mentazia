@@ -525,7 +525,7 @@ describe("addresses and status codes", () => {
 			expect(isMarketingPath(path) || isAppPath(path), path).toBe(true);
 		}
 		for (const name of readdirSync(join(__dirname, "../../routes/_authed")).map((n) => n.replace(/\.tsx?$/, ""))) {
-			expect(isAppPath(`/${name}`), name).toBe(true);
+			expect(isAppPath(`/${name.replace(/\.(index|\$\w+)$/, "")}`), name).toBe(true);
 		}
 	});
 });
