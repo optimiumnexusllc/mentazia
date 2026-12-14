@@ -16,6 +16,7 @@
 		"./client": "./src/client.ts",
 		"./optimize-button": "./src/optimize-button.tsx",
 		"./billing": "./src/billing/index.ts",
+		"./billing/tracking": "./src/billing/tracking.ts",
 		"./auth-hooks/cloud": "./src/auth-hooks/cloud.ts",
 		"./auth-hooks/whitelabel": "./src/auth-hooks/whitelabel.ts",
 		"./digest": "./src/digest.ts",

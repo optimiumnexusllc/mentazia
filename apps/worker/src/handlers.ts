@@ -11,6 +11,7 @@ import { AGENT_FEEDS_QUEUE, type AgentFeedsData, agentFeedsJob } from "./jobs/ag
 import { AI_BOTS_QUEUE, type AiBotsData, aiBotsJob } from "./jobs/ai-bots";
 import { type AnalyzeBrandData, analyzeBrandJob } from "./jobs/analyze-brand";
 import { BAROMETER_QUEUE, type BarometerData, barometerEnabled, barometerJob } from "./jobs/barometer";
+import { BILLING_WATCH_QUEUE, type BillingWatchData, billingWatchEnabled, billingWatchJob } from "./jobs/billing-watch";
 import { type ClientReportsData, clientReportsEnabled, clientReportsJob } from "./jobs/client-reports";
 import { CONTENT_DEMAND_QUEUE, type ContentDemandData, contentDemandJob } from "./jobs/content-demand";
 import { DEMAND_QUEUE, demandJob } from "./jobs/demand";
@@ -290,6 +291,14 @@ export async function registerHandlers(boss: PgBoss): Promise<void> {
 			withSentry(INTEGRATION_CHECKS_QUEUE, integrationChecksJob, { sampleRate: JOB_TRACE_RATE.rare }),
 		);
 		console.log(`Registered handler: ${INTEGRATION_CHECKS_QUEUE}`);
+	}
+	if (billingWatchEnabled()) {
+		await boss.work<BillingWatchData>(
+			BILLING_WATCH_QUEUE,
+			{ localConcurrency: 1 },
+			withSentry(BILLING_WATCH_QUEUE, billingWatchJob, { sampleRate: JOB_TRACE_RATE.rare }),
+		);
+		console.log(`Registered handler: ${BILLING_WATCH_QUEUE}`);
 	}
 	if (clientReportsEnabled()) {
 		await boss.work<ClientReportsData>(
