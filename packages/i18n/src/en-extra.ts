@@ -326,4 +326,11 @@ export const EN_EXTRA: Record<string, string> = {
 	"Autoriser ou refuser la publication d’une étude de cas sur vos résultats.":
 		"Allow or refuse publishing a case study of your results.",
 	"Panels du baromètre public de la visibilité IA.": "Panels of the public AI visibility barometer.",
+	"Paiements › Suivi": "Payments › Follow-Up",
+	"Suivi des paiements": "Payment follow-up",
+	"Fiche client": "Customer",
+	"Revenu récurrent, attrition, relances, remboursements, litiges et journal des événements Stripe.":
+		"Recurring revenue, churn, dunning, refunds, disputes and the Stripe event log.",
+	"Abonnement, factures et événements Stripe d’une organisation.":
+		"An organization's subscription, invoices and Stripe events.",
 };

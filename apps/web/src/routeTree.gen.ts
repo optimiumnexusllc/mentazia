@@ -155,6 +155,8 @@ import { Route as ApiV1PromptsPromptIdRouteImport } from './routes/api/v1/prompt
 import { Route as ApiV1ReportsIndexRouteImport } from './routes/api/v1/reports/index'
 import { Route as ApiV1ReportsReportIdRouteImport } from './routes/api/v1/reports/$reportId'
 import { Route as ApiV1ToolsAnalyzeRouteImport } from './routes/api/v1/tools/analyze'
+import { Route as AuthedAdminBillingSuiviIndexRouteImport } from './routes/_authed/admin/billing.suivi.index'
+import { Route as AuthedAdminBillingSuiviOrganizationIdRouteImport } from './routes/_authed/admin/billing.suivi.$organizationId'
 import { Route as AuthedAppOrgOrgIndexRouteImport } from './routes/_authed/app/org/$org/index'
 import { Route as AuthedAppOrgOrgNewRouteImport } from './routes/_authed/app/org/$org/new'
 import { Route as AuthedAppOrgOrgPortfolioRouteImport } from './routes/_authed/app/org/$org/portfolio'
@@ -967,6 +969,18 @@ const ApiV1ToolsAnalyzeRoute = ApiV1ToolsAnalyzeRouteImport.update({
   path: '/api/v1/tools/analyze',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthedAdminBillingSuiviIndexRoute =
+  AuthedAdminBillingSuiviIndexRouteImport.update({
+    id: '/billing/suivi/',
+    path: '/billing/suivi/',
+    getParentRoute: () => AuthedAdminRoute,
+  } as any)
+const AuthedAdminBillingSuiviOrganizationIdRoute =
+  AuthedAdminBillingSuiviOrganizationIdRouteImport.update({
+    id: '/billing/suivi/$organizationId',
+    path: '/billing/suivi/$organizationId',
+    getParentRoute: () => AuthedAdminRoute,
+  } as any)
 const AuthedAppOrgOrgIndexRoute = AuthedAppOrgOrgIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -1525,6 +1539,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/organizations/': typeof ApiV1OrganizationsIndexRoute
   '/api/v1/prompts/': typeof ApiV1PromptsIndexRoute
   '/api/v1/reports/': typeof ApiV1ReportsIndexRoute
+  '/admin/billing/suivi/$organizationId': typeof AuthedAdminBillingSuiviOrganizationIdRoute
   '/app/org/$org/new': typeof AuthedAppOrgOrgNewRoute
   '/app/org/$org/portfolio': typeof AuthedAppOrgOrgPortfolioRoute
   '/app/org/$org/prospects': typeof AuthedAppOrgOrgProspectsRoute
@@ -1540,6 +1555,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/brands/$brandId/timeseries': typeof ApiV1BrandsBrandIdTimeseriesRoute
   '/api/v1/organizations/$organizationId/billing': typeof ApiV1OrganizationsOrganizationIdBillingRoute
   '/api/v1/prompts/$promptId/snapshot': typeof ApiV1PromptsPromptIdSnapshotRoute
+  '/admin/billing/suivi/': typeof AuthedAdminBillingSuiviIndexRoute
   '/app/org/$org/': typeof AuthedAppOrgOrgIndexRoute
   '/api/plausible/js/script/': typeof ApiPlausibleJsScriptIndexRoute
   '/app/org/$org/brand/$brand': typeof AuthedAppOrgOrgBrandBrandRouteWithChildren
@@ -1737,6 +1753,7 @@ export interface FileRoutesByTo {
   '/api/v1/organizations': typeof ApiV1OrganizationsIndexRoute
   '/api/v1/prompts': typeof ApiV1PromptsIndexRoute
   '/api/v1/reports': typeof ApiV1ReportsIndexRoute
+  '/admin/billing/suivi/$organizationId': typeof AuthedAdminBillingSuiviOrganizationIdRoute
   '/app/org/$org/new': typeof AuthedAppOrgOrgNewRoute
   '/app/org/$org/portfolio': typeof AuthedAppOrgOrgPortfolioRoute
   '/app/org/$org/prospects': typeof AuthedAppOrgOrgProspectsRoute
@@ -1751,6 +1768,7 @@ export interface FileRoutesByTo {
   '/api/v1/brands/$brandId/timeseries': typeof ApiV1BrandsBrandIdTimeseriesRoute
   '/api/v1/organizations/$organizationId/billing': typeof ApiV1OrganizationsOrganizationIdBillingRoute
   '/api/v1/prompts/$promptId/snapshot': typeof ApiV1PromptsPromptIdSnapshotRoute
+  '/admin/billing/suivi': typeof AuthedAdminBillingSuiviIndexRoute
   '/app/org/$org': typeof AuthedAppOrgOrgIndexRoute
   '/api/plausible/js/script': typeof ApiPlausibleJsScriptIndexRoute
   '/app/org/$org/settings/api': typeof AuthedAppOrgOrgSettingsApiRoute
@@ -1953,6 +1971,7 @@ export interface FileRoutesById {
   '/api/v1/organizations/': typeof ApiV1OrganizationsIndexRoute
   '/api/v1/prompts/': typeof ApiV1PromptsIndexRoute
   '/api/v1/reports/': typeof ApiV1ReportsIndexRoute
+  '/_authed/admin/billing/suivi/$organizationId': typeof AuthedAdminBillingSuiviOrganizationIdRoute
   '/_authed/app/org/$org/new': typeof AuthedAppOrgOrgNewRoute
   '/_authed/app/org/$org/portfolio': typeof AuthedAppOrgOrgPortfolioRoute
   '/_authed/app/org/$org/prospects': typeof AuthedAppOrgOrgProspectsRoute
@@ -1968,6 +1987,7 @@ export interface FileRoutesById {
   '/api/v1/brands/$brandId/timeseries': typeof ApiV1BrandsBrandIdTimeseriesRoute
   '/api/v1/organizations/$organizationId/billing': typeof ApiV1OrganizationsOrganizationIdBillingRoute
   '/api/v1/prompts/$promptId/snapshot': typeof ApiV1PromptsPromptIdSnapshotRoute
+  '/_authed/admin/billing/suivi/': typeof AuthedAdminBillingSuiviIndexRoute
   '/_authed/app/org/$org/': typeof AuthedAppOrgOrgIndexRoute
   '/api/plausible/js/script/': typeof ApiPlausibleJsScriptIndexRoute
   '/_authed/app/org/$org/brand/$brand': typeof AuthedAppOrgOrgBrandBrandRouteWithChildren
@@ -2171,6 +2191,7 @@ export interface FileRouteTypes {
     | '/api/v1/organizations/'
     | '/api/v1/prompts/'
     | '/api/v1/reports/'
+    | '/admin/billing/suivi/$organizationId'
     | '/app/org/$org/new'
     | '/app/org/$org/portfolio'
     | '/app/org/$org/prospects'
@@ -2186,6 +2207,7 @@ export interface FileRouteTypes {
     | '/api/v1/brands/$brandId/timeseries'
     | '/api/v1/organizations/$organizationId/billing'
     | '/api/v1/prompts/$promptId/snapshot'
+    | '/admin/billing/suivi/'
     | '/app/org/$org/'
     | '/api/plausible/js/script/'
     | '/app/org/$org/brand/$brand'
@@ -2383,6 +2405,7 @@ export interface FileRouteTypes {
     | '/api/v1/organizations'
     | '/api/v1/prompts'
     | '/api/v1/reports'
+    | '/admin/billing/suivi/$organizationId'
     | '/app/org/$org/new'
     | '/app/org/$org/portfolio'
     | '/app/org/$org/prospects'
@@ -2397,6 +2420,7 @@ export interface FileRouteTypes {
     | '/api/v1/brands/$brandId/timeseries'
     | '/api/v1/organizations/$organizationId/billing'
     | '/api/v1/prompts/$promptId/snapshot'
+    | '/admin/billing/suivi'
     | '/app/org/$org'
     | '/api/plausible/js/script'
     | '/app/org/$org/settings/api'
@@ -2598,6 +2622,7 @@ export interface FileRouteTypes {
     | '/api/v1/organizations/'
     | '/api/v1/prompts/'
     | '/api/v1/reports/'
+    | '/_authed/admin/billing/suivi/$organizationId'
     | '/_authed/app/org/$org/new'
     | '/_authed/app/org/$org/portfolio'
     | '/_authed/app/org/$org/prospects'
@@ -2613,6 +2638,7 @@ export interface FileRouteTypes {
     | '/api/v1/brands/$brandId/timeseries'
     | '/api/v1/organizations/$organizationId/billing'
     | '/api/v1/prompts/$promptId/snapshot'
+    | '/_authed/admin/billing/suivi/'
     | '/_authed/app/org/$org/'
     | '/api/plausible/js/script/'
     | '/_authed/app/org/$org/brand/$brand'
@@ -3821,6 +3847,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1ToolsAnalyzeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authed/admin/billing/suivi/': {
+      id: '/_authed/admin/billing/suivi/'
+      path: '/billing/suivi'
+      fullPath: '/admin/billing/suivi/'
+      preLoaderRoute: typeof AuthedAdminBillingSuiviIndexRouteImport
+      parentRoute: typeof AuthedAdminRoute
+    }
+    '/_authed/admin/billing/suivi/$organizationId': {
+      id: '/_authed/admin/billing/suivi/$organizationId'
+      path: '/billing/suivi/$organizationId'
+      fullPath: '/admin/billing/suivi/$organizationId'
+      preLoaderRoute: typeof AuthedAdminBillingSuiviOrganizationIdRouteImport
+      parentRoute: typeof AuthedAdminRoute
+    }
     '/_authed/app/org/$org/': {
       id: '/_authed/app/org/$org/'
       path: '/'
@@ -4319,6 +4359,8 @@ interface AuthedAdminRouteChildren {
   AuthedAdminIndexRoute: typeof AuthedAdminIndexRoute
   AuthedAdminServicesIdRoute: typeof AuthedAdminServicesIdRoute
   AuthedAdminServicesIndexRoute: typeof AuthedAdminServicesIndexRoute
+  AuthedAdminBillingSuiviOrganizationIdRoute: typeof AuthedAdminBillingSuiviOrganizationIdRoute
+  AuthedAdminBillingSuiviIndexRoute: typeof AuthedAdminBillingSuiviIndexRoute
 }
 
 const AuthedAdminRouteChildren: AuthedAdminRouteChildren = {
@@ -4333,6 +4375,9 @@ const AuthedAdminRouteChildren: AuthedAdminRouteChildren = {
   AuthedAdminIndexRoute: AuthedAdminIndexRoute,
   AuthedAdminServicesIdRoute: AuthedAdminServicesIdRoute,
   AuthedAdminServicesIndexRoute: AuthedAdminServicesIndexRoute,
+  AuthedAdminBillingSuiviOrganizationIdRoute:
+    AuthedAdminBillingSuiviOrganizationIdRoute,
+  AuthedAdminBillingSuiviIndexRoute: AuthedAdminBillingSuiviIndexRoute,
 }
 
 const AuthedAdminRouteWithChildren = AuthedAdminRoute._addFileChildren(
