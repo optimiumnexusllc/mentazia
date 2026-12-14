@@ -65,6 +65,8 @@ function billingState(spec: StateSpec = {}): BillingState {
 		premiumAddonQuantity: addonQuantity,
 		premiumAddonAvailable: isPremiumAddonAvailable(entitlements.planKey),
 		usage: spec.usage ?? { brands: 1, enabledPrompts: 84, premiumAssigned: 12 },
+		prepaid: null,
+		mobileMoneyAvailable: false,
 	};
 }
 

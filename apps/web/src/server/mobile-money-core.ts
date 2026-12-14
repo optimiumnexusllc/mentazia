@@ -55,7 +55,7 @@ export interface MobileMoneyOptions {
 	suggestedCountry: string | null;
 	offers: Record<MobileMoneyCurrency, ReturnType<typeof prepaidOffers>>;
 	planKey: string | null;
-	prepaid: { plan: string; periodEnd: string; graceEndsAt: string; standing: PrepaidStanding } | null;
+	prepaid: PrepaidSummary | null;
 	/** Why this organization cannot prepay now, if it cannot. */
 	blocker: "stripe_active" | "custom_plan" | null;
 	/** When a card subscription set to end hands over to the prepaid period. */
@@ -143,14 +143,7 @@ export async function mobileMoneyOptions(
 		suggestedCountry: suggestCountry(countries, headers),
 		offers: { XOF: prepaidOffers("XOF"), XAF: prepaidOffers("XAF") },
 		planKey: state.entitlements.planKey,
-		prepaid: prepaid
-			? {
-					plan: prepaid.plan,
-					periodEnd: prepaid.periodEnd.toISOString(),
-					graceEndsAt: prepaidGraceEndsAt(prepaid.periodEnd).toISOString(),
-					standing: derivePrepaidStanding(prepaid.periodEnd, now),
-				}
-			: null,
+		prepaid: prepaidSummary(prepaid, now),
 		blocker: blockerFor(state.entitlements.planKey === "custom", rule.blocked),
 		startsAfter: rule.notBefore?.toISOString() ?? null,
 		payments: payments.map(paymentView),
@@ -160,4 +153,29 @@ export async function mobileMoneyOptions(
 export async function paymentForOrganization(paymentId: string): Promise<PaymentRow | null> {
 	const [row] = await db.select().from(mobileMoneyPayments).where(eq(mobileMoneyPayments.id, paymentId));
 	return row ?? null;
+}
+
+export interface PrepaidSummary {
+	plan: string;
+	periodEnd: string;
+	graceEndsAt: string;
+	standing: PrepaidStanding;
+}
+
+export function prepaidSummary(
+	row: { plan: string; periodEnd: Date } | null | undefined,
+	now = new Date(),
+): PrepaidSummary | null {
+	if (!row) return null;
+	return {
+		plan: row.plan,
+		periodEnd: row.periodEnd.toISOString(),
+		graceEndsAt: prepaidGraceEndsAt(row.periodEnd).toISOString(),
+		standing: derivePrepaidStanding(row.periodEnd, now),
+	};
+}
+
+/** Whether any provider takes payments: the billing page offers mobile money only then. */
+export async function hasMobileMoney(): Promise<boolean> {
+	return Object.keys(await coveredCountries()).length > 0;
 }

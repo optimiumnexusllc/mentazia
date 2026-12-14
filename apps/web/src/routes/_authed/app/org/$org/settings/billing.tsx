@@ -24,6 +24,11 @@ import { Spinner } from "@workspace/ui/components/spinner";
 import { cn } from "@workspace/ui/lib/utils";
 import { useState } from "react";
 import { money, usePreferredCurrency } from "@/components/currency";
+import {
+	MobileMoneyBillingSection,
+	prepaidCadenceLine,
+	prepaidInEffect,
+} from "@/components/mobile-money/billing-section";
 import { PlanFeatureTable } from "@/components/plan-comparison";
 import { pageHead } from "@/lib/route-head";
 import { useWriteErrorMessage } from "@/lib/write-errors";
@@ -91,8 +96,10 @@ function BillingSettingsPage() {
 
 	// A past-due subscription can't be switched in place; the plugin would open a second checkout beside it.
 	// The free plan has no subscription to switch: picking a plan opens a first checkout.
+	// A running prepaid period is paid for: no card checkout until it ends.
 	const showPlans =
 		isAdmin &&
+		!prepaidInEffect(state) &&
 		(state.subscription?.status === "active" ||
 			state.subscription?.status === "trialing" ||
 			(entitlements.planKey === "free" && !state.subscription));
@@ -128,6 +135,14 @@ function BillingSettingsPage() {
 				)}
 			</Card>
 
+			<MobileMoneyBillingSection
+				organizationId={state.organization.id}
+				prepaid={state.prepaid}
+				hasCardSubscription={Boolean(state.subscription && !state.subscription.cancelAtPeriodEnd)}
+				available={state.mobileMoneyAvailable}
+				isAdmin={isAdmin}
+			/>
+
 			{showPlans && (
 				<PlanPicker
 					annual={state.subscription?.billingInterval === "year"}
@@ -149,7 +164,7 @@ function StandingAlerts({ state, error }: { state: BillingState; error: string |
 
 	return (
 		<div className="space-y-3">
-			{entitlements.standing === "grace" && (
+			{entitlements.standing === "grace" && !prepaidInEffect(state) && (
 				<Alert variant="destructive">
 					<AlertTitle>Échec du paiement</AlertTitle>
 					<AlertDescription>
@@ -206,6 +221,7 @@ function resolveSubscriptionCost(state: BillingState, annual: boolean) {
 function billingCadenceLine(state: BillingState, annual: boolean): string {
 	const { entitlements, subscription } = state;
 	if (subscription) return `${annual ? "Annuel" : "Mensuel"} billing · renews ${formatDate(subscription.periodEnd)}`;
+	if (state.prepaid && prepaidInEffect(state)) return prepaidCadenceLine(state.prepaid);
 	if (entitlements.planKey === "custom") return "Contrat sur mesure facturé hors abonnement en ligne.";
 	if (entitlements.planKey === "free") return tl("Offre gratuite, sans carte bancaire.", "Free plan, no card on file.");
 	return "Aucun abonnement enregistré.";
@@ -310,7 +326,9 @@ function SubscriptionSummary({
 					<BillingAction
 						hasSubscription={Boolean(subscription)}
 						hasBillingAccount={state.hasBillingAccount}
-						hidePlanChoice={entitlements.planKey === "custom" || entitlements.planKey === "free"}
+						hidePlanChoice={
+							entitlements.planKey === "custom" || entitlements.planKey === "free" || prepaidInEffect(state)
+						}
 						busy={busy}
 						onOpenPortal={onOpenPortal}
 						onChoosePlan={onChoosePlan}

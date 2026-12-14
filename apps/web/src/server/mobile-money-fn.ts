@@ -18,6 +18,7 @@ import { confirmPayment, startCheckout } from "@workspace/lib/mobile-money";
 import { z } from "zod";
 import { isAdmin, requireAuthSession, requireOrganization } from "@/lib/auth/helpers";
 import {
+	hasMobileMoney,
 	type MobileMoneyOptions,
 	mobileMoneyOptions,
 	type PaymentView,
@@ -162,3 +163,9 @@ export const getMobileMoneyPaymentFn = createServerFn({ method: "GET" })
 		if (outcome?.state === "activated") await notifyActivated(payment.id);
 		return { ...paymentView(outcome?.payment ?? payment), organizationSlug };
 	});
+
+export const hasMobileMoneyFn = createServerFn({ method: "GET" }).handler(async (): Promise<boolean> => {
+	if (!getDeployment().features.billing) return false;
+	await requireAuthSession();
+	return hasMobileMoney();
+});
