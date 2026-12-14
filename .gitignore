@@ -96,3 +96,6 @@ apps/www/public/.well-known/agent-skills/
 apps/worker/mention-judge
 !.env.mentazia.example
 apps/web/public/downloads/mentazia-geo.zip
+
+# Server state of deploy/mentazia.sh (verified releases, pinned cosign)
+/.mentazia/
