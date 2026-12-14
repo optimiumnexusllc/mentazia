@@ -3,7 +3,7 @@
 #  - Logic: doubles of docker and restic (deploy/tests/backup-fakes) first in PATH.
 #  - Real round trip, when restic, pg_dump/pg_restore and a local PostgreSQL holding elmo_test are
 #    available (PGPASSWORD=postgres on localhost): backup → verify → restore → disaster recovery
-#    on copies named elmo_backup_test*, dropped at the end. Never touches any other database.
+#    on copies named elmo_backup_*test (and the restore's intermediate names), dropped at the end. Never touches any other database.
 # Usage: deploy/tests/backup.test.sh [name filter]
 # Variables and function overrides below are read by the sourced modules, hence:
 # shellcheck disable=SC2034,SC2329,SC2030,SC2031,SC2016
@@ -507,7 +507,7 @@ real_available() {
 
 drop_test_databases() {
 	local db
-	for db in $(pg -d postgres -c "SELECT datname FROM pg_database WHERE datname LIKE 'elmo\_backup\_test%' OR datname LIKE 'mentazia\_verify\_%'"); do
+	for db in $(pg -d postgres -c "SELECT datname FROM pg_database WHERE datname LIKE 'elmo\_backup\_%' OR datname LIKE 'mentazia\_verify\_%\_test'"); do
 		pg -d postgres -c "DROP DATABASE IF EXISTS \"$db\" WITH (FORCE)" >/dev/null
 	done
 }
@@ -584,11 +584,11 @@ PY
 	cp "$T/app/docker-compose.mentazia.yml" "$T/app2/"
 	cp "$T/app/docker/Dockerfile" "$T/app2/docker/"
 	cp "$T/app/packages/lib/src/db/migrations/meta/_journal.json" "$T/app2/packages/lib/src/db/migrations/meta/"
-	pg -d postgres -c "CREATE DATABASE elmo_backup_test_dr" >/dev/null
+	pg -d postgres -c "CREATE DATABASE elmo_backup_dr_test" >/dev/null
 	(
 		APP_DIR="$T/app2" ENV_FILE="$T/app2/.env" COMPOSE_FILE="$T/app2/docker-compose.mentazia.yml"
 		BACKUP_DIR="$T/backups2" BACKUP_PASSWORD_FILE="$T/etc2/backup-password" CRON_FILE="$T/cron2"
-		BACKUP_DB_NAME=elmo_backup_test_dr FAKE_CADDY_DIR="$T/caddy2"
+		BACKUP_DB_NAME=elmo_backup_dr_test FAKE_CADDY_DIR="$T/caddy2"
 		mkdir -p "$FAKE_CADDY_DIR"
 		export MENTAZIA_SKIP_HOST_SETUP=1 MENTAZIA_BACKUP_PASSWORD="$password" BACKUP_RESTIC_REPOSITORY="$T/remote-repo"
 		# The latest snapshot is the safety one taken before step 3: ask for the first by id.
@@ -596,8 +596,8 @@ PY
 		backup_disaster_recovery </dev/null
 	) || fail "reprise après sinistre"
 	cmp -s <(grep -v BACKUP_RESTIC_REPOSITORY "$T/app/.env") <(grep -v BACKUP_RESTIC_REPOSITORY "$T/app2/.env") || fail ".env restauré différent"
-	[[ "$(pg -d elmo_backup_test_dr -c 'SELECT count(*) FROM brands')" == "$brands" ]] || fail "marques absentes après reprise"
-	[[ "$(pg -d elmo_backup_test_dr -c 'SELECT count(*) FROM drizzle.__drizzle_migrations')" == "$migrations" ]] || fail "migrations"
+	[[ "$(pg -d elmo_backup_dr_test -c 'SELECT count(*) FROM brands')" == "$brands" ]] || fail "marques absentes après reprise"
+	[[ "$(pg -d elmo_backup_dr_test -c 'SELECT count(*) FROM drizzle.__drizzle_migrations')" == "$migrations" ]] || fail "migrations"
 	[[ -f "$T/caddy2/certificates/app.example.test.crt" ]] || fail "certificats non restaurés"
 	echo "   aller-retour réel réussi : $brands marque(s), $migrations migrations, $tables tables"
 }

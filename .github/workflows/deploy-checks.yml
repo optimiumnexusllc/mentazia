@@ -39,18 +39,6 @@ jobs:
     name: Scripts, compose and Caddy
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -79,17 +67,18 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # Caddy's static binary, taken from the image the servers run.
-      - name: Caddy binary
+      # PostgreSQL 16 (the servers' major version), restic for the real backup round trip, and Caddy:
+      # Ubuntu's signed packages rather than unpinned images (postgres:16-alpine, caddy:2-alpine).
+      # Caddy 2.6 is the oldest release the Caddyfile must run on (one filter per log field).
+      - name: PostgreSQL, restic and Caddy
         run: |
-          id="$(docker create caddy:2-alpine)"
-          sudo docker cp "$id:/usr/bin/caddy" /usr/local/bin/caddy
-          docker rm "$id" >/dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-16 postgresql-client-16 restic caddy
+          sudo systemctl disable --now caddy >/dev/null 2>&1 || true
+          sudo pg_ctlcluster 16 main start || true
+          sudo -u postgres psql -qc "ALTER USER postgres PASSWORD 'postgres'"
+          pg_isready -h localhost -p 5432
           caddy version
-
-      # Real backup round trip in deploy/tests/backup.test.sh (pg_dump/pg_restore 16 and restic).
-      - name: restic and PostgreSQL client for the backup tests
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq restic postgresql-client-16
 
       - name: Script tests (deploy/tests/*.test.sh)
         env:

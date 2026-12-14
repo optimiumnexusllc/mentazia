@@ -3,7 +3,7 @@
 #   FAKE_PG=fake : psql/pg_dump/pg_restore are simulated (FAKE_FACTS is the facts JSON).
 #   FAKE_APP_HEALTH_RC : exit code of the app's /api/health probe run in the web container.
 #   FAKE_PG=real : they run against the local PostgreSQL (PGHOST=localhost, PGPASSWORD=postgres);
-#                  `docker run` of the verify container creates a database of the same name.
+#                  `docker run` of the verify container creates a database named after it, ending in _test.
 set -uo pipefail
 log() { printf '%s\n' "$*" >>"${FAKE_LOG:-/dev/null}"; }
 log "docker $*"
@@ -97,7 +97,7 @@ container_exec() {
 	for a in "$@"; do
 		case "$prev:$a" in
 		-U:mentazia) a=postgres ;;
-		-d:mentazia) a="$name" ;;
+		-d:mentazia) a="${name}_test" ;;
 		esac
 		args+=("$a")
 		prev="$a"
@@ -117,7 +117,7 @@ run)
 		shift
 	done
 	echo "$name" >>"${FAKE_CONTAINERS:-/dev/null}"
-	[[ "${FAKE_PG:-fake}" == real ]] && PGPASSWORD=postgres createdb -h localhost -U postgres "$name"
+	[[ "${FAKE_PG:-fake}" == real ]] && PGPASSWORD=postgres createdb -h localhost -U postgres "${name}_test"
 	echo "c0ffee$RANDOM"
 	;;
 exec)
@@ -126,7 +126,7 @@ exec)
 	;;
 rm)
 	name="${*: -1}"
-	[[ "${FAKE_PG:-fake}" == real ]] && PGPASSWORD=postgres dropdb -h localhost -U postgres --if-exists "$name"
+	[[ "${FAKE_PG:-fake}" == real ]] && PGPASSWORD=postgres dropdb -h localhost -U postgres --if-exists "${name}_test"
 	exit 0
 	;;
 inspect) echo "${FAKE_HEALTH:-healthy}" ;;
