@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Test double of docker for deploy/tests/backup.test.sh.
 #   FAKE_PG=fake : psql/pg_dump/pg_restore are simulated (FAKE_FACTS is the facts JSON).
+#   FAKE_APP_HEALTH_RC : exit code of the app's /api/health probe run in the web container.
 #   FAKE_PG=real : they run against the local PostgreSQL (PGHOST=localhost, PGPASSWORD=postgres);
 #                  `docker run` of the verify container creates a database of the same name.
 set -uo pipefail
@@ -56,6 +57,8 @@ compose() {
 	exec)
 		[[ "$1" == -T ]] && shift
 		shift # service
+		# The application's own /api/health probe (app_ready in deploy/lib/app.sh).
+		[[ "$1" == node ]] && exit "${FAKE_APP_HEALTH_RC:-0}"
 		run_pg "$@"
 		;;
 	run)

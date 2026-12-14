@@ -819,9 +819,12 @@ _bk_swap_databases() {
 
 _bk_drop_database() { printf 'DROP DATABASE IF EXISTS "%s" WITH (FORCE);\n' "$1" | _bk_psql postgres >/dev/null 2>&1; }
 
+# Containers healthy and /api/health answering inside the web container (app_ready, app.sh). Never
+# the full report (health_check): public access, certificates, disk or an optional key have nothing to
+# do with whether the restored data works, and on a new server the DNS still points at the old one.
 _bk_app_healthy() {
-	if declare -F health_check >/dev/null; then
-		health_check >/dev/null 2>&1
+	if declare -F app_ready >/dev/null; then
+		app_ready
 		return
 	fi
 	local container
@@ -991,13 +994,19 @@ _bk_apply_restore() {
 		_bk_err "Arrêt de l'application impossible."
 		return 1
 	}
-	if [[ "$RS_WITH_ENV" == 1 ]]; then
-		_bk_install_env "$dir/mentazia.env" "$suffix" || return 1
-		_bk_ok ".env restauré (l'ancien : .env.avant-restauration-$suffix)"
-	fi
 	if ! _bk_restore_database "$dir/database.dump" "$suffix"; then
 		compose up -d >/dev/null 2>&1 || true
 		return 1
+	fi
+	# Only once the restored database is in place: its keys (BETTER_AUTH_SECRET, ELMO_ENCRYPTION_KEY)
+	# would make the current database unreadable.
+	if [[ "$RS_WITH_ENV" == 1 ]]; then
+		_bk_install_env "$dir/mentazia.env" "$suffix" || {
+			_bk_rollback_restore "$suffix" 0
+			_bk_err ".env de la sauvegarde non installé : base précédente remise en service."
+			return 1
+		}
+		_bk_ok ".env restauré (l'ancien : .env.avant-restauration-$suffix)"
 	fi
 	[[ "$RS_WITH_CERTS" == 1 ]] && _bk_restore_caddy "$dir/caddy-data.tar.gz"
 	_bk_step "Migrations et redémarrage"
@@ -1108,11 +1117,14 @@ _bk_existing_data() {
 }
 
 _bk_start_application() {
-	if declare -F build_and_start >/dev/null; then
-		build_and_start
-		return
-	fi
-	compose up -d && _bk_wait_app
+	compose up -d >/dev/null || {
+		_bk_err "Démarrage de l'application impossible."
+		return 1
+	}
+	_bk_wait_app || {
+		_bk_err "L'application ne répond pas après $((BACKUP_HEALTH_TIMEOUT / 60)) minutes : « sudo ./deploy/mentazia.sh logs web »."
+		return 1
+	}
 }
 
 backup_disaster_recovery() {
@@ -1166,8 +1178,11 @@ _bk_recover_from_dir() {
 	}
 	_bk_restore_database "$dir/database.dump" "$suffix" || return 1
 	_bk_drop_database "${BACKUP_DB_NAME}_before_$suffix" || true
-	_bk_start_application || return 1
+	local started=0
+	_bk_start_application && started=1
+	# The data is back either way: the new server must not stay without nightly backups.
 	backup_setup || warn "Planification des sauvegardes à reprendre : « sudo ./deploy/mentazia.sh backup setup »."
+	((started)) || return 1
 	declare -F check_dns >/dev/null && { check_dns || true; }
 	ok "Mentazia restauré depuis la sauvegarde $(_bk_manifest_field "$dir/manifest.json" id) du $(_bk_manifest_field "$dir/manifest.json" created_at)."
 	ok "Pointez maintenant le DNS (app, www, @) vers ce serveur si ce n'est pas déjà fait."
@@ -1185,11 +1200,16 @@ _bk_cron_spec() {
 # modules keep their own lines and rerunning replaces the block instead of adding to it.
 backup_install_schedule() {
 	local nightly weekly cron="${CRON_FILE:-/etc/cron.d/mentazia}" kept=""
+	# cron turns « % » into a line break, and a quote would end the quoted path.
+	if [[ "$APP_DIR$BACKUP_LOG_FILE" == *[%\"]* ]]; then
+		_bk_err "Chemin inutilisable dans une tâche cron (« % » ou guillemet) : $APP_DIR"
+		return 1
+	fi
 	nightly="$(_bk_cron_spec BACKUP_SCHEDULE "17 3 * * *")"
 	weekly="$(_bk_cron_spec BACKUP_VERIFY_SCHEDULE "43 4 * * 0")"
 	if [[ -f "$cron" ]]; then
 		# Drops the previous block and the single nightly line written by earlier versions.
-		kept="$(awk '/^# >>> sauvegardes/ { skip = 1 } !skip && !/mentazia.sh backup/ && !/sauvegarde de la base chaque nuit/ { print }
+		kept="$(awk '/^# >>> sauvegardes/ { skip = 1 } !skip && !/mentazia\.sh"? backup/ && !/sauvegarde de la base chaque nuit/ { print }
 			/^# <<< sauvegardes/ { skip = 0 }' "$cron")"
 	fi
 	{
@@ -1197,8 +1217,8 @@ backup_install_schedule() {
 		grep -q '^PATH=' <<<"$kept" || echo "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 		[[ -z "$kept" ]] || printf '%s\n' "$kept"
 		echo "# >>> sauvegardes (deploy/lib/backup.sh) : chaque nuit, et vérification par restauration chaque semaine"
-		echo "$nightly root $APP_DIR/deploy/mentazia.sh backup --scheduled >> $BACKUP_LOG_FILE 2>&1"
-		echo "$weekly root $APP_DIR/deploy/mentazia.sh backup weekly >> $BACKUP_LOG_FILE 2>&1"
+		printf '%s root "%s/deploy/mentazia.sh" backup --scheduled >> "%s" 2>&1\n' "$nightly" "$APP_DIR" "$BACKUP_LOG_FILE"
+		printf '%s root "%s/deploy/mentazia.sh" backup weekly >> "%s" 2>&1\n' "$weekly" "$APP_DIR" "$BACKUP_LOG_FILE"
 		echo "# <<< sauvegardes"
 	} >"$cron.tmp" || return 1
 	mv "$cron.tmp" "$cron" && chmod 644 "$cron" || return 1
