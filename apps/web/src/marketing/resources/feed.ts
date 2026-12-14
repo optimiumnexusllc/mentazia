@@ -54,3 +54,11 @@ export function resourcesRss(locale: Locale): string {
 		"",
 	].join("\n");
 }
+
+/** Lines for llms.txt (llmstxt.org link format), ready to append under a "## Resources" heading. */
+export function resourcesLlmsLines(locale: Locale): string[] {
+	return ARTICLES.map(
+		(article) =>
+			`- [${article.body[locale].title}](${absolute(resourcePath(article.slug)[locale])}): ${article.body[locale].description}`,
+	);
+}
