@@ -25,7 +25,8 @@
 		"./scrape-targets": "./src/scrape-targets.ts",
 		"./types": "./src/types.ts",
 		"./currency": "./src/currency.ts",
-		"./geo-services": "./src/geo-services.ts"
+		"./geo-services": "./src/geo-services.ts",
+		"./mobile-money": "./src/mobile-money.ts"
 	},
 	"dependencies": {
 		"zod": "catalog:"
