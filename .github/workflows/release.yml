@@ -400,7 +400,7 @@ jobs:
           echo "$VERSION" >"$RUNNER_TEMP/VERSION"
           git archive --format=tar.gz --prefix="mentazia-$VERSION/" --add-file="$RUNNER_TEMP/VERSION" \
             -o "dist/mentazia-$VERSION.tar.gz" "$GITHUB_SHA"
-          if [[ -f deploy/get.sh ]]; then cp deploy/get.sh dist/get.sh; fi
+          if [[ -f deploy/get.sh ]]; then sed "s|__MENTAZIA_REPO__|$GITHUB_REPOSITORY|g" deploy/get.sh >dist/get.sh; fi
           printf 'POSTGRES_IMAGE=%s\nCADDY_IMAGE=%s\n' "$POSTGRES_IMAGE" "$CADDY_IMAGE" >dist/images.env
           while IFS='=' read -r target digest; do
             docker buildx imagetools inspect "$PREFIX/mentazia-$target@$digest" \
