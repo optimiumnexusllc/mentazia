@@ -122,7 +122,7 @@ export function PublicAuditPage({
 					<p className="mx-auto mt-4 max-w-2xl text-center text-sm">
 						<a
 							href={l(PAGES.aiCheck)}
-							className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+							className="inline-flex items-center gap-1 font-medium text-primary underline underline-offset-2 hover:no-underline"
 						>
 							{tl(
 								"Nouveau : les IA recommandent-elles votre marque ? Testez en direct",

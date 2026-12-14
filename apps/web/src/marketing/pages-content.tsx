@@ -238,7 +238,7 @@ export function IndustryPage({ industry }: { industry: Industry }) {
 							<a
 								key={useCase.slug.fr}
 								href={l(useCasePath(useCase.slug))}
-								className="mr-4 inline-flex items-center gap-1 font-medium text-primary hover:underline"
+								className="mr-4 inline-flex items-center gap-1 font-medium text-primary underline underline-offset-2 hover:no-underline"
 							>
 								{l({ fr: "Cas d’usage :", en: "Use case:" })} {l(useCase.name)}
 								<IconArrowRight className="size-4" />
@@ -373,7 +373,7 @@ export function LocationPage({ city }: { city: City }) {
 					<p>
 						<a
 							href={l(countryPath(country.slug))}
-							className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+							className="inline-flex items-center gap-1 font-medium text-primary underline underline-offset-2 hover:no-underline"
 						>
 							{l({
 								fr: `Langues, usage de l’IA et prix ${country.inName.fr}`,
@@ -476,7 +476,7 @@ export function TermPage({ term }: { term: Term }) {
 					</section>
 				)}
 				<p>
-					<a href={l(PAGES.guide)} className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
+					<a href={l(PAGES.guide)} className="inline-flex items-center gap-1 font-medium text-primary underline underline-offset-2 hover:no-underline">
 						{l({ fr: "Lire le guide complet du GEO", en: "Read the complete GEO guide" })}
 						<IconArrowRight className="size-4" />
 					</a>
@@ -546,7 +546,7 @@ export function AboutPage() {
 				<section className="space-y-3">
 					<h2 className="text-2xl font-bold">Contact</h2>
 					<p>
-						<a href={`mailto:${BRAND.supportEmail}`} className="text-primary hover:underline">
+						<a href={`mailto:${BRAND.supportEmail}`} className="text-primary underline underline-offset-2 hover:no-underline">
 							{BRAND.supportEmail}
 						</a>
 					</p>

@@ -217,11 +217,11 @@ export function ResourcesIndexPage() {
 					<p className="mt-5 max-w-3xl text-pretty text-lg text-muted-foreground">{l(RESOURCES_INTRO)}</p>
 					<p className="mt-4 text-sm text-muted-foreground">
 						{l({ fr: "Pour commencer, lisez le ", en: "New to the topic? Start with the " })}
-						<a href={l(PAGES.guide)} className="font-medium text-primary hover:underline">
+						<a href={l(PAGES.guide)} className="font-medium text-primary underline underline-offset-2 hover:no-underline">
 							{l({ fr: "guide complet du GEO", en: "complete GEO guide" })}
 						</a>
 						{l({ fr: " et le ", en: " and the " })}
-						<a href={l(PAGES.glossary)} className="font-medium text-primary hover:underline">
+						<a href={l(PAGES.glossary)} className="font-medium text-primary underline underline-offset-2 hover:no-underline">
 							{l({ fr: "glossaire", en: "glossary" })}
 						</a>
 						.
@@ -530,7 +530,7 @@ export function GuideFurtherReading() {
 			<p>
 				<a
 					href={l(PAGES.resources)}
-					className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+					className="inline-flex items-center gap-1 font-medium text-primary underline underline-offset-2 hover:no-underline"
 				>
 					{l({ fr: "Toutes les ressources GEO", en: "All GEO resources" })}
 					<IconArrowRight aria-hidden className="size-4" />

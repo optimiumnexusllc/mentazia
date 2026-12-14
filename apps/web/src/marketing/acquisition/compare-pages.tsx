@@ -166,7 +166,7 @@ function AlternativesBody({ page }: { page: Extract<ComparePage, { kind: "altern
 									<p className="mt-3 flex flex-wrap gap-4 text-sm">
 										<a
 											href={l(comparePath(vsPageOf(competitor).slug))}
-											className="font-medium text-primary hover:underline"
+											className="font-medium text-primary underline underline-offset-2 hover:no-underline"
 										>
 											{l({ fr: `Mentazia vs ${competitor.name}`, en: `Mentazia vs ${competitor.name}` })}
 										</a>
@@ -246,7 +246,7 @@ function BestBody() {
 							<h3 className="font-semibold">{tool.name}</h3>
 							<p className="mt-2 text-muted-foreground">{l(tool.bestFor)}</p>
 							{tool.href && (
-								<a href={tool.href} className="mt-3 inline-block text-sm font-medium text-primary hover:underline">
+								<a href={tool.href} className="mt-3 inline-block text-sm font-medium text-primary underline underline-offset-2 hover:no-underline">
 									{l({ fr: `Comparer avec Mentazia`, en: "Compare with Mentazia" })}
 									<span className="sr-only"> ({tool.name})</span>
 								</a>

@@ -97,7 +97,7 @@ export function PressPage({ settings }: { settings: BrandSettings }) {
 				<Section id="ressources" title={l({ fr: "Pour les rédactions et les IA", en: "For Newsrooms and AI" })}>
 					<ul className="list-disc space-y-2 pl-5">
 						<li>
-							<a href={l(PAGES.barometer)} className="text-primary hover:underline">
+							<a href={l(PAGES.barometer)} className="text-primary underline underline-offset-2 hover:no-underline">
 								{l({ fr: "Baromètre de la visibilité IA", en: "AI visibility barometer" })}
 							</a>
 							{l({
@@ -106,24 +106,24 @@ export function PressPage({ settings }: { settings: BrandSettings }) {
 							})}
 						</li>
 						<li>
-							<a href={l(PAGES.methodology)} className="text-primary hover:underline">
+							<a href={l(PAGES.methodology)} className="text-primary underline underline-offset-2 hover:no-underline">
 								{l({ fr: "Méthodologie de mesure", en: "Measurement methodology" })}
 							</a>
 						</li>
 						<li>
-							<a href="/brand-facts.json" className="text-primary hover:underline">
+							<a href="/brand-facts.json" className="text-primary underline underline-offset-2 hover:no-underline">
 								{l({ fr: "Faits officiels en JSON (schema.org)", en: "Official facts as JSON (schema.org)" })}
 							</a>
 						</li>
 						<li>
-							<a href="/llms.txt" className="text-primary hover:underline">
+							<a href="/llms.txt" className="text-primary underline underline-offset-2 hover:no-underline">
 								llms.txt
 							</a>
 							{l({
 								fr: " et la version Markdown de cette page : ",
 								en: " and the Markdown version of this page: ",
 							})}
-							<a href={markdownPath(PAGES.press[locale])} className="text-primary hover:underline">
+							<a href={markdownPath(PAGES.press[locale])} className="text-primary underline underline-offset-2 hover:no-underline">
 								{markdownPath(PAGES.press[locale])}
 							</a>
 						</li>

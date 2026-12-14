@@ -192,7 +192,7 @@ function WhatWeMeasure({ country }: { country: Country }) {
 						fr: `Prix : ${plansIn(country.code)} par mois. Paiement par carte via Stripe ; virement ou mobile money sur demande.`,
 						en: `Prices: ${plansIn(country.code)} a month. Card payment through Stripe; bank transfer or mobile money on request.`,
 					})}{" "}
-					<a href={l(PAGES.pricing)} className="text-primary hover:underline">
+					<a href={l(PAGES.pricing)} className="text-primary underline underline-offset-2 hover:no-underline">
 						{l({ fr: "Voir tous les tarifs", en: "See all pricing" })}
 					</a>
 				</li>
@@ -350,7 +350,7 @@ export function CountriesPage() {
 
 function CardLinkInline() {
 	return (
-		<a href={l(PAGES.locations)} className="text-primary hover:underline">
+		<a href={l(PAGES.locations)} className="text-primary underline underline-offset-2 hover:no-underline">
 			{l({ fr: "Voir aussi les pages villes", en: "See the city pages too" })}
 		</a>
 	);
