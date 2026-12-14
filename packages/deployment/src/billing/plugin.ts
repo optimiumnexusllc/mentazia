@@ -17,6 +17,7 @@ import { checkoutCurrency } from "./checkout-currency";
 import { dunningNoticeForStatusChange, sendDunningNotice } from "./dunning";
 import { getStripeClient } from "./stripe-client";
 import { configuredStripeKey } from "./stripe-key";
+import { onStripeEvent } from "./tracking";
 import { STORED_SECRET_PLACEHOLDER, withConfiguredWebhookSecrets } from "./webhook-verify";
 
 /** Priced by lookup key, so one build runs against any bootstrapped Stripe account. */
@@ -54,6 +55,8 @@ export function createStripeBillingPlugin() {
 		stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET || STORED_SECRET_PLACEHOLDER,
 		// Billing is per org, so the customer is created at the org's first checkout.
 		createCustomerOnSignUp: false,
+		// Journals every verified event for /admin/billing/suivi; it swallows its own errors so Stripe never sees one.
+		onEvent: onStripeEvent,
 		organization: { enabled: true },
 		subscription: {
 			enabled: true,

@@ -60,6 +60,7 @@ function deps(): BillingDeps {
 		envWebhookSecret: () => Boolean(envSecret),
 		now: () => now,
 		lastEvents: null,
+		lastWebhookAt: null,
 	};
 }
 

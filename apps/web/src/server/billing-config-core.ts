@@ -57,12 +57,13 @@ export interface BillingActor {
 	checkPassword: (password: string | undefined) => Promise<PasswordCheck>;
 }
 
-/** Recent Stripe events as the payment log records them, when that module is wired in. */
+/** Recent Stripe events as the payment log (Paiements › Suivi) recorded them. */
 export interface BillingEventView {
 	id: string;
 	type: string;
-	receivedAt: Date;
+	receivedAt: string;
 	status: string | null;
+	source: string;
 }
 
 export type BillingEventsReader = (limit: number) => Promise<BillingEventView[]>;
@@ -74,6 +75,7 @@ export interface BillingDeps {
 	envWebhookSecret: () => boolean;
 	now: () => Date;
 	lastEvents: BillingEventsReader | null;
+	lastWebhookAt: (() => Promise<Date | null>) | null;
 }
 
 export class BillingAccessError extends Error {}
@@ -192,6 +194,8 @@ export interface WebhookStatus {
 	secretSource: "stored" | "env" | "none";
 	repairPlan: WebhookAction[];
 	recentEvents: BillingEventView[] | null;
+	/** When the payment log last recorded an event that came through the webhook. */
+	lastWebhookAt: Date | null;
 }
 
 const RECENT_EVENTS = 5;
@@ -235,6 +239,7 @@ export async function webhookStatus(actor: BillingActor, deps: BillingDeps): Pro
 			})
 		: [];
 	const recentEvents = deps.lastEvents ? await deps.lastEvents(RECENT_EVENTS).catch(() => null) : null;
+	const lastWebhookAt = deps.lastWebhookAt ? await deps.lastWebhookAt().catch(() => null) : null;
 	return {
 		mode: key.mode,
 		url: target.ok ? target.url : null,
@@ -247,6 +252,7 @@ export async function webhookStatus(actor: BillingActor, deps: BillingDeps): Pro
 		secretSource: secretSource(stored, envSecret),
 		repairPlan,
 		recentEvents,
+		lastWebhookAt,
 	};
 }
 

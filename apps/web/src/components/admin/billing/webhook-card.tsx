@@ -82,10 +82,12 @@ function LastDelivery({ status }: { status: WebhookStatus }) {
 	if (!last) {
 		return (
 			<p className="text-sm text-muted-foreground">
-				{tl(
-					"Aucun événement vérifié depuis la création du webhook par cette page.",
-					"No event verified since this page created the webhook.",
-				)}
+				{status.lastWebhookAt
+					? tl(
+							`Dernier événement reçu par le webhook (journal des paiements) : ${dateTime(status.lastWebhookAt)}.`,
+							`Last event received through the webhook (payment log): ${dateTime(status.lastWebhookAt)}.`,
+						)
+					: tl("Aucun événement reçu par le webhook pour l’instant.", "No event received through the webhook yet.")}
 			</p>
 		);
 	}
@@ -214,6 +216,7 @@ export function WebhookCard({ status }: { status: WebhookStatus }) {
 							<li key={event.id}>
 								<span className="font-mono">{event.type}</span> · {dateTime(event.receivedAt)}
 								{event.status ? ` · ${event.status}` : ""}
+								{event.source === "backfill" ? ` · ${tl("rattrapage", "catch-up")}` : ""}
 							</li>
 						))}
 					</ul>

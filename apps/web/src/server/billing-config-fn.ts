@@ -3,6 +3,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import { configuredStripeKey, getStripeClient, type PasswordCheck } from "@workspace/deployment/billing/admin";
+import { lastBillingEvents, lastWebhookEventAt } from "@workspace/lib/billing/events";
 import { db } from "@workspace/lib/db/db";
 import { account } from "@workspace/lib/db/schema";
 import { and, eq } from "drizzle-orm";
@@ -22,11 +23,14 @@ import {
 	webhookStatus,
 } from "./billing-config-core";
 
-/**
- * The payment log's recent events (`lastBillingEvents` of @workspace/lib/billing/events), once that module is
- * merged; until then the page shows the last delivery this webhook verified.
- */
-const lastBillingEvents: BillingEventsReader | null = null;
+const recentEvents: BillingEventsReader = async (limit) =>
+	(await lastBillingEvents(limit)).map((event) => ({
+		id: event.stripeEventId,
+		type: event.type,
+		receivedAt: event.receivedAt,
+		status: event.status,
+		source: event.source,
+	}));
 
 const deps: BillingDeps = {
 	key: configuredStripeKey,
@@ -34,7 +38,8 @@ const deps: BillingDeps = {
 	appUrl: () => process.env.APP_URL || process.env.VITE_APP_URL,
 	envWebhookSecret: () => Boolean(process.env.STRIPE_WEBHOOK_SECRET?.trim()),
 	now: () => new Date(),
-	lastEvents: lastBillingEvents,
+	lastEvents: recentEvents,
+	lastWebhookAt: lastWebhookEventAt,
 };
 
 async function hasPasswordCredential(userId: string): Promise<boolean> {

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { TRACKED_EVENT_TYPES } from "@workspace/lib/billing/extract";
 import { describe, expect, it, vi } from "vitest";
 import { FakeStripe } from "./fake-stripe.testkit";
 import { billingWebhookUrl, requiredWebhookEventTypes } from "./webhook-events";
@@ -37,7 +38,7 @@ function codes(endpoints: EndpointSummary[], storedEndpointId: string | null = "
 }
 
 describe("required events", () => {
-	it("are exactly the types @better-auth/stripe handles in its webhook", () => {
+	it("cover every type @better-auth/stripe handles in its webhook, and every type the payment log tracks", () => {
 		const require = createRequire(import.meta.url);
 		const source = readFileSync(require.resolve("@better-auth/stripe"), "utf8");
 		const handler = source.slice(source.indexOf("const stripeWebhook"), source.indexOf("// src/schema.ts"));
@@ -45,7 +46,9 @@ describe("required events", () => {
 		// Try it: https://regex101.com/?regex=case%20%22(%5B%5E%22%5D%2B)%22%3A&testString=case%20%22checkout.session.completed%22%3A
 		const handled = [...handler.matchAll(/case "([^"]+)":/g)].map((match) => match[1]);
 		expect(handled.length).toBeGreaterThan(0);
-		expect([...REQUIRED].sort()).toEqual([...handled].sort());
+		expect(REQUIRED).toEqual(expect.arrayContaining(handled));
+		expect(REQUIRED).toEqual(expect.arrayContaining([...TRACKED_EVENT_TYPES]));
+		expect(new Set(REQUIRED).size).toBe(REQUIRED.length);
 	});
 });
 

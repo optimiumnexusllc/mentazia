@@ -1,9 +1,10 @@
 /**
- * The events the billing webhook must receive. @better-auth/stripe (1.7) acts on exactly four types in its
- * /stripe/webhook handler; every other type only reaches its `onEvent` callback, which this app does not set.
- * Our own handlers (add-on quantity, dunning e-mails) run inside the subscription callbacks, so they need
- * nothing more.
+ * The events the billing webhook must receive: the four types @better-auth/stripe (1.7) acts on in its
+ * /stripe/webhook handler (our add-on and dunning handlers run inside its subscription callbacks), plus every
+ * type the payment log records through `onEvent` (TRACKED_EVENT_TYPES: payment failures, disputes, refunds…).
  */
+
+import { TRACKED_EVENT_TYPES } from "@workspace/lib/billing/extract";
 
 export interface RequiredWebhookEvent {
 	type: string;
@@ -41,11 +42,21 @@ export const BETTER_AUTH_STRIPE_EVENTS: readonly RequiredWebhookEvent[] = [
 	},
 ];
 
-/**
- * Types another billing module needs in addition (a payment log, for instance). Empty until such a module
- * handles one; adding a type here makes the console ask for it on the endpoint.
- */
-export const EXTRA_BILLING_EVENTS: readonly RequiredWebhookEvent[] = [];
+const TRACKING_REASONS: ReadonlyArray<[string, { fr: string; en: string }]> = [
+	["invoice.", { fr: "suivi des factures et des échecs de paiement", en: "invoice and failed-payment tracking" }],
+	["charge.dispute.", { fr: "suivi des litiges", en: "dispute tracking" }],
+	["charge.refunded", { fr: "suivi des remboursements", en: "refund tracking" }],
+	["radar.", { fr: "alerte de fraude précoce", en: "early fraud warning" }],
+	["customer.subscription.", { fr: "suivi des abonnements", en: "subscription tracking" }],
+];
+
+const DEFAULT_REASON = { fr: "journal des paiements", en: "payment log" };
+
+/** The payment log's types (Paiements › Suivi), each with why the webhook asks for it. */
+export const EXTRA_BILLING_EVENTS: readonly RequiredWebhookEvent[] = TRACKED_EVENT_TYPES.map((type) => ({
+	type,
+	why: TRACKING_REASONS.find(([prefix]) => type.startsWith(prefix))?.[1] ?? DEFAULT_REASON,
+}));
 
 export function requiredWebhookEvents(): RequiredWebhookEvent[] {
 	const seen = new Set<string>();

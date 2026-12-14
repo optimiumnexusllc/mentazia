@@ -17,7 +17,7 @@ import {
 	getWebhookStatusFn,
 } from "@/server/billing-config-fn";
 
-export const Route = createFileRoute("/_authed/admin/billing")({
+export const Route = createFileRoute("/_authed/admin/billing/")({
 	staticData: { crumb: "Paiements" },
 	head: pageHead({
 		title: "Paiements › Configuration",

@@ -17,6 +17,7 @@ import { registerHandlers } from "./handlers";
 import { AGENT_FEEDS_CRON, AGENT_FEEDS_QUEUE } from "./jobs/agent-feeds";
 import { AI_BOTS_CRON, AI_BOTS_QUEUE } from "./jobs/ai-bots";
 import { BAROMETER_CRON, BAROMETER_QUEUE, barometerEnabled } from "./jobs/barometer";
+import { BILLING_WATCH_CRON, BILLING_WATCH_QUEUE, billingWatchEnabled } from "./jobs/billing-watch";
 import { clientReportsEnabled } from "./jobs/client-reports";
 import { CONTENT_DEMAND_CRON, CONTENT_DEMAND_QUEUE } from "./jobs/content-demand";
 import { DEMAND_CRON, DEMAND_QUEUE } from "./jobs/demand";
@@ -204,6 +205,7 @@ async function main() {
 	await boss.createQueue(EDGE_REFRESH_QUEUE, { retryLimit: 0, expireInSeconds: 60 * 60 * 2 });
 	await boss.createQueue(BAROMETER_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 60 * 3 });
 	await boss.createQueue(INTEGRATION_CHECKS_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 10 });
+	await boss.createQueue(BILLING_WATCH_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 5 });
 	console.log("Queues created");
 
 	await boss.schedule("schedule-maintenance", MAINTENANCE_CRON, { source: "scheduled" }, { tz: "UTC" });
@@ -254,6 +256,7 @@ async function main() {
 	await boss.schedule(AGENT_FEEDS_QUEUE, AGENT_FEEDS_CRON, { source: "scheduled" }, { tz: "UTC" });
 	await scheduleIf(boss, barometerEnabled(), BAROMETER_QUEUE, BAROMETER_CRON);
 	await scheduleIf(boss, integrationChecksEnabled(), INTEGRATION_CHECKS_QUEUE, INTEGRATION_CHECKS_CRON);
+	await scheduleIf(boss, billingWatchEnabled(), BILLING_WATCH_QUEUE, BILLING_WATCH_CRON);
 	console.log("Scheduled product feed refresh (nightly 04:17 UTC)");
 	await boss.schedule(EDGE_REFRESH_QUEUE, EDGE_REFRESH_CRON, { source: "scheduled" }, { tz: "UTC" });
 	console.log("Scheduled Edge AI page refresh (nightly 03:41 UTC)");
