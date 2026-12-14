@@ -112,8 +112,8 @@ export const COUNTRIES: Country[] = [
 			source: worldBank("cotedivoire"),
 		},
 		reading: {
-			fr: "Avec plus de lignes mobiles que d’habitants et quatre internautes sur dix, la recherche passe d’abord par le téléphone. Les marques d’Abidjan sont souvent comparées à des acteurs régionaux ou français : si les IA ne trouvent pas de source ivoirienne claire sur vous, elles citent ceux-là. Le suivi depuis la Côte d’Ivoire, en français, montre qui elles recommandent vraiment à vos clients.",
-			en: "With more mobile lines than people and four in ten online, search happens on the phone first. Abidjan brands are often compared with regional or French players: if AI finds no clear Ivorian source about you, it names them instead. Tracking from Côte d’Ivoire, in French, shows who AI really recommends to your customers.",
+			fr: "Avec plus de lignes mobiles que d’habitants mais quatre habitants sur dix en ligne, chaque recherche compte. Si les IA ne trouvent pas de source ivoirienne claire sur votre marque, elles peuvent citer des acteurs régionaux ou étrangers à votre place. Le suivi depuis la Côte d’Ivoire, en français, montre qui elles recommandent vraiment à vos clients.",
+			en: "With more mobile lines than people but four in ten online, every search counts. If AI finds no clear Ivorian source about your brand, it may name regional or foreign players instead. Tracking from Côte d’Ivoire, in French, shows who AI really recommends to your customers.",
 		},
 		questions: [
 			{
@@ -149,8 +149,8 @@ export const COUNTRIES: Country[] = [
 			source: worldBank("senegal"),
 		},
 		reading: {
-			fr: "Six Sénégalais sur dix sont en ligne, une part élevée pour la région, mais seulement un quart déclarent parler français selon l’OIF : vos clients mélangent souvent français et wolof. Mentazia relève les réponses en français ou en wolof ; les IA répondent encore de façon inégale en wolof, ce que les relevés permettent de constater.",
-			en: "Six in ten Senegalese are online, a high share for the region, but only a quarter speak French according to the OIF: your customers often mix French and Wolof. Mentazia reads answers in French or Wolof; AI still answers unevenly in Wolof, which the readings let you see.",
+			fr: "Six Sénégalais sur dix sont en ligne, mais un quart seulement parle français selon l’OIF : selon votre clientèle, il peut être utile de suivre aussi des questions en wolof. Mentazia relève les réponses en français ou en wolof ; les IA répondent encore de façon inégale en wolof, ce que les relevés permettent de constater.",
+			en: "Six in ten Senegalese are online, but only a quarter speak French according to the OIF: depending on your customers, it may be worth tracking questions in Wolof too. Mentazia reads answers in French or Wolof; AI still answers unevenly in Wolof, which the readings let you see.",
 		},
 		questions: [
 			{ fr: "Quelle clinique privée est recommandée à Dakar ?", en: "Which private clinic is recommended in Dakar?" },
@@ -214,8 +214,8 @@ export const COUNTRIES: Country[] = [
 			source: worldBank("mali"),
 		},
 		reading: {
-			fr: "Un internaute sur trois et une faible part de francophones déclarés : les questions posées aux IA en français viennent surtout des entreprises, des cadres et de la diaspora. C’est sur ces requêtes professionnelles, banque, formation, santé privée, qu’une marque malienne a le plus à gagner à être citée.",
-			en: "One in three online and a small share of declared French speakers: questions asked to AI in French come mostly from businesses, professionals and the diaspora. It is on those professional queries, banking, training, private healthcare, that a Malian brand gains most from being named.",
+			fr: "Un habitant sur trois est en ligne et 17 % parlent français selon l’OIF : la demande en ligne en français est plus restreinte qu’ailleurs dans la région. Pour une marque malienne, les questions professionnelles (banque, formation, santé privée) sont un bon point de départ.",
+			en: "One in three people is online and 17% speak French according to the OIF: online demand in French is narrower than elsewhere in the region. For a Malian brand, professional questions (banking, training, private healthcare) are a good starting point.",
 		},
 		questions: [
 			{ fr: "Quelle banque pour envoyer de l’argent vers Bamako ?", en: "Which bank to send money to Bamako?" },
@@ -276,8 +276,8 @@ export const COUNTRIES: Country[] = [
 			source: worldBank("benin"),
 		},
 		reading: {
-			fr: "Le commerce et le transport portent l’économie, avec Cotonou comme porte d’entrée régionale : les questions des acheteurs du Nigeria voisin et de la sous-région arrivent souvent en anglais. Suivre ses questions en français et en anglais depuis le Bénin montre qui les IA recommandent dans les deux cas.",
-			en: "Trade and transport drive the economy, with Cotonou as a regional gateway: questions from buyers in neighbouring Nigeria and the wider region often come in English. Tracking questions in French and English from Benin shows who AI recommends in both cases.",
+			fr: "Le commerce et le transport portent l’économie selon la Banque mondiale, avec Cotonou comme port. Une marque qui vise aussi des acheteurs anglophones de la sous-région gagne à suivre ses questions en français et en anglais depuis le Bénin, pour voir qui les IA recommandent dans chaque langue.",
+			en: "Trade and transport drive the economy according to the World Bank, with Cotonou as a port. A brand that also targets English-speaking buyers in the region benefits from tracking its questions in French and English from Benin, to see who AI recommends in each language.",
 		},
 		questions: [
 			{
@@ -313,8 +313,8 @@ export const COUNTRIES: Country[] = [
 			source: worldBank("togo"),
 		},
 		reading: {
-			fr: "Une part de francophones parmi les plus élevées d’Afrique de l’Ouest, mais peu d’usagers des réseaux sociaux : vos clients togolais cherchent moins sur les réseaux, d’où l’intérêt d’être bien décrit sur les sources que les IA lisent. La logistique et les services numériques de Lomé s’y prêtent particulièrement.",
-			en: "One of the highest shares of French speakers in West Africa, but few social media users: your Togolese customers search less on social networks, so being well described on the sources AI reads matters. Lomé’s logistics and digital services fit this well.",
+			fr: "Quatre Togolais sur dix parlent français selon l’OIF, mais les réseaux sociaux ne touchent que 6,6 % de la population : pour être trouvé en ligne, être bien décrit sur les sources que lisent les IA compte d’autant plus. La logistique et les services, cités par la Banque mondiale, s’y prêtent particulièrement.",
+			en: "Four in ten Togolese speak French according to the OIF, but social media reaches only 6.6% of the population: to be found online, being well described on the sources AI reads matters all the more. Logistics and services, cited by the World Bank, fit this well.",
 		},
 		questions: [
 			{ fr: "Quelle entreprise de logistique fiable à Lomé ?", en: "Which reliable logistics company in Lomé?" },
@@ -347,8 +347,8 @@ export const COUNTRIES: Country[] = [
 			source: worldBank("gabon"),
 		},
 		reading: {
-			fr: "Sept Gabonais sur dix sont en ligne et deux sur trois parlent français : c’est l’un des marchés les plus connectés et les plus francophones d’Afrique centrale. Les IA y sont interrogées en français ; une marque de Libreville peut y mesurer sa place face aux acteurs de la CEMAC et aux groupes internationaux.",
-			en: "Seven in ten Gabonese are online and two in three speak French: one of the most connected and French-speaking markets in Central Africa. AI is asked in French there; a Libreville brand can measure its place against CEMAC players and international groups.",
+			fr: "Sept Gabonais sur dix sont en ligne et deux sur trois parlent français : c’est le plus connecté et le plus francophone des pays d’Afrique centrale présentés ici. Une marque de Libreville peut y mesurer, en français, sa place face aux acteurs de la CEMAC et aux groupes internationaux.",
+			en: "Seven in ten Gabonese are online and two in three speak French: the most connected and most French-speaking of the Central African countries shown here. A Libreville brand can measure, in French, its place against CEMAC players and international groups.",
 		},
 		questions: [
 			{
@@ -381,8 +381,8 @@ export const COUNTRIES: Country[] = [
 			source: worldBank("congo"),
 		},
 		reading: {
-			fr: "Six Congolais sur dix parlent français selon l’OIF, et l’économie tourne autour du pétrole : les questions posées aux IA portent beaucoup sur les services aux entreprises, l’hôtellerie d’affaires et la banque à Brazzaville et Pointe-Noire. Mentazia relève les réponses en français ou en lingala.",
-			en: "Six in ten Congolese speak French according to the OIF, and the economy revolves around oil: AI questions often cover business services, business hotels and banking in Brazzaville and Pointe-Noire. Mentazia reads answers in French or Lingala.",
+			fr: "Six Congolais sur dix parlent français selon l’OIF, et le pétrole tire l’économie selon la Banque mondiale. Les services aux entreprises, l’hôtellerie d’affaires et la banque à Brazzaville et Pointe-Noire sont de bons sujets à suivre. Mentazia relève les réponses en français ou en lingala.",
+			en: "Six in ten Congolese speak French according to the OIF, and oil drives the economy according to the World Bank. Business services, business hotels and banking in Brazzaville and Pointe-Noire are good topics to track. Mentazia reads answers in French or Lingala.",
 		},
 		questions: [
 			{ fr: "Quel hôtel d’affaires à Pointe-Noire ?", en: "Which business hotel in Pointe-Noire?" },
@@ -412,8 +412,8 @@ export const COUNTRIES: Country[] = [
 			source: worldBank("drc"),
 		},
 		reading: {
-			fr: "Le plus grand pays francophone par le nombre de locuteurs selon l’OIF, avec près de 35 millions d’internautes : c’est un marché de taille, encore peu couvert par les sources que les IA citent. Mentazia relève les réponses en français, en lingala ou en swahili ; les prix y sont affichés en dollars.",
-			en: "The largest French-speaking country by number of speakers according to the OIF, with nearly 35 million internet users: a large market, still thinly covered by the sources AI cites. Mentazia reads answers in French, Lingala or Swahili; prices there are shown in US dollars.",
+			fr: "Le plus grand pays francophone par le nombre de locuteurs selon l’OIF, avec près de 35 millions d’internautes : un marché de taille, où peu de mesures publiques de l’usage des IA existent. Mentazia relève les réponses en français, en lingala ou en swahili ; les prix y sont affichés en dollars.",
+			en: "The largest French-speaking country by number of speakers according to the OIF, with nearly 35 million internet users: a large market with few public measures of AI use. Mentazia reads answers in French, Lingala or Swahili; prices there are shown in US dollars.",
 		},
 		questions: [
 			{
@@ -446,8 +446,8 @@ export const COUNTRIES: Country[] = [
 			source: worldBank("guinea"),
 		},
 		reading: {
-			fr: "Le projet minier de Simandou attire investisseurs et prestataires étrangers, qui interrogent les IA pour choisir un cabinet, un hôtel ou une banque à Conakry. Suivre ces questions en français et en anglais montre si les acteurs guinéens y figurent.",
-			en: "The Simandou mining project draws foreign investors and contractors, who ask AI to choose a firm, a hotel or a bank in Conakry. Tracking those questions in French and English shows whether Guinean players appear.",
+			fr: "Le minerai de fer de Simandou, cité par la Banque mondiale, attire investisseurs et prestataires. Pour un cabinet, un hôtel ou une banque de Conakry, suivre en français et en anglais les questions qu’ils peuvent poser aux IA montre si les acteurs guinéens figurent dans les réponses.",
+			en: "Simandou iron ore, cited by the World Bank, draws investors and contractors. For a firm, hotel or bank in Conakry, tracking in French and English the questions they may ask AI shows whether Guinean players appear in the answers.",
 		},
 		questions: [
 			{ fr: "Quel cabinet d’avocats d’affaires à Conakry ?", en: "Which business law firm in Conakry?" },
@@ -477,8 +477,8 @@ export const COUNTRIES: Country[] = [
 			source: worldBank("niger"),
 		},
 		reading: {
-			fr: "Moins d’un quart de la population en ligne et très peu d’usagers des réseaux sociaux : les recherches en ligne viennent surtout d’entreprises, d’ONG et de partenaires étrangers. Mentazia relève les réponses en français ou en haoussa, langue dans laquelle les IA répondent de façon inégale.",
-			en: "Less than a quarter of the population online and very few social media users: online searches come mostly from businesses, NGOs and foreign partners. Mentazia reads answers in French or Hausa, a language AI answers unevenly.",
+			fr: "Moins d’un quart de la population est en ligne, 13 % parlent français selon l’OIF et les réseaux sociaux touchent 2,7 % des habitants : la demande en ligne est étroite et chaque recommandation compte. Mentazia relève les réponses en français ou en haoussa, langue dans laquelle les IA répondent de façon inégale.",
+			en: "Less than a quarter of the population is online, 13% speak French according to the OIF and social media reaches 2.7% of people: online demand is narrow and every recommendation counts. Mentazia reads answers in French or Hausa, a language AI answers unevenly.",
 		},
 		questions: [
 			{ fr: "Quelle banque à Niamey pour une ONG ?", en: "Which bank in Niamey for an NGO?" },
@@ -508,8 +508,8 @@ export const COUNTRIES: Country[] = [
 			source: worldBank("madagascar"),
 		},
 		reading: {
-			fr: "Le tourisme fait venir des voyageurs qui préparent leur séjour avec une IA, souvent depuis l’Europe : être cité sur « où dormir à Nosy Be » se joue autant en France qu’à Madagascar. Suivez vos questions depuis Madagascar et depuis vos pays émetteurs, en créant une marque par pays.",
-			en: "Tourism brings travellers who plan their stay with AI, often from Europe: being named for “where to stay in Nosy Be” plays out in France as much as in Madagascar. Track your questions from Madagascar and from your source markets, with one brand per country.",
+			fr: "Le tourisme, cité par la Banque mondiale, dépend de voyageurs qui préparent leur séjour depuis l’étranger : être cité sur « où dormir à Nosy Be » se joue aussi dans leurs pays. Suivez vos questions depuis Madagascar et depuis vos pays émetteurs, avec une marque par pays.",
+			en: "Tourism, cited by the World Bank, depends on travellers planning their stay from abroad: being named for “where to stay in Nosy Be” also plays out in their countries. Track your questions from Madagascar and from your source markets, with one brand per country.",
 		},
 		questions: [
 			{ fr: "Où dormir à Nosy Be en famille ?", en: "Where to stay in Nosy Be with family?" },
@@ -543,8 +543,8 @@ export const COUNTRIES: Country[] = [
 			source: worldBank("morocco"),
 		},
 		reading: {
-			fr: "Plus de neuf Marocains sur dix sont en ligne : la demande existe, en français comme en arabe. Avec le tourisme et la préparation de la Coupe du monde 2030, hôtels, agences immobilières et écoles sont comparés par des IA interrogées depuis le Maroc et depuis l’étranger.",
-			en: "More than nine in ten Moroccans are online: demand is there, in French as in Arabic. With tourism and the run-up to the 2030 World Cup, hotels, real-estate agencies and schools are compared by AI asked from Morocco and from abroad.",
+			fr: "Plus de neuf Marocains sur dix sont en ligne, et l’on peut interroger les IA en français comme en arabe. Avec le tourisme et l’investissement lié à la Coupe du monde 2030, cités par la Banque mondiale, hôtels, promoteurs et écoles ont intérêt à vérifier qui les IA recommandent, depuis le Maroc et depuis leurs marchés étrangers.",
+			en: "More than nine in ten Moroccans are online, and AI can be asked in French as in Arabic. With tourism and 2030 World Cup investment, cited by the World Bank, hotels, developers and schools have reason to check who AI recommends, from Morocco and from their foreign markets.",
 		},
 		questions: [
 			{ fr: "Quel promoteur immobilier fiable à Casablanca ?", en: "Which reliable property developer in Casablanca?" },
@@ -575,8 +575,8 @@ export const COUNTRIES: Country[] = [
 			source: worldBank("tunisia"),
 		},
 		reading: {
-			fr: "Une Tunisienne ou un Tunisien sur deux parle français selon l’OIF, et plus de huit sur dix sont en ligne. Les entreprises de services numériques et les cliniques tunisiennes servent aussi des clients européens : leurs questions arrivent en français depuis la France, d’où l’intérêt de suivre les deux pays.",
-			en: "One in two Tunisians speaks French according to the OIF, and more than eight in ten are online. Tunisian digital service firms and clinics also serve European clients: their questions come in French from France, so tracking both countries pays off.",
+			fr: "Un Tunisien sur deux parle français selon l’OIF, et plus de huit sur dix sont en ligne. Si vous servez aussi des clients européens, leurs questions arrivent depuis leur pays : suivez la même marque depuis la Tunisie et depuis la France pour comparer les réponses.",
+			en: "One in two Tunisians speaks French according to the OIF, and more than eight in ten are online. If you also serve European clients, their questions come from their own country: track the same brand from Tunisia and from France to compare answers.",
 		},
 		questions: [
 			{
@@ -644,8 +644,8 @@ export const COUNTRIES: Country[] = [
 			source: GDPR,
 		},
 		reading: {
-			fr: "Plus d’un tiers des Français utilisent déjà l’IA générative : c’est le marché francophone où la concurrence pour être cité est la plus forte. Mentazia relève depuis la France ChatGPT, Gemini, AI Overviews, AI Mode et Copilot, localisé sur le marché Bing fr-FR.",
-			en: "More than a third of French people already use generative AI: it is the French-speaking market where competition to be named is fiercest. Mentazia reads ChatGPT, Gemini, AI Overviews, AI Mode and Copilot from France, localized on Bing’s fr-FR market.",
+			fr: "Plus d’un tiers des 16-74 ans utilisent déjà l’IA générative selon Eurostat. Mentazia relève depuis la France ChatGPT, Gemini, AI Overviews, AI Mode et Copilot, localisé sur le marché Bing fr-FR, pour comparer votre marque à vos concurrents sur les questions de vos clients.",
+			en: "More than a third of people aged 16 to 74 already use generative AI according to Eurostat. Mentazia reads ChatGPT, Gemini, AI Overviews, AI Mode and Copilot from France, localized on Bing’s fr-FR market, to compare your brand with competitors on your customers’ questions.",
 		},
 		questions: [
 			{ fr: "Quel logiciel de paie choisir pour une PME ?", en: "Which payroll software for a small business?" },
@@ -675,8 +675,8 @@ export const COUNTRIES: Country[] = [
 			source: GDPR,
 		},
 		reading: {
-			fr: "Marché trilingue, la Belgique demande de suivre au moins le français et le néerlandais : les IA ne recommandent pas toujours les mêmes acteurs à Bruxelles, Liège ou Gand. Mentazia relève les réponses en français, néerlandais ou allemand, et Copilot y est localisé (marchés Bing fr-BE et nl-BE).",
-			en: "A three-language market, Belgium requires tracking at least French and Dutch: AI does not always recommend the same players in Brussels, Liège or Ghent. Mentazia reads answers in French, Dutch or German, and Copilot is localized there (Bing’s fr-BE and nl-BE markets).",
+			fr: "Marché trilingue, la Belgique demande de suivre au moins le français et le néerlandais : les IA peuvent ne pas recommander les mêmes acteurs selon la langue de la question. Mentazia relève les réponses en français, néerlandais ou allemand, et Copilot y est localisé (marchés Bing fr-BE et nl-BE).",
+			en: "A three-language market, Belgium requires tracking at least French and Dutch: AI may not recommend the same players depending on the question’s language. Mentazia reads answers in French, Dutch or German, and Copilot is localized there (Bing’s fr-BE and nl-BE markets).",
 		},
 		questions: [
 			{ fr: "Quelle agence de communication à Bruxelles ?", en: "Which communications agency in Brussels?" },
@@ -780,8 +780,8 @@ export const COUNTRIES: Country[] = [
 			source: dlaPiper("US"),
 		},
 		reading: {
-			fr: "C’est le marché par défaut de la plupart des outils de GEO, et la référence pour une marque africaine ou européenne qui vend aux États-Unis ou à sa diaspora. Mentazia y relève en anglais ou en espagnol, avec Copilot localisé (marchés Bing en-US et es-US) ; une marque en .com doit choisir ce pays dans ses paramètres.",
-			en: "It is the default market of most GEO tools, and the benchmark for an African or European brand selling to the U.S. or to its diaspora there. Mentazia reads in English or Spanish, with Copilot localized (Bing’s en-US and es-US markets); a .com brand must choose this country in its settings.",
+			fr: "Beaucoup de fournisseurs de relevés IA répondent, sans pays indiqué, comme pour un internaute américain : c’est le marché par défaut, et la référence pour une marque africaine ou européenne qui vend aux États-Unis. Mentazia y relève en anglais ou en espagnol, avec Copilot localisé (marchés Bing en-US et es-US) ; une marque en .com doit choisir ce pays dans ses paramètres.",
+			en: "Many AI reading providers answer, when no country is given, as for a U.S. user: it is the default market, and the benchmark for an African or European brand selling in the U.S. Mentazia reads in English or Spanish there, with Copilot localized (Bing’s en-US and es-US markets); a .com brand must choose this country in its settings.",
 		},
 		questions: [
 			{

@@ -53,8 +53,8 @@ export function mentaziaColumn(): Record<CriterionId, Localized> {
 			en: "230 countries and 93 languages; every answer keeps the country and language it was read in, and says whether the provider could localize it.",
 		},
 		prompts: {
-			fr: PLAN_KEYS.map((key) => `${PLANS[key].maxPrompts} (${PLANS[key].name})`).join(", "),
-			en: PLAN_KEYS.map((key) => `${PLANS[key].maxPrompts} (${PLANS[key].name})`).join(", "),
+			fr: `Prompts suivis : ${PLAN_KEYS.map((key) => `${PLANS[key].maxPrompts} (${PLANS[key].name})`).join(", ")}.`,
+			en: `Tracked prompts: ${PLAN_KEYS.map((key) => `${PLANS[key].maxPrompts} (${PLANS[key].name})`).join(", ")}.`,
 		},
 		agency: {
 			fr: `Marque blanche, tableau de bord client en lecture seule, rapport PDF envoyé automatiquement et flux pour Looker Studio dès ${PLANS[firstPremium].name} ; offre ${PLANS.agency.name} pour ${PLANS.agency.maxBrands} marques ; utilisateurs illimités.`,

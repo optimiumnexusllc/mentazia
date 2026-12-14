@@ -117,16 +117,16 @@ export const COMPETITORS: Competitor[] = [
 				en: "Enterprise support on the page: dedicated specialist, shared Slack, 24-hour SLA and SSO.",
 			},
 			{
-				fr: "Des moteurs que Mentazia ne suit pas, comme Exa Search et Muse Spark.",
-				en: "Engines Mentazia does not track, such as Exa Search and Muse Spark.",
+				fr: "Exa Search, un moteur que Mentazia ne suit pas.",
+				en: "Exa Search, an engine Mentazia does not track.",
 			},
 			{
 				fr: "Des volumes de prompts exportables et accessibles par API, et des agents réutilisables pour les équipes marketing.",
 				en: "Prompt volumes you can export and reach through an API, and reusable agents for marketing teams.",
 			},
 			{
-				fr: "Une présence plus ancienne sur le marché : Mentazia, lui, démarre.",
-				en: "A longer track record: Mentazia is just starting.",
+				fr: "Un historique de clients, quand Mentazia est un nouvel acteur sans résultats clients publiés.",
+				en: "A customer track record, while Mentazia is a new entrant with no published customer results.",
 			},
 		],
 		mentaziaEdge: [
@@ -161,8 +161,8 @@ export const COMPETITORS: Competitor[] = [
 			{
 				q: { fr: "Lequel suit le plus de moteurs d’IA ?", en: "Which one tracks more AI engines?" },
 				a: {
-					fr: "Profound annonce jusqu’à 11 moteurs, dont Exa Search et Muse Spark. Mentazia propose 13 plateformes, dont Copilot, Mistral, Kimi et Meta, mais une marque en suit 4 au choix à la fois, plus des réponses avec recherche web dès l’offre Pro.",
-					en: "Profound lists up to 11 engines, including Exa Search and Muse Spark. Mentazia offers 13 platforms, including Copilot, Mistral, Kimi and Meta, but a brand tracks 4 of its choice at a time, plus web-grounded answers from the Pro plan.",
+					fr: "Profound annonce jusqu’à 11 moteurs, dont Exa Search. Mentazia propose 13 plateformes, dont Copilot, Mistral et Kimi, mais une marque en suit 4 au choix à la fois, plus des réponses avec recherche web dès l’offre Pro.",
+					en: "Profound lists up to 11 engines, including Exa Search. Mentazia offers 13 platforms, including Copilot, Mistral and Kimi, but a brand tracks 4 of its choice at a time, plus web-grounded answers from the Pro plan.",
 				},
 			},
 			newcomerFaq("Profound"),

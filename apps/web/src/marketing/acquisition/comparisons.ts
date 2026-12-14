@@ -100,8 +100,8 @@ const ALTERNATIVES: ComparePage[] = [
 			{
 				q: { fr: "Profound reste-t-il un bon choix ?", en: "Is Profound still a good choice?" },
 				a: {
-					fr: "Oui pour une grande entreprise qui veut un spécialiste dédié, du SSO et des moteurs comme Exa Search ou Muse Spark. Les alternatives ci-dessus visent d’autres besoins.",
-					en: "Yes for a large company that wants a dedicated specialist, SSO and engines such as Exa Search or Muse Spark. The alternatives above serve other needs.",
+					fr: "Oui pour une grande entreprise qui veut un spécialiste dédié, du SSO et un moteur comme Exa Search. Les alternatives ci-dessus visent d’autres besoins.",
+					en: "Yes for a large company that wants a dedicated specialist, SSO and an engine such as Exa Search. The alternatives above serve other needs.",
 				},
 			},
 		],
