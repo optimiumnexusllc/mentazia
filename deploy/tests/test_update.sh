@@ -217,9 +217,9 @@ echo "MENTAZIA_VERSION=1.0.0" >>"$APP/.env"
 out="$(FAKE_PROBE_RC=0 FAKE_ACTIVATE_FAIL=2.0.0 mentazia update 2.0.0 2>&1)"
 rc=$?
 sleep 0.3
-holders="$(lock_holders)"
-[[ -z "$holders" ]] || kill $holders 2>/dev/null
-assert_rc "$rc" 1 && assert_eq "$holders" "" "processus gardant le verrou" && flock -n "$MENTAZIA_LOCK_FILE" true && pass
+mapfile -t holders < <(lock_holders)
+((${#holders[@]} == 0)) || kill "${holders[@]}" 2>/dev/null
+assert_rc "$rc" 1 && assert_eq "${holders[*]}" "" "processus gardant le verrou" && flock -n "$MENTAZIA_LOCK_FILE" true && pass
 
 test_case "restauration de la base en échec pendant le retour arrière : enregistrée comme telle"
 prepare

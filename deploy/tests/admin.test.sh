@@ -117,7 +117,7 @@ rc=$?
 out2="$(mentazia admin owner2@example.test 2>&1)"
 rc2=$?
 assert_rc "$rc" 1 && assert_contains "$out" "jamais été confirmée" && assert_eq "$(role_of squat2@example.test)" - "rôle du compte non confirmé" &&
-	assert_rc "$rc2" 0 && assert_eq "$(role_of owner2@example.test)" admin "rôle du compte confirmé" && pass
+	assert_rc "$rc2" 0 && assert_contains "$out2" "est administrateur" && assert_eq "$(role_of owner2@example.test)" admin "rôle du compte confirmé" && pass
 
 test_case "mentazia.sh admin-invite : compte non confirmé refusé avec la marche à suivre"
 setup_mentazia

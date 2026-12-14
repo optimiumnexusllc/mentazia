@@ -97,6 +97,8 @@ MENTAZIA_LAUNCH_DATE=2026-01-15
 BETTER_AUTH_SECRET='a\$b'
 "
 printf '%s' "$SECRETS_ENV" >"$WORK/.env"
+# APP_DIR and ENV_FILE are read by common.sh.
+# shellcheck disable=SC2034
 (
 	APP_DIR="$WORK" ENV_FILE="$WORK/.env"
 	# shellcheck source=/dev/null
@@ -107,6 +109,7 @@ if [[ "$(stat -c %a "$WORK/.env.app")" != 600 ]]; then
 	echo "  ✖ .env.app doit être en 600"
 	failed=1
 fi
+# shellcheck disable=SC2016 # Python code
 if (cd "$WORK" && MENTAZIA_APP_ENV_FILE=.env.app docker compose --profile tools -f docker-compose.mentazia.yml config --format json) | python3 -c '
 import json, sys
 s = json.load(sys.stdin)["services"]
