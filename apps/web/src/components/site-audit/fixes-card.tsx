@@ -50,8 +50,23 @@ function CopyButton({ value }: { value: string }) {
 	);
 }
 
-/** The audit's findings as files to paste, so a failing score comes with its fix. */
-export function FixesCard({ result }: { result: SiteAuditResult }) {
+/** For pages served without React: the public site's script copies the text and confirms. */
+function PlainCopyButton({ target }: { target: string }) {
+	return (
+		<Button type="button" variant="outline" size="sm" data-copy-target={target}>
+			<IconCopy />
+			<span data-copy-label data-done={tl("Copié", "Copied")}>
+				{tl("Copier", "Copy")}
+			</span>
+		</Button>
+	);
+}
+
+/**
+ * The audit's findings as files to paste, so a failing score comes with its fix.
+ * `plainCopy`: copy buttons that work without React (the public site's pages).
+ */
+export function FixesCard({ result, plainCopy = false }: { result: SiteAuditResult; plainCopy?: boolean }) {
 	const fixes = generateFixes(result);
 	if (fixes.length === 0) return null;
 	return (
@@ -78,10 +93,10 @@ export function FixesCard({ result }: { result: SiteAuditResult }) {
 								</p>
 								<p className="text-sm text-muted-foreground">{fixHowTo(fix)}</p>
 							</div>
-							<CopyButton value={fix.content} />
+							{plainCopy ? <PlainCopyButton target={`fix-${fix.kind}`} /> : <CopyButton value={fix.content} />}
 						</div>
 						<pre className="max-h-72 overflow-auto rounded-lg border bg-muted/50 p-4 text-xs leading-relaxed">
-							<code>{fix.content}</code>
+							<code id={`fix-${fix.kind}`}>{fix.content}</code>
 						</pre>
 					</div>
 				))}

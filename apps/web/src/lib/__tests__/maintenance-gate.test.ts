@@ -2,6 +2,7 @@ import { MAINTENANCE_OFF } from "@workspace/lib/maintenance/state";
 import { describe, expect, it } from "vitest";
 import { maintenanceResponse } from "../maintenance-gate";
 
+const UNAVAILABLE = 503;
 const now = new Date("2026-12-02T10:00:00Z");
 const on = { ...MAINTENANCE_OFF, enabled: true, messageFr: "Retour à 18 h", endsAt: new Date("2026-12-02T12:00:00Z") };
 const visitor = async () => false;
@@ -33,7 +34,7 @@ describe("maintenance gate", () => {
 			isAdmin: visitor,
 			now,
 		});
-		expect(response?.status).toBe(503);
+		expect(response?.status).toBe(UNAVAILABLE);
 		expect(response?.headers.get("retry-after")).toBe("7200");
 		expect(response?.headers.get("content-type")).toContain("text/html");
 		expect(await response?.text()).toContain("Retour à 18 h");
@@ -60,7 +61,7 @@ describe("maintenance gate", () => {
 			isAdmin: () => Promise.reject(new Error("db down")),
 			now,
 		});
-		expect(response?.status).toBe(503);
+		expect(response?.status).toBe(UNAVAILABLE);
 	});
 
 	it("answers JSON to the API", async () => {
@@ -72,7 +73,7 @@ describe("maintenance gate", () => {
 			isAdmin: visitor,
 			now,
 		});
-		expect(response?.status).toBe(503);
+		expect(response?.status).toBe(UNAVAILABLE);
 		expect(await response?.json()).toMatchObject({ error: "maintenance", message: "Retour à 18 h" });
 	});
 
@@ -80,7 +81,25 @@ describe("maintenance gate", () => {
 		const input = { settings: on, locale: "fr" as const, isAdmin: visitor, now };
 		expect(await maintenanceResponse({ ...input, request: req("/tarifs"), onSite: false })).toBeNull();
 		expect(await maintenanceResponse({ ...input, request: req("/"), onSite: true })).toBeNull();
-		expect((await maintenanceResponse({ ...input, request: req("/"), onSite: false }))?.status).toBe(503);
+		expect((await maintenanceResponse({ ...input, request: req("/"), onSite: false }))?.status).toBe(UNAVAILABLE);
+	});
+
+	it("keeps the site's Markdown, share images and files up with it during app maintenance", async () => {
+		const input = { settings: on, locale: "fr" as const, isAdmin: visitor, now, onSite: true };
+		const paths = [
+			"/tarifs.md",
+			"/index.md",
+			"/og/tarifs.png",
+			"/llms.txt",
+			"/llms-full.txt",
+			"/sitemap.xml",
+			"/brand-facts.json",
+		];
+		const responses = await Promise.all(paths.map((path) => maintenanceResponse({ ...input, request: req(path) })));
+		expect(responses).toEqual(paths.map(() => null));
+		expect((await maintenanceResponse({ ...input, request: req("/app.md") }))?.status).toBe(UNAVAILABLE);
+		const all = { ...input, settings: { ...on, scope: "all" as const } };
+		expect((await maintenanceResponse({ ...all, request: req("/tarifs.md") }))?.status).toBe(UNAVAILABLE);
 	});
 
 	it("ignores a Referer from another site", async () => {
@@ -92,6 +111,6 @@ describe("maintenance gate", () => {
 			isAdmin: visitor,
 			now,
 		});
-		expect(response?.status).toBe(503);
+		expect(response?.status).toBe(UNAVAILABLE);
 	});
 });

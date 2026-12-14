@@ -1,32 +1,44 @@
 /**
  * Content pages of the public site are complete in their server HTML: links,
- * menus and FAQs are plain anchors and <details>. Sending them the React
- * runtime and the app's route tree only delays the first paint on mobile, so
- * the server takes the scripts out. A page that needs JavaScript (a form, a
- * calculator, a currency picker) declares it with `interactive: true` in its
- * head and keeps everything.
+ * menus, FAQs and forms are plain anchors, <details> and forms that post to
+ * the server. Sending them the React runtime and the app's route tree only
+ * delays the first paint on mobile, so the server takes the scripts out and
+ * adds the site's own small script (site-script.js). A page that needs React
+ * declares it with `interactive: true` in its head and keeps everything.
+ *
+ * Only the public site's own pages pass through here: the app and unknown
+ * addresses keep their streamed response untouched.
  */
 
-/** Written by marketingHead on pages that can be served without JavaScript; removed before sending. */
-export const STATIC_META = { name: "mentazia:static", content: "1" } as const;
-export const STATIC_MARKER = `<meta name="${STATIC_META.name}" content="${STATIC_META.content}"/>`;
+import { normalizePath } from "@workspace/lib/edge";
+import { withMarkdownAlternate } from "./brand/markdown";
+import { PRIVATE_MARKER, STATIC_MARKER } from "./delivery-meta";
+import { isKnownSitePage } from "./site-pages";
+import SITE_SCRIPT from "./site-script.js?raw";
 
-/** The one behaviour the static pages still need: remembering the language a visitor picks. */
-const LANGUAGE_COOKIE_SCRIPT =
-	"<script>document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[hreflang][lang]');if(a)document.cookie='mentazia_locale='+a.lang+'; path=/; max-age=31536000; samesite=lax'})</script>";
+export { PRIVATE_MARKER, PRIVATE_META, STATIC_MARKER, STATIC_META } from "./delivery-meta";
+
+const SITE_SCRIPT_TAG = `<script>${SITE_SCRIPT}</script>`;
 
 // A module preload link: matches '<link rel="modulepreload" href="/assets/a.js"/>', not '<link rel="stylesheet" href="/a.css"/>'.
+// https://regex101.com/?flavor=javascript&regex=%3Clink%5Cb%5B%5E%3E%5D%2A%5Cbrel%3D%22modulepreload%22%5B%5E%3E%5D%2A%3E&flags=g&testString=%3Clink%20rel%3D%22modulepreload%22%20href%3D%22%2Fassets%2Fa.js%22%2F%3E%0A%3Clink%20rel%3D%22stylesheet%22%20href%3D%22%2Fa.css%22%2F%3E
 const MODULE_PRELOAD = /<link\b[^>]*\brel="modulepreload"[^>]*>/g;
 // A whole script element, capturing its attributes: matches '<script type="module" src="/a.js"></script>', not '<noscript></noscript>'.
+// https://regex101.com/?flavor=javascript&regex=%3Cscript%5Cb%28%5B%5E%3E%5D%2A%29%3E%5B%5Cs%5CS%5D%2A%3F%3C%5C%2Fscript%3E&flags=g&testString=%3Cscript%20type%3D%22module%22%20src%3D%22%2Fa.js%22%3E%3C%2Fscript%3E%0A%3Cnoscript%3E%3C%2Fnoscript%3E
 const SCRIPT = /<script\b([^>]*)>[\s\S]*?<\/script>/g;
 // Structured data: matches ' type="application/ld+json"', not ' type="module"'.
+// https://regex101.com/?flavor=javascript&regex=type%3D%22application%5C%2Fld%5C%2Bjson%22&flags=&testString=%20type%3D%22application%2Fld%2Bjson%22%0A%20type%3D%22module%22
 const JSON_LD_TYPE = /type="application\/ld\+json"/;
 // A script loaded by URL: matches ' src="/api/plausible/js/script"', not ' data-src="x"'.
+// https://regex101.com/?flavor=javascript&regex=%5Cssrc%3D%22&flags=&testString=%20src%3D%22%2Fapi%2Fplausible%2Fjs%2Fscript%22%0A%20data-src%3D%22x%22
 const HAS_SRC = /\ssrc="/;
 // An ES module script: matches ' type="module" async=""', not ' type="text/javascript"'.
+// https://regex101.com/?flavor=javascript&regex=type%3D%22module%22&flags=&testString=%20type%3D%22module%22%20async%3D%22%22%0A%20type%3D%22text%2Fjavascript%22
 const MODULE_TYPE = /type="module"/;
 const OK = 200;
-const STATIC_CACHE = "public, max-age=300, stale-while-revalidate=86400";
+// Short: after a deploy, a page kept longer could name stylesheets the new build no longer has.
+const STATIC_CACHE = "public, max-age=300, stale-while-revalidate=600";
+const NOT_SHARED = "private, no-store";
 
 function keepsScript(attributes: string): boolean {
 	// Structured data and analytics loaded by URL (Plausible) stay; the app runtime and its hydration state go.
@@ -36,21 +48,78 @@ function keepsScript(attributes: string): boolean {
 /** The page without the React runtime, or null when the page did not ask for it. */
 export function stripHydration(html: string): string | null {
 	if (!html.includes(STATIC_MARKER)) return null;
-	const stripped = html
+	return html
 		.replace(STATIC_MARKER, "")
 		.replace(MODULE_PRELOAD, "")
 		.replace(SCRIPT, (tag, attributes: string) => (keepsScript(attributes) ? tag : ""));
-	return stripped.replace("</body>", `${LANGUAGE_COOKIE_SCRIPT}</body>`);
 }
 
-/** Only successful HTML pages are rewritten. */
-export async function serveStatic(response: Response): Promise<Response> {
-	if (response.status !== OK || !response.headers.get("content-type")?.includes("text/html")) return response;
+/** The site's own script, once, before </body>. */
+export function withSiteScript(html: string): string {
+	if (html.includes(SITE_SCRIPT_TAG)) return html;
+	const at = html.lastIndexOf("</body>");
+	return at === -1 ? `${html}${SITE_SCRIPT_TAG}` : `${html.slice(0, at)}${SITE_SCRIPT_TAG}${html.slice(at)}`;
+}
+
+export interface StaticPagesEnv {
+	dev: boolean;
+	deploymentMode: string;
+	posthogKey?: string;
+	telemetryDisabled?: boolean;
+	clarityProjectId?: string;
+	crispWebsiteId?: string;
+	/** Google Ads or Meta Pixel IDs are set (ad-tags.ts); demo mode counts every page view with them. */
+	adTagsConfigured: boolean;
+}
+
+/** Analytics, ads and the chat widget start from the React root, so while one is configured every page keeps it. */
+export function staticPagesEnabled(env: StaticPagesEnv): boolean {
+	const hosted = ["cloud", "demo"].includes(env.deploymentMode);
+	return (
+		!env.dev &&
+		!(env.posthogKey && !env.telemetryDisabled) &&
+		!env.clarityProjectId &&
+		!(hosted && env.crispWebsiteId) &&
+		!(env.deploymentMode === "demo" && env.adTagsConfigured)
+	);
+}
+
+export interface PublicPageOptions {
+	/** The request reached the public site (its own host, or a single-host install). */
+	servesSite: boolean;
+	/** Content pages are sent without the React runtime (see staticPagesEnabled). */
+	staticPages: boolean;
+}
+
+function isPage(request: Request, response: Response): boolean {
+	return (
+		(request.method === "GET" || request.method === "HEAD") &&
+		response.status === OK &&
+		Boolean(response.headers.get("content-type")?.includes("text/html"))
+	);
+}
+
+/** A page of the public site as sent: maybe without React, with the site script, its Markdown link and cache rules. */
+export async function servePublicPage(
+	request: Request,
+	response: Response,
+	{ servesSite, staticPages }: PublicPageOptions,
+): Promise<Response> {
+	if (!servesSite || !isPage(request, response)) return response;
+	if (!isKnownSitePage(normalizePath(new URL(request.url).pathname))) return response;
 	const html = await response.text();
-	const stripped = stripHydration(html);
+	const personal = html.includes(PRIVATE_MARKER);
+	const stripped = staticPages ? stripHydration(html) : null;
 	const headers = new Headers(response.headers);
 	headers.delete("content-length");
+	if (personal || headers.has("set-cookie")) headers.set("cache-control", NOT_SHARED);
 	// The same HTML for every visitor: browsers may reuse it briefly, then revalidate in the background.
-	if (stripped && !headers.has("cache-control")) headers.set("cache-control", STATIC_CACHE);
-	return new Response(stripped ?? html, { status: response.status, statusText: response.statusText, headers });
+	else if (stripped && !headers.has("cache-control")) headers.set("cache-control", STATIC_CACHE);
+	const body = withSiteScript((stripped ?? html).replace(PRIVATE_MARKER, "").replace(STATIC_MARKER, ""));
+	const page = new Response(request.method === "HEAD" ? null : body, {
+		status: response.status,
+		statusText: response.statusText,
+		headers,
+	});
+	return withMarkdownAlternate(request, page);
 }

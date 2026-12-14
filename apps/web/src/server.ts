@@ -7,28 +7,26 @@ import { getDeploymentModeFromEnv } from "@workspace/config/env";
 import { runWithLocale } from "@workspace/i18n/server";
 import { cachedMaintenance } from "@workspace/lib/maintenance/store";
 import { startCredentialRefresh } from "@workspace/lib/secrets";
-import { AD_TAG_CSP } from "@workspace/ui/lib/ad-tags";
+import { AD_TAG_CSP, AD_TAGS_CONFIGURED } from "@workspace/ui/lib/ad-tags";
 import { auth } from "./lib/auth/server";
 import { maintenanceResponse } from "./lib/maintenance-gate";
 import { decideHost, hostsFromEnv, requestLocale } from "./lib/site-routing";
-import {
-	markdownLocation,
-	markdownRequestOf,
-	renderMarkdown,
-	routingUrl,
-	withMarkdownAlternate,
-} from "./marketing/brand/markdown";
+import { markdownLocation, markdownRequestOf, markdownResponse, routingUrl } from "./marketing/brand/markdown";
+import { isOgPath, ogImageResponse, ogPageOf } from "./marketing/og-image";
 import { localeOfPath } from "./marketing/paths";
-import { serveStatic } from "./marketing/static-html";
+import { servePublicPage, staticPagesEnabled } from "./marketing/static-html";
 
 const HOSTS = hostsFromEnv();
 
-// Analytics and the chat widget start from the React root, so while one is configured every page keeps it.
-const STATIC_MARKETING_PAGES =
-	!import.meta.env.DEV &&
-	!(process.env.VITE_POSTHOG_KEY && !process.env.DISABLE_TELEMETRY) &&
-	!process.env.VITE_CLARITY_PROJECT_ID &&
-	!(["cloud", "demo"].includes(getDeploymentModeFromEnv()) && (process.env.VITE_CRISP_WEBSITE_ID || CRISP_WEBSITE_ID));
+const STATIC_MARKETING_PAGES = staticPagesEnabled({
+	dev: import.meta.env.DEV,
+	deploymentMode: getDeploymentModeFromEnv(),
+	posthogKey: process.env.VITE_POSTHOG_KEY,
+	telemetryDisabled: Boolean(process.env.DISABLE_TELEMETRY),
+	clarityProjectId: process.env.VITE_CLARITY_PROJECT_ID,
+	crispWebsiteId: process.env.VITE_CRISP_WEBSITE_ID || CRISP_WEBSITE_ID,
+	adTagsConfigured: AD_TAGS_CONFIGURED,
+});
 
 // Not awaited: the app has to serve sign-in and settings whether or not the
 // credential store is reachable.
@@ -89,11 +87,7 @@ function indexNowKeyFile(request: Request): Response | null {
 	});
 }
 
-/** Content pages lose the app runtime; pages of the site name their Markdown version. */
-async function sitePage(request: Request, response: Response, servesSite: boolean): Promise<Response> {
-	const page = STATIC_MARKETING_PAGES ? await serveStatic(response) : response;
-	return servesSite ? withMarkdownAlternate(request, page) : page;
-}
+const renderPage = (inner: Request) => handler.fetch(inner);
 
 async function isAdminRequest(request: Request): Promise<boolean> {
 	const session = await auth.api.getSession({ headers: request.headers });
@@ -118,7 +112,10 @@ export default createServerEntry(
 					);
 				}
 				const servesSite = decision.onSite || !HOSTS;
-				const locale = markdown ? localeOfPath(markdown.page) : requestLocale(request, decision.onSite);
+				const pathname = new URL(request.url).pathname;
+				const ogPage = servesSite && isOgPath(pathname) ? ogPageOf(pathname) : null;
+				const page = markdown?.page ?? ogPage;
+				const locale = page ? localeOfPath(page) : requestLocale(request, decision.onSite);
 				return runWithLocale(locale, async () => {
 					const paused = await maintenanceResponse({
 						request,
@@ -129,11 +126,17 @@ export default createServerEntry(
 						contactEmail: BRAND.supportEmail,
 					});
 					if (paused) return addSecurityHeaders(paused);
-					if (markdown && servesSite) {
-						const page = await renderMarkdown(request, markdown.page, (inner) => handler.fetch(inner));
-						if (page) return addSecurityHeaders(page);
+					if (servesSite && isOgPath(pathname)) {
+						return addSecurityHeaders(await ogImageResponse(request, ogPage, renderPage));
 					}
-					return addSecurityHeaders(await sitePage(request, await handler.fetch(request), servesSite));
+					if (markdown && servesSite) {
+						const rendered = await markdownResponse(request, markdown, renderPage);
+						if (rendered) return addSecurityHeaders(rendered);
+					}
+					const response = await handler.fetch(request);
+					return addSecurityHeaders(
+						await servePublicPage(request, response, { servesSite, staticPages: STATIC_MARKETING_PAGES }),
+					);
 				});
 			}),
 	}),

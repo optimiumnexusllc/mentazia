@@ -172,6 +172,36 @@ export function currencyForTimezone(timezone: string | null | undefined): Curren
 	return null;
 }
 
+export interface CurrencyHints {
+	cookie: string;
+	currencies: readonly Currency[];
+	/** Time zones with a known answer; null where the zone says nothing (London). */
+	zones: Record<string, Currency | null>;
+	/** Zones by prefix, when not listed above. */
+	zonePrefixes: Record<string, Currency>;
+	/** Countries with their own currency; every other two-letter country pays in `otherCountry`. */
+	countries: Record<string, Currency>;
+	otherCountry: Currency;
+}
+
+/** The rules above as data, for a page that picks the currency in the browser without the app's code. */
+export function currencyHints(): CurrencyHints {
+	const countries = [...XOF_COUNTRIES, ...XAF_COUNTRIES, ...EUR_COUNTRIES].map(
+		(code) => [code, currencyForCountry(code) ?? "usd"] as const,
+	);
+	return {
+		cookie: CURRENCY_COOKIE,
+		currencies: CURRENCIES,
+		zones: {
+			...Object.fromEntries(Object.keys(TIMEZONE_COUNTRIES).map((zone) => [zone, currencyForTimezone(zone)])),
+			"Europe/London": null,
+		},
+		zonePrefixes: { "Europe/": "eur" },
+		countries: Object.fromEntries(countries),
+		otherCountry: "usd",
+	};
+}
+
 export interface CurrencySignals {
 	/** The visitor's own choice, from the currency cookie. */
 	chosen?: string | null;

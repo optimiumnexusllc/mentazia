@@ -3,10 +3,17 @@ import { runWithLocale } from "@workspace/i18n/server";
 import { describe, expect, it } from "vitest";
 import { decideHost, hostsFromEnv } from "@/lib/site-routing";
 import { brandFactsJson, brandSettingsFromEnv, officialFacts, planLines } from "../brand/facts";
-import { GOOGLE_AI_FEATURES_URL, mentaziaLlmsFullTxt, mentaziaLlmsTxt, uncuratedPages } from "../brand/llms";
+import {
+	GOOGLE_AI_FEATURES_URL,
+	mentaziaLlmsFullTxt,
+	mentaziaLlmsTxt,
+	uncuratedPages,
+	withoutTitle,
+} from "../brand/llms";
 import {
 	markdownLocation,
 	markdownRequestOf,
+	markdownResponse,
 	prefersMarkdown,
 	renderMarkdown,
 	routingUrl,
@@ -14,6 +21,7 @@ import {
 } from "../brand/markdown";
 import { pressHead } from "../brand/press-head";
 import { siteSitemap } from "../feeds";
+import { TtlCache } from "../lru";
 import { isMarketingPath, PAGES } from "../paths";
 
 const SETTINGS = brandSettingsFromEnv({});
@@ -73,6 +81,8 @@ const htmlPage =
 	(status = HTTP_OK) =>
 	async () =>
 		new Response(PAGE_HTML, { status, headers: { "content-type": "text/html; charset=utf-8" } });
+const CACHE_MS = 60_000;
+const fresh = () => ({ cache: new TtlCache<string | null>({ max: 10, ttlMs: CACHE_MS }) });
 
 describe("Markdown versions of public pages", () => {
 	it("are asked at /<page>.md, /index.md, or with Accept: text/markdown", () => {
@@ -97,7 +107,12 @@ describe("Markdown versions of public pages", () => {
 	});
 
 	it("say exactly what the page's main content says, and nothing of its header, footer or forms", async () => {
-		const response = await renderMarkdown(get("https://www.mentazia.com/a-propos.md"), "/a-propos", htmlPage());
+		const response = await renderMarkdown(
+			get("https://www.mentazia.com/a-propos.md"),
+			"/a-propos",
+			htmlPage(),
+			fresh(),
+		);
 		expect(response).not.toBeNull();
 		const body = (await response?.text()) ?? "";
 		const [, header = "", markdown = ""] = body.split("---\n");
@@ -114,25 +129,101 @@ describe("Markdown versions of public pages", () => {
 		expect(header).toContain("lang: fr");
 	});
 
-	it("are served as text/markdown, vary on Accept and point to the page as canonical", async () => {
-		const response = await renderMarkdown(get("https://www.mentazia.com/en/about.md"), "/en/about", htmlPage());
+	it("are served as text/markdown at the .md address, cacheable by anyone, with the page as canonical", async () => {
+		const response = await renderMarkdown(
+			get("https://www.mentazia.com/en/about.md"),
+			"/en/about",
+			htmlPage(),
+			fresh(),
+		);
 		expect(response?.headers.get("content-type")).toBe("text/markdown; charset=utf-8");
-		expect(response?.headers.get("vary")).toBe("Accept");
+		expect(response?.headers.get("cache-control")).toBe("public, max-age=3600");
 		expect(response?.headers.get("link")).toContain('<https://www.mentazia.com/en/about>; rel="canonical"');
 		expect(response?.headers.get("content-language")).toBe("en");
 		const head = await renderMarkdown(
 			new Request("https://www.mentazia.com/en/about.md", { method: "HEAD" }),
 			"/en/about",
 			htmlPage(),
+			fresh(),
 		);
 		expect(await head?.text()).toBe("");
 	});
 
+	it("negotiated at the page's own address, are kept out of shared caches and name their own address", async () => {
+		const request = get("https://www.mentazia.com/en/about", { accept: "text/markdown" });
+		const response = await renderMarkdown(request, "/en/about", htmlPage(), { ...fresh(), suffix: false });
+		expect(response?.headers.get("cache-control")).toMatch(/^private\b/);
+		expect(response?.headers.get("vary")).toBe("Accept");
+		expect(response?.headers.get("content-location")).toBe("https://www.mentazia.com/en/about.md");
+	});
+
 	it("are not invented for a page that does not render", async () => {
-		expect(await renderMarkdown(get("https://www.mentazia.com/x.md"), "/en/nope", htmlPage(HTTP_NOT_FOUND))).toBeNull();
+		expect(
+			await renderMarkdown(get("https://www.mentazia.com/x.md"), "/en/nope", htmlPage(HTTP_NOT_FOUND), fresh()),
+		).toBeNull();
 		const noMain = async () =>
 			new Response("<html><body><p>Hi</p></body></html>", { headers: { "content-type": "text/html" } });
-		expect(await renderMarkdown(get("https://www.mentazia.com/tarifs.md"), "/tarifs", noMain)).toBeNull();
+		expect(await renderMarkdown(get("https://www.mentazia.com/tarifs.md"), "/tarifs", noMain, fresh())).toBeNull();
+	});
+
+	it("render each page once for a burst of requests, and answer a .md of no page with a plain 404", async () => {
+		let renders = 0;
+		const counted = async () => {
+			renders++;
+			return htmlPage()();
+		};
+		const options = fresh();
+		const request = get("https://www.mentazia.com/a-propos.md");
+		await Promise.all([1, 2, 3].map(() => renderMarkdown(request, "/a-propos", counted, options)));
+		await renderMarkdown(request, "/a-propos", counted, options);
+		expect(renders).toBe(1);
+
+		let missing = 0;
+		const gone = async () => {
+			missing++;
+			return htmlPage(HTTP_NOT_FOUND)();
+		};
+		const response = await markdownResponse(
+			get("https://www.mentazia.com/en/nope.md"),
+			{ page: "/en/nope", suffix: true },
+			gone,
+			fresh(),
+		);
+		expect(response?.status).toBe(HTTP_NOT_FOUND);
+		expect(response?.headers.get("content-type")).toContain("text/plain");
+		expect(missing).toBe(1);
+	});
+
+	it("of a case study are read fresh and never kept, so a withdrawn study disappears at once", async () => {
+		let renders = 0;
+		const counted = async () => {
+			renders++;
+			return htmlPage()();
+		};
+		const options = fresh();
+		const request = get("https://www.mentazia.com/etudes-de-cas/acme-banque.md");
+		const first = await renderMarkdown(request, "/etudes-de-cas/acme-banque", counted, options);
+		await renderMarkdown(request, "/etudes-de-cas/acme-banque", counted, options);
+		expect(renders).toBe(2);
+		expect(first?.headers.get("cache-control")).toBe("no-store");
+	});
+
+	it("exist only for real pages: unknown pages under a section are not rendered", () => {
+		expect(markdownRequestOf(get("https://www.mentazia.com/secteurs/nope.md"))).toBeNull();
+		expect(markdownRequestOf(get("https://www.mentazia.com/en/anything.md"))).toBeNull();
+		expect(markdownRequestOf(get("https://www.mentazia.com/secteurs/banques.md"))).toEqual({
+			page: "/secteurs/banques",
+			suffix: true,
+		});
+	});
+
+	it("of a page written in capitals are sent to the one address, as the page is", () => {
+		const hosts = hostsFromEnv({ PUBLIC_SITE_URL: "https://www.mentazia.com", APP_URL: "https://app.mentazia.com" });
+		const request = get("https://www.mentazia.com/TARIFS.md");
+		const markdown = markdownRequestOf(request);
+		expect(markdown).toEqual({ page: "/TARIFS", suffix: true });
+		const decision = decideHost(routingUrl(request, markdown), hosts);
+		expect(markdownLocation(decision.redirect?.location ?? "")).toBe("https://www.mentazia.com/tarifs.md");
 	});
 
 	it("are announced by every public HTML page, which also varies on Accept", () => {
@@ -143,6 +234,10 @@ describe("Markdown versions of public pages", () => {
 			'<https://www.mentazia.com/tarifs.md>; rel="alternate"; type="text/markdown"',
 		);
 		expect(withMarkdownAlternate(get("https://www.mentazia.com/app"), html()).headers.get("link")).toBeNull();
+		const missing = new Response("<html></html>", { status: HTTP_NOT_FOUND, headers: { "content-type": "text/html" } });
+		const notFound = withMarkdownAlternate(get("https://www.mentazia.com/tarifs"), missing);
+		expect(notFound.headers.get("link")).toBeNull();
+		expect(notFound.headers.get("vary")).toBeNull();
 		const head = runWithLocale("fr", () => pressHead());
 		expect(head.links).toContainEqual({
 			rel: "alternate",
@@ -159,6 +254,13 @@ describe("Markdown versions of public pages", () => {
 		const decision = decideHost(routingUrl(onApp, markdownRequestOf(onApp)), hosts);
 		expect(markdownLocation(decision.redirect?.location ?? "")).toBe("https://www.mentazia.com/a-propos.md?x=1");
 		expect(decideHost(new URL("https://www.mentazia.com/brand-facts.json"), hosts)).toEqual({ onSite: true });
+	});
+});
+
+describe("llms-full.txt", () => {
+	it("keeps the site's text whole when it has no section heading", () => {
+		expect(withoutTitle("Mentazia mesure la visibilité")).toBe("Mentazia mesure la visibilité");
+		expect(withoutTitle("# Site\nintro\n## Offres\ntexte")).toBe("## Offres\ntexte");
 	});
 });
 

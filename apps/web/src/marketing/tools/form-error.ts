@@ -65,3 +65,9 @@ export function formError(cause: unknown, fallback: string): FormError {
 	if (field === undefined) return message.trimStart().startsWith("[") ? { message: fallback } : { message };
 	return { message: FIELD_MESSAGES[field]?.() ?? fallback, field };
 }
+
+/** A field as the visitor last sent it, to fill the form again after the server answered. */
+export function fieldValue(values: Record<string, string | string[]> | undefined, name: string): string {
+	const value = values?.[name];
+	return typeof value === "string" ? value : "";
+}

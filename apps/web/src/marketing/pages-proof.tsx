@@ -4,7 +4,7 @@ import { getLocale } from "@workspace/i18n";
 import type { PublicBarometer } from "@workspace/lib/proof/barometer/store";
 import { formatDay, wilsonInterval } from "@workspace/lib/proof/case-study";
 import { buttonVariants } from "@workspace/ui/components/button";
-import { useId, useState } from "react";
+import { useId } from "react";
 import { CaseStudyPeriods, CaseStudyView } from "@/components/proof/case-study-view";
 import type { PublicStudyView } from "@/server/case-studies-public-fn";
 import { Breadcrumbs, CtaBand, l, MarketingShell } from "./layout";
@@ -248,40 +248,82 @@ const METHOD: MethodSection[] = [
 
 const PERCENT = 100;
 
-/** Drag the number of answers and the rate observed: the 95% range around it narrows as answers accumulate. */
+// A placeholder in a calculator sentence: matches "{answers}" → (answers); rejects "{ pas une clé }".
+// https://regex101.com/?flavor=javascript&regex=%5C%7B%28%5Cw%2B%29%5C%7D&flags=g&testString=%7Bmentioned%7D%20r%C3%A9ponses%20sur%20%7Banswers%7D%0A%7B%20pas%20une%20cl%C3%A9%20%7D
+const PLACEHOLDER = /\{(\w+)\}/g;
+
+/** A sentence with numbers the site script refills as the sliders move (it reads the template it carries). */
+function CalcText({
+	as: Tag = "p",
+	template,
+	values,
+	className,
+}: {
+	as?: "p" | "caption" | "span";
+	template: string;
+	values: Record<string, string>;
+	className?: string;
+}) {
+	return (
+		<Tag className={className} data-calc-text={template}>
+			{template.replace(PLACEHOLDER, (whole, key: string) => values[key] ?? whole)}
+		</Tag>
+	);
+}
+
+const START_ANSWERS = 40;
+const START_RATE = 30;
+const LADDER = [20, 60, 120, 400, 1200];
+
+/**
+ * Drag the number of answers and the rate observed: the 95% range around it narrows as answers accumulate.
+ * Rendered for the starting values; site-script.js recomputes it as the sliders move (no React on the page).
+ */
 function UncertaintyExplorer() {
 	const current = locale();
 	const answersId = useId();
 	const rateId = useId();
-	const [answers, setAnswers] = useState(40);
-	const [rate, setRate] = useState(30);
+	const answers = START_ANSWERS;
+	const rate = START_RATE;
+	const suffix = current === "fr" ? " %" : "%";
 	const mentioned = Math.round((rate / PERCENT) * answers);
 	const interval = wilsonInterval(mentioned, answers) ?? { low: 0, high: 0 };
-	const pct = (value: number) => `${Math.round(value * PERCENT)}${current === "fr" ? " %" : "%"}`;
-	const ladder = [20, 60, 120, 400, 1200].map((n) => ({
-		n,
-		interval: wilsonInterval(Math.round((rate / PERCENT) * n), n),
-	}));
+	const pct = (value: number) => `${Math.round(value * PERCENT)}${suffix}`;
+	const values: Record<string, string> = {
+		mentioned: String(mentioned),
+		answers: String(answers),
+		measured: pct(mentioned / answers),
+		low: pct(interval.low),
+		high: pct(interval.high),
+		rate: pct(rate / PERCENT),
+	};
+	const ladder = LADDER.map((n) => ({ n, interval: wilsonInterval(Math.round((rate / PERCENT) * n), n) }));
 	return (
-		<div className="rounded-2xl border bg-white p-6 shadow-sm">
-			<p className="text-lg font-semibold">
-				{l({
-					fr: `${mentioned} réponses sur ${answers} citent la marque`,
-					en: `${mentioned} answers out of ${answers} mention the brand`,
+		<div className="rounded-2xl border bg-white p-6 shadow-sm" data-calc="wilson" data-percent-suffix={suffix}>
+			<CalcText
+				className="text-lg font-semibold"
+				values={values}
+				template={l({
+					fr: "{mentioned} réponses sur {answers} citent la marque",
+					en: "{mentioned} answers out of {answers} mention the brand",
 				})}
-			</p>
-			<p className="mt-1 text-muted-foreground">
-				{l({
-					fr: `Visibilité mesurée ${pct(mentioned / answers)} ; la vraie valeur est très probablement entre ${pct(interval.low)} et ${pct(interval.high)}.`,
-					en: `Measured visibility ${pct(mentioned / answers)}; the true value most likely lies between ${pct(interval.low)} and ${pct(interval.high)}.`,
+			/>
+			<CalcText
+				className="mt-1 text-muted-foreground"
+				values={values}
+				template={l({
+					fr: "Visibilité mesurée {measured} ; la vraie valeur est très probablement entre {low} et {high}.",
+					en: "Measured visibility {measured}; the true value most likely lies between {low} and {high}.",
 				})}
-			</p>
+			/>
 			<div className="relative mt-5 h-6 rounded-sm bg-slate-100" aria-hidden>
 				<span
+					data-calc-band
 					className="absolute inset-y-1 rounded-sm bg-indigo-200 transition-all motion-reduce:transition-none"
 					style={{ left: `${interval.low * PERCENT}%`, width: `${(interval.high - interval.low) * PERCENT}%` }}
 				/>
 				<span
+					data-calc-marker
 					className="absolute top-0 h-6 w-1 -translate-x-1/2 rounded-sm bg-indigo-700"
 					style={{ left: `${(mentioned / answers) * PERCENT}%` }}
 				/>
@@ -299,11 +341,16 @@ function UncertaintyExplorer() {
 						min={10}
 						max={1200}
 						step={10}
-						value={answers}
-						onChange={(event) => setAnswers(Number(event.target.value))}
+						defaultValue={answers}
+						data-calc-input="answers"
 						className="w-full accent-indigo-700"
 					/>
-					<span className="block tabular-nums text-muted-foreground">{answers}</span>
+					<CalcText
+						as="span"
+						className="block tabular-nums text-muted-foreground"
+						values={values}
+						template="{answers}"
+					/>
 				</label>
 				<label htmlFor={rateId} className="space-y-2 text-sm">
 					<span className="font-medium">{l({ fr: "Visibilité observée", en: "Observed visibility" })}</span>
@@ -312,20 +359,23 @@ function UncertaintyExplorer() {
 						type="range"
 						min={0}
 						max={100}
-						value={rate}
-						onChange={(event) => setRate(Number(event.target.value))}
+						defaultValue={rate}
+						data-calc-input="rate"
 						className="w-full accent-indigo-700"
 					/>
-					<span className="block tabular-nums text-muted-foreground">{pct(rate / PERCENT)}</span>
+					<CalcText as="span" className="block tabular-nums text-muted-foreground" values={values} template="{rate}" />
 				</label>
 			</div>
 			<table className="mt-6 w-full text-left text-sm tabular-nums">
-				<caption className="mb-2 text-left text-muted-foreground">
-					{l({
-						fr: `Pour la même visibilité de ${pct(rate / PERCENT)}, la marge selon le nombre de réponses :`,
-						en: `For the same ${pct(rate / PERCENT)} visibility, the margin by number of answers:`,
+				<CalcText
+					as="caption"
+					className="mb-2 text-left text-muted-foreground"
+					values={values}
+					template={l({
+						fr: "Pour la même visibilité de {rate}, la marge selon le nombre de réponses :",
+						en: "For the same {rate} visibility, the margin by number of answers:",
 					})}
-				</caption>
+				/>
 				<thead>
 					<tr className="border-b text-muted-foreground">
 						<th className="py-1.5 font-medium">{l({ fr: "Réponses", en: "Answers" })}</th>
@@ -336,7 +386,9 @@ function UncertaintyExplorer() {
 					{ladder.map((row) => (
 						<tr key={row.n} className="border-b last:border-0">
 							<td className="py-1.5">{row.n}</td>
-							<td className="py-1.5">{row.interval ? `${pct(row.interval.low)} – ${pct(row.interval.high)}` : "—"}</td>
+							<td className="py-1.5" data-calc-row={row.n}>
+								{row.interval ? `${pct(row.interval.low)} – ${pct(row.interval.high)}` : "—"}
+							</td>
 						</tr>
 					))}
 				</tbody>

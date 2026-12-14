@@ -76,9 +76,6 @@ const NOT_BRAND_WRITES = new Set([
 	"notifications-fn.ts:updateNotificationSettingsFn",
 	"notifications-fn.ts:sendDigestPreviewFn",
 	"sharing-fn.ts:setReportSubscriptionByTokenFn",
-	"site-audit-fn.ts:runPublicSiteAuditFn",
-	"site-audit-fn.ts:runPublicAiCheckFn",
-	"geo-services-fn.ts:requestServicesQuoteFn",
 	"organizations.ts:createOrganizationFn",
 	"team.ts:acceptInvitationFn",
 ]);

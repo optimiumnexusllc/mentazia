@@ -36,8 +36,6 @@ export function resourcesIndexHead() {
 	const locale = getLocale();
 	const head = marketingHead({
 		path: PAGES.resources,
-		// The theme filter is a set of buttons.
-		interactive: true,
 		title: { fr: "Ressources GEO et visibilité IA · Mentazia", en: "GEO and AI Visibility Resources · Mentazia" },
 		description: RESOURCES_INTRO,
 		jsonLd: [

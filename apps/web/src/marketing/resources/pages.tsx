@@ -1,8 +1,9 @@
 import { IconArrowRight, IconClock, IconInfoCircle, IconRss } from "@tabler/icons-react";
 import { getLocale, type Locale } from "@workspace/i18n";
+import { safeHref } from "@workspace/lib/content/markdown";
 import { buttonVariants } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useId } from "react";
 import { Breadcrumbs, l, MarketingShell } from "../layout";
 import { PAGES, resourcePath } from "../paths";
 import {
@@ -155,11 +156,23 @@ function ThemeBadge({ theme }: { theme: ThemeKey }) {
 	);
 }
 
-function ArticleCard({ article, headingLevel = "h2" }: { article: Article; headingLevel?: "h2" | "h3" }) {
+function ArticleCard({
+	article,
+	headingLevel = "h2",
+	filterable = false,
+}: {
+	article: Article;
+	headingLevel?: "h2" | "h3";
+	/** Carries its topic for the index's filter (site-script.js). */
+	filterable?: boolean;
+}) {
 	const locale = getLocale();
 	const Heading = headingLevel;
 	return (
-		<article className="flex flex-col rounded-2xl border p-6 transition hover:border-primary/40">
+		<article
+			className="flex flex-col rounded-2xl border p-6 transition hover:border-primary/40"
+			data-filter-item={filterable ? article.theme : undefined}
+		>
 			<div className="flex flex-wrap items-center gap-2">
 				<ThemeBadge theme={article.theme} />
 				{article.pillar && (
@@ -188,8 +201,7 @@ function ArticleCard({ article, headingLevel = "h2" }: { article: Article; headi
 const sortedArticles = (): Article[] => [...ARTICLES].sort((a, b) => Number(b.pillar) - Number(a.pillar));
 
 export function ResourcesIndexPage() {
-	const [filter, setFilter] = useState<ThemeFilter>(ALL);
-	const shown = sortedArticles().filter((article) => filter === ALL || article.theme === filter);
+	const shown = sortedArticles();
 	const options: { key: ThemeFilter; label: string }[] = [
 		{ key: ALL, label: l({ fr: "Tous les thèmes", en: "All Topics" }) },
 		...THEME_KEYS.map((key) => ({ key, label: l(THEMES[key]) })),
@@ -216,35 +228,33 @@ export function ResourcesIndexPage() {
 					</p>
 				</div>
 			</section>
-			<div className="mx-auto max-w-6xl px-6 pb-12">
+			<div className="mx-auto max-w-6xl px-6 pb-12" data-filter-root>
 				<fieldset className="flex flex-wrap items-center gap-2">
 					<legend className="sr-only">{l({ fr: "Filtrer par thème", en: "Filter by topic" })}</legend>
 					{options.map((option) => (
 						<button
 							key={option.key}
 							type="button"
-							aria-pressed={filter === option.key}
-							onClick={() => setFilter(option.key)}
-							className={cn(
-								"min-h-9 rounded-full border px-4 text-sm transition",
-								filter === option.key
-									? "border-primary bg-primary text-primary-foreground"
-									: "hover:border-primary/40 hover:text-foreground",
-							)}
+							aria-pressed={option.key === ALL}
+							data-filter-pick={option.key === ALL ? "*" : option.key}
+							className="min-h-9 rounded-full border px-4 text-sm transition hover:border-primary/40 hover:text-foreground aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
 						>
 							{option.label}
 						</button>
 					))}
 				</fieldset>
-				<p role="status" className="mt-4 text-sm text-muted-foreground">
-					{l({
-						fr: `${shown.length} article${shown.length > 1 ? "s" : ""}`,
-						en: `${shown.length} article${shown.length > 1 ? "s" : ""}`,
-					})}
+				<p
+					role="status"
+					className="mt-4 text-sm text-muted-foreground"
+					data-filter-count
+					data-one="{n} article"
+					data-many="{n} articles"
+				>
+					{`${shown.length} article${shown.length > 1 ? "s" : ""}`}
 				</p>
 				<div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
 					{shown.map((article) => (
-						<ArticleCard key={article.key} article={article} />
+						<ArticleCard key={article.key} article={article} filterable />
 					))}
 				</div>
 				<p className="mt-10 inline-flex items-center gap-2 text-sm text-muted-foreground">
@@ -331,6 +341,16 @@ function TableOfContents({ article, variant }: { article: Article; variant: "inl
 	);
 }
 
+function SourceLink({ url, title }: { url: string; title: string }) {
+	const href = safeHref(url);
+	if (!href) return <span className="text-foreground">{title}</span>;
+	return (
+		<a href={href} rel="noopener" className="text-foreground underline underline-offset-2">
+			{title}
+		</a>
+	);
+}
+
 function SourcesList({ article }: { article: Article }) {
 	const locale = getLocale();
 	return (
@@ -339,10 +359,7 @@ function SourcesList({ article }: { article: Article }) {
 			<ol className="list-decimal space-y-2 pl-6 text-sm text-muted-foreground">
 				{article.sources.map((source) => (
 					<li key={source.url}>
-						{source.publisher},{" "}
-						<a href={source.url} rel="noopener" className="text-foreground underline underline-offset-2">
-							{source.title}
-						</a>
+						{source.publisher}, <SourceLink url={source.url} title={source.title} />
 						{source.date && (
 							<>
 								{" "}

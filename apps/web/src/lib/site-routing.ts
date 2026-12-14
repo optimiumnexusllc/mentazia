@@ -41,6 +41,11 @@ const SITE_ASSET_EXACT = new Set([
 	"/api/site-icon",
 ]);
 
+/** A file or endpoint the public site needs besides its pages (share images, sitemap, llms.txt…). */
+export function isSiteAsset(pathname: string): boolean {
+	return SITE_ASSET_EXACT.has(pathname) || SITE_ASSET_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+}
+
 function servedBySite(pathname: string): boolean {
 	return (
 		isMarketingPath(pathname) ||

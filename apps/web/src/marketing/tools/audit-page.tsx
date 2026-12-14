@@ -4,7 +4,7 @@
  * track whether AI assistants actually recommend them. Each run is saved as a lead.
  */
 
-import { IconArrowRight, IconLoader2, IconLock, IconRobot, IconSparkles } from "@tabler/icons-react";
+import { IconArrowRight, IconLock, IconRobot, IconSparkles } from "@tabler/icons-react";
 import { tl } from "@workspace/i18n";
 import type { SiteAuditResult } from "@workspace/lib/site-audit";
 import { Button, buttonVariants } from "@workspace/ui/components/button";
@@ -12,42 +12,21 @@ import { Card, CardContent } from "@workspace/ui/components/card";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
 import { cn } from "@workspace/ui/lib/utils";
-import { type FormEvent, useEffect, useRef, useState } from "react";
 import { SiteAuditReport } from "@/components/site-audit/site-audit-report";
 import { l, MarketingShell } from "@/marketing/layout";
 import { APP_URL, PAGES } from "@/marketing/paths";
-import { runPublicSiteAuditFn } from "@/server/site-audit-fn";
+import type { PublicToolView } from "@/server/public-tools-fn";
 import { AUDIT_FAQ } from "./audit-faq";
-import { type FormError, formError } from "./form-error";
+import { fieldValue } from "./form-error";
 
-export function PublicAuditPage() {
-	const [url, setUrl] = useState("");
-	const [email, setEmail] = useState("");
-	const [pending, setPending] = useState(false);
-	const [error, setError] = useState<FormError | null>(null);
-	const [result, setResult] = useState<SiteAuditResult | null>(null);
-	const resultHeading = useRef<HTMLHeadingElement>(null);
-	useEffect(() => {
-		if (result) resultHeading.current?.focus();
-	}, [result]);
-
-	const submit = async (event: FormEvent) => {
-		event.preventDefault();
-		setPending(true);
-		setError(null);
-		try {
-			setResult(await runPublicSiteAuditFn({ data: { url, email } }));
-		} catch (cause) {
-			const next = formError(
-				cause,
-				tl("L’audit a échoué. Réessayez dans un instant.", "The audit failed. Try again in a moment."),
-			);
-			setError(next);
-			if (next.field) document.getElementById(next.field === "email" ? "audit-email" : "audit-url")?.focus();
-		} finally {
-			setPending(false);
-		}
-	};
+/**
+ * The form posts to this page; the server runs the audit and sends the visitor back here with the outcome
+ * (server/public-tools.ts), so it works with no JavaScript. The site script only shows that it is working.
+ */
+export function PublicAuditPage({ outcome = null }: { outcome?: PublicToolView<SiteAuditResult> | null }) {
+	const error = outcome?.error;
+	const result = outcome?.result;
+	const value = (name: string) => fieldValue(outcome?.values, name);
 
 	return (
 		<MarketingShell alternate={PAGES.audit}>
@@ -72,42 +51,48 @@ export function PublicAuditPage() {
 					<Card className="mx-auto max-w-2xl shadow-lg">
 						<CardContent className="pt-6">
 							<form
-								onSubmit={submit}
-								aria-busy={pending}
+								method="post"
+								action={l(PAGES.audit)}
+								data-pending
 								className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
 							>
 								<div className="grid gap-1.5">
 									<Label htmlFor="audit-url">{tl("Votre site", "Your website")}</Label>
 									<Input
 										id="audit-url"
+										name="url"
 										required
 										aria-describedby={error ? "audit-error" : undefined}
 										aria-invalid={error?.field === "url" || undefined}
 										inputMode="url"
 										autoComplete="url"
 										placeholder="exemple.com"
-										value={url}
-										onChange={(event) => setUrl(event.target.value)}
+										defaultValue={value("url")}
 									/>
 								</div>
 								<div className="grid gap-1.5">
 									<Label htmlFor="audit-email">{tl("Votre e-mail", "Your email")}</Label>
 									<Input
 										id="audit-email"
+										name="email"
 										type="email"
 										required
 										aria-describedby={error ? "audit-error" : undefined}
 										aria-invalid={error?.field === "email" || undefined}
 										autoComplete="email"
 										placeholder={tl("vous@entreprise.com", "you@company.com")}
-										value={email}
-										onChange={(event) => setEmail(event.target.value)}
+										defaultValue={value("email")}
 									/>
 								</div>
-								<Button type="submit" disabled={pending} className="sm:min-w-36">
-									{pending ? <IconLoader2 className="animate-spin" /> : <IconRobot />}
-									{pending ? tl("Analyse…", "Auditing…") : tl("Lancer l’audit", "Run the audit")}
+								<Button type="submit" className="sm:min-w-36" data-pending-label={tl("Analyse…", "Auditing…")}>
+									<IconRobot />
+									{tl("Lancer l’audit", "Run the audit")}
 								</Button>
+								<p
+									role="status"
+									className="sr-only sm:col-span-3"
+									data-pending-status={tl("Audit en cours, 30 secondes environ.", "Audit running, about 30 seconds.")}
+								/>
 							</form>
 							<p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
 								<IconLock className="size-3.5 shrink-0" aria-hidden />
@@ -116,11 +101,8 @@ export function PublicAuditPage() {
 									"We’ll send you your report and a few GEO tips. Unsubscribe in one click.",
 								)}
 							</p>
-							<p role="status" className="sr-only">
-								{pending ? tl("Audit en cours, 30 secondes environ.", "Audit running, about 30 seconds.") : ""}
-							</p>
 							{error && (
-								<p id="audit-error" role="alert" className="mt-3 text-sm text-destructive">
+								<p id="audit-error" role="alert" tabIndex={-1} className="mt-3 text-sm text-destructive">
 									{error.message}
 								</p>
 							)}
@@ -142,15 +124,10 @@ export function PublicAuditPage() {
 
 					{result && (
 						<section aria-labelledby="audit-result" className="mt-10 space-y-6">
-							<h2
-								id="audit-result"
-								ref={resultHeading}
-								tabIndex={-1}
-								className="text-2xl font-bold tracking-tight outline-none"
-							>
+							<h2 id="audit-result" tabIndex={-1} className="text-2xl font-bold tracking-tight outline-none">
 								{tl("Résultat de l’audit", "Audit result")}
 							</h2>
-							<SiteAuditReport result={result} />
+							<SiteAuditReport result={result} plainCopy />
 							<NextStep />
 						</section>
 					)}

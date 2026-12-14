@@ -4,67 +4,36 @@
  * right now. The sharpest way to show the problem Mentazia solves.
  */
 
-import { IconArrowRight, IconLoader2, IconLock, IconMessageChatbot, IconSparkles } from "@tabler/icons-react";
-import { useQuery } from "@tanstack/react-query";
+import { IconArrowRight, IconLock, IconMessageChatbot, IconSparkles } from "@tabler/icons-react";
 import { tl } from "@workspace/i18n";
 import type { AiCheckResult } from "@workspace/lib/ai-check";
 import { Button, buttonVariants } from "@workspace/ui/components/button";
 import { Card, CardContent } from "@workspace/ui/components/card";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
-import { type FormEvent, useEffect, useRef, useState } from "react";
 import { AiCheckReport } from "@/components/ai-check/ai-check-report";
 import { l, MarketingShell } from "@/marketing/layout";
 import { APP_URL, PAGES } from "@/marketing/paths";
-import { aiCheckAvailableFn, runPublicAiCheckFn } from "@/server/site-audit-fn";
-import { type FormError, formError } from "./form-error";
+import type { PublicToolView } from "@/server/public-tools-fn";
+import { fieldValue } from "./form-error";
 
-const CHECK_FIELD_IDS: Record<string, string> = {
-	brandName: "check-brand",
-	website: "check-site",
-	need: "check-need",
-	email: "check-email",
-};
-
-export function AiCheckPage() {
-	const [brandName, setBrandName] = useState("");
-	const [website, setWebsite] = useState("");
-	const [need, setNeed] = useState("");
-	const [email, setEmail] = useState("");
-	const [pending, setPending] = useState(false);
-	const [error, setError] = useState<FormError | null>(null);
-	const [result, setResult] = useState<AiCheckResult | null>(null);
+/**
+ * The form posts to this page; the server asks the AIs and sends the visitor back here with the outcome
+ * (server/public-tools.ts), so it works with no JavaScript. The site script only shows that it is working.
+ */
+export function AiCheckPage({
+	available = true,
+	outcome = null,
+}: {
+	available?: boolean;
+	outcome?: PublicToolView<AiCheckResult> | null;
+}) {
+	const error = outcome?.error;
+	const result = outcome?.result;
+	const value = (name: string) => fieldValue(outcome?.values, name);
 	const invalid = (field: string) => error?.field === field || undefined;
 	const describedBy = (field?: string) =>
 		error && (field === undefined || error.field === field) ? "check-error" : undefined;
-	const resultHeading = useRef<HTMLHeadingElement>(null);
-	useEffect(() => {
-		if (result) resultHeading.current?.focus();
-	}, [result]);
-	const available = useQuery({
-		queryKey: ["ai-check-available"],
-		queryFn: () => aiCheckAvailableFn(),
-		staleTime: 60_000,
-	});
-
-	const submit = async (event: FormEvent) => {
-		event.preventDefault();
-		setPending(true);
-		setError(null);
-		setResult(null);
-		try {
-			setResult(await runPublicAiCheckFn({ data: { brandName, website, need, email } }));
-		} catch (cause) {
-			const next = formError(
-				cause,
-				tl("Le test a échoué. Réessayez dans un instant.", "The check failed. Try again in a moment."),
-			);
-			setError(next);
-			if (next.field) document.getElementById(CHECK_FIELD_IDS[next.field] ?? "")?.focus();
-		} finally {
-			setPending(false);
-		}
-	};
 
 	return (
 		<MarketingShell alternate={PAGES.aiCheck}>
@@ -88,11 +57,12 @@ export function AiCheckPage() {
 
 					<Card className="mx-auto max-w-3xl shadow-lg">
 						<CardContent className="pt-6">
-							<form onSubmit={submit} aria-busy={pending} className="grid gap-4 sm:grid-cols-2">
+							<form method="post" action={l(PAGES.aiCheck)} data-pending className="grid gap-4 sm:grid-cols-2">
 								<div className="grid gap-1.5">
 									<Label htmlFor="check-brand">{tl("Votre marque", "Your brand")}</Label>
 									<Input
 										id="check-brand"
+										name="brandName"
 										aria-invalid={invalid("brandName")}
 										required
 										autoComplete="organization"
@@ -100,22 +70,21 @@ export function AiCheckPage() {
 										minLength={2}
 										maxLength={80}
 										placeholder={tl("Banque Atlantique", "Acme")}
-										value={brandName}
-										onChange={(event) => setBrandName(event.target.value)}
+										defaultValue={value("brandName")}
 									/>
 								</div>
 								<div className="grid gap-1.5">
 									<Label htmlFor="check-site">{tl("Votre site (facultatif)", "Your website (optional)")}</Label>
 									<Input
 										id="check-site"
+										name="website"
 										aria-invalid={invalid("website")}
 										aria-describedby={describedBy("website")}
 										inputMode="url"
 										autoComplete="url"
 										maxLength={200}
 										placeholder="exemple.com"
-										value={website}
-										onChange={(event) => setWebsite(event.target.value)}
+										defaultValue={value("website")}
 									/>
 								</div>
 								<div className="grid gap-1.5 sm:col-span-2">
@@ -124,34 +93,47 @@ export function AiCheckPage() {
 									</Label>
 									<Input
 										id="check-need"
+										name="need"
 										aria-invalid={invalid("need")}
 										required
 										aria-describedby={describedBy()}
 										minLength={3}
 										maxLength={160}
 										placeholder={tl("banque en ligne à Abidjan", "CRM for small marketing agencies")}
-										value={need}
-										onChange={(event) => setNeed(event.target.value)}
+										defaultValue={value("need")}
 									/>
 								</div>
 								<div className="grid gap-1.5">
 									<Label htmlFor="check-email">{tl("Votre e-mail", "Your email")}</Label>
 									<Input
 										id="check-email"
+										name="email"
 										aria-invalid={invalid("email")}
 										type="email"
 										required
 										aria-describedby={describedBy()}
 										autoComplete="email"
 										placeholder={tl("vous@entreprise.com", "you@company.com")}
-										value={email}
-										onChange={(event) => setEmail(event.target.value)}
+										defaultValue={value("email")}
 									/>
 								</div>
-								<Button type="submit" disabled={pending || available.data === false} className="self-end">
-									{pending ? <IconLoader2 className="animate-spin" /> : <IconMessageChatbot />}
-									{pending ? tl("Les IA répondent…", "AIs are answering…") : tl("Interroger les IA", "Ask the AIs")}
+								<Button
+									type="submit"
+									disabled={!available}
+									className="self-end"
+									data-pending-label={tl("Les IA répondent…", "AIs are answering…")}
+								>
+									<IconMessageChatbot />
+									{tl("Interroger les IA", "Ask the AIs")}
 								</Button>
+								<p
+									role="status"
+									className="text-sm text-muted-foreground empty:hidden sm:col-span-2"
+									data-pending-status={tl(
+										"Nous posons réellement la question à plusieurs assistants IA : comptez 20 à 45 secondes.",
+										"We’re really asking several AI assistants: allow 20 to 45 seconds.",
+									)}
+								/>
 							</form>
 							<p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
 								<IconLock className="size-3.5 shrink-0" aria-hidden />
@@ -160,15 +142,7 @@ export function AiCheckPage() {
 									"We’ll send you your results and a few GEO tips. Unsubscribe in one click.",
 								)}
 							</p>
-							<p role="status" className={pending ? "mt-3 text-sm text-muted-foreground" : "sr-only"}>
-								{pending
-									? tl(
-											"Nous posons réellement la question à plusieurs assistants IA : comptez 20 à 45 secondes.",
-											"We’re really asking several AI assistants: allow 20 to 45 seconds.",
-										)
-									: ""}
-							</p>
-							{available.data === false && (
+							{!available && (
 								<p className="mt-3 text-sm text-muted-foreground">
 									{tl(
 										"Le test en direct est momentanément indisponible.",
@@ -177,7 +151,7 @@ export function AiCheckPage() {
 								</p>
 							)}
 							{error && (
-								<p id="check-error" role="alert" className="mt-3 text-sm text-destructive">
+								<p id="check-error" role="alert" tabIndex={-1} className="mt-3 text-sm text-destructive">
 									{error.message}
 								</p>
 							)}
@@ -186,7 +160,7 @@ export function AiCheckPage() {
 
 					{result && (
 						<section aria-labelledby="check-result" className="mt-10 space-y-6">
-							<h2 id="check-result" ref={resultHeading} tabIndex={-1} className="sr-only">
+							<h2 id="check-result" tabIndex={-1} className="sr-only">
 								{tl("Résultat du test", "Check result")}
 							</h2>
 							<AiCheckReport result={result} />

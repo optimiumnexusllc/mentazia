@@ -5,6 +5,9 @@ import { afterPageIdle } from "./idle";
 const GOOGLE_ADS_ID = "";
 const META_PIXEL_ID = "";
 
+/** Whether any ad account is set; the server keeps the React runtime on pages that would count views with them. */
+export const AD_TAGS_CONFIGURED = Boolean(GOOGLE_ADS_ID || META_PIXEL_ID);
+
 // Everywhere else — local dev, CI, preview deploys, a self-hosted instance
 // running in demo mode — must never count toward our ad accounts.
 const PRODUCTION_HOSTS = new Set<string>(

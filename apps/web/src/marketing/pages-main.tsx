@@ -13,16 +13,15 @@ import {
 	IconUsers,
 } from "@tabler/icons-react";
 import { BRAND } from "@workspace/config/brand";
-import { planPrice } from "@workspace/config/currency";
+import { type Currency, planPrice } from "@workspace/config/currency";
 import { AGENCY_TOOLS_PLANS, PLAN_KEYS, PLANS } from "@workspace/config/plans";
 import { buttonVariants } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
-import { CurrencyPicker, money, usePreferredCurrency } from "@/components/currency";
-import type { PreferredCurrency } from "@/server/currency-fn";
 import { type Faq, FEATURES, HOME_FAQ, INDUSTRIES } from "./content";
 import { CtaBand, l, MarketingShell, quote } from "./layout";
 import { APP_URL, industryPath, type Localized, PAGES } from "./paths";
 import { PRICING_FAQ } from "./pricing-faq";
+import { CurrencyHints, Price, SiteCurrencyPicker, siteMoney } from "./site-widgets";
 
 const ENGINES = [
 	"ChatGPT",
@@ -136,9 +135,11 @@ function WhyMentazia() {
 	);
 }
 
-export function HomePage({ initialCurrency }: { initialCurrency?: PreferredCurrency }) {
-	const { currency } = usePreferredCurrency(initialCurrency);
-	const entryPrice = money(Math.min(...PLAN_KEYS.map((key) => planPrice(key, currency).monthly)), currency);
+/** The cheapest paid plan's monthly price. */
+const entryPrice = (currency: Currency) =>
+	siteMoney(Math.min(...PLAN_KEYS.map((key) => planPrice(key, currency).monthly)), currency);
+
+export function HomePage() {
 	const steps = [
 		{
 			icon: IconMessageChatbot,
@@ -205,12 +206,15 @@ export function HomePage({ initialCurrency }: { initialCurrency?: PreferredCurre
 					</p>
 					<p className="mt-2 text-sm text-muted-foreground">
 						{l({
-							fr: `Offre gratuite sans carte bancaire · offres payantes dès ${entryPrice} par mois, sans engagement · `,
-							en: `Free plan, no credit card · paid plans from ${entryPrice} a month, no commitment · `,
+							fr: "Offre gratuite sans carte bancaire · offres payantes dès ",
+							en: "Free plan, no credit card · paid plans from ",
 						})}
+						<Price render={entryPrice} />
+						{l({ fr: " par mois, sans engagement · ", en: " a month, no commitment · " })}
 						<a href={l(PAGES.pricing)} className="font-medium text-primary underline underline-offset-4">
 							{l({ fr: "Voir les tarifs", en: "See pricing" })}
 						</a>
+						<CurrencyHints />
 					</p>
 					<div className="mx-auto mt-14 max-w-4xl">
 						<p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
@@ -425,8 +429,9 @@ const PLAN_BADGES: Partial<Record<(typeof PLAN_KEYS)[number], Localized>> = {
 	agency: { fr: "Pour les agences", en: "For agencies" },
 };
 
-export function PricingPage({ initialCurrency }: { initialCurrency?: PreferredCurrency }) {
-	const { currency, choose } = usePreferredCurrency(initialCurrency);
+const PRICE_SIZE_LIMIT = 10;
+
+export function PricingPage() {
 	return (
 		<MarketingShell alternate={PAGES.pricing}>
 			<section className="mx-auto max-w-6xl px-6 pt-16 pb-10 text-center">
@@ -445,7 +450,8 @@ export function PricingPage({ initialCurrency }: { initialCurrency?: PreferredCu
 					</a>
 				</p>
 				<div className="mt-6 flex flex-col items-center gap-2">
-					<CurrencyPicker value={currency} onChange={choose} />
+					<SiteCurrencyPicker />
+					<CurrencyHints />
 					<p className="text-xs text-muted-foreground">
 						{l({
 							fr: "Devise détectée selon votre pays, modifiable.",
@@ -457,7 +463,6 @@ export function PricingPage({ initialCurrency }: { initialCurrency?: PreferredCu
 			<section className="mx-auto grid max-w-7xl gap-5 px-6 pb-8 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
 				{PLAN_KEYS.map((key) => {
 					const plan = PLANS[key];
-					const price = planPrice(key, currency);
 					const featured = key === "pro";
 					const badge = PLAN_BADGES[key];
 					return (
@@ -481,21 +486,18 @@ export function PricingPage({ initialCurrency }: { initialCurrency?: PreferredCu
 							<h2 className="text-xl font-bold">{plan.name}</h2>
 							<p className="mt-1 text-sm text-muted-foreground">{l(PLAN_AUDIENCES[key])}</p>
 							<p className="mt-3 flex flex-wrap items-baseline gap-x-1.5">
-								<span
-									className={cn(
-										"font-extrabold whitespace-nowrap",
-										money(price.monthly, currency).length > 10 ? "text-2xl" : "text-3xl",
-									)}
-								>
-									{money(price.monthly, currency)}
-								</span>
+								<Price
+									render={(currency) => siteMoney(planPrice(key, currency).monthly, currency)}
+									className={(text) =>
+										cn("font-extrabold whitespace-nowrap", text.length > PRICE_SIZE_LIMIT ? "text-2xl" : "text-3xl")
+									}
+								/>
 								<span className="whitespace-nowrap text-muted-foreground">/ {l({ fr: "mois", en: "month" })}</span>
 							</p>
 							<p className="mt-1 text-xs text-muted-foreground">
-								{l({
-									fr: `ou ${money(price.annual, currency)} par an`,
-									en: `or ${money(price.annual, currency)} per year`,
-								})}
+								{l({ fr: "ou ", en: "or " })}
+								<Price render={(currency) => siteMoney(planPrice(key, currency).annual, currency)} />
+								{l({ fr: " par an", en: " per year" })}
 							</p>
 							<ul className="mt-6 flex-1 space-y-2 text-sm">
 								{planFeatures(key).map((line) => (

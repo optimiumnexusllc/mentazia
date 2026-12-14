@@ -82,6 +82,7 @@
 		"@vitest/browser-playwright": "^5.1.1",
 		"@vitest/coverage-v8": "^5.1.1",
 		"archiver": "^8.0.0",
+		"linkedom": "catalog:",
 		"nitro": "catalog:",
 		"playwright": "^1.65.1",
 		"png-to-ico": "catalog:",
