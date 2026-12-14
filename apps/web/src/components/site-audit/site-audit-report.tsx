@@ -118,7 +118,9 @@ export function SiteAuditReport({ result }: { result: SiteAuditResult }) {
 
 			<Card>
 				<CardHeader>
-					<CardTitle>{tl("Contrôles", "Checks")}</CardTitle>
+					<CardTitle role="heading" aria-level={3}>
+						{tl("Contrôles", "Checks")}
+					</CardTitle>
 					<CardDescription>
 						{tl(
 							"Les points bloquants d’abord, classés par impact sur votre capacité à être cité par les IA.",
@@ -137,7 +139,9 @@ export function SiteAuditReport({ result }: { result: SiteAuditResult }) {
 
 			<Card>
 				<CardHeader>
-					<CardTitle>{tl("Accès des robots IA", "AI crawler access")}</CardTitle>
+					<CardTitle role="heading" aria-level={3}>
+						{tl("Accès des robots IA", "AI crawler access")}
+					</CardTitle>
 					<CardDescription>
 						{tl(
 							"Ce que votre robots.txt autorise pour la page d’accueil. Un pare-feu ou un CDN peut aussi bloquer ces robots.",
