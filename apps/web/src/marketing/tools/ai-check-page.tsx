@@ -13,12 +13,13 @@ import { Button, buttonVariants } from "@workspace/ui/components/button";
 import { Card, CardContent } from "@workspace/ui/components/card";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { AiCheckReport } from "@/components/ai-check/ai-check-report";
 import { l, MarketingShell } from "@/marketing/layout";
 import { APP_URL, PAGES } from "@/marketing/paths";
 import { marketingHead, softwareLd } from "@/marketing/seo";
 import { aiCheckAvailableFn, runPublicAiCheckFn } from "@/server/site-audit-fn";
+import { type FormError, formError } from "./form-error";
 
 export function aiCheckHead() {
 	return marketingHead({
@@ -35,14 +36,28 @@ export function aiCheckHead() {
 	});
 }
 
+const CHECK_FIELD_IDS: Record<string, string> = {
+	brandName: "check-brand",
+	website: "check-site",
+	need: "check-need",
+	email: "check-email",
+};
+
 export function AiCheckPage() {
 	const [brandName, setBrandName] = useState("");
 	const [website, setWebsite] = useState("");
 	const [need, setNeed] = useState("");
 	const [email, setEmail] = useState("");
 	const [pending, setPending] = useState(false);
-	const [error, setError] = useState<string | null>(null);
+	const [error, setError] = useState<FormError | null>(null);
 	const [result, setResult] = useState<AiCheckResult | null>(null);
+	const invalid = (field: string) => error?.field === field || undefined;
+	const describedBy = (field?: string) =>
+		error && (field === undefined || error.field === field) ? "check-error" : undefined;
+	const resultHeading = useRef<HTMLHeadingElement>(null);
+	useEffect(() => {
+		if (result) resultHeading.current?.focus();
+	}, [result]);
 	const available = useQuery({
 		queryKey: ["ai-check-available"],
 		queryFn: () => aiCheckAvailableFn(),
@@ -57,7 +72,12 @@ export function AiCheckPage() {
 		try {
 			setResult(await runPublicAiCheckFn({ data: { brandName, website, need, email } }));
 		} catch (cause) {
-			setError(cause instanceof Error ? cause.message : tl("Le test a échoué.", "The check failed."));
+			const next = formError(
+				cause,
+				tl("Le test a échoué. Réessayez dans un instant.", "The check failed. Try again in a moment."),
+			);
+			setError(next);
+			if (next.field) document.getElementById(CHECK_FIELD_IDS[next.field] ?? "")?.focus();
 		} finally {
 			setPending(false);
 		}
@@ -66,7 +86,7 @@ export function AiCheckPage() {
 	return (
 		<MarketingShell alternate={PAGES.aiCheck}>
 			<div className="bg-gradient-to-b from-indigo-50/70 to-background">
-				<main className="mx-auto max-w-5xl px-6 pb-20">
+				<div className="mx-auto max-w-5xl px-6 pb-20">
 					<section className="pt-10 pb-8 text-center">
 						<p className="mb-4 inline-flex items-center gap-1.5 rounded-full border bg-background px-3 py-1 text-xs font-medium text-primary">
 							<IconSparkles className="size-3.5" />
@@ -85,12 +105,15 @@ export function AiCheckPage() {
 
 					<Card className="mx-auto max-w-3xl shadow-lg">
 						<CardContent className="pt-6">
-							<form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+							<form onSubmit={submit} aria-busy={pending} className="grid gap-4 sm:grid-cols-2">
 								<div className="grid gap-1.5">
 									<Label htmlFor="check-brand">{tl("Votre marque", "Your brand")}</Label>
 									<Input
 										id="check-brand"
+										aria-invalid={invalid("brandName")}
 										required
+										autoComplete="organization"
+										aria-describedby={describedBy()}
 										minLength={2}
 										maxLength={80}
 										placeholder={tl("Banque Atlantique", "Acme")}
@@ -102,7 +125,10 @@ export function AiCheckPage() {
 									<Label htmlFor="check-site">{tl("Votre site (facultatif)", "Your website (optional)")}</Label>
 									<Input
 										id="check-site"
+										aria-invalid={invalid("website")}
+										aria-describedby={describedBy("website")}
 										inputMode="url"
+										autoComplete="url"
 										maxLength={200}
 										placeholder="exemple.com"
 										value={website}
@@ -115,7 +141,9 @@ export function AiCheckPage() {
 									</Label>
 									<Input
 										id="check-need"
+										aria-invalid={invalid("need")}
 										required
+										aria-describedby={describedBy()}
 										minLength={3}
 										maxLength={160}
 										placeholder={tl("banque en ligne à Abidjan", "CRM for small marketing agencies")}
@@ -127,8 +155,10 @@ export function AiCheckPage() {
 									<Label htmlFor="check-email">{tl("Votre e-mail", "Your email")}</Label>
 									<Input
 										id="check-email"
+										aria-invalid={invalid("email")}
 										type="email"
 										required
+										aria-describedby={describedBy()}
 										autoComplete="email"
 										placeholder={tl("vous@entreprise.com", "you@company.com")}
 										value={email}
@@ -141,20 +171,20 @@ export function AiCheckPage() {
 								</Button>
 							</form>
 							<p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
-								<IconLock className="size-3.5" />
+								<IconLock className="size-3.5 shrink-0" aria-hidden />
 								{tl(
 									"Nous vous enverrons vos résultats et quelques conseils GEO. Désinscription en un clic.",
 									"We’ll send you your results and a few GEO tips. Unsubscribe in one click.",
 								)}
 							</p>
-							{pending && (
-								<p className="mt-3 text-sm text-muted-foreground">
-									{tl(
-										"Nous posons réellement la question à plusieurs assistants IA : comptez 20 à 45 secondes.",
-										"We’re really asking several AI assistants: allow 20 to 45 seconds.",
-									)}
-								</p>
-							)}
+							<p role="status" className={pending ? "mt-3 text-sm text-muted-foreground" : "sr-only"}>
+								{pending
+									? tl(
+											"Nous posons réellement la question à plusieurs assistants IA : comptez 20 à 45 secondes.",
+											"We’re really asking several AI assistants: allow 20 to 45 seconds.",
+										)
+									: ""}
+							</p>
 							{available.data === false && (
 								<p className="mt-3 text-sm text-muted-foreground">
 									{tl(
@@ -164,15 +194,18 @@ export function AiCheckPage() {
 								</p>
 							)}
 							{error && (
-								<p role="alert" className="mt-3 text-sm text-destructive">
-									{error}
+								<p id="check-error" role="alert" className="mt-3 text-sm text-destructive">
+									{error.message}
 								</p>
 							)}
 						</CardContent>
 					</Card>
 
 					{result && (
-						<section className="mt-10 space-y-6">
+						<section aria-labelledby="check-result" className="mt-10 space-y-6">
+							<h2 id="check-result" ref={resultHeading} tabIndex={-1} className="sr-only">
+								{tl("Résultat du test", "Check result")}
+							</h2>
 							<AiCheckReport result={result} />
 							<Card className="border-primary/30 bg-primary/5">
 								<CardContent className="flex flex-wrap items-center justify-between gap-4 py-6">
@@ -200,7 +233,7 @@ export function AiCheckPage() {
 							</Card>
 						</section>
 					)}
-				</main>
+				</div>
 			</div>
 		</MarketingShell>
 	);

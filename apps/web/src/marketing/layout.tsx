@@ -3,7 +3,7 @@ import { BRAND } from "@workspace/config/brand";
 import { getLocale } from "@workspace/i18n";
 import { buttonVariants } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
-import type { ReactNode } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import { Logo } from "@/components/logo";
 import { INDUSTRIES } from "./content";
 import { APP_URL, industryPath, type Localized, PAGES } from "./paths";
@@ -58,11 +58,22 @@ function LanguageLinks({ alternate, className }: { alternate: Localized; classNa
 	);
 }
 
+/** Escape closes the mobile menu and gives focus back to its toggle, as with any disclosure. */
+function closeOnEscape(event: KeyboardEvent<HTMLDetailsElement>) {
+	if (event.key !== "Escape" || !event.currentTarget.open) return;
+	event.currentTarget.open = false;
+	event.currentTarget.querySelector("summary")?.focus();
+}
+
 function SiteHeader({ alternate }: { alternate: Localized }) {
 	return (
 		<header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur">
 			<div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-				<a href={l(PAGES.home)} aria-label={BRAND.name} className="shrink-0">
+				<a
+					href={l(PAGES.home)}
+					aria-label={l({ fr: `${BRAND.name}, accueil`, en: `${BRAND.name}, home` })}
+					className="shrink-0 rounded"
+				>
 					<Logo />
 				</a>
 				<nav
@@ -84,13 +95,19 @@ function SiteHeader({ alternate }: { alternate: Localized }) {
 						{l({ fr: "Se connecter", en: "Sign in" })}
 					</a>
 					<a href={l(PAGES.aiCheck)} className={buttonVariants({ size: "sm" })}>
-						{l({ fr: "Test gratuit", en: "Free check" })}
+						{l({ fr: "Test IA gratuit", en: "Free AI Check" })}
 					</a>
-					<details className="relative md:hidden">
-						<summary className="list-none cursor-pointer rounded p-1" aria-label="Menu">
-							<IconMenu2 className="size-5" />
+					<details className="relative md:hidden" onKeyDown={closeOnEscape}>
+						<summary
+							className="flex size-10 cursor-pointer list-none items-center justify-center rounded-md"
+							aria-label={l({ fr: "Menu de navigation", en: "Navigation menu" })}
+						>
+							<IconMenu2 className="size-5" aria-hidden />
 						</summary>
-						<div className="absolute right-0 mt-2 w-56 rounded-lg border bg-background p-2 shadow-lg">
+						<nav
+							aria-label={l({ fr: "Navigation principale (mobile)", en: "Main navigation (mobile)" })}
+							className="absolute right-0 mt-2 w-56 rounded-lg border bg-background p-2 shadow-lg"
+						>
 							{NAV.map((item) => (
 								<a key={item.path.fr} href={l(item.path)} className="block rounded px-3 py-2 text-sm hover:bg-muted">
 									{l(item.label)}
@@ -102,7 +119,7 @@ function SiteHeader({ alternate }: { alternate: Localized }) {
 							<div className="mt-1 border-t px-3 pt-2 pb-1">
 								<LanguageLinks alternate={alternate} className="text-sm" />
 							</div>
-						</div>
+						</nav>
 					</details>
 				</div>
 			</div>
@@ -131,7 +148,10 @@ function SiteFooter() {
 	const legal = (slug: string) => `${APP_URL}/legal/${slug}`;
 	return (
 		<footer className="border-t bg-muted/30">
-			<div className="mx-auto grid max-w-6xl gap-10 px-6 py-12 sm:grid-cols-2 lg:grid-cols-5">
+			<nav
+				aria-label={l({ fr: "Pied de page", en: "Footer" })}
+				className="mx-auto grid max-w-6xl gap-10 px-6 py-12 sm:grid-cols-2 lg:grid-cols-5"
+			>
 				<div className="space-y-3 lg:col-span-1">
 					<Logo />
 					<p className="text-sm text-muted-foreground">
@@ -182,7 +202,7 @@ function SiteFooter() {
 						{ href: `mailto:${BRAND.supportEmail}`, label: BRAND.supportEmail },
 					]}
 				/>
-			</div>
+			</nav>
 			<p className="border-t py-5 text-center text-xs text-muted-foreground">
 				© {new Date().getFullYear()} {BRAND.legalEntity} · Mentazia
 			</p>
@@ -192,9 +212,17 @@ function SiteFooter() {
 
 export function MarketingShell({ alternate, children }: { alternate: Localized; children: ReactNode }) {
 	return (
-		<div className="min-h-screen bg-background">
+		<div className="marketing-site min-h-screen bg-background">
+			<a
+				href="#contenu"
+				className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground"
+			>
+				{l({ fr: "Aller au contenu", en: "Skip to content" })}
+			</a>
 			<SiteHeader alternate={alternate} />
-			<main>{children}</main>
+			<main id="contenu" tabIndex={-1} className="outline-none">
+				{children}
+			</main>
 			<SiteFooter />
 		</div>
 	);
@@ -234,17 +262,17 @@ export function CtaBand({ title, text }: { title: string; text: string }) {
 						href={l(PAGES.aiCheck)}
 						className={cn(buttonVariants({ size: "lg" }), "bg-amber-400 text-indigo-950 hover:bg-amber-300")}
 					>
-						{l({ fr: "Tester ma marque gratuitement", en: "Check my brand for free" })}
-						<IconArrowRight className="size-4" />
+						{l({ fr: "Tester ma marque gratuitement", en: "Check My Brand for Free" })}
+						<IconArrowRight className="size-4" aria-hidden />
 					</a>
 					<a
 						href={`${APP_URL}/auth/register`}
 						className={cn(
 							buttonVariants({ size: "lg", variant: "outline" }),
-							"border-white/40 bg-transparent text-white hover:bg-white/10",
+							"border-white/40 bg-transparent text-white hover:bg-white/10 hover:text-white",
 						)}
 					>
-						{l({ fr: "Créer un compte", en: "Create an account" })}
+						{l({ fr: "Créer un compte gratuit", en: "Create a Free Account" })}
 					</a>
 				</div>
 			</div>

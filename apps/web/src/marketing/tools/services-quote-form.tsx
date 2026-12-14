@@ -11,6 +11,17 @@ import { type FormEvent, useState } from "react";
 import { requestServicesQuoteFn } from "@/server/geo-services-fn";
 import { l } from "../layout";
 import { PAGES } from "../paths";
+import { type FormError, formError } from "./form-error";
+
+const QUOTE_FIELD_IDS: Record<string, string> = {
+	contactName: "q-name",
+	company: "q-company",
+	contactEmail: "q-email",
+	contactPhone: "q-phone",
+	website: "q-site",
+	country: "q-country",
+	message: "q-message",
+};
 
 export function ServicesQuoteForm({
 	offer,
@@ -31,7 +42,7 @@ export function ServicesQuoteForm({
 	});
 	const [interests, setInterests] = useState<string[]>(["page", "press", "listing"]);
 	const [busy, setBusy] = useState(false);
-	const [error, setError] = useState<string | null>(null);
+	const [error, setError] = useState<FormError | null>(null);
 	const [sent, setSent] = useState(false);
 	const set = (key: keyof typeof form) => (event: { target: { value: string } }) =>
 		setForm({ ...form, [key]: event.target.value });
@@ -46,12 +57,12 @@ export function ServicesQuoteForm({
 			await requestServicesQuoteFn({ data: { ...form, offer, interests } });
 			setSent(true);
 		} catch (err) {
-			const message = err instanceof Error ? err.message : String(err);
-			setError(
-				/email|e-mail/i.test(message) && /invalid|valid/i.test(message)
-					? l({ fr: "Vérifiez l’adresse e-mail.", en: "Check the email address." })
-					: message,
+			const next = formError(
+				err,
+				l({ fr: "L’envoi a échoué. Réessayez ou écrivez-nous.", en: "Sending failed. Try again or email us." }),
 			);
+			setError(next);
+			if (next.field) document.getElementById(QUOTE_FIELD_IDS[next.field] ?? "")?.focus();
 		} finally {
 			setBusy(false);
 		}
@@ -76,7 +87,10 @@ export function ServicesQuoteForm({
 	}
 
 	return (
-		<form onSubmit={submit} className="space-y-5 rounded-2xl border bg-card p-6 shadow-sm sm:p-8" noValidate={false}>
+		<form onSubmit={submit} aria-busy={busy} className="space-y-5 rounded-2xl border bg-card p-6 shadow-sm sm:p-8">
+			<p className="text-sm text-muted-foreground">
+				{l({ fr: "Les champs marqués d’un * sont obligatoires.", en: "Fields marked with * are required." })}
+			</p>
 			<fieldset className="space-y-2">
 				<legend className="text-sm font-medium">{l({ fr: "Offre", en: "Offer" })}</legend>
 				<div className="grid gap-2 sm:grid-cols-3">
@@ -105,6 +119,8 @@ export function ServicesQuoteForm({
 					<Label htmlFor="q-name">{l({ fr: "Nom et prénom", en: "Full name" })} *</Label>
 					<Input
 						id="q-name"
+						aria-invalid={error?.field === "contactName" || undefined}
+						aria-describedby={error ? "q-error" : undefined}
 						required
 						minLength={2}
 						maxLength={120}
@@ -117,6 +133,8 @@ export function ServicesQuoteForm({
 					<Label htmlFor="q-company">{l({ fr: "Entreprise", en: "Company" })} *</Label>
 					<Input
 						id="q-company"
+						aria-invalid={error?.field === "company" || undefined}
+						aria-describedby={error ? "q-error" : undefined}
 						required
 						minLength={2}
 						maxLength={160}
@@ -129,6 +147,8 @@ export function ServicesQuoteForm({
 					<Label htmlFor="q-email">{l({ fr: "E-mail professionnel", en: "Work email" })} *</Label>
 					<Input
 						id="q-email"
+						aria-invalid={error?.field === "contactEmail" || undefined}
+						aria-describedby={error ? "q-error" : undefined}
 						type="email"
 						required
 						maxLength={254}
@@ -213,8 +233,8 @@ export function ServicesQuoteForm({
 				<input id="q-hp" tabIndex={-1} autoComplete="off" value={form.hp} onChange={set("hp")} />
 			</div>
 			{error && (
-				<p role="alert" className="text-sm text-destructive">
-					{error}
+				<p id="q-error" role="alert" className="text-sm text-destructive">
+					{error.message}
 				</p>
 			)}
 			<Button type="submit" size="lg" disabled={busy}>

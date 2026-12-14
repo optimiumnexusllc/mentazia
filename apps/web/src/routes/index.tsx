@@ -8,6 +8,7 @@ import { getSession } from "@/lib/auth/session";
 import { entryRouteForVisitor } from "@/lib/entry-route";
 import { homeHead } from "@/marketing/heads";
 import { HomePage as MarketingHomePage } from "@/marketing/pages-main";
+import { getPreferredCurrencyFn } from "@/server/currency-fn";
 
 const currentHost = createIsomorphicFn()
 	.server(() => getRequestHeaders().get("host") ?? "")
@@ -42,13 +43,15 @@ export const Route = createFileRoute("/")({
 
 		return { site: false as const, session };
 	},
+	loader: ({ context }) => (context.site ? getPreferredCurrencyFn() : undefined),
 	head: ({ match }) => (match.context.site ? homeHead() : {}),
 	component: IndexPage,
 });
 
 function IndexPage() {
 	const { site } = Route.useRouteContext();
-	return site ? <MarketingHomePage /> : <HomePage />;
+	const currency = Route.useLoaderData();
+	return site ? <MarketingHomePage initialCurrency={currency} /> : <HomePage />;
 }
 
 function HomePage() {

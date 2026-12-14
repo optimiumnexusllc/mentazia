@@ -136,6 +136,34 @@
 	--sidebar-ring: oklch(0.552 0.016 285.938);
 }
 
+/* Public site only: secondary text stays above 4.5:1 on the tinted hero
+   gradients, the focus ring is solid (the half-transparent default reads at
+   about 2:1), the sticky header never hides the focused element, and motion
+   stops for visitors who ask for less (unlayered, so it beats utilities). */
+.marketing-site {
+	--muted-foreground: oklch(0.49 0.016 285.938);
+}
+
+html:has(.marketing-site) {
+	scroll-padding-top: 5rem;
+}
+
+.marketing-site :focus-visible:not(main) {
+	outline: 2px solid var(--primary);
+	outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.marketing-site *,
+	.marketing-site *::before,
+	.marketing-site *::after {
+		animation-duration: 0.01ms;
+		animation-iteration-count: 1;
+		transition-duration: 0.01ms;
+		scroll-behavior: auto;
+	}
+}
+
 @layer base {
 	* {
 		@apply border-border outline-ring/50;
