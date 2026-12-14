@@ -397,3 +397,24 @@ describe("reconciliation and refunds", () => {
 		expect(period.periodEnd.getTime()).toBeLessThanOrEqual(Date.now() + DAY);
 	});
 });
+
+describe("public endpoints", () => {
+	it("refuses an oversized body before reading it, answers CinetPay's ping, and redirects returns to the page", async () => {
+		const { handleMobileMoneyReturn, handleMobileMoneyWebhook, handleWebhookPing, MAX_WEBHOOK_BYTES } = await import(
+			"../mobile-money-webhook"
+		);
+		const token = await webhookToken();
+		const big = new Request(`https://app.example/api/mobile-money/webhook/flutterwave/${token}`, {
+			method: "POST",
+			headers: { "content-length": String(MAX_WEBHOOK_BYTES + 1), "verif-hash": SECRET_HASH },
+			body: "x".repeat(MAX_WEBHOOK_BYTES + 1),
+		});
+		const HTTP_TOO_LARGE = 413;
+		expect((await handleMobileMoneyWebhook(big, "flutterwave", token)).status).toBe(HTTP_TOO_LARGE);
+		expect(handleWebhookPing().status).toBe(HTTP_OK);
+		const back = handleMobileMoneyReturn("1f0c6e7e-0000-4000-8000-000000000000");
+		const HTTP_SEE_OTHER = 303;
+		expect(back.status).toBe(HTTP_SEE_OTHER);
+		expect(back.headers.get("location")).toBe("/mobile-money/1f0c6e7e-0000-4000-8000-000000000000");
+	});
+});
