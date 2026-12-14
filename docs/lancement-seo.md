@@ -32,7 +32,7 @@ Variables à remplir dans `.env` (puis `sudo ./deploy/mentazia.sh update`) :
 
 ## 2. Avant J (J − 7 à J − 1)
 
-1. **Nom légal exact** : le code affiche « Optimium Nexus, LLC » (`packages/config/src/brand.ts`), certains textes écrivent « Optimium Nexus, LLC ». Vérifiez l’orthographe sur le certificat de constitution (Delaware) et corrigez `legalEntity` si besoin : ce nom part dans Wikidata, Crunchbase et la presse, une faute s’y fige.
+1. **Nom légal exact** : « Optimium Nexus, LLC », confirmé par le propriétaire le 14 décembre 2026 et utilisé partout dans le code (`packages/config/src/brand.ts`). Gardez exactement cette orthographe dans Wikidata, Crunchbase et la presse.
 2. Créez les boîtes `presse@mentazia.com` (ou gardez `contact@`) et vérifiez qu’elles reçoivent.
 3. Créez les **profils officiels** (section 6), même vides, avec le même nom, le même logo (`/icons/mentazia-icon-512.png`) et la même phrase de présentation (le paragraphe de `/presse`).
 4. Relisez `/presse` et `/en/press` en production : chaque fait doit être juste au jour J.
