@@ -39,7 +39,7 @@ die() {
 	exit 1
 }
 
-get_usage() { sed -n '2,27p' "${BASH_SOURCE[0]:-get.sh}" 2>/dev/null | sed 's/^# \{0,1\}//'; }
+get_usage() { sed -n '2,25p' "${BASH_SOURCE[0]:-get.sh}" 2>/dev/null | sed 's/^# \{0,1\}//'; }
 
 check_os() {
 	local force="$1" os_release="${MENTAZIA_OS_RELEASE:-/etc/os-release}" ID="" VERSION_ID="" PRETTY_NAME=""

@@ -64,7 +64,7 @@ done
 unset _module
 
 usage() {
-	sed -n '2,42p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+	sed -n '2,40p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 # shellcheck disable=SC2034 # ASSUME_YES and CONFIG_FILE are read by the modules
