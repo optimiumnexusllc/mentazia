@@ -13,6 +13,7 @@ export const APP_PATH_PREFIXES = [
 	"/pitch",
 	"/unsubscribe",
 	"/choose-plan",
+	"/mobile-money",
 	"/change-password",
 	"/accept-invitation",
 	"/downloads",

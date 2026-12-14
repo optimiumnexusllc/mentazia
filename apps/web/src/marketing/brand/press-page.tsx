@@ -123,7 +123,10 @@ export function PressPage({ settings }: { settings: BrandSettings }) {
 								fr: " et la version Markdown de cette page : ",
 								en: " and the Markdown version of this page: ",
 							})}
-							<a href={markdownPath(PAGES.press[locale])} className="text-primary underline underline-offset-2 hover:no-underline">
+							<a
+								href={markdownPath(PAGES.press[locale])}
+								className="text-primary underline underline-offset-2 hover:no-underline"
+							>
 								{markdownPath(PAGES.press[locale])}
 							</a>
 						</li>

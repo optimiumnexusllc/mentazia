@@ -246,7 +246,10 @@ function BestBody() {
 							<h3 className="font-semibold">{tool.name}</h3>
 							<p className="mt-2 text-muted-foreground">{l(tool.bestFor)}</p>
 							{tool.href && (
-								<a href={tool.href} className="mt-3 inline-block text-sm font-medium text-primary underline underline-offset-2 hover:no-underline">
+								<a
+									href={tool.href}
+									className="mt-3 inline-block text-sm font-medium text-primary underline underline-offset-2 hover:no-underline"
+								>
 									{l({ fr: `Comparer avec Mentazia`, en: "Compare with Mentazia" })}
 									<span className="sr-only"> ({tool.name})</span>
 								</a>

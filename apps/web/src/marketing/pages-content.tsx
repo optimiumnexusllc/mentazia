@@ -476,7 +476,10 @@ export function TermPage({ term }: { term: Term }) {
 					</section>
 				)}
 				<p>
-					<a href={l(PAGES.guide)} className="inline-flex items-center gap-1 font-medium text-primary underline underline-offset-2 hover:no-underline">
+					<a
+						href={l(PAGES.guide)}
+						className="inline-flex items-center gap-1 font-medium text-primary underline underline-offset-2 hover:no-underline"
+					>
 						{l({ fr: "Lire le guide complet du GEO", en: "Read the complete GEO guide" })}
 						<IconArrowRight className="size-4" />
 					</a>
@@ -546,7 +549,10 @@ export function AboutPage() {
 				<section className="space-y-3">
 					<h2 className="text-2xl font-bold">Contact</h2>
 					<p>
-						<a href={`mailto:${BRAND.supportEmail}`} className="text-primary underline underline-offset-2 hover:no-underline">
+						<a
+							href={`mailto:${BRAND.supportEmail}`}
+							className="text-primary underline underline-offset-2 hover:no-underline"
+						>
 							{BRAND.supportEmail}
 						</a>
 					</p>
