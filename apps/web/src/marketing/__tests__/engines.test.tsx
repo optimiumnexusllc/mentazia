@@ -120,11 +120,11 @@ async function renderRouted(locale: Locale, page: () => ReactNode): Promise<stri
 }
 
 const ROUTED_PAGES: ReadonlyArray<() => ReactNode> = [
-	() => <HomePage initialCurrency={{ currency: "xof", chosen: false }} />,
+	() => <HomePage />,
 	() => <FeaturesPage />,
-	() => <PricingPage initialCurrency={{ currency: "eur", chosen: false }} />,
+	() => <PricingPage />,
 	() => <HowItWorksPage />,
-	() => <GeoServicesPage initialCurrency={{ currency: "usd", chosen: false }} />,
+	() => <GeoServicesPage />,
 	() => <MethodologyPage />,
 	() => <PublicAuditPage />,
 	() => <AiCheckPage />,
