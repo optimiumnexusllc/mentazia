@@ -31,6 +31,7 @@
     "test:api:demo": "pnpm --filter e2e test:api:demo",
     "validate:spec": "pnpm --filter e2e validate:spec",
     "test:scripts": "node --test 'scripts/*.test.mjs'",
+    "check:seo": "node scripts/check-seo.mjs",
     "license-check": "node scripts/check-licenses.mjs"
   },
   "devDependencies": {
