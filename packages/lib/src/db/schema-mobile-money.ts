@@ -15,11 +15,23 @@ import {
 } from "drizzle-orm/pg-core";
 import { organization } from "./schema-auth";
 
+/**
+ * What pawaPay said when the key was confirmed: "accepted" (a signed request went
+ * past its signature check), "not_checked" (the account did not require signed
+ * requests then, so pawaPay could not say), "refused" or "unknown" (not activated).
+ */
+export interface SigningKeyCheck {
+	at: string;
+	result: "accepted" | "not_checked" | "refused" | "unknown";
+	message: string;
+}
+
 export interface StoredSigningKey {
 	keyId: string;
 	publicKeyPem: string;
 	sealedPrivateKey: string;
 	createdAt: string;
+	check?: SigningKeyCheck;
 }
 
 export interface StoredSigningKeys {
@@ -84,6 +96,11 @@ export const mobileMoneyPayments = pgTable(
 		purpose: text("purpose").notNull().default("subscription"),
 		provider: text("provider").notNull(),
 		mode: text("mode").notNull(),
+		/**
+		 * SHA-256 of the credentials the payment was opened with: asked with another
+		 * account's keys, the provider would not know it. Null for payments made before it was kept.
+		 */
+		accountFingerprint: text("account_fingerprint"),
 		plan: text("plan"),
 		months: integer("months"),
 		/** Whole CFA francs. */
@@ -119,6 +136,11 @@ export const mobileMoneyPayments = pgTable(
 		refundRevokeUntil: timestamp("refund_revoke_until", { withTimezone: true }),
 		/** Set once the period has been shortened for this payment, so it never happens twice. */
 		revokedAt: timestamp("revoked_at", { withTimezone: true }),
+		/** How much was taken off, on which plan: given back if the provider then fails the refund. */
+		revokedMs: bigint("revoked_ms", { mode: "number" }),
+		revokedPlan: text("revoked_plan"),
+		/** When the period was given back after a failed refund. */
+		revokeRestoredAt: timestamp("revoke_restored_at", { withTimezone: true }),
 		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 		updatedAt: timestamp("updated_at", { withTimezone: true })
 			.defaultNow()

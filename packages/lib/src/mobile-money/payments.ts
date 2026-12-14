@@ -13,6 +13,7 @@
 import { randomBytes } from "node:crypto";
 import {
 	extendPrepaid,
+	isCheckoutUrl,
 	isMobileMoneyProviderId,
 	type MobileMoneyCurrency,
 	type MobileMoneyProviderId,
@@ -29,7 +30,7 @@ import { subscription } from "../db/schema";
 import { mobileMoneyPayments, mobileMoneyProviders, prepaidPlans } from "../db/schema-mobile-money";
 import { isUniqueViolation } from "../db/unique-names";
 import { getOrgBillingState, selectRelevantSubscription } from "../entitlements/service";
-import { providerClient, providerServes, providersForCountry } from "./config-store";
+import { accountProblem, providerClient, providerServes, providersForCountry } from "./config-store";
 import { journal } from "./journal";
 import type { FetchLike, MobileMoneyProvider, VerifiedTransaction } from "./types";
 import { walletBlocker, walletsFor } from "./wallets";
@@ -161,6 +162,7 @@ export async function startCheckout(input: StartCheckoutInput): Promise<StartChe
 			createdByUserId: input.userId,
 			provider,
 			mode: loaded.row.mode,
+			accountFingerprint: loaded.fingerprint,
 			plan,
 			months: input.months,
 			amount,
@@ -190,6 +192,8 @@ async function openCheckout(
 			notifyUrl: `${base}/api/mobile-money/webhook/${payment.provider}/${webhookToken}`,
 			locale: input.locale,
 		});
+		const provider = isMobileMoneyProviderId(payment.provider) ? payment.provider : undefined;
+		if (!provider || !isCheckoutUrl(link.url, provider)) throw new Error("Payment page outside the provider's domain");
 		await db.update(mobileMoneyPayments).set({ paymentUrl: link.url }).where(eq(mobileMoneyPayments.id, payment.id));
 		await journal({
 			kind: "checkout_created",
@@ -249,6 +253,7 @@ export async function startTestPayment(input: {
 			purpose: "test",
 			provider: input.provider,
 			mode: loaded.row.mode,
+			accountFingerprint: loaded.fingerprint,
 			amount: input.amount,
 			currency,
 			country: input.country.toUpperCase(),
@@ -317,8 +322,11 @@ export async function confirmPayment(paymentId: string, options: ConfirmOptions)
 	// Always counted as checked, so one payment that cannot be asked about never holds up the others.
 	await markChecked(payment.id, now);
 	if (!loaded) return unverifiable(payment, "provider_not_configured", options.actor, now);
-	// Asked with the keys of the other mode, the provider would not know the payment, or worse, know another one.
-	if (loaded.row.mode !== payment.mode) return unverifiable(payment, "provider_mode_changed", options.actor, now);
+	// Asked with the keys of the other mode or of another account, the provider would not know the payment
+	// (or worse, know another one): it is never counted as abandoned on that answer.
+	const problem = accountProblem(payment, loaded);
+	if (problem === "provider_account_changed") return accountChanged(payment, options.actor);
+	if (problem) return unverifiable(payment, problem, options.actor, now);
 
 	let verified: VerifiedTransaction;
 	try {
@@ -356,6 +364,16 @@ async function unverifiable(payment: PaymentRow, message: string, actor: string,
 		return settled.state === "review" ? settled : { state: "error", message, payment };
 	}
 	return { state: "error", message, payment };
+}
+
+/**
+ * The provider now holds another account's keys: the customer may have paid the
+ * old account, so an administrator checks there. Failed attempts still asked
+ * about are left as they are.
+ */
+async function accountChanged(payment: PaymentRow, actor: string): Promise<ConfirmOutcome> {
+	if (payment.status !== "pending") return { state: "error", message: "provider_account_changed", payment };
+	return settleUnpaid(payment, "review", "provider_account_changed", actor);
 }
 
 async function markChecked(paymentId: string, now: Date): Promise<void> {

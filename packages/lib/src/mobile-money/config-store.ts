@@ -18,14 +18,15 @@ import {
 	type MobileMoneyProviderId,
 	PROVIDER_COUNTRIES,
 } from "@workspace/config/mobile-money";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "../db/db";
-import { mobileMoneyProviders } from "../db/schema-mobile-money";
+import type { DbConnection } from "../db/db-connection";
+import { mobileMoneyProviders, type SigningKeyCheck, type StoredSigningKey } from "../db/schema-mobile-money";
 import { openSecret, sealSecret } from "../secret-box";
 import { sameSecret } from "./http";
 import { journal } from "./journal";
 import { type PawaPayAccount, type PawaPayAvailability, type PawaPayClient, pawaPayCollectCountries } from "./pawapay";
-import { buildProvider, checkCredentials } from "./providers";
+import { buildProvider, checkCredentials, credentialsFingerprint } from "./providers";
 import type { FetchLike, MobileMoneyProvider, ProviderMode, RequestSigningKey } from "./types";
 
 const WEBHOOK_TOKEN_BYTES = 24;
@@ -65,12 +66,16 @@ export interface PublicSigningKey {
 	keyId: string;
 	publicKeyPem: string;
 	createdAt: string;
+	/** pawaPay's answer when the key was confirmed. */
+	check: SigningKeyCheck | null;
 }
 
 export type ProviderRow = typeof mobileMoneyProviders.$inferSelect;
 
-function publicKey(key: { keyId: string; publicKeyPem: string; createdAt: string } | null | undefined) {
-	return key ? { keyId: key.keyId, publicKeyPem: key.publicKeyPem, createdAt: key.createdAt } : null;
+function publicKey(key: StoredSigningKey | null | undefined): PublicSigningKey | null {
+	return key
+		? { keyId: key.keyId, publicKeyPem: key.publicKeyPem, createdAt: key.createdAt, check: key.check ?? null }
+		: null;
 }
 
 export function storedAccount(row: Pick<ProviderRow, "accountConfig"> | undefined): PawaPayAccount | null {
@@ -130,6 +135,28 @@ export async function listProviderConfigs(): Promise<ProviderConfigView[]> {
 export async function providerRow(provider: MobileMoneyProviderId): Promise<ProviderRow | undefined> {
 	const [row] = await db.select().from(mobileMoneyProviders).where(eq(mobileMoneyProviders.provider, provider));
 	return row;
+}
+
+/** The row, locked until the caller's transaction ends: read-modify-write of the settings never loses a change. */
+export async function lockedProviderRow(
+	tx: DbConnection,
+	provider: MobileMoneyProviderId,
+): Promise<ProviderRow | undefined> {
+	const [row] = await tx
+		.select()
+		.from(mobileMoneyProviders)
+		.where(eq(mobileMoneyProviders.provider, provider))
+		.for("update");
+	return row;
+}
+
+/** Matches the row only while it still holds these credentials in this mode: what was learnt with them stays theirs. */
+function sameAccount(row: ProviderRow) {
+	return and(
+		eq(mobileMoneyProviders.provider, row.provider),
+		eq(mobileMoneyProviders.sealedCredentials, row.sealedCredentials),
+		eq(mobileMoneyProviders.mode, row.mode),
+	);
 }
 
 export type SaveConfigResult = { ok: true; config: ProviderConfigView } | { ok: false; error: string };
@@ -209,7 +236,14 @@ export async function saveProviderConfig(input: {
 	actor: string;
 }): Promise<SaveConfigResult> {
 	if (!isActivatableProvider(input.provider)) return { ok: false, error: "provider_retired" };
-	const before = await providerRow(input.provider);
+	return db.transaction((tx) => saveLocked(tx, input));
+}
+
+async function saveLocked(
+	tx: DbConnection,
+	input: Parameters<typeof saveProviderConfig>[0],
+): Promise<SaveConfigResult> {
+	const before = await lockedProviderRow(tx, input.provider);
 	const countries = formCountries(input.provider, input.countries, before);
 	let sealed = before?.sealedCredentials ?? null;
 	let hint = before?.credentialHint ?? null;
@@ -244,32 +278,62 @@ export async function saveProviderConfig(input: {
 		...(retest ? { enabled: false, testOk: false, testedAt: null, testMessage: null } : {}),
 		...forget,
 	};
-	const [row] = await db
+	const [row] = await tx
 		.insert(mobileMoneyProviders)
 		.values({ provider: input.provider, webhookToken: newWebhookToken(), ...values })
 		.onConflictDoUpdate({ target: mobileMoneyProviders.provider, set: values })
 		.returning();
-	await journal({
-		kind: "config_saved",
-		actor: input.actor,
-		provider: input.provider,
-		detail: { before: auditView(before), after: auditView(row), credentialsChanged: Boolean(input.credentials) },
-	});
+	await journal(
+		{
+			kind: "config_saved",
+			actor: input.actor,
+			provider: input.provider,
+			detail: { before: auditView(before), after: auditView(row), credentialsChanged: Boolean(input.credentials) },
+		},
+		tx,
+	);
 	return { ok: true, config: view(input.provider, row) };
+}
+
+export interface LoadedProvider {
+	client: MobileMoneyProvider;
+	row: ProviderRow;
+	/** Of the credentials the client uses: see `credentialsFingerprint`. */
+	fingerprint: string;
 }
 
 /** The provider client for a stored configuration, whether or not it is enabled. */
 export async function providerClient(
 	provider: MobileMoneyProviderId,
 	fetchImpl?: FetchLike,
-): Promise<{ client: MobileMoneyProvider; row: ProviderRow } | null> {
+	options: { signing?: RequestSigningKey | null } = {},
+): Promise<LoadedProvider | null> {
 	const row = await providerRow(provider);
 	if (!row) return null;
 	const opened = openSecret(row.sealedCredentials);
 	if (!opened) return null;
+	const credentials: unknown = JSON.parse(opened);
 	const mode: ProviderMode = row.mode === "live" ? "live" : "test";
-	const client = buildProvider(provider, JSON.parse(opened), fetchImpl, { mode, signing: activeSigningKey(row) });
-	return { client, row };
+	const signing = options.signing === undefined ? activeSigningKey(row) : options.signing;
+	const client = buildProvider(provider, credentials, fetchImpl, { mode, signing });
+	return { client, row, fingerprint: credentialsFingerprint(provider, credentials) };
+}
+
+export type AccountProblem = "provider_mode_changed" | "provider_account_changed";
+
+/**
+ * Why the provider as set up now cannot be asked about (or refund) this payment:
+ * keys of the other mode, or of another account, would not know it. A payment
+ * made before fingerprints were kept is checked on its mode only.
+ */
+export function accountProblem(
+	payment: { mode: string; accountFingerprint: string | null },
+	loaded: Pick<LoadedProvider, "row" | "fingerprint">,
+): AccountProblem | null {
+	if (loaded.row.mode !== payment.mode) return "provider_mode_changed";
+	if (payment.accountFingerprint && payment.accountFingerprint !== loaded.fingerprint)
+		return "provider_account_changed";
+	return null;
 }
 
 /** The key requests are signed with: only one the administrator confirmed is in the provider's dashboard. */
@@ -300,9 +364,16 @@ export async function testProviderConfig(
 			testMessage: outcome.message,
 			...(outcome.ok ? {} : { enabled: false }),
 		})
-		.where(eq(mobileMoneyProviders.provider, provider))
+		.where(sameAccount(loaded.row))
 		.returning();
-	await journal({ kind: "connection_tested", actor, provider, detail: outcome });
+	// Credentials saved while the test ran: its result was about the old ones and is not kept.
+	await journal({
+		kind: "connection_tested",
+		actor,
+		provider,
+		detail: { ...outcome, ...(row ? {} : { stale: true }) },
+	});
+	if (!row) return view(provider, await providerRow(provider));
 	if (outcome.ok && provider === "pawapay") {
 		try {
 			return (await refreshProviderAccount(provider, { actor, fetchImpl, force: true })) ?? view(provider, row);
@@ -316,6 +387,22 @@ export async function testProviderConfig(
 const HOUR_MS = 3_600_000;
 const ACCOUNT_CONFIG_HOURS = 6;
 const ACCOUNT_CONFIG_TTL_MS = ACCOUNT_CONFIG_HOURS * HOUR_MS;
+
+function accountUpdate(
+	account: PawaPayAccount | null,
+	availability: PawaPayAvailability[] | null,
+	countries: string[],
+	now: Date,
+) {
+	return {
+		...(account
+			? { accountConfig: account as unknown as Record<string, unknown>, accountConfigAt: now, countries }
+			: {}),
+		...(availability
+			? { availability: availability as unknown as Record<string, unknown>[], availabilityAt: now }
+			: {}),
+	};
+}
 
 /**
  * Reads again what the pawaPay account has switched on (countries, wallets,
@@ -343,16 +430,11 @@ export async function refreshProviderAccount(
 	const countries = account ? pawaPayCollectCountries(account) : loaded.row.countries;
 	const [row] = await db
 		.update(mobileMoneyProviders)
-		.set({
-			...(account
-				? { accountConfig: account as unknown as Record<string, unknown>, accountConfigAt: now, countries }
-				: {}),
-			...(availability
-				? { availability: availability as unknown as Record<string, unknown>[], availabilityAt: now }
-				: {}),
-		})
-		.where(eq(mobileMoneyProviders.provider, provider))
+		.set(accountUpdate(account, availability, countries, now))
+		.where(sameAccount(loaded.row))
 		.returning();
+	// The token or the environment changed while pawaPay answered: that answer was about the old account.
+	if (!row) return view(provider, await providerRow(provider));
 	const changed = countries.join() !== loaded.row.countries.join();
 	if (account && (options.actor || changed)) {
 		await journal({

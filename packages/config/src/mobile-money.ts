@@ -33,6 +33,27 @@ export function isMobileMoneyProviderId(value: unknown): value is MobileMoneyPro
 	return typeof value === "string" && (MOBILE_MONEY_PROVIDERS as readonly string[]).includes(value);
 }
 
+/** The only domains a customer is sent to for paying: each provider's own payment pages. */
+export const CHECKOUT_DOMAINS: Record<MobileMoneyProviderId, string> = {
+	pawapay: "pawapay.io",
+	flutterwave: "flutterwave.com",
+	cinetpay: "cinetpay.com",
+};
+
+/** Whether `url` is an HTTPS page of this provider's domain (or of any provider's, without one). */
+export function isCheckoutUrl(url: string, provider?: MobileMoneyProviderId): boolean {
+	let parsed: URL;
+	try {
+		parsed = new URL(url);
+	} catch {
+		return false;
+	}
+	if (parsed.protocol !== "https:" || parsed.username || parsed.password) return false;
+	const host = parsed.hostname.toLowerCase();
+	const domains = provider ? [CHECKOUT_DOMAINS[provider]] : Object.values(CHECKOUT_DOMAINS);
+	return domains.some((domain) => host === domain || host.endsWith(`.${domain}`));
+}
+
 export type MobileMoneyCurrency = "XOF" | "XAF";
 
 /**

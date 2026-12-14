@@ -223,6 +223,9 @@ function PaymentDetail({ payment }: { payment: Payment }) {
 						`${tl("Transaction prestataire", "Provider transaction")} : ${payment.providerTransactionId}`,
 					payment.periodEnd && `${tl("Période jusqu’au", "Period until")} ${dateTime(payment.periodEnd)}`,
 					payment.refundReference && `${tl("Remboursement", "Refund")} : ${payment.refundReference}`,
+					payment.revokedAt && `${tl("Période reprise le", "Period taken back on")} ${dateTime(payment.revokedAt)}`,
+					payment.revokeRestoredAt &&
+						`${tl("Période rendue (remboursement échoué) le", "Period given back (refund failed) on")} ${dateTime(payment.revokeRestoredAt)}`,
 				]
 					.filter(Boolean)
 					.join(" · ") || "—"}

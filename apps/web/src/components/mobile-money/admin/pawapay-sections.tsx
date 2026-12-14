@@ -1,6 +1,6 @@
 import { COUNTRY_NAMES, mobileMoneyCurrency } from "@workspace/config/mobile-money";
 import { getLocale, tl } from "@workspace/i18n";
-import type { PawaPayCountry, PawaPayWallet } from "@workspace/lib/mobile-money";
+import type { PawaPayCountry, PawaPayWallet, PublicSigningKey } from "@workspace/lib/mobile-money";
 import { Alert, AlertDescription } from "@workspace/ui/components/alert";
 import { Button } from "@workspace/ui/components/button";
 import { Spinner } from "@workspace/ui/components/spinner";
@@ -158,6 +158,38 @@ function signatureSettings(config: AdminProviderView): string {
 
 type SigningAction = "create" | "confirm" | "remove-pending" | "remove-active" | null;
 
+function signingError(cause: unknown): string {
+	const message = cause instanceof Error ? cause.message : String(cause);
+	if (message.includes("signing_key_refused")) {
+		return tl(
+			"pawaPay ne reconnaît pas cette clé (HTTP_SIGNATURE_ERROR) : vérifiez qu’elle est ajoutée sous ce nom exact dans le bon environnement. La clé reste en attente.",
+			"pawaPay does not recognize this key (HTTP_SIGNATURE_ERROR): check that it was added under this exact name in the right environment. The key stays pending.",
+		);
+	}
+	if (message.includes("signing_key_unchecked")) {
+		return tl(
+			"pawaPay n’a pas pu confirmer la clé (injoignable ou réponse inattendue) : la clé reste en attente, réessayez.",
+			"pawaPay could not confirm the key (unreachable or unexpected answer): the key stays pending, try again.",
+		);
+	}
+	return message;
+}
+
+/** What pawaPay said when the key in use was confirmed. */
+function keyCheckText(check: PublicSigningKey["check"]): string | null {
+	if (!check) return null;
+	if (check.result === "accepted") {
+		return tl(
+			`Vérifiée auprès de pawaPay le ${when(check.at)} : une requête signée a passé son contrôle de signature.`,
+			`Checked with pawaPay on ${when(check.at)}: a signed request passed its signature check.`,
+		);
+	}
+	return tl(
+		"Non vérifiée auprès de pawaPay : le compte n’exigeait pas les requêtes signées à la confirmation, pawaPay ne pouvait donc rien en dire. Cochez « n’accepter que les requêtes signées » puis reconfirmez une nouvelle clé pour la faire vérifier.",
+		"Not checked with pawaPay: the account did not require signed requests when it was confirmed, so pawaPay could not tell. Tick “accept only signed requests”, then confirm a new key to have it checked.",
+	);
+}
+
 function PublicKeyBlock({ keyId, pem }: { keyId: string; pem: string }) {
 	return (
 		<div className="space-y-1">
@@ -185,8 +217,11 @@ export function PawaPaySigningSection({ config, onChange }: { config: AdminProvi
 	const run = async (confirmText: string) => {
 		const data = { provider: config.provider, confirmText };
 		if (action === "create") await createMobileMoneySigningKeyFn({ data });
-		if (action === "confirm" && pending)
-			await confirmMobileMoneySigningKeyFn({ data: { ...data, keyId: pending.keyId } });
+		if (action === "confirm" && pending) {
+			await confirmMobileMoneySigningKeyFn({ data: { ...data, keyId: pending.keyId } }).catch((cause: unknown) => {
+				throw new Error(signingError(cause));
+			});
+		}
 		if (action === "remove-pending") await removeMobileMoneySigningKeyFn({ data: { ...data, which: "pending" } });
 		if (action === "remove-active") await removeMobileMoneySigningKeyFn({ data: { ...data, which: "active" } });
 		onChange();
@@ -204,8 +239,8 @@ export function PawaPaySigningSection({ config, onChange }: { config: AdminProvi
 		confirm: {
 			title: tl("Signer les requêtes avec cette clé", "Sign Requests With This Key"),
 			description: tl(
-				"Confirmez seulement si la clé publique est bien ajoutée dans pawaPay sous ce nom : sinon pawaPay refusera les paiements et les remboursements.",
-				"Confirm only if the public key was added in pawaPay under this name: otherwise pawaPay will refuse payments and refunds.",
+				"Confirmez seulement si la clé publique est bien ajoutée dans pawaPay sous ce nom. Si le compte n’accepte que les requêtes signées, Mentazia envoie d’abord une requête signée vide pour vérifier que pawaPay connaît la clé, et ne l’active que s’il la reconnaît.",
+				"Confirm only if the public key was added in pawaPay under this name. If the account accepts only signed requests, Mentazia first sends an empty signed request to check that pawaPay knows the key, and turns it on only if it does.",
 			),
 			label: tl("Confirmer", "Confirm"),
 		},
@@ -242,6 +277,7 @@ export function PawaPaySigningSection({ config, onChange }: { config: AdminProvi
 							`Requests are signed with this key (created ${when(active.createdAt)}).`,
 						)}
 					</p>
+					{keyCheckText(active.check) && <p className="text-xs">{keyCheckText(active.check)}</p>}
 					<PublicKeyBlock keyId={active.keyId} pem={active.publicKeyPem} />
 				</div>
 			) : (

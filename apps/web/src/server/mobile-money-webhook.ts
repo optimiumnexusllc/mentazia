@@ -1,6 +1,7 @@
 /**
  * Public endpoints of mobile money. The webhook address carries a random token
- * per provider (rotatable in the console); the body is read up to a small limit,
+ * per provider (rotatable in the console), checked before the body is read; the
+ * body is read up to a small limit (as raw bytes, which pawaPay's digest covers),
  * its signature checked by the provider module, and senders that fail the check
  * are slowed down. CinetPay pings the address with GET and expects 200. pawaPay
  * callbacks are signed over the configured address (APP_URL), not the Host received.
@@ -8,11 +9,12 @@
 
 import { DEFAULT_APP_URL } from "@workspace/config/constants";
 import { getEnv } from "@workspace/config/env";
+import { isMobileMoneyProviderId } from "@workspace/config/mobile-money";
 import { notifyActivated } from "@workspace/deployment/mobile-money";
 import { RateLimiter } from "@workspace/lib/ai-bots";
-import { receiveWebhook } from "@workspace/lib/mobile-money";
+import { receiveWebhook, webhookTokenMatches } from "@workspace/lib/mobile-money";
 import { clientAddress } from "./client-address";
-import { BodyTooLarge, readCapped } from "./read-capped";
+import { BodyTooLarge, readCappedRaw } from "./read-capped";
 
 /** Providers send a few hundred bytes to a few kilobytes. */
 const KIB = 1024;
@@ -24,6 +26,7 @@ const SEE_OTHER = 303;
 const TOO_LARGE = 413;
 const TOO_MANY = 429;
 const BAD_REQUEST = 400;
+const NOT_FOUND = 404;
 const ANY_BURST = 120;
 const ANY_PER_SECOND = 2;
 const UNSIGNED_BURST = 20;
@@ -52,9 +55,14 @@ export async function handleMobileMoneyWebhook(request: Request, provider: strin
 			headers: { "Content-Type": "application/json", "Retry-After": "60" },
 		});
 	}
-	let rawBody: string;
+	// An address that is not ours is refused before a byte of its body is read.
+	if (!isMobileMoneyProviderId(provider) || !(await webhookTokenMatches(provider, token))) {
+		unsignedBySender.take(sender);
+		return json({ error: "unknown_address" }, NOT_FOUND);
+	}
+	let body: { bytes: Uint8Array; text: string };
 	try {
-		rawBody = await readCapped(request, MAX_WEBHOOK_BYTES);
+		body = await readCappedRaw(request, MAX_WEBHOOK_BYTES);
 	} catch (error) {
 		if (error instanceof BodyTooLarge) return json({ error: "too_large" }, TOO_LARGE);
 		return json({ error: "unreadable_body" }, BAD_REQUEST);
@@ -63,7 +71,8 @@ export async function handleMobileMoneyWebhook(request: Request, provider: strin
 		provider,
 		token,
 		headers: request.headers,
-		rawBody,
+		rawBody: body.text,
+		rawBytes: body.bytes,
 		appUrl: getEnv("APP_URL", DEFAULT_APP_URL),
 	});
 	if (!outcome.signed) unsignedBySender.take(sender);

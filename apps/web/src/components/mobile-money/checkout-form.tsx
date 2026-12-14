@@ -1,5 +1,6 @@
 import {
 	extendPrepaid,
+	isCheckoutUrl,
 	type MobileMoneyCurrency,
 	PREPAID_GRACE_DAYS,
 	PREPAID_MONTHS,
@@ -76,6 +77,7 @@ export function MobileMoneyCheckoutForm({ page }: { page: MobileMoneyPage }) {
 			const { url } = await startMobileMoneyCheckoutFn({
 				data: { organizationId: page.organization.id, plan, months, country: selected.code, provider: providerId },
 			});
+			if (!isCheckoutUrl(url)) throw new Error("unexpected_checkout_url");
 			window.location.assign(url);
 		} catch (cause) {
 			setError(writeError(cause, tl("Impossible d’ouvrir la page de paiement", "Couldn’t open the payment page")));

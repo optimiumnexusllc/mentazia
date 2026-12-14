@@ -12,6 +12,7 @@ export type JournalKind =
 	| "signing_key_created"
 	| "signing_key_activated"
 	| "signing_key_removed"
+	| "signing_key_check_failed"
 	| "notification_resent"
 	| "checkout_created"
 	| "checkout_failed"
@@ -35,6 +36,7 @@ export type JournalKind =
 	| "refund_found"
 	| "refund_completed"
 	| "refund_recorded"
+	| "refund_tracking_held"
 	| "period_rescheduled"
 	| "receipt_sent"
 	| "reminder_sent";

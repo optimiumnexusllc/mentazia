@@ -5,6 +5,7 @@ import {
 	convertDuration,
 	derivePrepaidStanding,
 	extendPrepaid,
+	isCheckoutUrl,
 	maskPhone,
 	mobileMoneyCurrency,
 	PREPAID_GRACE_DAYS,
@@ -238,5 +239,19 @@ describe("public payment sentence", () => {
 			"Carte bancaire via Stripe ; mobile money via pawaPay (Cameroun, Côte d’Ivoire) et Flutterwave (Sénégal), payé d’avance pour 1 à 12 mois ; virement sur demande.",
 		);
 		expect(sentence.en).toContain("pawaPay (Cameroon, Côte d’Ivoire) and Flutterwave (Senegal)");
+	});
+});
+
+describe("payment pages", () => {
+	it("are HTTPS pages of the provider's own domain, nothing else", () => {
+		expect(isCheckoutUrl("https://paywith.pawapay.io/?token=a", "pawapay")).toBe(true);
+		expect(isCheckoutUrl("https://sandbox.paywith.pawapay.io/?token=a", "pawapay")).toBe(true);
+		expect(isCheckoutUrl("https://checkout.flutterwave.com/v3/hosted/pay/x", "flutterwave")).toBe(true);
+		expect(isCheckoutUrl("https://checkout.flutterwave.com/v3/hosted/pay/x", "pawapay")).toBe(false);
+		expect(isCheckoutUrl("http://paywith.pawapay.io/", "pawapay")).toBe(false);
+		expect(isCheckoutUrl("https://paywith.pawapay.io.example.com/", "pawapay")).toBe(false);
+		expect(isCheckoutUrl("https://user:pass@paywith.pawapay.io/", "pawapay")).toBe(false);
+		expect(isCheckoutUrl("javascript:alert(1)")).toBe(false);
+		expect(isCheckoutUrl("https://checkout.flutterwave.com/x")).toBe(true);
 	});
 });
