@@ -20,6 +20,11 @@
 #   sudo ./deploy/mentazia.sh indexnow       Envoie les pages du site vitrine à Bing (IndexNow)
 #   sudo ./deploy/mentazia.sh maintenance on ["message"] | off | status
 #                                            Mode maintenance (aussi dans /admin/maintenance)
+#   sudo ./deploy/mentazia.sh doctor [--json]  Bilan de santé complet (services, disque, certificats…)
+#   sudo ./deploy/mentazia.sh monitor install | test | status | remove
+#                                            Supervision toutes les 5 min, alerte e-mail au changement d'état
+#   sudo ./deploy/mentazia.sh go-live [--quick] [--no-email] | --done <étape>
+#                                            Mise en service : vérifie chaque étape, rapport dans /var/lib/mentazia
 #
 # Mode non interactif : définissez les variables avant l'appel, par exemple
 #   DOMAIN=mentazia.com ACME_EMAIL=moi@mentazia.com CLORO_API_KEY=... \
@@ -38,14 +43,14 @@ CRON_FILE="/etc/cron.d/mentazia"
 NONINTERACTIVE="${NONINTERACTIVE:-0}"
 
 # Each concern lives in its own file under deploy/lib (sourced in this order).
-for _module in common env host app backup admin; do
+for _module in common env host app backup admin monitor golive; do
 	# shellcheck source=/dev/null
 	. "$APP_DIR/deploy/lib/$_module.sh"
 done
 unset _module
 
 usage() {
-	sed -n '2,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+	sed -n '2,30p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 main() {
@@ -67,6 +72,9 @@ main() {
 	indexnow) cmd_indexnow ;;
 	check-dns) check_dns ;;
 	smoke) cmd_smoke "$@" ;;
+	doctor) cmd_doctor "$@" ;;
+	monitor) cmd_monitor "$@" ;;
+	go-live | golive) cmd_go_live "$@" ;;
 	help | -h | --help) usage ;;
 	*)
 		usage
