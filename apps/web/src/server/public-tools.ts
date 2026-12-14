@@ -45,6 +45,7 @@ const FORBIDDEN = 403;
 const TOO_LARGE = 413;
 const UNSUPPORTED = 415;
 const UNPROCESSABLE = 422;
+const FAILED = 500;
 /** The longest form (the quote, with its 3,000-character message) is well under this once encoded. */
 export const FORM_MAX_BYTES = 64 * 1024;
 
@@ -217,9 +218,11 @@ async function answerOf<T>(
 		const result = await form.run(parsed.data, clientKey);
 		return { outcome: { kind: form.kind, values: shown, result } };
 	} catch (cause) {
+		const safe = visitorSafe(cause);
+		if (!safe) console.error(`[public-tools] ${form.kind} failed`, cause);
 		return {
-			outcome: { kind: form.kind, values: shown, error: formError(visitorSafe(cause), form.fallback()) },
-			status: cause instanceof VisitorError ? cause.status : UNPROCESSABLE,
+			outcome: { kind: form.kind, values: shown, error: formError(safe, form.fallback()) },
+			status: safe?.status ?? FAILED,
 		};
 	}
 }
@@ -228,24 +231,22 @@ const NETWORK_ERROR =
 	/\b(ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH|CERT_|UNABLE_TO_VERIFY)|getaddrinfo|fetch failed|socket hang up|certificate/i;
 
 /**
- * Messages written for people pass through; low-level errors (DNS, TLS, sockets, stack
- * traces) never reach a visitor: an unreachable site gets a plain sentence, anything else
- * the form's own fallback.
+ * Only errors written for visitors (VisitorError) reach them. Anything else (a database
+ * error whose message holds the query and its values, a stack trace…) gives the form's
+ * own fallback, except an unreachable site, which gets a plain sentence.
  */
-export function visitorSafe(cause: unknown): unknown {
+export function visitorSafe(cause: unknown): VisitorError | undefined {
+	if (cause instanceof VisitorError) return cause;
 	if (!(cause instanceof Error)) return undefined;
 	const code = (cause as { code?: unknown }).code;
 	const text = `${cause.message} ${typeof code === "string" ? code : ""} ${String((cause as { cause?: unknown }).cause ?? "")}`;
-	if (NETWORK_ERROR.test(text)) {
-		return new Error(
-			tl(
-				"Impossible de joindre ce site. Vérifiez l’adresse, puis réessayez.",
-				"We could not reach this site. Check the address, then try again.",
-			),
-		);
-	}
-	if (typeof code === "string" || cause.message.includes("\n    at ")) return undefined;
-	return cause;
+	if (!NETWORK_ERROR.test(text)) return undefined;
+	return new VisitorError(
+		tl(
+			"Impossible de joindre ce site. Vérifiez l’adresse, puis réessayez.",
+			"We could not reach this site. Check the address, then try again.",
+		),
+	);
 }
 
 export interface ToolPostOptions {

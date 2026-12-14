@@ -15,6 +15,7 @@ import {
 	type ToolKind,
 	type ToolOutcome,
 } from "../public-tools";
+import { VisitorError } from "../visitor-error";
 
 const SEE_OTHER = 303;
 const FORBIDDEN = 403;
@@ -131,14 +132,14 @@ describe("public tool forms", () => {
 		const store = fresh();
 		const page = pageRenderer();
 		const form = auditLike(async () => {
-			throw new Error("Vous avez atteint la limite d’audits gratuits pour cette heure.");
+			throw new VisitorError("Vous avez atteint la limite d’audits gratuits pour cette heure.", VisitorError.TOO_MANY);
 		});
 		const response = await handleToolPost(post({ url: "acme.example", email: "a@acme.example" }), form, {
 			...OPTIONS,
 			render: page.render,
 			store,
 		});
-		expect(response.status).toBeGreaterThanOrEqual(UNPROCESSABLE);
+		expect(response.status).toBe(VisitorError.TOO_MANY);
 		expect(page.drawn[0]?.error?.message).toContain("limite");
 	});
 

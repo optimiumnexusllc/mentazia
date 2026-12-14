@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { visitorSafe } from "../public-tools";
+import { VisitorError } from "../visitor-error";
 
 describe("visitorSafe", () => {
 	it("turns a DNS failure into a plain sentence", () => {
@@ -20,7 +21,15 @@ describe("visitorSafe", () => {
 	});
 
 	it("keeps messages written for people", () => {
-		const error = new Error("Cette offre n’existe pas.");
+		const error = new VisitorError("Cette offre n’existe pas.");
 		expect(visitorSafe(error)).toBe(error);
+	});
+
+	it("never shows a database error, whose message holds the query and the visitor's data", () => {
+		const error = new Error(
+			'Failed query: insert into "audit_leads" ("email", "url") values ($1, $2)\nparams: awa@example.com,https://acme.example/',
+		);
+		expect(visitorSafe(error)).toBeUndefined();
+		expect(visitorSafe(new Error("Le service est indisponible."))).toBeUndefined();
 	});
 });

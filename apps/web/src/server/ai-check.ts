@@ -105,14 +105,19 @@ export async function runPublicAiCheck(
 			VisitorError.UNAVAILABLE,
 		);
 	}
-	await db.insert(auditLeads).values({
-		kind: "ai-check",
-		email,
-		url: input.website.trim() || input.brandName.trim(),
-		score: result.score,
-		grade: gradeFor(result.score),
-		locale: getLocale(),
-		result,
-	});
+	// The visitor gets their result even when it cannot be kept as a lead.
+	try {
+		await db.insert(auditLeads).values({
+			kind: "ai-check",
+			email,
+			url: input.website.trim() || input.brandName.trim(),
+			score: result.score,
+			grade: gradeFor(result.score),
+			locale: getLocale(),
+			result,
+		});
+	} catch (error) {
+		console.error("[ai-check] lead not saved", error);
+	}
 	return result;
 }

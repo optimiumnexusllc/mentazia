@@ -159,14 +159,19 @@ export async function runPublicAudit(
 		await takePublicAuditSlots(input.clientKey, email, limits);
 		return await audit(input.url);
 	});
-	await db.insert(auditLeads).values({
-		email,
-		url: result.finalUrl ?? result.url,
-		score: result.score,
-		grade: result.grade,
-		locale: getLocale(),
-		result,
-	});
+	// The visitor gets their result even when it cannot be kept as a lead.
+	try {
+		await db.insert(auditLeads).values({
+			email,
+			url: result.finalUrl ?? result.url,
+			score: result.score,
+			grade: result.grade,
+			locale: getLocale(),
+			result,
+		});
+	} catch (error) {
+		console.error("[audit] lead not saved", error);
+	}
 	return result;
 }
 
