@@ -254,6 +254,47 @@ describe("createApiHandler", () => {
 	});
 });
 
+describe("createApiHandler, for a read-only instance admin key", () => {
+	const READ_KEY = "read-only-admin-key-0123456789abcdefghij";
+
+	beforeEach(() => {
+		vi.stubEnv("ADMIN_API_KEYS", `read:${READ_KEY}`);
+		vi.stubEnv("DEPLOYMENT_MODE", "local");
+		resetDeploymentCache();
+	});
+
+	afterEach(() => {
+		vi.unstubAllEnvs();
+		resetDeploymentCache();
+	});
+
+	it.each(["POST", "PUT", "PATCH", "DELETE"])(
+		"refuses %s on an admin-only route that names no scope, without running it",
+		async (method) => {
+			const handle = vi.fn(async () => ({ deleted: true }));
+			const handler = createApiHandler({ adminOnly: true, handle });
+			const response = await handler({ request: makeRequest({ method, apiKey: READ_KEY }), params: {} });
+			expect(response.status).toBe(403);
+			expect((await response.json()).code).toBe("insufficient_scope");
+			expect(handle).not.toHaveBeenCalled();
+		},
+	);
+
+	it("refuses a write on a route that asks only for read", async () => {
+		const handle = vi.fn(async () => ({ ok: true }));
+		const handler = createApiHandler({ scopes: ["read"], handle });
+		const response = await handler({ request: makeRequest({ method: "POST", apiKey: READ_KEY }), params: {} });
+		expect(response.status).toBe(403);
+		expect(handle).not.toHaveBeenCalled();
+	});
+
+	it("still reads, admin-only routes included", async () => {
+		const handler = createApiHandler({ adminOnly: true, handle: async () => ({ ok: true }) });
+		const response = await handler({ request: makeRequest({ apiKey: READ_KEY }), params: {} });
+		expect(response.status).toBe(200);
+	});
+});
+
 interface DocumentedHeader {
 	required?: boolean;
 	schema: { type: string };
