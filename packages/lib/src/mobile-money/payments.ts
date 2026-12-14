@@ -23,11 +23,11 @@ import {
 } from "@workspace/config/mobile-money";
 import { isPaidPlanKey, type PaidPlanKey } from "@workspace/config/plans";
 import { and, eq, gte, inArray, sql } from "drizzle-orm";
-import { isUniqueViolation } from "../db/unique-names";
 import { db } from "../db/db";
 import type { DbConnection } from "../db/db-connection";
 import { subscription } from "../db/schema";
 import { mobileMoneyPayments, mobileMoneyProviders, prepaidPlans } from "../db/schema-mobile-money";
+import { isUniqueViolation } from "../db/unique-names";
 import { getOrgBillingState, selectRelevantSubscription } from "../entitlements/service";
 import { providerClient, providerServes, providersForCountry } from "./config-store";
 import { journal } from "./journal";
@@ -145,7 +145,8 @@ export async function startCheckout(input: StartCheckoutInput): Promise<StartChe
 	if (blocker) return { ok: false, error: blocker };
 	const provider = await pickProvider(input.country, input.provider, input.organizationId);
 	const loaded = provider ? await providerClient(provider, input.fetchImpl) : null;
-	if (!provider || !loaded || !providerServes(loaded.row, input.organizationId)) return { ok: false, error: "no_provider" };
+	if (!provider || !loaded || !providerServes(loaded.row, input.organizationId))
+		return { ok: false, error: "no_provider" };
 
 	const plan = input.plan as PaidPlanKey;
 	const currency = mobileMoneyCurrency(input.country) as MobileMoneyCurrency;
@@ -495,7 +496,8 @@ async function claimAndGrant(tx: DbConnection, paymentId: string, input: Activat
 		.where(and(eq(mobileMoneyPayments.id, paymentId), inArray(mobileMoneyPayments.status, ACTIVATABLE)))
 		.returning();
 	if (!claimed) return null;
-	const grant = claimed.purpose === "test" ? { payment: claimed, before: null } : await grantPeriod(tx, claimed, input.now);
+	const grant =
+		claimed.purpose === "test" ? { payment: claimed, before: null } : await grantPeriod(tx, claimed, input.now);
 	await journal(
 		{
 			kind: input.manualReason ? "manual_activation" : "activated",

@@ -18,8 +18,8 @@ import {
 	cardStillBilling,
 	confirmPayment,
 	lockOrganizationPeriod,
-	PENDING_WINDOW_MS,
 	type PaymentRow,
+	PENDING_WINDOW_MS,
 } from "./payments";
 import { trackRefunds } from "./refunds";
 import type { FetchLike } from "./types";
@@ -74,7 +74,15 @@ export async function reconcilePending(options: { now?: Date; fetchImpl?: FetchL
 		.orderBy(sql`${mobileMoneyPayments.lastCheckedAt} asc nulls first`, mobileMoneyPayments.createdAt)
 		.limit(BATCH);
 
-	const empty: ReconcileResult = { checked: 0, activated: 0, failed: 0, expired: 0, errors: 0, refunds: 0, rescheduled: 0 };
+	const empty: ReconcileResult = {
+		checked: 0,
+		activated: 0,
+		failed: 0,
+		expired: 0,
+		errors: 0,
+		refunds: 0,
+		rescheduled: 0,
+	};
 	// One payment at a time: providers rate-limit, and nothing here is urgent.
 	const result = await due.reduce(
 		async (previous, { id }) => tally(await previous, id, now, windowStart, options.fetchImpl),

@@ -68,7 +68,13 @@ describe("mobile money e-mails", () => {
 
 	it("does not promise the free plan when a paid period ends", () => {
 		const ended = prepaidEndedEmail({ orgName: "Acme", url: "https://x" });
-		const reminder = prepaidReminderEmail({ orgName: "Acme", plan: "pro", periodEnd: new Date(), daysLeft: WEEK, url: "https://x" });
+		const reminder = prepaidReminderEmail({
+			orgName: "Acme",
+			plan: "pro",
+			periodEnd: new Date(),
+			daysLeft: WEEK,
+			url: "https://x",
+		});
 		expect(`${ended.text} ${reminder.text}`).not.toMatch(/gratuite|free plan/);
 	});
 });

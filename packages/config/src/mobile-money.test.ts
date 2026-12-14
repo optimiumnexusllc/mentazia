@@ -191,7 +191,11 @@ describe("prepaid entitlements", () => {
 	it("does not count a card add-on left over from an old subscription during a prepaid period", () => {
 		const ADDON = 5;
 		const prepaid = resolve({ plan: "business", periodEnd: ends(10) }, null, { premiumAddonQuantity: ADDON });
-		const card = resolve(null, { status: "active", plan: "business", periodEnd: ends(10) }, { premiumAddonQuantity: ADDON });
+		const card = resolve(
+			null,
+			{ status: "active", plan: "business", periodEnd: ends(10) },
+			{ premiumAddonQuantity: ADDON },
+		);
 		expect(card.premiumPool - prepaid.premiumPool).toBe(ADDON);
 	});
 

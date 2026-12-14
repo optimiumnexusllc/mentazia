@@ -280,7 +280,9 @@ export async function providersForCountry(
 }
 
 /** Every country a provider collects in for this organization (live providers only without one). */
-export async function coveredCountries(organizationId?: string | null): Promise<Record<string, MobileMoneyProviderId[]>> {
+export async function coveredCountries(
+	organizationId?: string | null,
+): Promise<Record<string, MobileMoneyProviderId[]>> {
 	const rows = await db.select().from(mobileMoneyProviders);
 	const pairs = rows
 		.filter((row) => isMobileMoneyProviderId(row.provider) && providerServes(row, organizationId))

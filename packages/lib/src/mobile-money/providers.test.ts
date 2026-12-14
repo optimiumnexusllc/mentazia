@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { csvCell } from "./admin";
 import { CINETPAY_API, cinetPayDescription, cinetPaySignature, createCinetPay } from "./cinetpay";
-import { createFlutterwave, FLUTTERWAVE_API, flutterwaveKeyMode } from "./flutterwave";
+import { modeAfterSave } from "./config-store";
+import { createFlutterwave, FLUTTERWAVE_API, flutterwaveKeyMode, flutterwaveRefundState } from "./flutterwave";
 import { compareWithExpected, newPaymentReference, stripeRule } from "./payments";
 import { checkCredentials } from "./providers";
 import { ProviderError, type VerifiedTransaction } from "./types";
@@ -174,6 +176,72 @@ describe("Flutterwave", () => {
 		expect(refund).toMatchObject({ status: "refund_pending", refundReference: String(REFUND_ID) });
 	});
 
+	it("reads a plain 'completed' refund as initiated, not paid out", async () => {
+		expect(flutterwaveRefundState("completed")).toBe("refund_pending");
+		expect(flutterwaveRefundState("completed-momo")).toBe("refunded");
+		expect(flutterwaveRefundState("processing")).toBe("refund_pending");
+		expect(flutterwaveRefundState("failed")).toBe("failed");
+		const { impl } = fakeFetch([{ body: { status: "success", data: { id: REFUND_ID, status: "completed" } } }]);
+		const refund = await createFlutterwave(FLW, impl).refund?.({
+			providerTransactionId: String(FLW_ID),
+			amount: AMOUNT,
+		});
+		expect(refund?.status).toBe("refund_pending");
+	});
+
+	it("tells a refused refund from one whose answer was lost", async () => {
+		const input = { providerTransactionId: String(FLW_ID), amount: AMOUNT };
+		const refused = fakeFetch([
+			{ status: BAD_REQUEST, body: { status: "error", message: "Refund amount exceeds", data: null } },
+		]);
+		expect(await createFlutterwave(FLW, refused.impl).refund?.(input)).toMatchObject({ status: "refused" });
+		const SERVER_ERROR = 502;
+		const lost = fakeFetch([{ status: SERVER_ERROR, body: "gateway" }]);
+		await expect(createFlutterwave(FLW, lost.impl).refund?.(input)).rejects.toBeInstanceOf(ProviderError);
+	});
+
+	it("follows a refund and lists the refunds of a transaction", async () => {
+		const { impl, calls } = fakeFetch([
+			{ body: { status: "success", data: { id: REFUND_ID, status: "completed-momo" } } },
+			{
+				body: {
+					status: "success",
+					data: [
+						{ id: REFUND_ID, tx_id: FLW_ID, status: "pending-momo" },
+						{ id: REFUND_ID + 1, tx_id: FLW_ID + 1, status: "completed-momo" },
+					],
+				},
+			},
+		]);
+		const provider = createFlutterwave(FLW, impl);
+		expect(await provider.refundStatus?.(String(REFUND_ID))).toMatchObject({ status: "refunded" });
+		expect(calls[0].url).toBe(`${FLUTTERWAVE_API}/refunds/${REFUND_ID}`);
+		const found = await provider.findRefunds?.({
+			providerTransactionId: String(FLW_ID),
+			since: new Date("2026-12-01T00:00:00Z"),
+			until: new Date("2026-12-15T00:00:00Z"),
+		});
+		expect(found).toEqual([{ refundReference: String(REFUND_ID), status: "refund_pending", message: "pending-momo" }]);
+		expect(calls[1].url).toBe(`${FLUTTERWAVE_API}/refunds?from=2026-12-01&to=2026-12-15&id=${FLW_ID}`);
+	});
+
+	it("verifies the attempt a notification names, and falls back to the reference", async () => {
+		const { impl, calls } = fakeFetch([
+			{ body: flutterwaveVerified() },
+			{ body: flutterwaveVerified({ tx_ref: "MZMOTHER" }) },
+			{ body: flutterwaveVerified({ status: "failed" }) },
+		]);
+		const provider = createFlutterwave(FLW, impl);
+		expect((await provider.verify(REQUEST.reference, { transactionId: String(FLW_ID) })).status).toBe("succeeded");
+		expect(calls[0].url).toBe(`${FLUTTERWAVE_API}/transactions/${FLW_ID}/verify`);
+		// An id belonging to another reference proves nothing: the reference is asked about instead.
+		expect((await provider.verify(REQUEST.reference, { transactionId: String(FLW_ID) })).status).toBe("failed");
+		expect(calls[2].url).toContain("verify_by_reference");
+		const rawBody = JSON.stringify({ event: "charge.completed", data: { id: FLW_ID, tx_ref: REQUEST.reference } });
+		const check = provider.checkWebhook({ headers: new Headers({ "verif-hash": FLW.secretHash }), rawBody });
+		expect(check).toMatchObject({ ok: true, transactionId: String(FLW_ID) });
+	});
+
 	it("tests the connection with the balances endpoint and tells test keys from live keys", async () => {
 		const { impl } = fakeFetch([{ body: { status: "success", data: [] } }]);
 		expect(await createFlutterwave(FLW, impl).testConnection()).toMatchObject({ ok: true });
@@ -267,6 +335,19 @@ describe("CinetPay", () => {
 		expect((await provider.verify(REQUEST.reference)).status).toBe("pending");
 	});
 
+	it("reads an empty operator id as no id", async () => {
+		const { impl } = fakeFetch([
+			{
+				body: {
+					code: "00",
+					message: "SUCCES",
+					data: { amount: AMOUNT, currency: "XOF", status: "ACCEPTED", operator_id: "" },
+				},
+			},
+		]);
+		expect((await createCinetPay(CINETPAY, impl).verify(REQUEST.reference)).providerTransactionId).toBeNull();
+	});
+
 	it("refuses to go on with a wrong API key", async () => {
 		const { impl } = fakeFetch([
 			{ body: { code: "609", message: "AUTH_NOT_FOUND" } },
@@ -327,6 +408,8 @@ describe("expected payment", () => {
 		expect(compareWithExpected(payment, verified({ amount: null }))).toBe("amount");
 		expect(compareWithExpected(payment, verified({ currency: "XAF" }))).toBe("currency");
 		expect(compareWithExpected(payment, verified({ reference: "MZMOTHER" }))).toBe("reference");
+		// An answer that names no reference is not an answer about this payment.
+		expect(compareWithExpected(payment, verified({ reference: null }))).toBe("reference");
 	});
 
 	it("makes references both providers accept", () => {
@@ -364,5 +447,24 @@ describe("credentials", () => {
 		expect(checked).toMatchObject({ ok: true, mode: "test" });
 		expect(checked.ok && checked.hint.includes(FLW.secretKey)).toBe(false);
 		expect(checkCredentials("cinetpay", { apiKey: "short", siteId: "1", secretKey: "x" })).toMatchObject({ ok: false });
+	});
+});
+
+describe("payments export", () => {
+	it("defuses cells a spreadsheet would read as a formula, tab and carriage return included", () => {
+		expect(csvCell("=HYPERLINK()")).toBe(`"'=HYPERLINK()"`);
+		expect(csvCell("\t=1+1")).toBe(`"'\t=1+1"`);
+		expect(csvCell("\r=1+1")).toBe(`"'\r=1+1"`);
+		expect(csvCell("Acme")).toBe(`"Acme"`);
+	});
+});
+
+describe("live confirmation", () => {
+	it("follows the key, not the mode the form sent", () => {
+		const liveKey = { secretKey: "FLWSECK-abcdef1234567890-X", secretHash: FLW.secretHash };
+		expect(modeAfterSave("flutterwave", liveKey, "test", null)).toBe("live");
+		expect(modeAfterSave("flutterwave", null, "test", "live")).toBe("live");
+		expect(modeAfterSave("flutterwave", FLW, "live", "live")).toBe("test");
+		expect(modeAfterSave("cinetpay", null, "live", "test")).toBe("live");
 	});
 });

@@ -167,7 +167,11 @@ async function settleRefund(input: {
 }
 
 /** A refund Flutterwave already has for this transaction, if any. Throws when it cannot be asked. */
-async function existingRefund(client: MobileMoneyProvider, payment: PaymentRow, now: Date): Promise<RefundState | null> {
+async function existingRefund(
+	client: MobileMoneyProvider,
+	payment: PaymentRow,
+	now: Date,
+): Promise<RefundState | null> {
 	if (!client.findRefunds || !payment.providerTransactionId) throw new Error("refund_lookup_unavailable");
 	const since = new Date((payment.activatedAt ?? payment.createdAt).getTime() - DAY_MS);
 	const refunds = await client.findRefunds({
@@ -179,7 +183,10 @@ async function existingRefund(client: MobileMoneyProvider, payment: PaymentRow, 
 }
 
 function accepted(state: RefundState): { status: "refunded" | "refund_pending"; refundReference: string } {
-	return { status: state.status === "refunded" ? "refunded" : "refund_pending", refundReference: state.refundReference };
+	return {
+		status: state.status === "refunded" ? "refunded" : "refund_pending",
+		refundReference: state.refundReference,
+	};
 }
 
 const REFUNDABLE = ["succeeded", "refund_unknown", "refund_failed"];
@@ -237,7 +244,13 @@ export async function refundPayment(input: {
 		)
 		.returning();
 	if (!claimed) return { ok: false, error: "not_refundable" };
-	await journal({ kind: "refund_requested", actor: input.actor, provider: row.provider, paymentId: row.id, detail: extra });
+	await journal({
+		kind: "refund_requested",
+		actor: input.actor,
+		provider: row.provider,
+		paymentId: row.id,
+		detail: extra,
+	});
 	return sendRefund(claimed, loaded.client.refund, input.actor, now);
 }
 
@@ -305,7 +318,14 @@ async function trackOne(row: PaymentRow, client: MobileMoneyProvider, now: Date)
 		const found = await existingRefund(client, row, now);
 		if (!found) return false;
 		const state = accepted(found);
-		return settleRefund({ paymentId: row.id, from: ["refund_unknown"], state, actor: "worker", kind: "refund_found", now });
+		return settleRefund({
+			paymentId: row.id,
+			from: ["refund_unknown"],
+			state,
+			actor: "worker",
+			kind: "refund_found",
+			now,
+		});
 	}
 	if (!row.refundReference || !client.refundStatus) return false;
 	const state = await client.refundStatus(row.refundReference);

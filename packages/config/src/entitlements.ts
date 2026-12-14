@@ -194,9 +194,15 @@ function resolveBasePlan(
 	const prepaidLive = prepaidBase(prepaid, now);
 	const stripePlan = stripePlanFor(subscription, stripeStanding, prepaidLive !== null);
 	if (stripePlan) return { basePlan: stripePlan, standing: isCustom ? "active" : stripeStanding, source: "stripe" };
-	if (prepaidLive) return { basePlan: prepaidLive.plan, standing: isCustom ? "active" : prepaidLive.standing, source: "prepaid" };
+	if (prepaidLive)
+		return { basePlan: prepaidLive.plan, standing: isCustom ? "active" : prepaidLive.standing, source: "prepaid" };
 	if (isCustom) return { basePlan: PLANS.business, standing: "active", source: "custom" };
 	return freePlan ? { basePlan: PLANS.free, standing: "active", source: "free" } : null;
+}
+
+/** The add-on is billed with a card subscription: a quantity left from an old one buys nothing on a prepaid period. */
+function addonCounted(basePlan: (typeof PLANS)[PlanKey], source: PlanSource, isCustom: boolean): boolean {
+	return isCustom || (basePlan.premiumAddonAvailable && source === "stripe");
 }
 
 export function resolveEntitlements(input: ResolveEntitlementsInput): Entitlements {
@@ -209,9 +215,9 @@ export function resolveEntitlements(input: ResolveEntitlementsInput): Entitlemen
 	const { basePlan, standing, source } = base;
 
 	const premiumIncluded = overrides.premiumPoolIncluded ?? basePlan.premiumIncluded;
-	// The add-on is billed with a card subscription: a quantity left from an old one buys nothing on a prepaid period.
-	const addonCounts = isCustom || (basePlan.premiumAddonAvailable && source === "stripe");
-	const addonQuantity = addonCounts ? Math.max(0, Math.floor(input.premiumAddonQuantity)) : 0;
+	const addonQuantity = addonCounted(basePlan, source, isCustom)
+		? Math.max(0, Math.floor(input.premiumAddonQuantity))
+		: 0;
 
 	const menu = [...basePlan.platformMenu, ...(overrides.extraPlatforms ?? [])];
 

@@ -163,7 +163,8 @@ export function createFlutterwave(
 		});
 		const entry = field(body, "status") === "success" ? refundEntry(field(body, "data")) : null;
 		if (entry) {
-			if (entry.status === "failed") return { status: "refused", refundReference: entry.refundReference, message: entry.message };
+			if (entry.status === "failed")
+				return { status: "refused", refundReference: entry.refundReference, message: entry.message };
 			return { status: entry.status, refundReference: entry.refundReference, message: entry.message };
 		}
 		// A clear error on our request is a refusal; anything else may hide a refund that went through.
@@ -185,7 +186,11 @@ export function createFlutterwave(
 		return entry;
 	}
 
-	async function findRefunds(input: { providerTransactionId: string; since: Date; until: Date }): Promise<RefundState[]> {
+	async function findRefunds(input: {
+		providerTransactionId: string;
+		since: Date;
+		until: Date;
+	}): Promise<RefundState[]> {
 		const query = new URLSearchParams({
 			from: isoDay(input.since),
 			to: isoDay(input.until),
