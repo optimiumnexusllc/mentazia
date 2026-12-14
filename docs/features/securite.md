@@ -31,7 +31,7 @@ Corrections applicatives de l’audit OWASP Top 10:2025 du 14 décembre 2026 (A0
   pnpm -C packages/lib run security reset-2fa admin@exemple.com
   ```
 
-  Le second facteur est supprimé, toutes les sessions du compte sont fermées, l’action est inscrite au journal ; à la connexion suivante, l’administrateur active un nouveau second facteur.
+  Le second facteur est supprimé, toutes les sessions du compte sont fermées, ses autorisations MCP/OAuth (jetons d’accès, jetons de rafraîchissement et consentements) sont retirées, l’action est inscrite au journal ; à la connexion suivante, l’administrateur active un nouveau second facteur et chaque client MCP doit être autorisé de nouveau.
 
 ### Clés d’API d’organisation
 

@@ -6,7 +6,7 @@
 
 import { and, count, eq, gte, sql } from "drizzle-orm";
 import { db } from "../db/db";
-import { oauthAccessToken, oauthRefreshToken, session, twoFactor, user } from "../db/schema-auth";
+import { oauthAccessToken, oauthConsent, oauthRefreshToken, session, twoFactor, user } from "../db/schema-auth";
 import { mfaSessions, securityEvents } from "../db/schema-security";
 import { recordSecurityEvent } from "./audit";
 
@@ -60,7 +60,8 @@ export async function adminSecurityState(
 /**
  * The operator's way back in for an admin who lost their authenticator and
  * backup codes: removes the second factor and signs the account out
- * everywhere, so the next sign-in asks for a new enrollment.
+ * everywhere, MCP connections included, so the next sign-in asks for a new
+ * enrollment and every client must be authorized again.
  */
 export async function resetTwoFactorByEmail(email: string): Promise<{ userId: string } | null> {
 	const [row] = await db
@@ -73,6 +74,9 @@ export async function resetTwoFactorByEmail(email: string): Promise<{ userId: st
 		await tx.delete(twoFactor).where(eq(twoFactor.userId, row.id));
 		await tx.update(user).set({ twoFactorEnabled: false }).where(eq(user.id, row.id));
 		await tx.delete(session).where(eq(session.userId, row.id));
+		await deleteOauthGrants(tx, row.id);
+		// The account is presumed to have been in someone else's hands: a client they authorized asks again.
+		await tx.delete(oauthConsent).where(eq(oauthConsent.userId, row.id));
 	});
 	await recordSecurityEvent({
 		action: "two_factor.reset_by_operator",
@@ -83,14 +87,18 @@ export async function resetTwoFactorByEmail(email: string): Promise<{ userId: st
 	return { userId: row.id };
 }
 
+async function deleteOauthGrants(executor: Pick<typeof db, "delete">, userId: string): Promise<void> {
+	await executor.delete(oauthRefreshToken).where(eq(oauthRefreshToken.userId, userId));
+	await executor.delete(oauthAccessToken).where(eq(oauthAccessToken.userId, userId));
+}
+
 /**
  * After a reset the account may have been in someone else's hands: their MCP
  * refresh tokens go with the sessions better-auth already revoked.
  */
 export async function revokeOauthGrants(userId: string): Promise<void> {
 	await db.transaction(async (tx) => {
-		await tx.delete(oauthRefreshToken).where(eq(oauthRefreshToken.userId, userId));
-		await tx.delete(oauthAccessToken).where(eq(oauthAccessToken.userId, userId));
+		await deleteOauthGrants(tx, userId);
 	});
 }
 
