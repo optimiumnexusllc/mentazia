@@ -1,0 +1,69 @@
+# Deployment scripts (deploy/): shellcheck on every script, bash syntax, the offline test suite
+# (deploy/tests, with doubles for docker, apt-get, systemctl, curl, ufw…), and the compose file and
+# Caddyfile checked without starting anything.
+
+name: Deployment Scripts
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "deploy/**"
+      - "docker/**"
+      - "docker-compose.mentazia.yml"
+      - ".env.mentazia.example"
+      - "packages/deployment/scripts/create-admin.ts"
+      - ".github/workflows/deploy-scripts.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "deploy/**"
+      - "docker/**"
+      - "docker-compose.mentazia.yml"
+      - ".env.mentazia.example"
+      - "packages/deployment/scripts/create-admin.ts"
+      - ".github/workflows/deploy-scripts.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scripts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq shellcheck jq
+
+      - name: Bash syntax
+        run: |
+          for f in deploy/mentazia.sh deploy/get.sh deploy/lib/*.sh deploy/tests/*.sh; do
+            bash -n "$f"
+          done
+
+      - name: Shellcheck (no warning allowed)
+        run: shellcheck -x deploy/mentazia.sh deploy/get.sh deploy/lib/*.sh deploy/tests/*.sh deploy/tests/bin/* deploy/tests/bin-cosign/*
+
+      - name: Script tests
+        run: bash deploy/tests/run.sh
+
+      - name: Compose file
+        run: |
+          printf 'DOMAIN=example.org\nACME_EMAIL=ops@example.org\nPOSTGRES_PASSWORD=ci\n' > .env
+          docker compose -f docker-compose.mentazia.yml config --quiet
+          rm .env
+
+      - name: Caddyfile
+        run: |
+          docker run --rm -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            -e DOMAIN=example.org -e ACME_EMAIL=ops@example.org \
+            caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
