@@ -138,8 +138,8 @@ configure_env() {
 	ask CLORO_API_KEY "Clé API cloro (https://cloro.dev)" "" 1
 	ask OPENROUTER_API_KEY "Clé API OpenRouter (https://openrouter.ai)" "" 1
 	echo "  ${BOLD}Paiement Stripe${RESET}"
-	ask STRIPE_SECRET_KEY "Clé secrète Stripe (sk_live_… ou sk_test_…)" "" 1
-	ask STRIPE_WEBHOOK_SECRET "Secret du webhook Stripe (whsec_…)" "" 1
+	ask STRIPE_SECRET_KEY "Clé restreinte Stripe (rk_live_… ; permissions listées sur /admin/billing)" "" 1
+	echo "  Le webhook se crée ensuite en un clic sur https://app.$domain/admin/billing."
 	echo "  ${BOLD}E-mails (Resend)${RESET}"
 	ask RESEND_API_KEY "Clé API Resend" "" 1
 	ask RESEND_FROM_EMAIL "Expéditeur des e-mails" "Mentazia <notifications@mail.$domain>"
@@ -160,7 +160,7 @@ configure_env() {
 
 report_missing_keys() {
 	local missing=() key
-	for key in CLORO_API_KEY OPENROUTER_API_KEY STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET RESEND_API_KEY GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET; do
+	for key in CLORO_API_KEY OPENROUTER_API_KEY STRIPE_SECRET_KEY RESEND_API_KEY GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET; do
 		[[ -n "$(get_env "$key")" ]] || missing+=("$key")
 	done
 	if ((${#missing[@]})); then

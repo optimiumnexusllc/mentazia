@@ -9,7 +9,6 @@ function missingIds(mode: Parameters<typeof getEnvRequirements>[0], env: Record<
 const CLOUD_ONLY_VARS = [
 	"APP_URL",
 	"STRIPE_SECRET_KEY",
-	"STRIPE_WEBHOOK_SECRET",
 	"RESEND_API_KEY",
 	"GOOGLE_CLIENT_ID",
 	"GOOGLE_CLIENT_SECRET",
@@ -26,6 +25,10 @@ describe("cloud env requirements", () => {
 		for (const name of CLOUD_ONLY_VARS) {
 			expect(requiredIds.has(name), `${name} should be required in cloud`).toBe(true);
 		}
+	});
+
+	it("leaves the webhook secret optional: /admin/billing creates and stores it", () => {
+		expect(requiredIds.has("STRIPE_WEBHOOK_SECRET")).toBe(false);
 	});
 
 	it("requires the shared infra vars", () => {
