@@ -540,6 +540,14 @@ backup_latest_ok() {
 	cut -d' ' -f1 "$file"
 }
 
+# Last restore test, as "<ISO date>|ok" or "<ISO date>|failed" (read by monitor.sh and /admin/instance).
+backup_last_verify() {
+	local status date _
+	read -r status date _ <"$(_bk_state last-verify)" 2>/dev/null || return 1
+	[[ -n "$date" ]] || return 1
+	printf '%s|%s\n' "$date" "$status"
+}
+
 # Machine-readable summary (no secret) for the supervision module and the admin console.
 _bk_write_status() {
 	python3 - "$BACKUP_DIR/state" "$(backup_remote_configured && echo 1 || echo 0)" "$(_bk_password_shown && echo 1 || echo 0)" <<'PY' || true
