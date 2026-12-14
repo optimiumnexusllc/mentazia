@@ -149,8 +149,8 @@ function PackPreview({ sector }: { sector: string }) {
 			</h2>
 			<p className="text-muted-foreground">
 				{l({
-					fr: "Ajoutées en un clic à votre compte, adaptées à votre ville, puis suivies chaque jour sur 12 IA.",
-					en: "Added to your account in one click, adapted to your city, then tracked daily on 12 AIs.",
+					fr: "Ajoutées en un clic à votre compte, adaptées à votre ville, puis suivies chaque jour sur les IA de votre choix.",
+					en: "Added to your account in one click, adapted to your city, then tracked daily on the AI engines you choose.",
 				})}
 			</p>
 			<ol className="grid list-decimal gap-x-8 gap-y-2 pl-6 sm:grid-cols-2">
@@ -359,8 +359,8 @@ export function LocationPage({ city }: { city: City }) {
 						</li>
 						<li>
 							{l({
-								fr: "Mentazia les pose chaque jour à 12 IA et mesure qui est recommandé.",
-								en: "Mentazia asks them daily to 12 AIs and measures who gets recommended.",
+								fr: "Mentazia les pose chaque jour aux IA de votre choix et mesure qui est recommandé.",
+								en: "Mentazia asks them daily to the AI engines you choose and measures who gets recommended.",
 							})}
 						</li>
 						<li>
