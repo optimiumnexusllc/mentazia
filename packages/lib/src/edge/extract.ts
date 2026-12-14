@@ -277,6 +277,10 @@ export function extractMain(html: string, url: string): Omit<ExtractedPage, "sou
 	stripInjected(document);
 	const main = document.querySelector("main");
 	if (!main) return null;
+	// Decorative marks (separators, icons) that assistive technology skips too.
+	Array.from(main.querySelectorAll('[aria-hidden="true"]')).forEach((node) => {
+		node.remove();
+	});
 	return {
 		title: pageTitle(document),
 		description: metaDescription(document),
