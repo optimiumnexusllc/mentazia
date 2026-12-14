@@ -93,6 +93,11 @@ const REVOCATION_REASONS: Record<string, () => string> = {
 	banned: () => tl("Révoquée : son auteur a été suspendu", "Revoked: its creator was suspended"),
 	"user-removed": () =>
 		tl("Révoquée : le compte de son auteur a été supprimé", "Revoked: its creator’s account was deleted"),
+	"unknown-issuer": () =>
+		tl(
+			"Révoquée : créée hors de cette page, sans auteur connu",
+			"Revoked: created outside this page, by no known creator",
+		),
 };
 
 function inactiveReason(key: ApiKeySummary): string {

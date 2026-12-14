@@ -496,6 +496,15 @@ describe("organization API keys and their issuer", () => {
 		expect(await resolveApiAuth(bearer(created.key))).toMatchObject({ auth: { kind: "organization" } });
 	});
 
+	it("are refused when nobody is on record as their issuer, and turned off", async () => {
+		const issuer = await addAdmin("issuer-unknown");
+		const created = await auth.api.createApiKey({
+			body: { name: "unknown", organizationId: ORG, userId: issuer.id, prefix: API_KEY_PREFIX },
+		});
+		expect(await resolveApiAuth(bearer(created.key))).toMatchObject({ failure: { status: HTTP_UNAUTHORIZED } });
+		expect(await ownerRow(created.id)).toEqual({ reason: "unknown-issuer", enabled: false });
+	});
+
 	it("remind their issuer before they expire, once", async () => {
 		const { runSecurityMaintenance } = await import("@workspace/deployment/security-email");
 		const issuer = await addAdmin("issuer-expiring");

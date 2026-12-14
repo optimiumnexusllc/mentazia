@@ -38,6 +38,7 @@ Corrections applicatives de l’audit OWASP Top 10:2025 du 14 décembre 2026 (A0
 - Le créateur est enregistré côté serveur (table `api_key_owners`), jamais dans les métadonnées modifiables.
 - Révocation automatique : retrait de l’organisation, départ, rétrogradation (hors `owner`/`admin`), bannissement ou suppression du compte. Elle a lieu au moment de l’action (crochets better-auth) et, quoi qu’il arrive (synchronisation Auth0, modification directe en base), à la première utilisation de la clé.
 - **Clés existantes** (migration `0057_security_hardening`) : créateur inconnu, marquées « à revoir » ; elles **continuent de fonctionner** mais ne sont pas révoquées automatiquement. Celles qui n’avaient pas d’expiration expirent un an après la migration. La page Clés API les signale : remplacez-les puis révoquez-les.
+- **Clé sans créateur enregistré** (aucune ligne `api_key_owners`, donc créée hors de la page Clés API après la migration, par exemple directement en base) : refusée dès sa première utilisation et désactivée, avec le motif « créée hors de cette page ».
 - Rappels d’expiration : tâche `security-maintenance` du worker, chaque jour à 05:17 UTC, par Resend (rien n’est envoyé sans `RESEND_API_KEY`/`RESEND_FROM_EMAIL` ; la date reste visible dans la page).
 
 ### Journal de sécurité
