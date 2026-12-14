@@ -159,7 +159,7 @@ export async function openDisputes(): Promise<DisputeView[]> {
 		})
 		.from(billingEvents)
 		.where(inArray(billingEvents.type, [...DISPUTE_EVENT_TYPES]))
-		.orderBy(billingEvents.objectId, desc(billingEvents.stripeCreatedAt));
+		.orderBy(billingEvents.objectId, desc(billingEvents.stripeCreatedAt), desc(billingEvents.receivedAt));
 	const open = latest.filter((row) => row.objectId && isOpenDispute(row.details.status));
 	const names = await organizationNames(open.map((row) => row.organizationId));
 	return open
@@ -261,7 +261,11 @@ async function dunningInProgress(rows: readonly SubscriptionRow[]): Promise<Dunn
 				})
 				.from(billingEvents)
 				.where(and(eq(billingEvents.type, "invoice.payment_failed"), inArray(billingEvents.stripeSubscriptionId, ids)))
-				.orderBy(billingEvents.stripeSubscriptionId, desc(billingEvents.stripeCreatedAt))
+				.orderBy(
+					billingEvents.stripeSubscriptionId,
+					desc(billingEvents.stripeCreatedAt),
+					desc(billingEvents.receivedAt),
+				)
 		: [];
 	const bySubscription = new Map(failures.map((failure) => [failure.subscriptionId, failure]));
 	return late.map((row) => {
