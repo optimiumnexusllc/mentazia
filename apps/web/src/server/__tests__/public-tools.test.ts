@@ -2,11 +2,13 @@ import { runWithLocale } from "@workspace/i18n/server";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { TtlCache } from "@/marketing/lru";
-import { handleToolPost, QUOTE_FORM, readOutcome, type ToolForm, type ToolOutcome } from "../public-tools";
+import { FORM_MAX_BYTES, handleToolPost, QUOTE_FORM, readOutcome, type ToolForm, type ToolOutcome } from "../public-tools";
 
 const SEE_OTHER = 303;
 const FORBIDDEN = 403;
 const UNSUPPORTED = 415;
+const TOO_LARGE = 413;
+const CHUNK = 4096;
 const KEPT_MS = 60_000;
 const KEPT = 20;
 const SITE = "https://www.mentazia.com";
@@ -128,5 +130,35 @@ describe("public tool forms", () => {
 		expect(outcome?.values.interests).toEqual(["page", "press"]);
 		expect(outcome?.values).not.toHaveProperty("hp");
 		expect(outcome?.error?.field).toBe("contactName");
+	});
+
+	it("refuse a body larger than any real form before reading it, declared or streamed, and multipart bodies", async () => {
+		let runs = 0;
+		const form = auditLike(async () => {
+			runs++;
+			return {};
+		});
+		const declared = post({ url: "a.example", email: "a@a.example" }, { "content-length": String(FORM_MAX_BYTES + 1) });
+		expect((await handleToolPost(declared, form, OPTIONS)).status).toBe(TOO_LARGE);
+		let pulled = 0;
+		const endless = new ReadableStream<Uint8Array>({
+			pull(controller) {
+				pulled++;
+				controller.enqueue(new TextEncoder().encode("url=".padEnd(CHUNK, "a")));
+			},
+		});
+		const streamed = new Request(`${SITE}/audit`, {
+			method: "POST",
+			body: endless,
+			duplex: "half",
+			headers: { "content-type": "application/x-www-form-urlencoded", origin: SITE },
+		} as RequestInit);
+		expect((await handleToolPost(streamed, form, OPTIONS)).status).toBe(TOO_LARGE);
+		expect(pulled).toBeLessThan(FORM_MAX_BYTES / CHUNK + 3);
+		const multipart = new FormData();
+		multipart.set("url", "a.example");
+		const upload = new Request(`${SITE}/audit`, { method: "POST", body: multipart, headers: { origin: SITE } });
+		expect((await handleToolPost(upload, form, OPTIONS)).status).toBe(UNSUPPORTED);
+		expect(runs).toBe(0);
 	});
 });

@@ -10,6 +10,11 @@
 # Caddy passes through untouched; pages and feeds are compressed here.
 app.{$DOMAIN}, www.{$DOMAIN} {
 	encode zstd gzip
+	# The public site only receives small forms (the app checks its own uploads).
+	@site host www.{$DOMAIN}
+	request_body @site {
+		max_size 1MB
+	}
 	reverse_proxy web:3000
 	# Access log (JSON) so "Trafic IA" can read which AI crawlers and assistants reach the site.
 	log {

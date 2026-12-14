@@ -12,6 +12,7 @@ import { z } from "zod";
 import { TtlCache } from "@/marketing/lru";
 import { type FormError, formError } from "@/marketing/tools/form-error";
 import { clientAddress } from "./client-address";
+import { BodyTooLarge, readCapped } from "./read-capped";
 
 export type ToolKind = "audit" | "ai-check" | "quote";
 
@@ -32,8 +33,12 @@ const KEPT_OUTCOMES = 2000;
 const VALUE_MAX = 3000;
 const LIST_MAX = 12;
 const SEE_OTHER = 303;
+const BAD_REQUEST = 400;
 const FORBIDDEN = 403;
+const TOO_LARGE = 413;
 const UNSUPPORTED = 415;
+/** The longest form (the quote, with its 3,000-character message) is well under this once encoded. */
+export const FORM_MAX_BYTES = 64 * 1024;
 
 const OUTCOMES = new TtlCache<ToolOutcome>({ max: KEPT_OUTCOMES, ttlMs: KEPT_MINUTES * MS_PER_MINUTE });
 // A token as minted below: matches "Qm9uam91ci1tb25kZS0xMjM0", rejects "../x" and "a b".
@@ -69,7 +74,7 @@ export interface ToolForm<T> {
 	fallback: () => string;
 }
 
-function readValues(data: FormData, form: ToolForm<unknown>): FormValues {
+function readValues(data: URLSearchParams, form: ToolForm<unknown>): FormValues {
 	const single = form.fields.map((name) => [name, String(data.get(name) ?? "").slice(0, VALUE_MAX)] as const);
 	const lists = (form.lists ?? []).map(
 		(name) =>
@@ -99,13 +104,22 @@ function crossSite(request: Request): boolean {
 	}
 }
 
+/** The forms are sent URL-encoded (none has a file field), so multipart is refused before anything is parsed. */
 function isForm(request: Request): boolean {
-	const type = request.headers.get("content-type") ?? "";
-	return type.startsWith("application/x-www-form-urlencoded") || type.startsWith("multipart/form-data");
+	return (request.headers.get("content-type") ?? "").toLowerCase().startsWith("application/x-www-form-urlencoded");
 }
 
-async function outcomeOf<T>(request: Request, form: ToolForm<T>): Promise<ToolOutcome> {
-	const values = readValues(await request.formData(), form as ToolForm<unknown>);
+/** The posted fields, or the status to answer when the body is too large or unreadable. */
+async function readForm(request: Request): Promise<URLSearchParams | number> {
+	try {
+		return new URLSearchParams(await readCapped(request, FORM_MAX_BYTES));
+	} catch (error) {
+		return error instanceof BodyTooLarge ? TOO_LARGE : BAD_REQUEST;
+	}
+}
+
+async function outcomeOf<T>(data: URLSearchParams, request: Request, form: ToolForm<T>): Promise<ToolOutcome> {
+	const values = readValues(data, form as ToolForm<unknown>);
 	const shown = shownValues(values, form as ToolForm<unknown>);
 	const parsed = form.schema.safeParse(values);
 	if (!parsed.success) return { kind: form.kind, values: shown, error: formError(parsed.error, form.fallback()) };
@@ -158,7 +172,9 @@ export async function handleToolPost<T>(
 ): Promise<Response> {
 	if (crossSite(request)) return new Response("Forbidden", { status: FORBIDDEN });
 	if (!isForm(request)) return new Response("Unsupported Media Type", { status: UNSUPPORTED });
-	const outcome = await outcomeOf(request, form);
+	const data = await readForm(request);
+	if (typeof data === "number") return new Response(data === TOO_LARGE ? "Payload Too Large" : "Bad Request", { status: data });
+	const outcome = await outcomeOf(data, request, form);
 	const token = saveOutcome(outcome, options.cache);
 	const anchor = outcome.error ? options.errorAnchor : options.resultAnchor;
 	return new Response(null, {
