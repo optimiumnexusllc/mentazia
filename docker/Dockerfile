@@ -121,12 +121,14 @@ HEALTHCHECK --interval=15s --timeout=5s --start-period=40s --retries=5 \
 	CMD ["node", "/app/healthcheck.mjs", "web"]
 CMD ["node", ".output/server/index.mjs"]
 
-# Migrations: runs drizzle-kit migrate then exits
+# Migrations: runs drizzle-kit migrate, then sets up the app's database role
+# (docker/db-roles.mjs: no-op without MENTAZIA_DB_APP_PASSWORD), then exits
 FROM runtime AS migrate
 COPY --from=lib-deploy /deploy/lib ./
+COPY docker/db-roles.mjs /app/db-roles.mjs
 USER node
 HEALTHCHECK NONE
-CMD ["./node_modules/.bin/drizzle-kit", "migrate"]
+CMD ["sh", "-c", "./node_modules/.bin/drizzle-kit migrate && node /app/db-roles.mjs"]
 
 # Background worker
 FROM runtime AS worker
