@@ -245,6 +245,14 @@ restore_backup() {
 
 has_tty() { { : >/dev/tty; } 2>/dev/null; }
 
+# Two PostgreSQL roles (owner for migrations, non-superuser role for web/worker): the conversion of an
+# existing server is idempotent and provided by the release module (db_ensure_roles) when present.
+ensure_db_roles() {
+	has_fn db_ensure_roles || return 0
+	step "Rôles de la base de données"
+	db_ensure_roles || die "Rôles PostgreSQL non mis en place (voir ci-dessus) : rien d'autre n'a été changé."
+}
+
 notify() { has_fn notify_operator && { notify_operator "$1" "$2" >/dev/null 2>&1 || true; }; return 0; }
 
 # ── Compte administrateur ────────────────────────────────────────────────────
@@ -352,7 +360,7 @@ cmd_install() {
 		esac
 		shift
 	done
-	require_root
+	FIX_OWNERSHIP=1 require_root
 	require_repo
 	acquire_lock
 	step "Installation de Mentazia dans $APP_DIR"
@@ -380,6 +388,8 @@ cmd_install() {
 	prepare_version "$target"
 	activate_version "$target"
 	step "Démarrage"
+	compose up -d postgres
+	ensure_db_roles
 	compose up -d --remove-orphans
 	wait_healthy
 	install_cron
@@ -464,6 +474,7 @@ cmd_update() {
 	backup_id="$(backup_before pre-update)" || die "Sauvegarde impossible : mise à jour annulée, rien n'a été changé."
 	ok "Sauvegarde pré-mise-à-jour : $backup_id"
 
+	ensure_db_roles
 	prepare_version "$target"
 	local external
 	external="$(external_baseline)"

@@ -17,14 +17,22 @@ die() {
 	printf '%s✖ %s%s\n' "$RED" "$*" "$RESET" >&2
 	exit 1
 }
-trap 'die "Échec à la ligne $LINENO (commande : $BASH_COMMAND)"' ERR
+# Line and function only: the failing command itself may hold a secret.
+trap 'die "Échec à la ligne $LINENO (fonction ${FUNCNAME[0]:-principale})"' ERR
 
 STATE_DIR="${MENTAZIA_STATE_DIR:-/var/lib/mentazia}"
 LOCK_FILE="${MENTAZIA_LOCK_FILE:-/run/lock/mentazia.lock}"
 ASSUME_YES="${ASSUME_YES:-0}"
 CONFIG_FILE="${CONFIG_FILE:-}"
 
-compose() { docker compose --project-directory "$APP_DIR" -f "$COMPOSE_FILE" "$@"; }
+# Release mode (signed images) or source mode (built here): release.sh picks the files.
+compose() {
+	local files=(-f "$COMPOSE_FILE")
+	if declare -F release_compose_files >/dev/null; then
+		mapfile -t files < <(release_compose_files)
+	fi
+	docker compose --project-directory "$APP_DIR" "${files[@]}" "$@"
+}
 
 has_fn() { declare -F "$1" >/dev/null; }
 
@@ -34,7 +42,52 @@ call_opt() {
 	"$@"
 }
 
-require_root() { [[ ${MENTAZIA_TEST_EUID:-$EUID} -eq 0 ]] || die "Lancez ce script avec sudo (ou en root)."; }
+require_root() {
+	[[ ${MENTAZIA_TEST_EUID:-$EUID} -eq 0 ]] || die "Lancez ce script avec sudo (ou en root)."
+	check_install_ownership
+}
+
+# Root runs these files (and the nightly cron runs mentazia.sh): if another account could modify them,
+# or rename a parent folder, it could make root run its own code. Prints the first unsafe path.
+# Owned by root (or the test runner) and not writable by group/others, unless sticky like /tmp:
+# then others cannot rename or remove what they do not own.
+path_safe() {
+	local path="$1" owner="$2" uid mode
+	uid="$(stat -c '%u' "$path")"
+	mode="$(stat -c '%a' "$path")"
+	[[ "$uid" == 0 || "$uid" == "$owner" ]] || return 1
+	(((8#$mode & 8#022) == 0)) && return 0
+	[[ -d "$path" && -k "$path" ]]
+}
+
+unsafe_install_path() {
+	local owner=0 dir="$APP_DIR"
+	[[ -n "${MENTAZIA_TEST_EUID:-}" ]] && owner="$(id -u)"
+	while [[ "$dir" != / ]]; do
+		dir="$(dirname "$dir")"
+		path_safe "$dir" "$owner" || {
+			printf '%s' "$dir"
+			return 0
+		}
+	done
+	find "$APP_DIR" -path "$APP_DIR/backups" -prune -o -path "$APP_DIR/node_modules" -prune -o \( -type f -o -type d \) \
+		\( ! -uid "$owner" -o -perm /022 \) -print -quit 2>/dev/null
+}
+
+check_install_ownership() {
+	local bad
+	bad="$(unsafe_install_path)"
+	[[ -z "$bad" ]] && return 0
+	warn "$bad peut être modifié par un autre compte que root : ce serait une porte d'entrée vers root."
+	if [[ "${FIX_OWNERSHIP:-0}" == 1 ]] && confirm "Rendre $APP_DIR propriété de root, non modifiable par les autres comptes ?"; then
+		chown -R root:root "$APP_DIR"
+		chmod -R go-w "$APP_DIR"
+		bad="$(unsafe_install_path)"
+		[[ -z "$bad" ]] && { ok "Droits corrigés sur $APP_DIR"; return 0; }
+	fi
+	die "Installation refusée tant que $bad n'est pas protégé. Installez dans /opt/mentazia, ou :
+  sudo chown -R root:root $APP_DIR && sudo chmod -R go-w $APP_DIR"
+}
 
 require_repo() {
 	[[ -f "$COMPOSE_FILE" && -f "$APP_DIR/docker/Dockerfile" ]] ||
@@ -129,9 +182,12 @@ set_env() {
 	(
 		umask 077
 		if grep -qE "^$key=" "$ENV_FILE" 2>/dev/null; then
+			local tmp
+			tmp="$(mktemp "$ENV_FILE.XXXXXX")"
 			KEY="$key" VALUE="$quoted" awk 'BEGIN { k = ENVIRON["KEY"]; v = ENVIRON["VALUE"] }
-				index($0, k "=") == 1 { print k "=" v; next } { print }' "$ENV_FILE" >"$ENV_FILE.tmp"
-			cat "$ENV_FILE.tmp" >"$ENV_FILE" && rm -f "$ENV_FILE.tmp"
+				index($0, k "=") == 1 { print k "=" v; next } { print }' "$ENV_FILE" >"$tmp"
+			# Atomic: readers see the old file or the new one, never half of it.
+			mv -f "$tmp" "$ENV_FILE"
 		else
 			printf '%s=%s\n' "$key" "$quoted" >>"$ENV_FILE"
 		fi

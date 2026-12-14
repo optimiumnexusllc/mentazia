@@ -24,7 +24,7 @@ install_packages() {
 	step "Paquets système"
 	export DEBIAN_FRONTEND=noninteractive
 	apt-get update -qq
-	apt-get install -y -qq ca-certificates curl git openssl ufw fail2ban cron dnsutils nano jq \
+	apt-get install -y -qq ca-certificates curl gnupg git openssl ufw fail2ban cron dnsutils nano jq \
 		unattended-upgrades iproute2 >/dev/null
 	# A time source is required: payment signatures (Stripe, pawaPay) are refused when the clock drifts.
 	if ! systemctl is-active --quiet systemd-timesyncd && ! systemctl is-active --quiet chrony && ! systemctl is-active --quiet ntp; then
@@ -36,20 +36,46 @@ install_packages() {
 	ok "curl, git, openssl, ufw, fail2ban, cron, jq, synchronisation de l'heure installés"
 }
 
+# Fingerprint of Docker's release signing key, as published on docs.docker.com/engine/install.
+DOCKER_GPG_FINGERPRINT="9DC858229FC7DD38854AE2D88D81803C0EBFCD88"
+
+# Docker's official APT repository with its signing key (the procedure on docs.docker.com), rather than
+# piping a script into a shell: every package is then checked by APT against that key.
 install_docker() {
 	step "Docker"
 	if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
 		ok "Docker déjà présent : $(docker --version)"
-	else
-		local script
-		script="$(mktemp)"
-		# Downloaded to a file first so that a cut connection never runs half a script.
-		curl -fsSL --retry 3 https://get.docker.com -o "$script" || die "Téléchargement de l'installateur Docker impossible (accès à get.docker.com ?)."
-		sh "$script"
-		rm -f "$script"
-		ok "Docker installé : $(docker --version)"
+		systemctl enable --now docker >/dev/null 2>&1 || true
+		return 0
 	fi
+	local os_release="${MENTAZIA_OS_RELEASE:-/etc/os-release}" ID="" VERSION_CODENAME="" UBUNTU_CODENAME="" key="$SYSROOT/etc/apt/keyrings/docker.asc" fingerprint
+	# shellcheck disable=SC1090
+	. "$os_release"
+	[[ "$ID" == ubuntu || "$ID" == debian ]] || die "Installation automatique de Docker prévue pour Ubuntu et Debian seulement : installez Docker vous-même puis relancez."
+	install -m 0755 -d "$(dirname "$key")"
+	curl -fsSL --retry 3 "https://download.docker.com/linux/$ID/gpg" -o "$key.tmp" ||
+		die "Clé de signature Docker non téléchargée (accès à download.docker.com ?)."
+	fingerprint="$(gpg --show-keys --with-colons "$key.tmp" 2>/dev/null | awk -F: '$1 == "fpr" { print $10; exit }')"
+	if [[ "$fingerprint" != "$DOCKER_GPG_FINGERPRINT" ]]; then
+		rm -f "$key.tmp"
+		die "La clé téléchargée depuis download.docker.com n'est pas la clé officielle de Docker : installation arrêtée."
+	fi
+	mv "$key.tmp" "$key"
+	chmod a+r "$key"
+	local suite="${UBUNTU_CODENAME:-$VERSION_CODENAME}"
+	rm -f "$SYSROOT/etc/apt/sources.list.d/docker.list"
+	cat >"$SYSROOT/etc/apt/sources.list.d/docker.sources" <<EOF
+Types: deb
+URIs: https://download.docker.com/linux/$ID
+Suites: $suite
+Components: stable
+Architectures: $(dpkg --print-architecture)
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
+	apt-get update -qq
+	apt-get install -y -qq docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin >/dev/null
 	systemctl enable --now docker >/dev/null 2>&1 || true
+	ok "Docker installé depuis le dépôt officiel signé : $(docker --version)"
 }
 
 ensure_swap() {

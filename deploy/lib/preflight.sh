@@ -125,6 +125,7 @@ PF_OUTBOUND=(
 	"Let's Encrypt (certificats HTTPS)|https://acme-v02.api.letsencrypt.org/directory|1"
 	"Docker Hub (images de base)|https://registry-1.docker.io/v2/|1"
 	"GitHub (versions publiées)|https://api.github.com|1"
+	"Dépôt APT de Docker|https://download.docker.com/linux/|1"
 	"Registre GHCR (images Mentazia)|https://ghcr.io/v2/|0"
 	"Stripe|https://api.stripe.com|0"
 	"Resend (e-mails)|https://api.resend.com|0"
@@ -156,7 +157,7 @@ pf_outbound() {
 	elif ((${#warned[@]})); then
 		pf_add outbound warn "Injoignables : ${warned[*]}" "Ces services ne fonctionneront pas tant qu'ils restent injoignables depuis le serveur."
 	else
-		pf_add outbound ok "Accès sortant : Let's Encrypt, Docker Hub, GitHub, GHCR, Stripe, Resend, OpenRouter, cloro, pawaPay"
+		pf_add outbound ok "Accès sortant : Let's Encrypt, Docker Hub, GitHub, dépôt Docker, GHCR, Stripe, Resend, OpenRouter, cloro, pawaPay"
 	fi
 }
 

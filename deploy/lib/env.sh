@@ -295,6 +295,10 @@ configure_env() {
 		configure_theme "$id" "$title" "$optional"
 	done
 	apply_extra_answers
+	# Set by get.sh: where the signed releases come from (deploy/lib/release.sh).
+	if [[ "${MENTAZIA_RELEASE_REPO:-}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
+		set_env MENTAZIA_RELEASE_REPO "$MENTAZIA_RELEASE_REPO"
+	fi
 	set_env DEPLOYMENT_MODE "$(get_env DEPLOYMENT_MODE | grep . || echo cloud)"
 
 	if ((${#CONFIG_ERRORS[@]})); then

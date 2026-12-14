@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Test double: records the call and succeeds.
+echo "apt-get $*" >>"${FAKE_LOG:-/dev/null}"
+exit 0
