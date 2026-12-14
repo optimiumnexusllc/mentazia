@@ -1,12 +1,12 @@
 /** The figures of the admin "Payments › Follow-up" page, read from the database only. */
 
-import { and, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lt } from "drizzle-orm";
 import { db } from "../db/db";
 import { organization, subscription } from "../db/schema";
 import { billingBackfillRuns, billingEvents, billingSubscriptionPrices } from "../db/schema-billing";
 import { RateBook } from "../revenue/fx";
 import { loadReferenceRates } from "../revenue/store";
-import { lastWebhookEventAt } from "./events";
+import { eventsInMode, type LivemodeFilter, lastWebhookEventAt } from "./events";
 import {
 	type EurEquivalent,
 	eurEquivalent,
@@ -19,6 +19,8 @@ import {
 	refundsBetween,
 	sumByKey,
 } from "./metrics";
+
+export type { LivemodeFilter };
 
 const DAY_MS = 86_400_000;
 const RENEWAL_WINDOW_DAYS = 30;
@@ -50,7 +52,38 @@ export interface SubscriptionRow {
 	price: typeof billingSubscriptionPrices.$inferSelect | null;
 }
 
-export async function loadSubscriptions(organizationId?: string): Promise<SubscriptionRow[]> {
+/** The mode of subscriptions the journal has no price for, from any event about them. */
+async function modesFromEvents(subscriptionIds: readonly string[]): Promise<Map<string, boolean>> {
+	if (subscriptionIds.length === 0) return new Map();
+	const rows = await db
+		.selectDistinctOn([billingEvents.stripeSubscriptionId], {
+			id: billingEvents.stripeSubscriptionId,
+			livemode: billingEvents.livemode,
+		})
+		.from(billingEvents)
+		.where(inArray(billingEvents.stripeSubscriptionId, [...subscriptionIds]));
+	return new Map(rows.flatMap((row) => (row.id ? [[row.id, row.livemode] as const] : [])));
+}
+
+/**
+ * better-auth's subscription table does not say whether a subscription is test or live, so a row is kept when its
+ * stored price or any event about it is in the wanted mode, or when nothing tells (it then shows as unpriced).
+ */
+async function inMode(rows: SubscriptionRow[], livemode: LivemodeFilter): Promise<SubscriptionRow[]> {
+	if (livemode === null) return rows;
+	const unknown = rows.flatMap((row) => (!row.price && row.stripeSubscriptionId ? [row.stripeSubscriptionId] : []));
+	const fromEvents = await modesFromEvents(unknown);
+	return rows.filter((row) => {
+		const mode =
+			row.price?.livemode ?? (row.stripeSubscriptionId ? fromEvents.get(row.stripeSubscriptionId) : undefined);
+		return mode === undefined || mode === livemode;
+	});
+}
+
+export async function loadSubscriptions(
+	organizationId?: string,
+	livemode: LivemodeFilter = null,
+): Promise<SubscriptionRow[]> {
 	const rows = await db
 		.select({ sub: subscription, orgName: organization.name, price: billingSubscriptionPrices })
 		.from(subscription)
@@ -60,7 +93,7 @@ export async function loadSubscriptions(organizationId?: string): Promise<Subscr
 			eq(billingSubscriptionPrices.stripeSubscriptionId, subscription.stripeSubscriptionId),
 		)
 		.where(organizationId ? eq(subscription.referenceId, organizationId) : undefined);
-	return rows.map(({ sub, orgName, price }) => ({
+	const mapped = rows.map(({ sub, orgName, price }) => ({
 		id: sub.id,
 		organizationId: sub.referenceId,
 		organizationName: orgName,
@@ -75,7 +108,11 @@ export async function loadSubscriptions(organizationId?: string): Promise<Subscr
 		endedAt: sub.endedAt ?? price?.endedAt ?? null,
 		price,
 	}));
+	return inMode(mapped, livemode);
 }
+
+/** A price row whose amounts are unknown (lines empty) is no price for the revenue figures. */
+export const hasKnownPrice = (row: SubscriptionRow): boolean => Boolean(row.price && row.price.lines.length > 0);
 
 export interface PlanCount {
 	plan: string;
@@ -118,7 +155,7 @@ export function countByPlan(rows: readonly SubscriptionRow[]): PlanCount[] {
 /** Stripe's figure where known; better-auth's status is the one the app enforces, so it wins. */
 const pricedSubscriptions = (rows: readonly SubscriptionRow[]) =>
 	rows.flatMap((row) =>
-		row.price
+		row.price && hasKnownPrice(row)
 			? [{ status: row.status, currency: row.price.currency, lines: row.price.lines, discounts: row.price.discounts }]
 			: [],
 	);
@@ -146,7 +183,7 @@ export async function organizationNames(ids: readonly (string | null)[]): Promis
 	return new Map(rows.map((row) => [row.id, row.name]));
 }
 
-export async function openDisputes(): Promise<DisputeView[]> {
+export async function openDisputes(livemode: LivemodeFilter = null): Promise<DisputeView[]> {
 	const latest = await db
 		.selectDistinctOn([billingEvents.objectId], {
 			objectId: billingEvents.objectId,
@@ -158,7 +195,7 @@ export async function openDisputes(): Promise<DisputeView[]> {
 			at: billingEvents.stripeCreatedAt,
 		})
 		.from(billingEvents)
-		.where(inArray(billingEvents.type, [...DISPUTE_EVENT_TYPES]))
+		.where(and(inArray(billingEvents.type, [...DISPUTE_EVENT_TYPES]), eventsInMode(livemode)))
 		.orderBy(billingEvents.objectId, desc(billingEvents.stripeCreatedAt), desc(billingEvents.receivedAt));
 	const open = latest.filter((row) => row.objectId && isOpenDispute(row.details.status));
 	const names = await organizationNames(open.map((row) => row.organizationId));
@@ -178,7 +215,7 @@ export async function openDisputes(): Promise<DisputeView[]> {
 		.sort((a, b) => (a.dueBy ?? "9").localeCompare(b.dueBy ?? "9"));
 }
 
-async function monthRefunds(from: Date, to: Date): Promise<Record<string, number>> {
+async function monthRefunds(from: Date, to: Date, livemode: LivemodeFilter): Promise<Record<string, number>> {
 	const chargesInMonth = db
 		.select({ id: billingEvents.objectId })
 		.from(billingEvents)
@@ -187,6 +224,7 @@ async function monthRefunds(from: Date, to: Date): Promise<Record<string, number
 				eq(billingEvents.type, "charge.refunded"),
 				gte(billingEvents.stripeCreatedAt, from),
 				lt(billingEvents.stripeCreatedAt, to),
+				eventsInMode(livemode),
 			),
 		);
 	const rows = await db
@@ -215,7 +253,7 @@ export interface FailedPayments {
 	byCurrency: Record<string, number>;
 }
 
-async function monthFailedPayments(from: Date, to: Date): Promise<FailedPayments> {
+async function monthFailedPayments(from: Date, to: Date, livemode: LivemodeFilter): Promise<FailedPayments> {
 	const rows = await db
 		.select({ invoiceId: billingEvents.objectId, amount: billingEvents.amount, currency: billingEvents.currency })
 		.from(billingEvents)
@@ -224,6 +262,7 @@ async function monthFailedPayments(from: Date, to: Date): Promise<FailedPayments
 				eq(billingEvents.type, "invoice.payment_failed"),
 				gte(billingEvents.stripeCreatedAt, from),
 				lt(billingEvents.stripeCreatedAt, to),
+				eventsInMode(livemode),
 			),
 		);
 	const latestByInvoice = new Map(rows.map((row) => [row.invoiceId ?? "", row]));
@@ -296,7 +335,7 @@ export interface UpcomingView {
 }
 
 function nextInvoiceAmount(row: SubscriptionRow): number | null {
-	if (!row.price || row.price.lines.length === 0) return null;
+	if (!row.price || !hasKnownPrice(row)) return null;
 	return row.price.lines.reduce((sum, line) => sum + line.unitAmount * line.quantity, 0);
 }
 
@@ -343,12 +382,28 @@ export interface BillingDashboard {
 	renewals: UpcomingView[];
 	trialsEnding: UpcomingView[];
 	lastWebhookAt: string | null;
-	lastBackfill: { at: string; inserted: number; read: number; error: string | null } | null;
+	lastBackfill: {
+		at: string;
+		finished: boolean;
+		inserted: number;
+		read: number;
+		subscriptionsSynced: number;
+		error: string | null;
+	} | null;
 }
 
 async function lastBackfillRun(): Promise<BillingDashboard["lastBackfill"]> {
 	const [run] = await db.select().from(billingBackfillRuns).orderBy(desc(billingBackfillRuns.startedAt)).limit(1);
-	return run ? { at: run.startedAt.toISOString(), inserted: run.inserted, read: run.read, error: run.error } : null;
+	return run
+		? {
+				at: run.startedAt.toISOString(),
+				finished: run.finishedAt !== null,
+				inserted: run.inserted,
+				read: run.read,
+				subscriptionsSynced: run.subscriptionsSynced,
+				error: run.error,
+			}
+		: null;
 }
 
 const dayString = (date: Date) => date.toISOString().slice(0, "yyyy-mm-dd".length);
@@ -359,17 +414,21 @@ async function eurBook(now: Date): Promise<RateBook> {
 	return new RateBook(await loadReferenceRates(dayString(from), dayString(to)));
 }
 
-export async function billingDashboard(now = new Date()): Promise<BillingDashboard> {
+const isOverdue = (row: SubscriptionRow, now: Date) =>
+	REVENUE_STATUSES.has(row.status) && row.periodEnd !== null && row.periodEnd.getTime() < now.getTime() - DAY_MS;
+
+/** `livemode`: the mode of the server's Stripe key, so test and live figures never mix; null for both. */
+export async function billingDashboard(now = new Date(), livemode: LivemodeFilter = null): Promise<BillingDashboard> {
 	const { from, to } = monthBounds(now);
-	const rows = await loadSubscriptions();
+	const rows = await loadSubscriptions(undefined, livemode);
 	const revenueRows = rows.filter((row) => REVENUE_STATUSES.has(row.status));
 	const mrr = mrrByCurrency(pricedSubscriptions(rows), now);
 	const [failed, refunds, disputes, dunning, lastWebhookAt, lastBackfill, book] = await Promise.all([
-		monthFailedPayments(from, to),
-		monthRefunds(from, to),
-		openDisputes(),
+		monthFailedPayments(from, to, livemode),
+		monthRefunds(from, to, livemode),
+		openDisputes(livemode),
 		dunningInProgress(rows),
-		lastWebhookEventAt(),
+		lastWebhookEventAt(livemode),
 		lastBackfillRun(),
 		eurBook(now),
 	]);
@@ -379,12 +438,16 @@ export async function billingDashboard(now = new Date()): Promise<BillingDashboa
 		mrr,
 		mrrEur: eurEquivalent(mrr, book, dayString(now)),
 		revenueSubscriptions: revenueRows.length,
-		unpricedSubscriptions: revenueRows.filter((row) => !row.price).length,
-		overdueRenewals: revenueRows.filter((row) => row.periodEnd && row.periodEnd.getTime() < now.getTime() - DAY_MS)
-			.length,
+		unpricedSubscriptions: revenueRows.filter((row) => !hasKnownPrice(row)).length,
+		overdueRenewals: rows.filter((row) => isOverdue(row, now)).length,
 		plans: countByPlan(rows),
 		movement: monthMovement(
-			rows.map((row) => ({ startedAt: row.price?.startedAt ?? null, endedAt: row.endedAt, trialEnd: row.trialEnd })),
+			rows.map((row) => ({
+				status: row.status,
+				startedAt: row.price?.startedAt ?? null,
+				endedAt: row.endedAt,
+				trialEnd: row.trialEnd,
+			})),
 			from,
 			to,
 		),
@@ -405,20 +468,14 @@ export async function billingDashboard(now = new Date()): Promise<BillingDashboa
 	};
 }
 
-/** Subscriptions bringing revenue now, for the silence alert. */
-export async function countRevenueSubscriptions(): Promise<number> {
-	const [row] = await db
-		.select({ count: sql<number>`count(*)::int` })
-		.from(subscription)
-		.where(inArray(subscription.status, [...REVENUE_STATUSES, "trialing"]));
-	return row?.count ?? 0;
-}
-
-/** Active subscriptions whose period ended before `before`: their renewal never reached the app. */
-export async function countOverdueRenewals(before: Date): Promise<number> {
-	const [row] = await db
-		.select({ count: sql<number>`count(*)::int` })
-		.from(subscription)
-		.where(and(inArray(subscription.status, [...REVENUE_STATUSES]), lt(subscription.periodEnd, before)));
-	return row?.count ?? 0;
+/** Subscriptions running now, and those whose renewal is over a day late, for the silence alert. */
+export async function revenueCounts(
+	now: Date,
+	livemode: LivemodeFilter,
+): Promise<{ running: number; overdueRenewals: number }> {
+	const rows = await loadSubscriptions(undefined, livemode);
+	return {
+		running: rows.filter((row) => REVENUE_STATUSES.has(row.status) || row.status === "trialing").length,
+		overdueRenewals: rows.filter((row) => isOverdue(row, now)).length,
+	};
 }

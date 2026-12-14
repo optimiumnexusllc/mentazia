@@ -11,6 +11,7 @@ import { BackfillButton, ExportsCard } from "@/components/billing-suivi/actions"
 import {
 	DisputesTable,
 	DunningTable,
+	EmailBanner,
 	HealthBanner,
 	KpiRow,
 	PlansTable,
@@ -30,6 +31,8 @@ export const Route = createFileRoute("/_authed/admin/billing/suivi/")({
 	component: BillingSuivi,
 });
 
+const BACKFILL_POLL_MS = 5000;
+
 function modeLabel(mode: SuiviData["mode"]): string {
 	if (mode === "live") return tl("Stripe en production", "Stripe Live Mode");
 	if (mode === "test") return tl("Stripe en mode test", "Stripe Test Mode");
@@ -40,6 +43,7 @@ function Body({ data }: { data: SuiviData }) {
 	const { dashboard } = data;
 	return (
 		<div className="space-y-6">
+			{data.emailConfigured ? null : <EmailBanner />}
 			<HealthBanner data={dashboard} />
 			<KpiRow data={dashboard} />
 			<div className="grid gap-6 xl:grid-cols-2">
@@ -74,6 +78,10 @@ function BillingSuivi() {
 	const { data, isPending, error } = useQuery({
 		queryKey: ["admin", "billing", "suivi"],
 		queryFn: () => getBillingSuiviFn(),
+		refetchInterval: (query) => {
+			const run = query.state.data?.dashboard.lastBackfill;
+			return run && !run.finished ? BACKFILL_POLL_MS : false;
+		},
 	});
 	return (
 		<div className="space-y-8">

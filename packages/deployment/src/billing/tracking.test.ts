@@ -48,10 +48,15 @@ describe("onStripeEvent", () => {
 
 describe("stripeMode", () => {
 	it("tells test from live by the key's prefix only", () => {
-		expect(stripeMode("sk_test_abc")).toBe("test");
-		expect(stripeMode("rk_live_abc")).toBe("live");
-		expect(stripeMode("sk_live_abc")).toBe("live");
+		expect(stripeMode("sk_test_abcdefgh")).toBe("test");
+		expect(stripeMode("rk_live_abcdefgh")).toBe("live");
+		expect(stripeMode("sk_live_abcdefgh")).toBe("live");
 		expect(stripeMode("")).toBeNull();
+	});
+
+	it("does not take a key it does not recognize for a test key", () => {
+		expect(stripeMode("pk_live_abcdefgh")).toBeNull();
+		expect(stripeMode("sk_typo")).toBeNull();
 	});
 });
 

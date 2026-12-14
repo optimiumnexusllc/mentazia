@@ -9,6 +9,8 @@
  *   … stripe:verify --wait     then, in another terminal: stripe trigger customer.subscription.updated
  */
 
+import { randomUUID } from "node:crypto";
+import { recordCatalogPrices } from "@workspace/lib/billing/catalog-prices";
 import { appendBillingAudit, readStoredWebhook, saveStoredWebhook } from "@workspace/lib/billing/config-store";
 import { pool } from "@workspace/lib/db/db";
 import Stripe from "stripe";
@@ -38,7 +40,12 @@ function step(ok: boolean, text: string): void {
 async function checkPrices(stripe: Stripe, mode: "test" | "live"): Promise<void> {
 	const before = await readCatalogState(stripe);
 	console.log(`  ${before.actions.length} step(s) to bring Stripe in line with plans.ts`);
-	const result = await executeCatalogSync(stripe, mode, before.actions, before.products);
+	const result = await executeCatalogSync(stripe, {
+		mode,
+		state: before,
+		attempt: randomUUID(),
+		record: recordCatalogPrices,
+	});
 	step(
 		result.failed === null,
 		`prices synchronized (${result.done.length} step(s))${result.failed ? `: ${result.failed.message}` : ""}`,
@@ -71,7 +78,7 @@ async function checkWebhook(stripe: Stripe, mode: "test" | "live", url: string):
 	const actions = planWebhookRepair(inspection, storedId, { rotate: false, required });
 	console.log(`  ${actions.length} webhook change(s): ${actions.map((action) => action.kind).join(", ") || "none"}`);
 	await applyWebhookPlan(stripe, actions, {
-		idempotencyKey: webhookIdempotencyKey(mode, actions),
+		idempotencyKey: webhookIdempotencyKey(mode, actions, randomUUID()),
 		onCreated: (endpoint, secret) =>
 			saveStoredWebhook({
 				mode,
@@ -96,7 +103,7 @@ async function checkWebhook(stripe: Stripe, mode: "test" | "live", url: string):
 	step(now?.hasSecret === true, "its signing secret is stored sealed and opens with BETTER_AUTH_SECRET");
 
 	const verifying = withConfiguredWebhookSecrets(stripe, mode, { ...DEFAULT_SECRET_SOURCES, record: async () => {} });
-	const [secret] = await DEFAULT_SECRET_SOURCES.stored(mode);
+	const [secret] = (await DEFAULT_SECRET_SOURCES.stored(mode)).secrets;
 	const payload = JSON.stringify({ id: "evt_stripe_verify", object: "event", type: "ping", data: { object: {} } });
 	const header = stripe.webhooks.generateTestHeaderString({ payload, secret: secret?.secret ?? "" });
 	const event = await verifying.webhooks.constructEventAsync(payload, header, "unused").catch(() => null);

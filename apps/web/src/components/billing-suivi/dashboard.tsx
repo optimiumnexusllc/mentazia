@@ -48,6 +48,23 @@ function OrgLink({ id, name }: { id: string | null; name: string | null }) {
 	);
 }
 
+export function EmailBanner() {
+	return (
+		<Alert variant="destructive">
+			<IconAlertTriangle aria-hidden="true" />
+			<AlertTitle>{tl("Les e-mails de paiement ne partent pas", "Payment E-mails Are Not Sent")}</AlertTitle>
+			<AlertDescription>
+				<p>
+					{tl(
+						"RESEND_API_KEY ou RESEND_FROM_EMAIL manque dans l’environnement du serveur : ni les alertes de cette page (litiges, rafales d’échecs, webhook muet), ni les e-mails d’impayé aux clients ne sont envoyés.",
+						"RESEND_API_KEY or RESEND_FROM_EMAIL is missing from the server environment: neither this page’s alerts (disputes, failed-payment bursts, silent webhook) nor the unpaid-invoice e-mails to customers are sent.",
+					)}
+				</p>
+			</AlertDescription>
+		</Alert>
+	);
+}
+
 export function HealthBanner({ data }: { data: BillingDashboard }) {
 	const running = data.revenueSubscriptions;
 	const quietDays = data.lastWebhookAt
@@ -81,8 +98,8 @@ export function HealthBanner({ data }: { data: BillingDashboard }) {
 				))}
 				<p>
 					{tl(
-						"Vérifiez l’adresse et le secret du webhook dans Paiements › Configuration, puis lancez « Rattraper depuis Stripe ».",
-						"Check the webhook URL and secret in Payments › Configuration, then run “Catch Up from Stripe”.",
+						"Vérifiez l’adresse et le secret du webhook dans Paiements › Configuration, puis renvoyez les événements manqués depuis Stripe (Workbench › Webhooks) : seuls ces renvois mettent à jour le statut des abonnements. « Rattraper depuis Stripe » complète ce journal sans changer ces statuts.",
+						"Check the webhook URL and secret in Payments › Setup, then resend the missed events from Stripe (Workbench › Webhooks): only those deliveries update subscription statuses. “Catch Up from Stripe” fills in this log without changing them.",
 					)}
 				</p>
 			</AlertDescription>

@@ -123,6 +123,22 @@ function WebhookFacts({ status }: { status: WebhookStatus }) {
 					<dt className="inline text-muted-foreground">{tl("Secret de signature : ", "Signing secret: ")}</dt>
 					<dd className="inline">{SECRET_SOURCE[status.secretSource]()}</dd>
 				</div>
+				{status.envSecretIgnored ? (
+					<div className="rounded-md border border-amber-400 bg-amber-50 p-2 text-amber-950" role="note">
+						{tl(
+							"STRIPE_WEBHOOK_SECRET est encore définie dans l’environnement du serveur, mais n’est plus acceptée depuis que le secret créé ici est conservé. Retirez cette variable.",
+							"STRIPE_WEBHOOK_SECRET is still set in the server environment but is no longer accepted since the secret created here is stored. Remove that variable.",
+						)}
+					</div>
+				) : null}
+				{status.stored?.secretUnreadable ? (
+					<div className="rounded-md border border-red-400 bg-red-50 p-2 text-red-950" role="alert">
+						{tl(
+							"Le secret conservé ne peut plus être déchiffré : BETTER_AUTH_SECRET a changé depuis sa création. Les livraisons ne sont acceptées qu’avec STRIPE_WEBHOOK_SECRET si elle est définie. Cliquez sur « Réparer le Webhook » : un nouveau webhook est créé et son secret conservé.",
+							"The stored secret can no longer be decrypted: BETTER_AUTH_SECRET changed since it was created. Deliveries are only accepted with STRIPE_WEBHOOK_SECRET, if set. Click “Repair Webhook”: a new webhook is created and its secret stored.",
+						)}
+					</div>
+				) : null}
 				{status.stored?.rotationGraceUntil ? (
 					<div className="text-muted-foreground">
 						{tl(
@@ -278,8 +294,8 @@ export function WebhookCard({ status }: { status: WebhookStatus }) {
 				{dialog === "rotate" ? (
 					<p>
 						{tl(
-							"Un nouveau webhook est créé et son secret conservé chiffré, puis l’ancien est supprimé. L’ancien secret reste accepté 15 minutes : aucun événement n’est perdu.",
-							"A new webhook is created and its secret kept encrypted, then the old one is deleted. The old secret stays accepted for 15 minutes: no event is lost.",
+							"Un nouveau webhook est créé et son secret conservé chiffré, puis l’ancien est supprimé. Les événements suivants vont au nouveau ; ceux déjà signés avec l’ancien secret restent acceptés 15 minutes. En revanche, la suppression annule les nouvelles tentatives que Stripe gardait en attente pour l’ancien webhook : si des livraisons échouaient récemment, renvoyez ces événements depuis Stripe (Workbench › Webhooks) après la rotation.",
+							"A new webhook is created and its secret kept encrypted, then the old one is deleted. Later events go to the new one; those already signed with the old secret stay accepted for 15 minutes. Deleting the old webhook does cancel the retries Stripe still had pending for it: if deliveries were failing recently, resend those events from Stripe (Workbench › Webhooks) after the rotation.",
 						)}
 					</p>
 				) : (

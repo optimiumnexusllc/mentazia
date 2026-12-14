@@ -213,29 +213,58 @@ export function extractEvent(event: StripeEventLike): ExtractedEvent {
 
 const INTERVALS = new Set(["day", "week", "month", "year"]);
 
-function priceLine(item: unknown): BillingPriceLine | null {
+/**
+ * An amount in `currency`: the object's own when that is its currency, else its `currency_options` entry (which
+ * Stripe sends only when expanded). Undefined when unknown; a price priced in USD and billed in XOF must never be
+ * read as its USD figure.
+ */
+function amountIn(
+	source: Obj | null,
+	field: "unit_amount" | "amount_off",
+	currency: string,
+): number | null | undefined {
+	if (!source) return undefined;
+	if (str(source.currency)?.toLowerCase() === currency) return int(source[field]);
+	const option = asObj(asObj(source.currency_options)?.[currency]);
+	return option ? int(option[field]) : undefined;
+}
+
+type LineRead = { line: BillingPriceLine | null; incomplete: boolean };
+
+function priceLine(item: unknown, currency: string): LineRead {
 	const price = asObj(asObj(item)?.price);
 	const recurring = asObj(price?.recurring);
-	const unitAmount = int(price?.unit_amount);
 	const interval = str(recurring?.interval);
-	if (unitAmount === null || !interval || !INTERVALS.has(interval)) return null;
+	if (!interval || !INTERVALS.has(interval)) return { line: null, incomplete: false };
+	const unitAmount = amountIn(price, "unit_amount", currency);
+	if (unitAmount === undefined || unitAmount === null) return { line: null, incomplete: true };
 	return {
-		unitAmount,
-		quantity: int(asObj(item)?.quantity) ?? 1,
-		interval: interval as BillingPriceLine["interval"],
-		intervalCount: int(recurring?.interval_count) ?? 1,
-		lookupKey: str(price?.lookup_key),
+		line: {
+			unitAmount,
+			quantity: int(asObj(item)?.quantity) ?? 1,
+			interval: interval as BillingPriceLine["interval"],
+			intervalCount: int(recurring?.interval_count) ?? 1,
+			lookupKey: str(price?.lookup_key),
+		},
+		incomplete: false,
 	};
 }
 
-/** A discount Stripe sent expanded; one left as an id carries no amount and is skipped. */
-function discountOf(value: unknown): BillingDiscount | null {
+type DiscountRead = { discount: BillingDiscount | null; incomplete: boolean };
+
+/** A discount whose coupon Stripe sent expanded; a bare id, or an amount off in another currency, needs a read. */
+function discountOf(value: unknown, currency: string): DiscountRead {
 	const discount = asObj(value);
 	const coupon = asObj(discount?.coupon) ?? asObj(asObj(discount?.source)?.coupon);
-	const duration = str(coupon?.duration);
-	if (!coupon || (duration !== "forever" && duration !== "once" && duration !== "repeating")) return null;
+	if (!coupon) return { discount: null, incomplete: true };
+	const duration = str(coupon.duration);
+	if (duration !== "forever" && duration !== "once" && duration !== "repeating") {
+		return { discount: null, incomplete: false };
+	}
 	const percentOff = typeof coupon.percent_off === "number" ? coupon.percent_off : null;
-	return { percentOff, amountOff: int(coupon.amount_off), duration, end: isoFromUnix(discount?.end) };
+	const amountOff = percentOff === null ? amountIn(coupon, "amount_off", currency) : null;
+	if (amountOff === undefined) return { discount: null, incomplete: true };
+	return { discount: { percentOff, amountOff, duration, end: isoFromUnix(discount?.end) }, incomplete: false };
 }
 
 export interface SubscriptionFacts {
@@ -243,10 +272,14 @@ export interface SubscriptionFacts {
 	stripeCustomerId: string | null;
 	status: string;
 	currency: string;
+	/** In the subscription's currency; empty when any line's amount in it is unknown, so no partial figure counts. */
 	lines: BillingPriceLine[];
 	discounts: BillingDiscount[];
-	/** Whether a discount was sent as a bare id, so its amount is unknown until the subscription is read again. */
-	unexpandedDiscounts: boolean;
+	/**
+	 * Whether a price or coupon came without its amount in the subscription's currency (Stripe sends currency
+	 * options and coupons only when expanded): the subscription should be read again.
+	 */
+	incomplete: boolean;
 	startedAt: Date | null;
 	trialEnd: Date | null;
 	currentPeriodEnd: Date | null;
@@ -257,13 +290,23 @@ export interface SubscriptionFacts {
 
 const dateOrNull = (iso: string | null) => (iso ? new Date(iso) : null);
 
-function discountsOf(subscription: Obj): { discounts: BillingDiscount[]; unexpanded: boolean } {
+function discountsOf(subscription: Obj, currency: string): { discounts: BillingDiscount[]; incomplete: boolean } {
 	const raw = [
 		...(Array.isArray(subscription.discounts) ? subscription.discounts : []),
 		...(subscription.discount ? [subscription.discount] : []),
 	];
-	const discounts = raw.map(discountOf).filter((value): value is BillingDiscount => value !== null);
-	return { discounts, unexpanded: raw.some((value) => typeof value === "string") };
+	const reads = raw.map((value) => discountOf(value, currency));
+	return {
+		discounts: reads.flatMap((read) => (read.discount ? [read.discount] : [])),
+		incomplete: reads.some((read) => read.incomplete),
+	};
+}
+
+function linesOf(subscription: Obj, currency: string): { lines: BillingPriceLine[]; incomplete: boolean } {
+	const items = asObj(subscription.items)?.data;
+	const reads = (Array.isArray(items) ? items : []).map((item) => priceLine(item, currency));
+	const incomplete = reads.some((read) => read.incomplete);
+	return { lines: incomplete ? [] : reads.flatMap((read) => (read.line ? [read.line] : [])), incomplete };
 }
 
 /** What a subscription object says it costs; null when it is not a subscription. */
@@ -271,16 +314,17 @@ export function subscriptionFacts(object: object): SubscriptionFacts | null {
 	const subscription = object as Obj;
 	const id = str(subscription.id);
 	if (str(subscription.object) !== "subscription" || !id) return null;
-	const items = asObj(subscription.items)?.data;
-	const { discounts, unexpanded } = discountsOf(subscription);
+	const currency = (str(subscription.currency) ?? "usd").toLowerCase();
+	const lines = linesOf(subscription, currency);
+	const discounts = discountsOf(subscription, currency);
 	return {
 		stripeSubscriptionId: id,
 		stripeCustomerId: idOf(subscription.customer),
 		status: str(subscription.status) ?? "unknown",
-		currency: (str(subscription.currency) ?? "usd").toLowerCase(),
-		lines: (Array.isArray(items) ? items : []).map(priceLine).filter((line): line is BillingPriceLine => line !== null),
-		discounts,
-		unexpandedDiscounts: unexpanded,
+		currency,
+		lines: discounts.incomplete ? [] : lines.lines,
+		discounts: discounts.discounts,
+		incomplete: lines.incomplete || discounts.incomplete,
 		startedAt: dateOrNull(isoFromUnix(subscription.start_date)),
 		trialEnd: dateOrNull(isoFromUnix(subscription.trial_end)),
 		currentPeriodEnd: dateOrNull(subscriptionPeriodEnd(subscription)),
@@ -289,3 +333,9 @@ export function subscriptionFacts(object: object): SubscriptionFacts | null {
 		livemode: subscription.livemode === true,
 	};
 }
+
+/** What `retrieveSubscription` expands so a subscription's cost can be read in its own currency. */
+export const SUBSCRIPTION_COST_EXPAND = [
+	"items.data.price.currency_options",
+	"discounts.source.coupon.currency_options",
+];

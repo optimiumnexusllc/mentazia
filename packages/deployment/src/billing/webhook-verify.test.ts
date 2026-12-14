@@ -3,7 +3,12 @@ import Stripe from "stripe";
 import { describe, expect, it, vi } from "vitest";
 import { guardBillingAction, LIVE_CONFIRMATION } from "./config-guard";
 import { stripeKeyInfo } from "./stripe-key";
-import { NoWebhookSecretError, type SecretSources, withConfiguredWebhookSecrets } from "./webhook-verify";
+import {
+	NoStripeKeyError,
+	NoWebhookSecretError,
+	type SecretSources,
+	withConfiguredWebhookSecrets,
+} from "./webhook-verify";
 
 const stripe = new Stripe("sk_test_placeholder0000");
 const payload = JSON.stringify({
@@ -17,8 +22,12 @@ function signed(secret: string): string {
 	return stripe.webhooks.generateTestHeaderString({ payload, secret });
 }
 
-function sources(stored: CandidateSecret[], env?: string): SecretSources & { record: ReturnType<typeof vi.fn> } {
-	return { stored: async () => stored, env: () => env, record: vi.fn(async () => {}) };
+function sources(
+	stored: CandidateSecret[],
+	env?: string,
+	envAccepted = true,
+): SecretSources & { record: ReturnType<typeof vi.fn> } {
+	return { stored: async () => ({ secrets: stored, envAccepted }), env: () => env, record: vi.fn(async () => {}) };
 }
 
 describe("webhook secret priority", () => {
@@ -45,6 +54,21 @@ describe("webhook secret priority", () => {
 		const client = withConfiguredWebhookSecrets(stripe, "test", from);
 		await client.webhooks.constructEventAsync(payload, signed("whsec_env"), "ignored");
 		expect(from.record.mock.calls[0]?.[2]).toBe("env");
+	});
+
+	it("ignores STRIPE_WEBHOOK_SECRET once a stored secret is past its grace", async () => {
+		const from = sources([{ source: "stored", secret: "whsec_stored" }], "whsec_env", false);
+		const client = withConfiguredWebhookSecrets(stripe, "test", from);
+		await expect(client.webhooks.constructEventAsync(payload, signed("whsec_env"), "ignored")).rejects.toThrow();
+		expect(from.record).not.toHaveBeenCalled();
+	});
+
+	it("refuses every delivery when the server key is missing or not a Stripe secret key", async () => {
+		const from = sources([{ source: "stored", secret: "whsec_stored" }], "whsec_env");
+		const client = withConfiguredWebhookSecrets(stripe, () => null, from);
+		await expect(client.webhooks.constructEventAsync(payload, signed("whsec_stored"), "x")).rejects.toBeInstanceOf(
+			NoStripeKeyError,
+		);
 	});
 
 	it("ignores the secret the plugin passes, and refuses a forged or tampered body", async () => {

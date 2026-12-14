@@ -76,12 +76,18 @@ function actionText(action: SyncAction, preview: PricePreview): string {
 	}
 	if (action.kind === "reactivate-price")
 		return tl(`Réactiver le prix ${action.lookupKey}`, `Reactivate price ${action.lookupKey}`);
+	if (action.kind === "tag-price") {
+		return tl(
+			`Marquer le prix ${action.priceId} comme ${action.lookupKey}, pour le reconnaître même sans clé`,
+			`Tag price ${action.priceId} as ${action.lookupKey}, so it is recognized even without its key`,
+		);
+	}
 	if (!action.replaces) return tl(`Créer le prix ${action.lookupKey}`, `Create price ${action.lookupKey}`);
 	const subscribers = preview.subscribers[action.replaces];
 	const count = subscribers ? `${subscribers.capped ? "≥ " : ""}${subscribers.count}` : "?";
 	return tl(
-		`Créer un nouveau prix ${action.lookupKey} et lui transférer la clé. ${count} abonnement(s) restent sur l’ancien prix ${action.replaces} et continuent de payer l’ancien montant.`,
-		`Create a new ${action.lookupKey} price and move the key to it. ${count} subscription(s) stay on the old price ${action.replaces} and keep paying the old amount.`,
+		`Créer un nouveau prix ${action.lookupKey} et lui transférer la clé. ${count} abonnement(s) restent sur l’ancien prix ${action.replaces}, continuent de payer l’ancien montant et gardent leur offre et leur module.`,
+		`Create a new ${action.lookupKey} price and move the key to it. ${count} subscription(s) stay on the old price ${action.replaces}, keep paying the old amount and keep their plan and add-on.`,
 	);
 }
 
@@ -190,8 +196,8 @@ export function PricesCard({ preview }: { preview: PricePreview }) {
 						{replacing.length > 0 ? (
 							<p className="rounded-md border border-amber-400 bg-amber-50 p-3 text-amber-950">
 								{tl(
-									"Les prix Stripe ne se modifient pas : un nouveau montant crée un nouveau prix pour les nouveaux clients. Les abonnés existants restent sur l’ancien prix ; pour les faire changer, modifiez leur abonnement dans Stripe.",
-									"Stripe prices cannot be edited: a new amount creates a new price for new customers. Existing subscribers stay on the old price; to move them, change their subscription in Stripe.",
+									"Les prix Stripe ne se modifient pas : un nouveau montant crée un nouveau prix pour les nouveaux clients. Les abonnés existants restent sur l’ancien prix, toujours reconnus (chaque prix est enregistré avant le transfert de sa clé), sans double facturation. Pour les faire passer au nouveau montant, modifiez l’article de leur abonnement dans Stripe (remplacer le prix, pas en ajouter un).",
+									"Stripe prices cannot be edited: a new amount creates a new price for new customers. Existing subscribers stay on the old price, still recognized (each price is recorded before its key moves), with no double billing. To move them to the new amount, change their subscription’s item in Stripe (replace the price, do not add one).",
 								)}
 							</p>
 						) : null}

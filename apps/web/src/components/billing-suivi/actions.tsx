@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { tl } from "@workspace/i18n";
+import type { BillingDashboard } from "@workspace/lib/billing/dashboard";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@workspace/ui/components/card";
 import {
@@ -38,39 +39,49 @@ function backfillMessage(outcome: BackfillOutcome): Message {
 					: tl("Aucune clé Stripe n’est configurée sur le serveur.", "No Stripe key is set on the server."),
 		};
 	}
-	const { result } = outcome;
-	const failedFr = result.failed ? `, ${result.failed} en échec` : "";
-	const failedEn = result.failed ? `, ${result.failed} failed` : "";
-	const truncatedFr = result.truncated ? " (limite atteinte : relancez)" : "";
-	const truncatedEn = result.truncated ? " (limit reached: run again)" : "";
 	return {
-		ok: result.failed === 0,
+		ok: true,
 		text: tl(
-			`${result.read} événement(s) lus chez Stripe, ${result.inserted} manquai(en)t et ont été ajoutés, ${result.subscriptionsSynced} tarif(s) d’abonnement relus${failedFr}${truncatedFr}.`,
-			`${result.read} event(s) read from Stripe, ${result.inserted} were missing and were added, ${result.subscriptionsSynced} subscription price(s) read again${failedEn}${truncatedEn}.`,
+			"Rattrapage lancé en arrière-plan : son résultat s’affiche ici dès qu’il est terminé.",
+			"Catch-up started in the background: its result shows here as soon as it is done.",
 		),
 	};
 }
 
-export function BackfillButton({
-	mode,
-	lastBackfill,
-}: {
-	mode: "test" | "live" | null;
-	lastBackfill: { at: string; inserted: number; read: number; error: string | null } | null;
-}) {
+type LastBackfill = BillingDashboard["lastBackfill"];
+
+function lastBackfillText(run: NonNullable<LastBackfill>): string {
+	if (!run.finished) {
+		return tl(
+			`Rattrapage en cours depuis ${dateLabel(run.at, true)}…`,
+			`Catch-up running since ${dateLabel(run.at, true)}…`,
+		);
+	}
+	if (run.error) {
+		return tl(
+			`Dernier rattrapage (${dateLabel(run.at, true)}) en échec : ${run.error}.`,
+			`Last catch-up (${dateLabel(run.at, true)}) failed: ${run.error}.`,
+		);
+	}
+	return tl(
+		`Dernier rattrapage : ${dateLabel(run.at, true)}, ${run.read} événement(s) lus, ${run.inserted} ajouté(s), ${run.subscriptionsSynced} tarif(s) relus.`,
+		`Last catch-up: ${dateLabel(run.at, true)}, ${run.read} event(s) read, ${run.inserted} added, ${run.subscriptionsSynced} price(s) read again.`,
+	);
+}
+
+export function BackfillButton({ mode, lastBackfill }: { mode: "test" | "live" | null; lastBackfill: LastBackfill }) {
 	const queryClient = useQueryClient();
 	const [open, setOpen] = useState(false);
 	const [busy, setBusy] = useState(false);
 	const [message, setMessage] = useState<Message>(null);
 
+	const running = lastBackfill !== null && !lastBackfill.finished;
 	const run = async () => {
 		setBusy(true);
 		setMessage(null);
 		try {
 			const outcome = await runBillingBackfillFn({ data: { confirm: true } });
 			setMessage(backfillMessage(outcome));
-			if (!outcome.ok) return;
 			await queryClient.invalidateQueries({ queryKey: ["admin", "billing"] });
 		} catch (error) {
 			setMessage({ ok: false, text: error instanceof Error ? error.message : String(error) });
@@ -83,16 +94,18 @@ export function BackfillButton({
 	return (
 		<div className="space-y-2">
 			<Dialog open={open} onOpenChange={setOpen}>
-				<DialogTrigger render={<Button variant="outline" disabled={busy || !mode} />}>
-					{busy ? tl("Rattrapage en cours…", "Catching Up…") : tl("Rattraper depuis Stripe", "Catch Up from Stripe")}
+				<DialogTrigger render={<Button variant="outline" disabled={busy || running || !mode} />}>
+					{busy || running
+						? tl("Rattrapage en cours…", "Catching Up…")
+						: tl("Rattraper depuis Stripe", "Catch Up from Stripe")}
 				</DialogTrigger>
 				<DialogContent>
 					<DialogHeader>
 						<DialogTitle>{tl("Rattraper depuis Stripe", "Catch Up from Stripe")}</DialogTitle>
 						<DialogDescription>
 							{tl(
-								`Mentazia relit chez Stripe (mode ${mode === "live" ? "production" : "test"}) les événements des 30 derniers jours et ajoute au journal ceux que le webhook n’a pas reçus. Rien n’est modifié chez Stripe ni dans les abonnements ; relancer ne crée pas de doublon.`,
-								`Mentazia reads the last 30 days of events from Stripe (${mode === "live" ? "live" : "test"} mode) and adds those the webhook missed to the log. Nothing changes in Stripe or in subscriptions; running it again creates no duplicate.`,
+								`Mentazia relit chez Stripe (mode ${mode === "live" ? "production" : "test"}), en arrière-plan, les événements des 30 derniers jours et ajoute au journal ceux que le webhook n’a pas reçus. Rien n’est modifié chez Stripe ; relancer ne crée pas de doublon. Le statut des abonnements (actif, impayé, résilié) n’est pas modifié : seul un renvoi des événements par Stripe au webhook le met à jour.`,
+								`Mentazia reads the last 30 days of events from Stripe (${mode === "live" ? "live" : "test"} mode), in the background, and adds those the webhook missed to the log. Nothing changes in Stripe; running it again creates no duplicate. Subscription statuses (active, unpaid, canceled) do not change: only Stripe re-sending the events to the webhook updates them.`,
 							)}
 						</DialogDescription>
 					</DialogHeader>
@@ -106,14 +119,7 @@ export function BackfillButton({
 					</DialogFooter>
 				</DialogContent>
 			</Dialog>
-			{lastBackfill ? (
-				<p className="text-xs text-muted-foreground">
-					{tl(
-						`Dernier rattrapage : ${dateLabel(lastBackfill.at, true)}, ${lastBackfill.inserted} ajout(s)${lastBackfill.error ? ` — erreur : ${lastBackfill.error}` : ""}.`,
-						`Last catch-up: ${dateLabel(lastBackfill.at, true)}, ${lastBackfill.inserted} added${lastBackfill.error ? ` — error: ${lastBackfill.error}` : ""}.`,
-					)}
-				</p>
-			) : null}
+			{lastBackfill ? <p className="text-xs text-muted-foreground">{lastBackfillText(lastBackfill)}</p> : null}
 			<StatusLine message={message} />
 		</div>
 	);

@@ -1,8 +1,17 @@
 import { createServerFn } from "@tanstack/react-start";
-import { customerInvoices, type InvoiceView, runStripeBackfill } from "@workspace/deployment/billing/tracking";
+import { getRequestHeaders } from "@tanstack/react-start/server";
+import {
+	BILLING_BACKFILL_QUEUE,
+	type BillingBackfillData,
+	customerInvoices,
+	type InvoiceView,
+} from "@workspace/deployment/billing/tracking";
+import { abandonBackfillRun, startBackfillRun } from "@workspace/lib/billing/backfill";
 import { safeError } from "@workspace/lib/billing/events";
 import { z } from "zod";
-import { requireAuthSession } from "@/lib/auth/helpers";
+import { auth } from "@/lib/auth/server";
+import { AuthenticationRequiredError } from "@/lib/auth/session-errors";
+import { getBoss } from "@/lib/boss-client";
 import {
 	assertBillingAdmin,
 	backfill,
@@ -15,6 +24,27 @@ import {
 } from "./billing-suivi";
 
 export type SuiviData = SuiviView;
+
+/** Read past the cookie cache, as Paiements › Configuration does, so a revoked admin role counts at once. */
+async function requireAuthSession() {
+	const session = await auth.api.getSession({ headers: getRequestHeaders(), query: { disableCookieCache: true } });
+	if (!session) throw new AuthenticationRequiredError();
+	return session;
+}
+
+/** Records the run, then queues it for the worker; a run that cannot be queued is closed with the reason. */
+async function startBackfill(requestedBy: string): Promise<string> {
+	const runId = await startBackfillRun(requestedBy);
+	try {
+		const boss = await getBoss();
+		const data: BillingBackfillData = { runId, requestedBy };
+		await boss.send(BILLING_BACKFILL_QUEUE, data);
+		return runId;
+	} catch (error) {
+		await abandonBackfillRun(runId, error);
+		throw error;
+	}
+}
 
 const MAX_TYPE_LENGTH = 60;
 const MAX_ID_LENGTH = 100;
@@ -52,7 +82,7 @@ export const getBillingCustomerFn = createServerFn({ method: "GET" })
 
 export const runBillingBackfillFn = createServerFn({ method: "POST" })
 	.validator(z.object({ confirm: z.literal(true) }))
-	.handler(async () => backfill(await requireAuthSession(), runStripeBackfill));
+	.handler(async () => backfill(await requireAuthSession(), startBackfill));
 
 const MAX_EXPORT_DAYS = 400;
 const DAY_MS = 86_400_000;

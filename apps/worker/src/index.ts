@@ -17,7 +17,12 @@ import { registerHandlers } from "./handlers";
 import { AGENT_FEEDS_CRON, AGENT_FEEDS_QUEUE } from "./jobs/agent-feeds";
 import { AI_BOTS_CRON, AI_BOTS_QUEUE } from "./jobs/ai-bots";
 import { BAROMETER_CRON, BAROMETER_QUEUE, barometerEnabled } from "./jobs/barometer";
-import { BILLING_WATCH_CRON, BILLING_WATCH_QUEUE, billingWatchEnabled } from "./jobs/billing-watch";
+import {
+	BILLING_BACKFILL_QUEUE,
+	BILLING_WATCH_CRON,
+	BILLING_WATCH_QUEUE,
+	billingWatchEnabled,
+} from "./jobs/billing-watch";
 import { clientReportsEnabled } from "./jobs/client-reports";
 import { CONTENT_DEMAND_CRON, CONTENT_DEMAND_QUEUE } from "./jobs/content-demand";
 import { DEMAND_CRON, DEMAND_QUEUE } from "./jobs/demand";
@@ -209,6 +214,8 @@ async function main() {
 	await boss.createQueue(BILLING_WATCH_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 5 });
 	// The next pass, ten minutes later, redoes whatever this one missed; claims keep e-mails from repeating.
 	await boss.createQueue(MOBILE_MONEY_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 9 });
+	// A failed catch-up is recorded on its run and started again by hand; reading 30 days can take minutes.
+	await boss.createQueue(BILLING_BACKFILL_QUEUE, { retryLimit: 0, expireInSeconds: 60 * 30 });
 	console.log("Queues created");
 
 	await boss.schedule("schedule-maintenance", MAINTENANCE_CRON, { source: "scheduled" }, { tz: "UTC" });
