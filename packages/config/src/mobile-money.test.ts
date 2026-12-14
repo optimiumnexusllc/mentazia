@@ -8,6 +8,7 @@ import {
 	maskPhone,
 	mobileMoneyCurrency,
 	PREPAID_GRACE_DAYS,
+	paymentMethodsSentence,
 	prepaidAmount,
 	prepaidOffers,
 } from "./mobile-money";
@@ -226,5 +227,16 @@ describe("phone numbers", () => {
 		expect(maskPhone("+225 07 12 34 56 78")).toBe("•••• 78");
 		expect(maskPhone("12")).toBeNull();
 		expect(maskPhone(null)).toBeNull();
+	});
+});
+
+describe("public payment sentence", () => {
+	it("names only the countries really open, each under the provider customers use there", () => {
+		expect(paymentMethodsSentence({}).fr).toBe("Carte bancaire via Stripe ; virement ou mobile money sur demande.");
+		const sentence = paymentMethodsSentence({ CI: ["pawapay", "flutterwave"], CM: ["pawapay"], SN: ["flutterwave"] });
+		expect(sentence.fr).toBe(
+			"Carte bancaire via Stripe ; mobile money via pawaPay (Cameroun, Côte d’Ivoire) et Flutterwave (Sénégal), payé d’avance pour 1 à 12 mois ; virement sur demande.",
+		);
+		expect(sentence.en).toContain("pawaPay (Cameroon, Côte d’Ivoire) and Flutterwave (Senegal)");
 	});
 });

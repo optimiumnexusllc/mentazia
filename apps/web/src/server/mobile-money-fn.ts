@@ -8,7 +8,12 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import { DEFAULT_APP_URL } from "@workspace/config/constants";
 import { getEnv } from "@workspace/config/env";
-import { isMobileMoneyProviderId, isPrepaidMonths, PREPAID_MONTHS } from "@workspace/config/mobile-money";
+import {
+	isMobileMoneyProviderId,
+	isPrepaidMonths,
+	PREPAID_MONTHS,
+	paymentMethodsSentence,
+} from "@workspace/config/mobile-money";
 import { PLAN_KEYS } from "@workspace/config/plans";
 import { isOrgAdminRole } from "@workspace/config/roles";
 import { getDeployment } from "@workspace/deployment";
@@ -24,6 +29,7 @@ import {
 	type PaymentView,
 	paymentForOrganization,
 	paymentView,
+	publicPaymentMethods,
 	shouldAskProvider,
 } from "./mobile-money-core";
 
@@ -176,3 +182,14 @@ export const hasMobileMoneyFn = createServerFn({ method: "GET" }).handler(async 
 	await requireAuthSession();
 	return hasMobileMoney();
 });
+
+/**
+ * Public, read only: the payment sentence for the marketing site and the pricing
+ * page, driven by the providers really switched on. It names countries, nothing about any customer.
+ */
+export const getPaymentMethodsSentenceFn = createServerFn({ method: "GET" }).handler(
+	async (): Promise<{ fr: string; en: string }> => {
+		if (!getDeployment().features.billing) return paymentMethodsSentence({});
+		return publicPaymentMethods();
+	},
+);

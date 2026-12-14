@@ -305,3 +305,37 @@ export function maskPhone(phone: string | null | undefined): string | null {
 	if (digits.length < MIN_PHONE_DIGITS) return null;
 	return `•••• ${digits.slice(-SHOWN_DIGITS)}`;
 }
+
+const NO_MOBILE_MONEY = {
+	fr: "Carte bancaire via Stripe ; virement ou mobile money sur demande.",
+	en: "Card through Stripe; bank transfer or mobile money on request.",
+};
+
+/**
+ * The public sentence on how to pay, from the countries really open (live
+ * providers only): each country under the one provider customers use there.
+ * With none open it is the "on request" wording the site uses today.
+ */
+export function paymentMethodsSentence(covered: Record<string, readonly MobileMoneyProviderId[]>): {
+	fr: string;
+	en: string;
+} {
+	const byProvider = MOBILE_MONEY_PROVIDERS.map((provider) => ({
+		provider,
+		countries: Object.entries(covered)
+			.filter(([, providers]) => providers[0] === provider)
+			.map(([code]) => COUNTRY_NAMES[code] ?? { fr: code, en: code }),
+	})).filter((entry) => entry.countries.length > 0);
+	if (byProvider.length === 0) return NO_MOBILE_MONEY;
+	const list = (locale: "fr" | "en") =>
+		byProvider
+			.map(({ provider, countries }) => {
+				const names = countries.map((name) => name[locale]).sort((a, b) => a.localeCompare(b, locale));
+				return `${MOBILE_MONEY_PROVIDER_LABELS[provider]} (${names.join(", ")})`;
+			})
+			.join(locale === "fr" ? " et " : " and ");
+	return {
+		fr: `Carte bancaire via Stripe ; mobile money via ${list("fr")}, payé d’avance pour 1 à 12 mois ; virement sur demande.`,
+		en: `Card through Stripe; mobile money through ${list("en")}, prepaid for 1 to 12 months; bank transfer on request.`,
+	};
+}

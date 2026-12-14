@@ -14,6 +14,7 @@ import {
 	mobileMoneyCurrency,
 	PROVIDER_COUNTRIES,
 	type PrepaidStanding,
+	paymentMethodsSentence,
 	prepaidGraceEndsAt,
 	prepaidOffers,
 } from "@workspace/config/mobile-money";
@@ -195,4 +196,9 @@ export function prepaidSummary(
 /** Whether any provider takes payments: the billing page offers mobile money only then. */
 export async function hasMobileMoney(): Promise<boolean> {
 	return Object.keys(await coveredCountries()).length > 0;
+}
+
+/** The site's sentence on how to pay, from the countries live providers really collect in. */
+export async function publicPaymentMethods(): Promise<{ fr: string; en: string }> {
+	return paymentMethodsSentence(await coveredCountries());
 }
