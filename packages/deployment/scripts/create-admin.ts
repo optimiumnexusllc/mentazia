@@ -8,7 +8,12 @@
  *
  * --delivery email (default) sends the link with Resend; --delivery link prints it on stdout as
  * `RESET_URL=…` for deploy/mentazia.sh, which shows it on the terminal only. When the e-mail cannot be
- * sent the link is printed instead, with `EMAIL_FAILED=1`. Exit codes: 0 done, 1 error, 2 bad usage.
+ * sent the link is printed instead, with `EMAIL_FAILED=1`.
+ *
+ * An existing account is promoted only once its address is verified: anyone can sign up with the
+ * owner's address and a password of their own, and promoting that account would hand them the
+ * administration. Such an account is left untouched (`ACCOUNT=unverified`, exit code 3).
+ * Exit codes: 0 done, 1 error, 2 bad usage, 3 existing account not verified.
  */
 
 import { randomBytes } from "node:crypto";
@@ -24,6 +29,7 @@ const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 // Trailing slashes of APP_URL: "https://app.example.com/" becomes "https://app.example.com".
 const TRAILING_SLASH = /\/$/;
 const EXIT_USAGE = 2;
+const EXIT_UNVERIFIED = 3;
 const RANDOM_PASSWORD_BYTES = 32;
 
 function usage(message: string): never {
@@ -61,6 +67,8 @@ function readOptions(): Options {
 
 type Auth = ReturnType<typeof createAuth>;
 
+class UnverifiedAccountError extends Error {}
+
 async function ensureAdmin(auth: Auth, options: Options): Promise<void> {
 	const ctx = await auth.$context;
 	const existing = await ctx.internalAdapter.findUserByEmail(options.email);
@@ -77,7 +85,12 @@ async function ensureAdmin(auth: Auth, options: Options): Promise<void> {
 		console.log("ACCOUNT=created");
 		return;
 	}
-	await ctx.internalAdapter.updateUser(existing.user.id, { role: "admin", emailVerified: true });
+	if (!existing.user.emailVerified) {
+		throw new UnverifiedAccountError(
+			`Le compte ${options.email} existe mais son adresse n'a jamais été confirmée : il a pu être ouvert par quelqu'un d'autre, il n'a pas été rendu administrateur.`,
+		);
+	}
+	await ctx.internalAdapter.updateUser(existing.user.id, { role: "admin" });
 	console.log("ACCOUNT=existing");
 	// An account opened with Google only gets a password login too, reachable through the reset link.
 	if (!existing.accounts.some((account) => account.providerId === "credential")) {
@@ -133,6 +146,7 @@ main()
 	})
 	.catch(async (error) => {
 		console.error(error instanceof Error ? error.message : String(error));
+		if (error instanceof UnverifiedAccountError) console.log("ACCOUNT=unverified");
 		await pool.end().catch(() => undefined);
-		process.exit(1);
+		process.exit(error instanceof UnverifiedAccountError ? EXIT_UNVERIFIED : 1);
 	});

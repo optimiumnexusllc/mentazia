@@ -96,11 +96,20 @@ ensure_swap() {
 	fi
 }
 
-# Ports sshd really listens on (a VPS may use another port than 22: closing it would lock the owner out).
+# Ports SSH really listens on (a VPS may use another port than 22: closing it would lock the owner out):
+# sshd's Port and ListenAddress lines, and the ssh.socket unit that holds the socket on recent Ubuntu
+# (its ListenStream wins over sshd_config there). Without sshd -T, 22 stays open as well.
 ssh_ports() {
-	local ports
-	ports="$(sshd -T 2>/dev/null | awk '$1 == "port" { print $2 }' | sort -u)"
-	[[ -n "$ports" ]] || ports="$(ss -ltnpH 2>/dev/null | awk '/"sshd"/ { n = split($4, a, ":"); print a[n] }' | sort -u)"
+	local config ports="" socket
+	if config="$(sshd -T 2>/dev/null)" && [[ -n "$config" ]]; then
+		ports="$(awk '$1 == "port" { print $2 }
+			$1 == "listenaddress" { n = split($2, a, ":"); if (n > 1) print a[n] }' <<<"$config")"
+	else
+		ports="$(ss -ltnpH 2>/dev/null | awk '/"sshd"/ { n = split($4, a, ":"); print a[n] }')"$'\n'22
+	fi
+	socket="$(systemctl show ssh.socket -p Listen --value 2>/dev/null || true)"
+	ports+=$'\n'"$(grep -oE '[0-9]+ \(Stream\)' <<<"$socket" | cut -d' ' -f1 || true)"
+	ports="$(grep -E '^[0-9]+$' <<<"$ports" | sort -un || true)"
 	printf '%s\n' "${ports:-22}"
 }
 
@@ -267,68 +276,135 @@ EOF
 	fi
 }
 
-# Accounts that can log in with a key: root and every sudo user with a non-empty authorized_keys.
-ssh_key_accounts() {
-	local home user
-	for home in "$SYSROOT/root" "$SYSROOT"/home/*; do
-		[[ -s "$home/.ssh/authorized_keys" ]] || continue
-		grep -qE '^(ssh-|ecdsa-|sk-)' "$home/.ssh/authorized_keys" || continue
-		user="$(basename "$home")"
-		printf '%s\n' "$user"
+# The account running this command: the one that must still get in once passwords are refused.
+ssh_operator() {
+	local user="${SUDO_USER:-}"
+	[[ -n "$user" ]] || user="$(logname 2>/dev/null || true)"
+	printf '%s' "${user:-root}"
+}
+
+ssh_home_of() {
+	local user="$1" home=""
+	if [[ "$user" == root ]]; then
+		home=/root
+	elif [[ -z "$SYSROOT" ]]; then
+		home="$(getent passwd "$user" | cut -d: -f6)"
+	fi
+	printf '%s%s' "$SYSROOT" "${home:-/home/$user}"
+}
+
+# What sshd's StrictModes checks: owned by root or the account, not writable by group or others.
+ssh_path_strict_ok() {
+	local path="$1" uid="$2" owner mode
+	owner="$(stat -c %u "$path" 2>/dev/null)" || return 1
+	mode="$(stat -c %a "$path")"
+	[[ "$owner" == 0 || "$owner" == "$uid" ]] && (((8#$mode & 8#022) == 0))
+}
+
+# 0 when sshd would accept a key for this account: a key line in ~/.ssh/authorized_keys and, unless
+# StrictModes is off, the file, ~/.ssh and the home directory safe from other accounts.
+ssh_key_usable() {
+	local user="$1" home keys uid path
+	home="$(ssh_home_of "$user")"
+	keys="$home/.ssh/authorized_keys"
+	[[ -s "$keys" ]] || return 1
+	grep -qE '(^|[[:space:]])(ssh-(ed25519|rsa|dss)|ecdsa-sha2-[a-z0-9]+|sk-[a-z0-9@.-]+)[[:space:]]' "$keys" || return 1
+	[[ "$(sshd -T 2>/dev/null | awk '$1 == "strictmodes" { print $2 }')" == no ]] && return 0
+	uid="$(id -u "$user" 2>/dev/null || stat -c %u "$home")"
+	for path in "$keys" "$home/.ssh" "$home"; do
+		ssh_path_strict_ok "$path" "$uid" || return 1
 	done
 }
 
-# Only on explicit request, and only when a key already lets someone in. Backed up, checked with
-# `sshd -t` before reload, rolled back on any failure.
+ssh_is_sudoer() { id -nG "$1" 2>/dev/null | grep -qwE 'sudo|wheel|admin'; }
+
+ssh_reload() { systemctl reload ssh >/dev/null 2>&1 || systemctl reload sshd >/dev/null 2>&1; }
+
+# Interactive runs only: the drop-in goes back by itself after 10 minutes unless the owner confirms a
+# new connection works. Unattended runs (--yes, no terminal) asked for the change explicitly.
+ssh_guard_new_login() {
+	local dropin="$1" previous="$2" revert answer
+	is_interactive && command -v systemd-run >/dev/null 2>&1 || return 0
+	if [[ -n "$previous" ]]; then
+		revert="cp '$previous' '$dropin'"
+	else
+		revert="rm -f '$dropin'"
+	fi
+	revert="$revert && (systemctl reload ssh || systemctl reload sshd)"
+	systemctl stop mentazia-ssh-revert.timer >/dev/null 2>&1 || true
+	systemd-run --quiet --unit mentazia-ssh-revert --on-active=10min /bin/sh -c "$revert" >/dev/null 2>&1 || {
+		warn "Retour arrière automatique non programmé : testez une nouvelle connexion avant de fermer cette session."
+		return 0
+	}
+	info "Retour automatique à l'ancienne configuration SSH dans 10 minutes, sauf confirmation."
+	read -r -p "  Ouvrez une NOUVELLE connexion SSH dans un autre terminal. Fonctionne-t-elle ? [o/N] : " answer
+	if [[ "$answer" =~ ^([oO]|[oO][uU][iI]|[yY]|[yY][eE][sS])$ ]]; then
+		systemctl stop mentazia-ssh-revert.timer >/dev/null 2>&1 || true
+		ok "Configuration SSH confirmée"
+		return 0
+	fi
+	systemctl stop mentazia-ssh-revert.timer >/dev/null 2>&1 || true
+	if [[ -n "$previous" ]]; then cp "$previous" "$dropin"; else rm -f "$dropin"; fi
+	ssh_reload || true
+	warn "Configuration SSH précédente remise en place."
+	return 1
+}
+
+# Only on explicit request, and only when the account running it can log in with a key sshd accepts.
+# Backed up before any change, checked with `sshd -t` before reload, rolled back on any failure.
 harden_ssh() {
-	local conf_dir="$SYSROOT/etc/ssh/sshd_config.d" dropin keyed root_login="no" sudo_keyed=0 user
-	keyed="$(ssh_key_accounts)"
-	if [[ -z "$keyed" ]]; then
-		warn "SSH non durci : aucune clé SSH autorisée trouvée (~/.ssh/authorized_keys). Ajoutez votre clé d'abord, sinon vous seriez enfermé dehors."
+	local conf_dir="$SYSROOT/etc/ssh/sshd_config.d" dropin root_login="prohibit-password" operator content
+	operator="$(ssh_operator)"
+	if ! ssh_key_usable "$operator"; then
+		warn "SSH non durci : votre compte ($operator) n'a pas de clé SSH que sshd accepterait ($(ssh_home_of "$operator")/.ssh/authorized_keys absent, vide ou modifiable par d'autres comptes). Ajoutez votre clé d'abord, sinon vous seriez enfermé dehors."
 		return 0
 	fi
 	grep -qsE '^[[:space:]]*Include[[:space:]]+/etc/ssh/sshd_config.d/' "$SYSROOT/etc/ssh/sshd_config" || {
 		warn "SSH non durci : /etc/ssh/sshd_config n'inclut pas sshd_config.d (système trop ancien), modification manuelle conseillée."
 		return 0
 	}
-	for user in $keyed; do
-		[[ "$user" != root ]] && id -nG "$user" 2>/dev/null | grep -qwE 'sudo|wheel|admin' && sudo_keyed=1
-	done
-	# Root keeps key-only access unless another administrator can log in with a key.
-	((sudo_keyed)) || root_login="prohibit-password"
+	# Root logins stop only when the person running this is a sudo user who has a working key:
+	# another account's key (a CI user, say) says nothing about the owner's own access.
+	[[ "$operator" != root ]] && ssh_is_sudoer "$operator" && root_login="no"
 	# 00- sorts before cloud-init's 50-cloud-init.conf: sshd keeps the first value it reads.
 	dropin="$conf_dir/00-mentazia-hardening.conf"
-	local backup=""
-	[[ -f "$dropin" ]] && backup="$(cat "$dropin")"
-	if ! write_if_changed "$dropin" 600 <<EOF; then
-# Mentazia : connexion SSH par clé uniquement (sauvegarde : $STATE_DIR/ssh-backup).
+	content="# Mentazia : connexion SSH par clé uniquement (sauvegarde : $STATE_DIR/ssh-backup).
 PasswordAuthentication no
 KbdInteractiveAuthentication no
 ChallengeResponseAuthentication no
 PermitRootLogin $root_login
 PubkeyAuthentication yes
 MaxAuthTries 4
-X11Forwarding no
-EOF
+X11Forwarding no"
+	if [[ -f "$dropin" && "$(cat "$dropin")" == "$content" ]]; then
 		ok "SSH : déjà durci (clé uniquement, PermitRootLogin $root_login)"
 		return 0
 	fi
-	mkdir -p "$STATE_DIR/ssh-backup"
-	tar -czf "$STATE_DIR/ssh-backup/sshd_config-$(date +%Y%m%d%H%M%S).tgz" -C "$SYSROOT/etc/ssh" sshd_config sshd_config.d 2>/dev/null || true
+	local stamp previous=""
+	stamp="$(date +%Y%m%d%H%M%S)"
+	install -d -m 700 "$STATE_DIR" "$STATE_DIR/ssh-backup"
+	tar -czf "$STATE_DIR/ssh-backup/sshd_config-$stamp.tgz" -C "$SYSROOT/etc/ssh" sshd_config sshd_config.d 2>/dev/null || true
+	if [[ -f "$dropin" ]]; then
+		previous="$STATE_DIR/ssh-backup/00-mentazia-hardening.conf-$stamp"
+		cp -p "$dropin" "$previous"
+	fi
+	restore_previous() { if [[ -n "$previous" ]]; then cp -p "$previous" "$dropin"; else rm -f "$dropin"; fi; }
+	printf '%s\n' "$content" | write_if_changed "$dropin" 600 || true
 	if ! sshd -t >/dev/null 2>&1; then
-		if [[ -n "$backup" ]]; then printf '%s\n' "$backup" >"$dropin"; else rm -f "$dropin"; fi
+		restore_previous
 		warn "SSH non durci : la configuration résultante est refusée par « sshd -t » ; rien n'a été changé."
 		return 0
 	fi
-	systemctl reload ssh >/dev/null 2>&1 || systemctl reload sshd >/dev/null 2>&1 || {
-		if [[ -n "$backup" ]]; then printf '%s\n' "$backup" >"$dropin"; else rm -f "$dropin"; fi
+	ssh_reload || {
+		restore_previous
 		warn "SSH non rechargé ; configuration précédente remise en place."
 		return 0
 	}
-	ok "SSH durci : mot de passe désactivé, connexion par clé uniquement (comptes avec clé : $(echo "$keyed" | paste -sd, -))"
-	[[ "$root_login" == "no" ]] && ok "Connexion directe en root désactivée (utilisez votre compte sudo)"
-	[[ "$root_login" == "prohibit-password" ]] && info "Root garde l'accès par clé : aucun autre compte sudo n'a de clé SSH."
+	ok "SSH durci : mot de passe désactivé, connexion par clé uniquement (vérifié pour votre compte : $operator)"
+	[[ "$root_login" == "no" ]] && ok "Connexion directe en root désactivée (utilisez votre compte sudo $operator)"
+	[[ "$root_login" == "prohibit-password" ]] && info "Root garde l'accès par clé (la commande n'a pas été lancée par un compte sudo avec clé)."
 	warn "Gardez cette session ouverte et testez une NOUVELLE connexion SSH avant de vous déconnecter."
+	ssh_guard_new_login "$dropin" "$previous" || return 0
 	info "Annuler : sudo rm $dropin && sudo systemctl reload ssh"
 }
 

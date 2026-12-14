@@ -10,16 +10,16 @@
 #   sudo bash get.sh
 #
 # Ce que fait ce script : vérifie le système, télécharge l'archive de la version, vérifie sa somme
-# SHA-256 (et la signature cosign du fichier de sommes si cosign est installé), la décompresse dans
-# /opt/mentazia, puis lance « deploy/mentazia.sh install ».
+# SHA-256 et la signature cosign du fichier de sommes (cosign est téléchargé et vérifié par sa somme
+# s'il n'est pas installé), la décompresse dans /opt/mentazia, puis lance « deploy/mentazia.sh install ».
 #
 # Options :
 #   --version vX.Y.Z      Version à installer (défaut : la dernière publiée)
-#   --repo proprio/depot  Dépôt GitHub des versions (ou MENTAZIA_REPO)
+#   --repo proprio/depot  Dépôt GitHub des versions (ou MENTAZIA_REPO ; avec --update, celui du .env)
 #   --dir /opt/mentazia   Dossier d'installation (ou MENTAZIA_DIR)
 #   --update              Remplace les fichiers d'une installation existante puis lance « update »
 #   --no-run              Télécharge et vérifie seulement
-#   --require-signature   Refuse de continuer si la signature cosign ne peut pas être vérifiée
+#   --allow-unsigned      Accepte une version dont la signature ne peut pas être vérifiée (déconseillé)
 #   --force               Accepte un système non pris en charge (à vos risques)
 #   Les autres options (--config fichier, --yes, --non-interactive, --harden, --ssh) sont transmises
 #   à « mentazia.sh install ».
@@ -30,6 +30,15 @@ set -Eeuo pipefail
 REPO_PLACEHOLDER="__MENTAZIA_REPO__"
 # Same files as deploy/lib/release.sh: checksums.txt and its cosign bundle checksums.txt.sigstore.json.
 SUMS="checksums.txt"
+# Same cosign release and SHA-256 sums as deploy/lib/release.sh (cosign_checksums.txt of that release).
+COSIGN_VERSION="v3.1.6"
+cosign_sha256() {
+	case "$1" in
+	amd64) echo 318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6 ;;
+	arm64) echo bbb2ebc765f483cf9fac42da8763dddc2b55b350ee12ea0c44a520a6d6d52334 ;;
+	*) return 1 ;;
+	esac
+}
 
 say() { printf '\033[34m==>\033[0m %s\n' "$*"; }
 ok() { printf '\033[32m✔\033[0m %s\n' "$*"; }
@@ -39,7 +48,7 @@ die() {
 	exit 1
 }
 
-get_usage() { sed -n '2,25p' "${BASH_SOURCE[0]:-get.sh}" 2>/dev/null | sed 's/^# \{0,1\}//'; }
+get_usage() { awk 'NR > 2 && /^# ─/ { exit } NR > 2 { sub(/^# ?/, ""); print }' "${BASH_SOURCE[0]:-get.sh}" 2>/dev/null; }
 
 check_os() {
 	local force="$1" os_release="${MENTAZIA_OS_RELEASE:-/etc/os-release}" ID="" VERSION_ID="" PRETTY_NAME=""
@@ -55,8 +64,19 @@ check_os() {
 	esac
 }
 
+# The value of one key of an installed .env, read as data (never sourced).
+installed_setting() {
+	local value
+	value="$(grep -E "^$2=" "$1/.env" 2>/dev/null | tail -n 1 | cut -d= -f2-)" || true
+	value="${value#\'}"
+	printf '%s' "${value%\'}"
+}
+
 resolve_repo() {
 	local repo="$1" remote
+	if [[ -z "$repo" && "$UPDATE" == 1 ]]; then
+		repo="$(installed_setting "$DIR" MENTAZIA_RELEASE_REPO)"
+	fi
 	if [[ -z "$repo" && "$REPO_PLACEHOLDER" != "__MENTAZIA_""REPO__" ]]; then
 		repo="$REPO_PLACEHOLDER"
 	fi
@@ -84,30 +104,57 @@ download() {
 	curl -fsSL --retry 3 --proto '=https' --tlsv1.2 -o "$out" "$url"
 }
 
-# SHA-256 of the archive against checksums.txt, then (if cosign is here) the keyless signature of
-# checksums.txt, bound to this repository's release workflow and this tag.
+# cosign to check the signature: MENTAZIA_COSIGN (deploy/mentazia.sh passes its own verified copy),
+# the installed one, or the pinned release downloaded into the work folder and checked by its SHA-256.
+find_cosign() {
+	local dir="$1" arch expected bin
+	if [[ -n "${MENTAZIA_COSIGN:-}" ]]; then
+		printf '%s' "$MENTAZIA_COSIGN"
+		return 0
+	fi
+	if command -v cosign >/dev/null 2>&1; then
+		command -v cosign
+		return 0
+	fi
+	case "$(uname -m)" in
+	x86_64 | amd64) arch=amd64 ;;
+	aarch64 | arm64) arch=arm64 ;;
+	*) return 1 ;;
+	esac
+	expected="$(cosign_sha256 "$arch")"
+	bin="$dir/cosign"
+	download "https://github.com/sigstore/cosign/releases/download/$COSIGN_VERSION/cosign-linux-$arch" "$bin" 2>/dev/null || return 1
+	if [[ "$(sha256sum "$bin" | cut -d' ' -f1)" != "$expected" ]]; then
+		rm -f "$bin"
+		warn "cosign téléchargé ne correspond pas à la somme de contrôle attendue : fichier supprimé."
+		return 1
+	fi
+	chmod 700 "$bin"
+	printf '%s' "$bin"
+}
+
+# SHA-256 of the archive against checksums.txt, then the keyless signature of checksums.txt, bound to
+# this repository's release workflow and this tag. The sum alone proves nothing (it comes from the
+# same release): without a verified signature, nothing is installed unless --allow-unsigned.
 verify_download() {
-	local dir="$1" asset="$2" repo="$3" base="$4" require_sig="$5" tag="$6" line
+	local dir="$1" asset="$2" repo="$3" base="$4" allow_unsigned="$5" tag="$6" line cosign
 	line="$(grep -E "^[0-9a-f]{64}[[:space:]]+\*?${asset//./\\.}\$" "$dir/$SUMS" || true)"
 	[[ -n "$line" ]] || die "$asset absent du fichier $SUMS : version incomplète, rien n'a été installé."
 	(cd "$dir" && printf '%s\n' "$line" | sha256sum -c --status -) ||
 		die "Somme de contrôle INCORRECTE pour $asset : archive corrompue ou modifiée. Rien n'a été installé."
 	ok "Somme de contrôle SHA-256 vérifiée"
 
-	if ! command -v cosign >/dev/null 2>&1; then
-		[[ "$require_sig" == 1 ]] && die "cosign est absent : signature non vérifiable (--require-signature)."
-		warn "cosign absent : la signature du fichier de sommes n'est pas vérifiée (la somme de contrôle l'est)."
+	if ! cosign="$(find_cosign "$dir")"; then
+		[[ "$allow_unsigned" == 1 ]] || die "cosign indisponible (ni installé, ni téléchargeable) : signature non vérifiable, rien n'a été installé (--allow-unsigned pour passer outre, déconseillé)."
+		warn "SIGNATURE NON VÉRIFIÉE (cosign indisponible) : acceptée car --allow-unsigned."
 		return 0
 	fi
-	local sig_args=()
-	if download "$base/$SUMS.sigstore.json" "$dir/$SUMS.sigstore.json" 2>/dev/null; then
-		sig_args=(--bundle "$dir/$SUMS.sigstore.json")
-	else
-		[[ "$require_sig" == 1 ]] && die "Aucune signature publiée pour cette version (--require-signature)."
-		warn "Aucune signature publiée avec cette version : seule la somme de contrôle est vérifiée."
+	if ! download "$base/$SUMS.sigstore.json" "$dir/$SUMS.sigstore.json" 2>/dev/null; then
+		[[ "$allow_unsigned" == 1 ]] || die "Signature $SUMS.sigstore.json introuvable pour $tag : version refusée, rien n'a été installé (--allow-unsigned pour passer outre, déconseillé)."
+		warn "SIGNATURE NON VÉRIFIÉE (aucune signature publiée) : acceptée car --allow-unsigned."
 		return 0
 	fi
-	cosign verify-blob "${sig_args[@]}" \
+	"$cosign" verify-blob --bundle "$dir/$SUMS.sigstore.json" \
 		--certificate-identity "https://github.com/$repo/.github/workflows/release.yml@refs/tags/$tag" \
 		--certificate-oidc-issuer https://token.actions.githubusercontent.com \
 		"$dir/$SUMS" >/dev/null 2>&1 ||
@@ -137,16 +184,18 @@ installed_here() { [[ -f "$1/.env" || -f "$1/deploy/mentazia.sh" ]]; }
 replace_files() {
 	local dir="$1" staging="$2" old
 	old="$(cat "$dir/VERSION" 2>/dev/null || echo source)"
+	old="${old#v}"
 	mkdir -p "$dir/.bundles"
 	chmod 700 "$dir/.bundles"
-	tar -czf "$dir/.bundles/$old.tar.gz" -C "$dir" --exclude=./.env --exclude=./backups --exclude=./.bundles \
+	tar -czf "$dir/.bundles/$old.tar.gz" -C "$dir" --exclude=./.env --exclude=./.env.app \
+		--exclude='./.env.avant-restauration-*' --exclude=./backups --exclude=./.bundles \
 		--exclude='./.staging-*' . 2>/dev/null || warn "Copie des fichiers précédents incomplète."
 	rm -f "$staging/.env"
 	cp -a "$staging/." "$dir/"
 }
 
 parse_args() {
-	VERSION="" REPO="${MENTAZIA_REPO:-}" DIR="${MENTAZIA_DIR:-/opt/mentazia}" UPDATE=0 NO_RUN=0 FORCE=0 REQUIRE_SIG=0
+	VERSION="" REPO="${MENTAZIA_REPO:-}" DIR="${MENTAZIA_DIR:-/opt/mentazia}" UPDATE=0 NO_RUN=0 FORCE=0 ALLOW_UNSIGNED=0
 	PASS=()
 	while (($#)); do
 		case "$1" in
@@ -165,7 +214,9 @@ parse_args() {
 		--update | update) UPDATE=1 ;;
 		--no-run) NO_RUN=1 ;;
 		--force) FORCE=1 PASS+=("$1") ;;
-		--require-signature) REQUIRE_SIG=1 ;;
+		# Kept for older instructions: the signature is always required now.
+		--require-signature) ;;
+		--allow-unsigned) ALLOW_UNSIGNED=1 ;;
 		-h | --help)
 			get_usage
 			exit 0
@@ -217,7 +268,7 @@ main() {
 	asset="mentazia-$tag.tar.gz"
 	grep -qE "[[:space:]]\*?mentazia-$tag\.tar\.gz\$" "$work/$SUMS" || asset="mentazia-${tag#v}.tar.gz"
 	download "$base/$asset" "$work/$asset" || die "Téléchargement de $asset impossible (version inexistante ou réseau)."
-	verify_download "$work" "$asset" "$repo" "$base" "$REQUIRE_SIG" "$tag"
+	verify_download "$work" "$asset" "$repo" "$base" "$ALLOW_UNSIGNED" "$tag"
 	layout="$(archive_layout "$work/$asset")"
 
 	local target="$DIR"
@@ -225,7 +276,8 @@ main() {
 	rm -rf "${target:?}.partial"
 	mkdir -p "$target.partial"
 	tar -xzf "$work/$asset" -C "$target.partial" --strip-components="$layout" --no-same-owner
-	printf '%s\n' "$tag" >"$target.partial/VERSION"
+	# Same form as the release's own VERSION and as MENTAZIA_VERSION: no « v ».
+	printf '%s\n' "${tag#v}" >"$target.partial/VERSION"
 	if [[ "$UPDATE" == 1 ]]; then
 		rm -rf "$target"
 		mv "$target.partial" "$target"

@@ -8,11 +8,18 @@ cmd_admin() {
 	require_repo
 	local email="${1:-}"
 	[[ "$email" =~ ^[^@[:space:]]+@[^@[:space:]]+$ ]] || die "Usage : sudo ./deploy/mentazia.sh admin votre@email.com"
-	local updated
+	local updated unverified
 	# psql substitutes :'email' (safely quoted) only in SQL read from stdin, not in -c.
-	updated="$(echo "UPDATE \"user\" SET role = 'admin' WHERE lower(email) = lower(:'email') RETURNING id;" |
+	# Only a confirmed address: anyone can sign up with someone else's and choose the password.
+	updated="$(echo "UPDATE \"user\" SET role = 'admin' WHERE lower(email) = lower(:'email') AND email_verified RETURNING id;" |
 		compose exec -T postgres psql -U mentazia -d mentazia -tAq -v email="$email" | grep -c . || true)"
-	((updated > 0)) || die "Aucun compte pour $email. Inscrivez-vous d'abord sur l'application."
+	if ((updated == 0)); then
+		unverified="$(echo "SELECT count(*) FROM \"user\" WHERE lower(email) = lower(:'email') AND NOT email_verified;" |
+			compose exec -T postgres psql -U mentazia -d mentazia -tAq -v email="$email" || echo 0)"
+		[[ "${unverified//[[:space:]]/}" =~ ^[1-9] ]] &&
+			die "Le compte $email existe mais son adresse n'a jamais été confirmée : il n'est pas rendu administrateur (quelqu'un d'autre a pu l'ouvrir). Confirmez l'adresse avec le lien reçu par e-mail (ou « Mot de passe oublié » puis connexion), puis relancez."
+		die "Aucun compte pour $email. Inscrivez-vous d'abord sur l'application."
+	fi
 	ok "$email est administrateur (pages /admin : utilisateurs, leads, files de tâches)"
 	[[ "$(get_env ADMIN_TWO_FACTOR)" == off ]] ||
 		echo "  À sa prochaine visite de /admin, il devra activer la double authentification (application TOTP)."

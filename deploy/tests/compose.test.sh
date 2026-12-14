@@ -83,6 +83,60 @@ else
 	failed=1
 fi
 
+echo "== Secrets de l'hôte absents des conteneurs applicatifs (.env.app)"
+SECRETS_ENV="${BASE_ENV}BACKUP_S3_ACCESS_KEY_ID=AKIDHOSTONLY
+BACKUP_S3_SECRET_ACCESS_KEY=s3-host-only
+BACKUP_RESTIC_REPOSITORY=s3:https://s3.example.com/bucket
+MENTAZIA_REGISTRY_TOKEN=ghp_registryhostonly
+MENTAZIA_GITHUB_TOKEN=ghp_githubhostonly
+MONITOR_PING_URL=https://ping.example.com/hostonly
+export RESTIC_PASSWORD=restic-host-only
+RESEND_API_KEY=re_appvalue
+MONITOR_HEALTH_TOKEN=apphealthtoken
+MENTAZIA_LAUNCH_DATE=2026-01-15
+BETTER_AUTH_SECRET='a\$b'
+"
+printf '%s' "$SECRETS_ENV" >"$WORK/.env"
+# APP_DIR and ENV_FILE are read by common.sh.
+# shellcheck disable=SC2034
+(
+	APP_DIR="$WORK" ENV_FILE="$WORK/.env"
+	# shellcheck source=/dev/null
+	. "$ROOT/deploy/lib/common.sh"
+	write_app_env
+)
+if [[ "$(stat -c %a "$WORK/.env.app")" != 600 ]]; then
+	echo "  ✖ .env.app doit être en 600"
+	failed=1
+fi
+# shellcheck disable=SC2016 # Python code
+if (cd "$WORK" && MENTAZIA_APP_ENV_FILE=.env.app docker compose --profile tools -f docker-compose.mentazia.yml config --format json) | python3 -c '
+import json, sys
+s = json.load(sys.stdin)["services"]
+errors = []
+for name in ("web", "worker", "migrate", "tools"):
+    env = s[name]["environment"]
+    for key, value in env.items():
+        if "hostonly" in str(value).lower() or "host-only" in str(value) or key.startswith(("BACKUP_", "MENTAZIA_REGISTRY", "MENTAZIA_GITHUB", "RESTIC_")):
+            errors.append(f"{name}: {key} must stay on the host")
+    if name != "migrate":
+        for key, value in {"RESEND_API_KEY": "re_appvalue", "MONITOR_HEALTH_TOKEN": "apphealthtoken", "MENTAZIA_LAUNCH_DATE": "2026-01-15", "BETTER_AUTH_SECRET": "a$b"}.items():
+            # config escapes a literal "$" as "$$".
+            if str(env.get(key)).replace("$$", "$") != value:
+                errors.append(f"{name}: {key} = {env.get(key)!r}, expected {value!r}")
+if errors:
+    print("\n".join("  ✖ " + e for e in errors))
+    sys.exit(1)
+'; then
+	echo "✔ identifiants hors site, registre et GitHub réservés à l'hôte"
+else
+	failed=1
+fi
+if grep -q '^MENTAZIA_APP_ENV_FILE=.env.app$' "$WORK/.env"; then echo "✔ .env désigne .env.app pour docker compose lancé à la main"; else
+	echo "  ✖ MENTAZIA_APP_ENV_FILE absent du .env"
+	failed=1
+fi
+
 echo "== Valeurs manquantes refusées"
 if config $'DOMAIN=example.com\nACME_EMAIL=ops@example.com\n' -f docker-compose.mentazia.yml >/dev/null 2>&1; then
 	echo "  ✖ POSTGRES_PASSWORD manquant accepté"

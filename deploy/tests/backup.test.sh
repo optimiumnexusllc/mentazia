@@ -3,7 +3,7 @@
 #  - Logic: doubles of docker and restic (deploy/tests/backup-fakes) first in PATH.
 #  - Real round trip, when restic, pg_dump/pg_restore and a local PostgreSQL holding elmo_test are
 #    available (PGPASSWORD=postgres on localhost): backup → verify → restore → disaster recovery
-#    on copies named elmo_backup_test*, dropped at the end. Never touches any other database.
+#    on copies named elmo_backup_*test (and the restore's intermediate names), dropped at the end. Never touches any other database.
 # Usage: deploy/tests/backup.test.sh [name filter]
 # Variables and function overrides below are read by the sourced modules, hence:
 # shellcheck disable=SC2034,SC2329,SC2030,SC2031,SC2016
@@ -286,6 +286,48 @@ t_restore_rolls_back_when_unhealthy() {
 	assert_contains "$T/notifications" "Restauration Mentazia annulée"
 }
 
+# The full report (health_check: DNS, certificates, disk, optional keys) failing says nothing about
+# the restored data: only the containers and /api/health decide.
+t_restore_ignores_full_health_report() {
+	load
+	health_check() { return 1; }
+	local id
+	id="$(backup_now manuelle 2>/dev/null)" || fail "sauvegarde"
+	: >"$T/calls.log"
+	(BACKUP_HEALTH_TIMEOUT=0 cmd_restore "$id" --yes) >"$T/out" 2>&1 || fail "restauration annulée : $(tail -n 5 "$T/out")"
+	assert_not_contains "$T/calls.log" 'RENAME TO "mentazia_failed_'
+	assert_contains "$T/out" "Restauration terminée"
+}
+
+t_restore_rolls_back_when_api_health_fails() {
+	load
+	local id
+	id="$(backup_now manuelle 2>/dev/null)" || fail "sauvegarde"
+	: >"$T/calls.log"
+	(BACKUP_HEALTH_TIMEOUT=0 FAKE_APP_HEALTH_RC=1 cmd_restore "$id" --yes) >"$T/out" 2>&1 && fail "doit échouer"
+	assert_contains "$T/calls.log" 'RENAME TO "mentazia_failed_'
+}
+
+t_restore_with_env_failed_pg_restore_keeps_env() {
+	load
+	local id
+	id="$(backup_now manuelle 2>/dev/null)" || fail "sauvegarde"
+	sed -i 's/^ELMO_ENCRYPTION_KEY=.*/ELMO_ENCRYPTION_KEY=rotated-key-current/' "$T/app/.env"
+	: >"$T/calls.log"
+	(FAKE_RESTORE_RC=1 cmd_restore "$id" --yes --with-env) >"$T/out" 2>&1 && fail "doit échouer"
+	assert_contains "$T/app/.env" "ELMO_ENCRYPTION_KEY=rotated-key-current"
+	assert_contains "$T/out" "la base en service n'a pas été modifiée"
+}
+
+t_restore_with_env_installs_env_after_swap() {
+	load
+	local id
+	id="$(backup_now manuelle 2>/dev/null)" || fail "sauvegarde"
+	sed -i 's/^ELMO_ENCRYPTION_KEY=.*/ELMO_ENCRYPTION_KEY=rotated-key-current/' "$T/app/.env"
+	(cmd_restore "$id" --yes --with-env) >"$T/out" 2>&1 || fail "restauration : $(tail -n 5 "$T/out")"
+	assert_contains "$T/app/.env" "ELMO_ENCRYPTION_KEY=encryption-key-abc"
+}
+
 t_restore_failed_pg_restore_keeps_live_db() {
 	load
 	local id
@@ -353,14 +395,25 @@ t_schedule() {
 	printf 'BACKUP_SCHEDULE=5 */6 * * *\nBACKUP_VERIFY_SCHEDULE=rm -rf /\n' >>"$T/app/.env"
 	backup_install_schedule >/dev/null 2>&1 || fail "planification"
 	backup_install_schedule >/dev/null 2>&1 || fail "planification relancée"
-	assert_contains "$CRON_FILE" "5 */6 * * * root $T/app/deploy/mentazia.sh backup --scheduled"
-	assert_contains "$CRON_FILE" "43 4 * * 0 root $T/app/deploy/mentazia.sh backup weekly"
+	assert_contains "$CRON_FILE" "5 */6 * * * root \"$T/app/deploy/mentazia.sh\" backup --scheduled >> \"$T/backup.log\" 2>&1"
+	assert_contains "$CRON_FILE" "43 4 * * 0 root \"$T/app/deploy/mentazia.sh\" backup weekly"
 	assert_contains "$CRON_FILE" "health --cron"
 	assert_not_contains "$CRON_FILE" "rm -rf"
 	assert_not_contains "$CRON_FILE" "/x/deploy/mentazia.sh backup >>"
 	[[ "$(grep -c 'backup --scheduled' "$CRON_FILE")" == 1 ]] || fail "bloc dupliqué"
 	[[ "$(grep -c '^SHELL=' "$CRON_FILE")" == 1 ]] || fail "SHELL dupliqué"
 	assert_contains "$BACKUP_LOGROTATE_FILE" "$T/backup.log"
+}
+
+t_schedule_quotes_paths() {
+	load
+	APP_DIR="$T/mon app"
+	backup_install_schedule >/dev/null 2>&1 || fail "planification avec une espace"
+	assert_contains "$CRON_FILE" "root \"$T/mon app/deploy/mentazia.sh\" backup --scheduled"
+	APP_DIR="$T/app%x"
+	backup_install_schedule >/dev/null 2>"$T/err" && fail "« % » accepté dans une ligne cron"
+	assert_contains "$T/err" "Chemin inutilisable"
+	assert_not_contains "$CRON_FILE" "app%x"
 }
 
 t_latest_ok_empty() {
@@ -396,7 +449,8 @@ t_disaster_recovery_fake() {
 	password="$(cat "$BACKUP_PASSWORD_FILE")"
 	# A new server: no .env, no password file, nothing local.
 	rm -rf "${T:?}/app/.env" "${T:?}/etc" "${T:?}/backups"
-	build_and_start() { echo "build_and_start" >>"$T/calls.log"; }
+	# The DNS still points at the old server: the full report fails, the recovery must not.
+	health_check() { return 1; }
 	_bk_restore_parse --from-remote --yes
 	(
 		export MENTAZIA_SKIP_HOST_SETUP=1 MENTAZIA_BACKUP_PASSWORD="$password"
@@ -406,12 +460,31 @@ t_disaster_recovery_fake() {
 	) >"$T/out" 2>&1 </dev/null || fail "reprise : $(tail -n 8 "$T/out")"
 	assert_contains "$T/app/.env" "ELMO_ENCRYPTION_KEY=encryption-key-abc"
 	[[ "$(stat -c %a "$T/app/.env")" == 600 ]] || fail ".env pas en 600"
-	assert_contains "$T/calls.log" "build_and_start"
 	assert_contains "$T/calls.log" 'ALTER DATABASE "mentazia_restore" RENAME TO "mentazia";'
+	[[ "$(line_of "$T/calls.log" 'RENAME TO "mentazia";')" -lt "$(grep -n 'compose .* up -d$' "$T/calls.log" | tail -n 1 | cut -d: -f1)" ]] ||
+		fail "application non démarrée après la restauration"
 	assert_contains "$CRON_FILE" "backup --scheduled"
 	assert_not_contains "$T/out" "$password"
 	assert_not_contains "$T/calls.log" "SECRET-NEVER-IN-ARGV-42"
 	assert_contains "$T/out" "restauré depuis la sauvegarde $id"
+}
+
+t_disaster_recovery_schedules_backups_even_if_app_fails() {
+	with_remote
+	load
+	local id password
+	id="$(backup_now nocturne 2>/dev/null)" || fail "sauvegarde"
+	password="$(cat "$BACKUP_PASSWORD_FILE")"
+	rm -rf "${T:?}/app/.env" "${T:?}/etc" "${T:?}/backups" "$CRON_FILE"
+	_bk_restore_parse --from-remote --yes
+	(
+		export MENTAZIA_SKIP_HOST_SETUP=1 MENTAZIA_BACKUP_PASSWORD="$password" BACKUP_HEALTH_TIMEOUT=0 FAKE_APP_HEALTH_RC=1
+		export BACKUP_S3_ENDPOINT=s3.example.test BACKUP_S3_BUCKET=sauvegardes
+		export BACKUP_S3_ACCESS_KEY_ID=AKIDEXAMPLE BACKUP_S3_SECRET_ACCESS_KEY=SECRET-NEVER-IN-ARGV-42
+		backup_disaster_recovery
+	) >"$T/out" 2>&1 </dev/null && fail "l'application ne répond pas : la reprise doit le signaler"
+	assert_contains "$CRON_FILE" "backup --scheduled"
+	assert_contains "$T/out" "ne répond pas"
 }
 
 # ── Aller-retour réel (PostgreSQL local + restic) ───────────────────────────
@@ -434,7 +507,7 @@ real_available() {
 
 drop_test_databases() {
 	local db
-	for db in $(pg -d postgres -c "SELECT datname FROM pg_database WHERE datname LIKE 'elmo\_backup\_test%' OR datname LIKE 'mentazia\_verify\_%'"); do
+	for db in $(pg -d postgres -c "SELECT datname FROM pg_database WHERE datname LIKE 'elmo\_backup\_%' OR datname LIKE 'mentazia\_verify\_%\_test'"); do
 		pg -d postgres -c "DROP DATABASE IF EXISTS \"$db\" WITH (FORCE)" >/dev/null
 	done
 }
@@ -511,21 +584,20 @@ PY
 	cp "$T/app/docker-compose.mentazia.yml" "$T/app2/"
 	cp "$T/app/docker/Dockerfile" "$T/app2/docker/"
 	cp "$T/app/packages/lib/src/db/migrations/meta/_journal.json" "$T/app2/packages/lib/src/db/migrations/meta/"
-	pg -d postgres -c "CREATE DATABASE elmo_backup_test_dr" >/dev/null
+	pg -d postgres -c "CREATE DATABASE elmo_backup_dr_test" >/dev/null
 	(
 		APP_DIR="$T/app2" ENV_FILE="$T/app2/.env" COMPOSE_FILE="$T/app2/docker-compose.mentazia.yml"
 		BACKUP_DIR="$T/backups2" BACKUP_PASSWORD_FILE="$T/etc2/backup-password" CRON_FILE="$T/cron2"
-		BACKUP_DB_NAME=elmo_backup_test_dr FAKE_CADDY_DIR="$T/caddy2"
+		BACKUP_DB_NAME=elmo_backup_dr_test FAKE_CADDY_DIR="$T/caddy2"
 		mkdir -p "$FAKE_CADDY_DIR"
-		build_and_start() { :; }
 		export MENTAZIA_SKIP_HOST_SETUP=1 MENTAZIA_BACKUP_PASSWORD="$password" BACKUP_RESTIC_REPOSITORY="$T/remote-repo"
 		# The latest snapshot is the safety one taken before step 3: ask for the first by id.
 		_bk_restore_parse "$id" --from-remote --yes
 		backup_disaster_recovery </dev/null
 	) || fail "reprise après sinistre"
 	cmp -s <(grep -v BACKUP_RESTIC_REPOSITORY "$T/app/.env") <(grep -v BACKUP_RESTIC_REPOSITORY "$T/app2/.env") || fail ".env restauré différent"
-	[[ "$(pg -d elmo_backup_test_dr -c 'SELECT count(*) FROM brands')" == "$brands" ]] || fail "marques absentes après reprise"
-	[[ "$(pg -d elmo_backup_test_dr -c 'SELECT count(*) FROM drizzle.__drizzle_migrations')" == "$migrations" ]] || fail "migrations"
+	[[ "$(pg -d elmo_backup_dr_test -c 'SELECT count(*) FROM brands')" == "$brands" ]] || fail "marques absentes après reprise"
+	[[ "$(pg -d elmo_backup_dr_test -c 'SELECT count(*) FROM drizzle.__drizzle_migrations')" == "$migrations" ]] || fail "migrations"
 	[[ -f "$T/caddy2/certificates/app.example.test.crt" ]] || fail "certificats non restaurés"
 	echo "   aller-retour réel réussi : $brands marque(s), $migrations migrations, $tables tables"
 }
@@ -542,16 +614,22 @@ run "confirmation jamais lue depuis un tube" t_restore_wrong_word_refused
 run "sauvegarde de sécurité avant toute restauration" t_restore_safety_backup_first
 run "restauration annulée si la sauvegarde de sécurité échoue" t_restore_aborts_when_safety_backup_fails
 run "retour automatique si l'application ne repart pas" t_restore_rolls_back_when_unhealthy
+run "restauration : le bilan complet (DNS, disque…) ne décide pas" t_restore_ignores_full_health_report
+run "restauration : /api/health en échec, retour à la base précédente" t_restore_rolls_back_when_api_health_fails
+run "restauration --with-env : .env intact si pg_restore échoue" t_restore_with_env_failed_pg_restore_keeps_env
+run "restauration --with-env : .env installé après l'échange des bases" t_restore_with_env_installs_env_after_swap
 run "pg_restore en échec : base en service intacte" t_restore_failed_pg_restore_keeps_live_db
 run "vérification : altération détectée" t_verify_detects_tampering
 run "vérification : lignes manquantes détectées" t_verify_detects_missing_rows
 run "mot de passe jamais affiché hors terminal" t_password_not_shown_without_terminal
 run "mot de passe affiché une seule fois dans un terminal" t_password_shown_once_in_terminal
 run "planification nocturne et hebdomadaire" t_schedule
+run "planification : chemin entre guillemets, « % » refusé" t_schedule_quotes_paths
 run "backup_latest_ok sans sauvegarde" t_latest_ok_empty
 run "restic : somme de contrôle exigée" t_restic_checksum_enforced
 run "reprise : paramètres distants exigés" t_disaster_recovery_needs_settings
 run "reprise après sinistre (doublures)" t_disaster_recovery_fake
+run "reprise : sauvegardes planifiées même si l'application ne répond pas" t_disaster_recovery_schedules_backups_even_if_app_fails
 run "aller-retour réel PostgreSQL + restic" t_real_round_trip
 
 printf '\n%d réussis, %d en échec, %d ignorés\n' "$PASSED" "$FAILED" "$SKIPPED"
