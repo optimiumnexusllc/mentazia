@@ -497,6 +497,7 @@ cmd_update() {
 	stop_probe
 	ok "Version $target en service et en bonne santé"
 	docker image prune -f >/dev/null 2>&1 || true
+	has_fn release_prune && { release_prune || true; }
 	record_history update "$from" "$target" ok
 	notify "Mise à jour réussie" "Mentazia est passé de $from à $target sur $(hostname). Sauvegarde préalable : $backup_id."
 	notify_indexnow || true
