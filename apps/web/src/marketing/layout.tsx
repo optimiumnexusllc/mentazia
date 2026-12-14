@@ -164,6 +164,9 @@ function SiteFooter() {
 						{ href: l(PAGES.caseStudies), label: l({ fr: "Études de cas", en: "Case studies" }) },
 						{ href: l(PAGES.barometer), label: l({ fr: "Baromètre IA", en: "AI barometer" }) },
 						{ href: l(PAGES.locations), label: l({ fr: "Villes", en: "Locations" }) },
+						{ href: l(PAGES.countries), label: l({ fr: "Pays", en: "Countries" }) },
+						{ href: l(PAGES.compare), label: l({ fr: "Comparatifs", en: "Comparisons" }) },
+						{ href: l(PAGES.useCases), label: l({ fr: "Cas d’usage", en: "Use cases" }) },
 						{ href: l(PAGES.about), label: l({ fr: "À propos", en: "About" }) },
 					]}
 				/>

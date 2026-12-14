@@ -25,6 +25,9 @@ export const PAGES = {
 	methodology: { fr: "/methodologie", en: "/en/methodology" },
 	caseStudies: { fr: "/etudes-de-cas", en: "/en/case-studies" },
 	barometer: { fr: "/barometre", en: "/en/ai-barometer" },
+	compare: { fr: "/comparatifs", en: "/en/compare" },
+	countries: { fr: "/pays", en: "/en/countries" },
+	useCases: { fr: "/cas-usage", en: "/en/use-cases" },
 } as const satisfies Record<string, Localized>;
 
 export type PageKey = keyof typeof PAGES;
@@ -40,6 +43,12 @@ export const caseStudyPath = (slug: string): Localized => ({
 	fr: `/etudes-de-cas/${slug}`,
 	en: `/en/case-studies/${slug}`,
 });
+
+export const comparePath = (slug: Localized): Localized => ({ fr: `/comparatifs/${slug.fr}`, en: `/en/compare/${slug.en}` });
+
+export const countryPath = (slug: Localized): Localized => ({ fr: `/pays/${slug.fr}`, en: `/en/countries/${slug.en}` });
+
+export const useCasePath = (slug: Localized): Localized => ({ fr: `/cas-usage/${slug.fr}`, en: `/en/use-cases/${slug.en}` });
 
 export const termPath = (slug: Localized): Localized => ({
 	fr: `/glossaire/${slug.fr}`,
@@ -57,7 +66,16 @@ export function localeOfPath(pathname: string): Locale {
 	return pathname === "/en" || pathname.startsWith("/en/") ? "en" : "fr";
 }
 
-const MARKETING_PREFIXES = ["/secteurs/", "/villes/", "/glossaire/", "/etudes-de-cas/", "/en/"];
+const MARKETING_PREFIXES = [
+	"/secteurs/",
+	"/villes/",
+	"/glossaire/",
+	"/etudes-de-cas/",
+	"/comparatifs/",
+	"/pays/",
+	"/cas-usage/",
+	"/en/",
+];
 const MARKETING_EXACT = new Set<string>(Object.values(PAGES).flatMap((page) => [page.fr, page.en]));
 
 /** Pages of the public site (marketing pages and the free tools), in either language. */

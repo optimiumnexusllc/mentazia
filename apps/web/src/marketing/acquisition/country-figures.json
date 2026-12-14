@@ -1,0 +1,173 @@
+{
+	"CI": {
+		"francophonesMillions": 9.325,
+		"francophonesShare": 34,
+		"internetMillions": 13.4,
+		"internetShare": 40.7,
+		"mobileShare": 151,
+		"socialShare": 25.5
+	},
+	"SN": {
+		"francophonesMillions": 4.64,
+		"francophonesShare": 26,
+		"internetMillions": 11.5,
+		"internetShare": 60.6,
+		"mobileShare": 122,
+		"socialShare": 28.5
+	},
+	"CM": {
+		"francophonesMillions": 11.491,
+		"francophonesShare": 41,
+		"internetMillions": 12.6,
+		"internetShare": 41.9,
+		"mobileShare": 96.4,
+		"socialShare": 19.6
+	},
+	"ML": {
+		"francophonesMillions": 3.703,
+		"francophonesShare": 17,
+		"internetMillions": 8.91,
+		"internetShare": 35.1,
+		"mobileShare": 91.6,
+		"socialShare": 9.5
+	},
+	"BF": {
+		"francophonesMillions": 5.404,
+		"francophonesShare": 24,
+		"internetMillions": 5.42,
+		"internetShare": 22.4,
+		"mobileShare": 121,
+		"socialShare": 16.1
+	},
+	"BJ": {
+		"francophonesMillions": 4.306,
+		"francophonesShare": 34,
+		"internetMillions": 4.8,
+		"internetShare": 32.2,
+		"mobileShare": 110,
+		"socialShare": 16.8
+	},
+	"TG": {
+		"francophonesMillions": 3.554,
+		"francophonesShare": 41,
+		"internetMillions": 3.62,
+		"internetShare": 37,
+		"mobileShare": 86,
+		"socialShare": 6.6
+	},
+	"GA": {
+		"francophonesMillions": 1.519,
+		"francophonesShare": 65,
+		"internetMillions": 1.87,
+		"internetShare": 71.9,
+		"mobileShare": 126,
+		"socialShare": 32.6
+	},
+	"CG": {
+		"francophonesMillions": 3.518,
+		"francophonesShare": 61,
+		"internetMillions": 2.5,
+		"internetShare": 38.4,
+		"mobileShare": 99.8,
+		"socialShare": 18.4
+	},
+	"CD": {
+		"francophonesMillions": 48.925,
+		"francophonesShare": 51,
+		"internetMillions": 34.7,
+		"internetShare": 30.5,
+		"mobileShare": 56.9,
+		"socialShare": 9.2
+	},
+	"GN": {
+		"francophonesMillions": 3.777,
+		"francophonesShare": 27,
+		"internetMillions": 4.02,
+		"internetShare": 26.5,
+		"mobileShare": 84.6,
+		"socialShare": 24.4
+	},
+	"NE": {
+		"francophonesMillions": 3.363,
+		"francophonesShare": 13,
+		"internetMillions": 6.52,
+		"internetShare": 23.2,
+		"mobileShare": 61.7,
+		"socialShare": 2.7
+	},
+	"MG": {
+		"francophonesMillions": 7.729,
+		"francophonesShare": 28,
+		"internetMillions": 6.71,
+		"internetShare": 20.4,
+		"mobileShare": 66.2,
+		"socialShare": 12.6
+	},
+	"MA": {
+		"francophonesMillions": 13.457,
+		"francophonesShare": 36,
+		"internetMillions": 35.5,
+		"internetShare": 92.2,
+		"mobileShare": 148,
+		"socialShare": 59.1,
+		"generativeAiShare": 11.7
+	},
+	"TN": {
+		"francophonesMillions": 6.321,
+		"francophonesShare": 52,
+		"internetMillions": 10.4,
+		"internetShare": 84.3,
+		"mobileShare": 125,
+		"socialShare": 63.3,
+		"generativeAiShare": 13.5
+	},
+	"DZ": {
+		"francophonesMillions": 14.904,
+		"francophonesShare": 33,
+		"internetMillions": 37.8,
+		"internetShare": 79.5,
+		"mobileShare": 117,
+		"socialShare": 57.7,
+		"generativeAiShare": 13.2
+	},
+	"FR": {
+		"francophonesMillions": 63.959,
+		"francophonesShare": 97,
+		"internetMillions": 63.4,
+		"internetShare": 95.2,
+		"mobileShare": 116,
+		"socialShare": 77.2
+	},
+	"BE": {
+		"francophonesMillions": 8.815,
+		"francophonesShare": 76,
+		"internetMillions": 11.3,
+		"internetShare": 96.3,
+		"mobileShare": 102,
+		"socialShare": 77.2
+	},
+	"CH": {
+		"francophonesMillions": 5.889,
+		"francophonesShare": 67,
+		"internetMillions": 8.89,
+		"internetShare": 99,
+		"mobileShare": 126,
+		"socialShare": 81
+	},
+	"CA": {
+		"francophonesMillions": 11.061,
+		"francophonesShare": 29,
+		"internetMillions": 38.2,
+		"internetShare": 95.1,
+		"mobileShare": 106,
+		"socialShare": 82.1
+	},
+	"US": {
+		"francophonesMillions": 2.179,
+		"francophonesShare": 1,
+		"internetMillions": 324,
+		"internetShare": 93.1,
+		"mobileShare": 120,
+		"socialShare": 73
+	}
+}

@@ -9,6 +9,7 @@ import { SERVICE_OFFERS } from "@workspace/config/geo-services";
 import { AGENCY_TOOLS_PLANS, PLAN_KEYS, PLANS } from "@workspace/config/plans";
 import { AI_CRAWLERS } from "@workspace/lib/site-audit/crawlers";
 import { LEGAL_CONTENT } from "@/lib/legal-content";
+import { acquisitionPages } from "./acquisition/pages";
 import { CITIES, FEATURES, GLOSSARY, HOME_FAQ, INDUSTRIES } from "./content";
 import { GUIDE_FAQ, GUIDE_INTRO, GUIDE_SECTIONS, GUIDE_TITLE, GUIDE_UPDATED } from "./guide";
 import { PRICING_FAQ } from "./pages-main";
@@ -33,6 +34,7 @@ export function allPages(): Localized[] {
 		...INDUSTRIES.map((industry) => industryPath(industry.slug)),
 		...CITIES.map((city) => locationPath(city.slug)),
 		...GLOSSARY.map((term) => termPath(term.slug)),
+		...acquisitionPages(),
 	];
 }
 
