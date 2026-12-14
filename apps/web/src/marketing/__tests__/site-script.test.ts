@@ -110,7 +110,8 @@ describe("the site script", () => {
 	});
 
 	it("marks a posting form as busy and sends it once", () => {
-		const { document, fire } = visit(`<form data-pending method="post"><button data-pending-label="Analyse…">Lancer</button>
+		const { document, fire } =
+			visit(`<form data-pending method="post"><button data-pending-label="Analyse…">Lancer</button>
 <p role="status" data-pending-status="Audit en cours"></p></form>`);
 		const form = document.querySelector("form") as Element;
 		expect(fire(form, "submit").defaultPrevented).toBe(false);

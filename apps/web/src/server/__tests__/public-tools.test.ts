@@ -23,7 +23,9 @@ const fresh = () => new TtlCache<ToolOutcome>({ max: KEPT, ttlMs: KEPT_MS });
 
 function post(fields: Record<string, string | string[]>, headers: Record<string, string> = {}) {
 	const body = new URLSearchParams(
-		Object.entries(fields).flatMap(([name, value]) => (Array.isArray(value) ? value : [value]).map((one) => [name, one])),
+		Object.entries(fields).flatMap(([name, value]) =>
+			(Array.isArray(value) ? value : [value]).map((one) => [name, one]),
+		),
 	);
 	return new Request(`${SITE}/audit`, {
 		method: "POST",
