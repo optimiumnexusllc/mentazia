@@ -505,13 +505,14 @@ export const ENV_REGISTRY: EnvVarSpec[] = [
 		scope: "server",
 		requiredBy: "optional",
 		description:
-			"Cloud only: Cloudflare Turnstile secret key. When set, email sign-up, sign-in, password reset, and verification resend require a Turnstile token.",
+			"Cloudflare Turnstile secret key. In cloud mode, email sign-up, sign-in, password reset, and verification resend require a Turnstile token; in every mode, with VITE_TURNSTILE_SITE_KEY, so do the public site's free audit, AI check, and quote forms.",
 	},
 	{
 		name: "VITE_TURNSTILE_SITE_KEY",
 		scope: "client",
 		requiredBy: "optional",
-		description: "Cloud only: Cloudflare Turnstile site key for the widget on the email auth forms.",
+		description:
+			"Cloudflare Turnstile site key for the widget on the email auth forms (cloud only) and on the public site's forms.",
 	},
 	{
 		name: "DEMAND_MONTHLY_BUDGET_USD",
