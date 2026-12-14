@@ -147,11 +147,12 @@ export function planWebhookRepair(inspection: WebhookInspection, storedEndpointI
 	const keep = options.rotate
 		? undefined
 		: inspection.matching.find((endpoint) => endpoint.id === storedEndpointId && endpoint.apiVersion === expected);
-	const first: WebhookAction[] = keep
-		? needsUpdate(keep, inspection.url, events)
-			? [{ kind: "update", id: keep.id, url: inspection.url, events, enable: keep.status !== "enabled" }]
-			: []
-		: [{ kind: "create", url: inspection.url, events, apiVersion: expected }];
+	const create: WebhookAction = { kind: "create", url: inspection.url, events, apiVersion: expected };
+	const update = keep && needsUpdate(keep, inspection.url, events);
+	const first: WebhookAction[] = keep ? [] : [create];
+	if (keep && update) {
+		first.push({ kind: "update", id: keep.id, url: inspection.url, events, enable: keep.status !== "enabled" });
+	}
 	const deletions = inspection.matching
 		.filter((endpoint) => endpoint !== keep)
 		.map((endpoint): WebhookAction => ({ kind: "delete", id: endpoint.id, url: endpoint.url }));
