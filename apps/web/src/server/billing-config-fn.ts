@@ -3,7 +3,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import { configuredStripeKey, getStripeClient, type PasswordCheck } from "@workspace/deployment/billing/admin";
-import { lastBillingEvents, lastWebhookEventAt } from "@workspace/lib/billing/events";
+import { recordCatalogPrices } from "@workspace/lib/billing/catalog-prices";
+import { type LivemodeFilter, lastBillingEvents, lastWebhookEventAt } from "@workspace/lib/billing/events";
 import { db } from "@workspace/lib/db/db";
 import { account } from "@workspace/lib/db/schema";
 import { and, eq } from "drizzle-orm";
@@ -23,8 +24,13 @@ import {
 	webhookStatus,
 } from "./billing-config-core";
 
+function keyLivemode(): LivemodeFilter {
+	const mode = configuredStripeKey()?.mode;
+	return mode ? mode === "live" : null;
+}
+
 const recentEvents: BillingEventsReader = async (limit) =>
-	(await lastBillingEvents(limit)).map((event) => ({
+	(await lastBillingEvents(limit, keyLivemode())).map((event) => ({
 		id: event.stripeEventId,
 		type: event.type,
 		receivedAt: event.receivedAt,
@@ -39,7 +45,8 @@ const deps: BillingDeps = {
 	envWebhookSecret: () => Boolean(process.env.STRIPE_WEBHOOK_SECRET?.trim()),
 	now: () => new Date(),
 	lastEvents: recentEvents,
-	lastWebhookAt: lastWebhookEventAt,
+	lastWebhookAt: () => lastWebhookEventAt(keyLivemode()),
+	recordPrices: recordCatalogPrices,
 };
 
 async function hasPasswordCredential(userId: string): Promise<boolean> {
@@ -107,6 +114,7 @@ const FINGERPRINT_LENGTH = 24;
 const proofs = {
 	confirmation: z.string().max(MAX_CONFIRMATION).optional(),
 	password: z.string().max(MAX_PASSWORD).optional(),
+	attempt: z.string().uuid(),
 };
 
 export const repairWebhookFn = createServerFn({ method: "POST" })

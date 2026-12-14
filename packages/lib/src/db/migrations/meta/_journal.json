@@ -365,6 +365,13 @@
       "when": 1797236722237,
       "tag": "0051_billing_config",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1797238418709,
+      "tag": "0052_billing_catalog_prices",
+      "breakpoints": true
     }
   ]
 }

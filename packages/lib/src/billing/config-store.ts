@@ -21,6 +21,14 @@ export type { BillingAuditOutcome, StripeMode, WebhookSecretSource };
 const MINUTE_MS = 60_000;
 const GRACE_MINUTES = 15;
 export const PREVIOUS_SECRET_GRACE_MS = GRACE_MINUTES * MINUTE_MS;
+/**
+ * How long STRIPE_WEBHOOK_SECRET still verifies once the console first stored a secret for the mode, for
+ * deliveries already signed by a hand-made endpoint the repair replaced. After that it is ignored.
+ */
+export const ENV_SECRET_GRACE_MS = GRACE_MINUTES * MINUTE_MS;
+
+export const UNREADABLE_SECRET_MESSAGE =
+	"stored Stripe webhook secret cannot be decrypted (BETTER_AUTH_SECRET changed?): rotate the webhook from /admin/billing; STRIPE_WEBHOOK_SECRET is used meanwhile";
 
 export interface SaveWebhookInput {
 	mode: StripeMode;
@@ -41,6 +49,10 @@ export interface StoredWebhookView {
 	url: string;
 	enabledEvents: string[];
 	hasSecret: boolean;
+	/** A secret is stored but no longer opens: BETTER_AUTH_SECRET changed since it was sealed. */
+	secretUnreadable: boolean;
+	/** Whether STRIPE_WEBHOOK_SECRET is still accepted for this mode (no readable stored secret, or its grace). */
+	envSecretAccepted: boolean;
 	rotationGraceUntil: Date | null;
 	lastEvent: { id: string; type: string; at: Date; secret: WebhookSecretSource | null } | null;
 	updatedAt: Date;
@@ -56,13 +68,16 @@ export async function readStoredWebhook(mode: StripeMode, now = new Date()): Pro
 	const row = await storedRow(mode);
 	if (!row) return null;
 	const grace = row.previousSecretExpiresAt && row.previousSecretExpiresAt > now ? row.previousSecretExpiresAt : null;
+	const hasSecret = openSecret(row.secretSealed) !== null;
 	return {
 		mode: row.mode,
 		accountId: row.accountId,
 		endpointId: row.endpointId,
 		url: row.url,
 		enabledEvents: row.enabledEvents,
-		hasSecret: openSecret(row.secretSealed) !== null,
+		hasSecret,
+		secretUnreadable: !hasSecret,
+		envSecretAccepted: envAccepted(hasSecret, row.createdAt, now),
 		rotationGraceUntil: grace,
 		lastEvent:
 			row.lastEventId && row.lastEventType && row.lastEventAt
@@ -113,18 +128,29 @@ export interface CandidateSecret {
 	secret: string;
 }
 
+export interface StoredSecrets {
+	secrets: CandidateSecret[];
+	/** False once a readable secret has been stored for the mode for longer than ENV_SECRET_GRACE_MS. */
+	envAccepted: boolean;
+}
+
+function envAccepted(hasReadableSecret: boolean, storedSince: Date, now: Date): boolean {
+	return !hasReadableSecret || now.getTime() - storedSince.getTime() < ENV_SECRET_GRACE_MS;
+}
+
 /** The secrets a delivery may be signed with, in the order they are tried: stored, then the rotated-out one. */
-export async function storedWebhookSecrets(mode: StripeMode, now = new Date()): Promise<CandidateSecret[]> {
+export async function storedWebhookSecrets(mode: StripeMode, now = new Date()): Promise<StoredSecrets> {
 	const row = await storedRow(mode);
-	if (!row) return [];
-	const out: CandidateSecret[] = [];
+	if (!row) return { secrets: [], envAccepted: true };
+	const secrets: CandidateSecret[] = [];
 	const current = openSecret(row.secretSealed);
-	if (current) out.push({ source: "stored", secret: current });
+	if (current) secrets.push({ source: "stored", secret: current });
+	else console.error(`[billing] ${mode}: ${UNREADABLE_SECRET_MESSAGE}`);
 	if (row.previousSecretSealed && row.previousSecretExpiresAt && row.previousSecretExpiresAt > now) {
 		const previous = openSecret(row.previousSecretSealed);
-		if (previous) out.push({ source: "previous", secret: previous });
+		if (previous) secrets.push({ source: "previous", secret: previous });
 	}
-	return out;
+	return { secrets, envAccepted: envAccepted(current !== null, row.createdAt, now) };
 }
 
 /** Notes the last verified delivery, so the console can show that the webhook works and with which secret. */

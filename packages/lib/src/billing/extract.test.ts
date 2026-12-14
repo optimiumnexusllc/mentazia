@@ -117,12 +117,17 @@ describe("subscriptionFacts", () => {
 					{
 						quantity: 1,
 						current_period_end: 1_767_000_000,
-						price: { unit_amount: 299_000, lookup_key: "elmo_cloud_pro_annual", recurring: { interval: "year" } },
+						price: {
+							currency: "usd",
+							unit_amount: 299_000,
+							lookup_key: "elmo_cloud_pro_annual",
+							recurring: { interval: "year" },
+						},
 					},
 					{
 						quantity: 2,
 						current_period_end: 1_767_000_000,
-						price: { unit_amount: 5000, recurring: { interval: "year", interval_count: 1 } },
+						price: { currency: "usd", unit_amount: 5000, recurring: { interval: "year", interval_count: 1 } },
 					},
 				],
 			},
@@ -136,12 +141,67 @@ describe("subscriptionFacts", () => {
 				{ unitAmount: 5000, quantity: 2, interval: "year" },
 			],
 			discounts: [{ percentOff: 10, duration: "forever" }],
-			unexpandedDiscounts: false,
+			incomplete: false,
 		});
 	});
 
 	it("flags discounts sent as bare ids, whose amount must be read again", () => {
 		const facts = subscriptionFacts({ object: "subscription", id: "sub_1", status: "active", discounts: ["di_1"] });
-		expect(facts?.unexpandedDiscounts).toBe(true);
+		expect(facts?.incomplete).toBe(true);
+		const couponAsId = subscriptionFacts({
+			object: "subscription",
+			id: "sub_1",
+			status: "active",
+			discounts: [{ id: "di_1", source: { coupon: "co_1" } }],
+		});
+		expect(couponAsId?.incomplete).toBe(true);
+	});
+});
+
+describe("subscriptionFacts in the subscription's currency", () => {
+	const STARTER_USD = 2900;
+	const STARTER_XOF = 15_000;
+	const COUPON_USD = 500;
+	const COUPON_XOF = 3000;
+	const starter = {
+		id: "price_starter",
+		currency: "usd",
+		unit_amount: STARTER_USD,
+		recurring: { interval: "month" },
+		currency_options: { usd: { unit_amount: STARTER_USD }, xof: { unit_amount: STARTER_XOF } },
+	};
+	const subscription = (price: object, discounts: unknown[] = []) => ({
+		object: "subscription",
+		id: "sub_xof",
+		status: "active",
+		currency: "xof",
+		items: { data: [{ quantity: 1, price }] },
+		discounts,
+	});
+
+	it("reads a CFA subscription's price from the price's XOF option, never its USD amount", () => {
+		const facts = subscriptionFacts(subscription(starter));
+		expect(facts).toMatchObject({ currency: "xof", incomplete: false, lines: [{ unitAmount: STARTER_XOF }] });
+	});
+
+	it("knows no amount when the options were not sent, and asks for a read rather than guess", () => {
+		const { currency_options: _omitted, ...bare } = starter;
+		const facts = subscriptionFacts(subscription(bare));
+		expect(facts).toMatchObject({ incomplete: true, lines: [] });
+	});
+
+	it("takes an amount-off coupon in the subscription's currency", () => {
+		const coupon = {
+			duration: "forever",
+			percent_off: null,
+			amount_off: COUPON_USD,
+			currency: "usd",
+			currency_options: { xof: { amount_off: COUPON_XOF } },
+		};
+		const facts = subscriptionFacts(subscription(starter, [{ id: "di_1", source: { coupon }, end: null }]));
+		expect(facts?.discounts).toEqual([{ percentOff: null, amountOff: COUPON_XOF, duration: "forever", end: null }]);
+		const { currency_options: _none, ...usdOnly } = coupon;
+		const unknown = subscriptionFacts(subscription(starter, [{ id: "di_1", source: { coupon: usdOnly } }]));
+		expect(unknown).toMatchObject({ incomplete: true, lines: [] });
 	});
 });

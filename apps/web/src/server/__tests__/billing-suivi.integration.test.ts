@@ -143,7 +143,9 @@ describe("the Stripe webhook journal", () => {
 			status: "active",
 			currency: "eur",
 			discounts: ["di_1"],
-			items: { data: [{ quantity: 1, price: { unit_amount: 9900, recurring: { interval: "month" } } }] },
+			items: {
+				data: [{ quantity: 1, price: { currency: "eur", unit_amount: 9900, recurring: { interval: "month" } } }],
+			},
 		});
 		const failing = await trackStripeEvent(event, "webhook", {
 			retrieveSubscription: () => Promise.reject(new Error("Stripe down for sk_test_secretvalue")),
@@ -173,7 +175,9 @@ describe("the Stripe webhook journal", () => {
 			id: `sub_order_${RUN}`,
 			status,
 			currency: "usd",
-			items: { data: [{ quantity: 1, price: { unit_amount: amount, recurring: { interval: "month" } } }] },
+			items: {
+				data: [{ quantity: 1, price: { currency: "usd", unit_amount: amount, recurring: { interval: "month" } } }],
+			},
 		});
 		await trackStripeEvent(stripeEvent("customer.subscription.updated", sub("active", 2900), NOW), "webhook");
 		await trackStripeEvent(
@@ -228,7 +232,9 @@ describe("catch-up from Stripe", () => {
 				status: "past_due",
 				currency: "xof",
 				start_date: unix(new Date(NOW.getTime() - 60 * DAY)),
-				items: { data: [{ quantity: 1, price: { unit_amount: 149_000, recurring: { interval: "month" } } }] },
+				items: {
+					data: [{ quantity: 1, price: { currency: "xof", unit_amount: 149_000, recurring: { interval: "month" } } }],
+				},
 			}),
 		};
 
@@ -325,8 +331,15 @@ describe("the follow-up figures", () => {
 
 	it("keeps an alert pending when no e-mail could go out", async () => {
 		const alerts = alertsFor(
-			{ disputes: [], recentFailures: 0, lastWebhookAt: null, runningSubscriptions: 1, overdueRenewals: 0 },
-			{ burstThreshold: 3, burstHours: 24, silenceDays: 7 },
+			{
+				disputes: [],
+				failedInvoices: [],
+				lastBurstAlertAt: null,
+				lastWebhookAt: null,
+				runningSubscriptions: 1,
+				overdueRenewals: 1,
+			},
+			{ burstThreshold: 3, burstHours: 24 },
 			NOW,
 		);
 		expect(alerts[0]?.key).toBe("silence:never");

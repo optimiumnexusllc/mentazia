@@ -198,3 +198,21 @@ export const billingAuditLog = pgTable(
 	},
 	(table) => [index("billing_audit_log_at_idx").on(table.at)],
 ).enableRLS();
+
+/**
+ * Every Stripe price the catalog sync created or found for a plan or the add-on, by price id. A price keeps its
+ * row after its lookup key moves to a newer price, so subscribers still billed on it stay recognized.
+ */
+export const billingCatalogPrices = pgTable(
+	"billing_catalog_prices",
+	{
+		stripePriceId: text("stripe_price_id").primaryKey().notNull(),
+		/** The catalog lookup key the price was made for, e.g. elmo_cloud_pro_monthly; stable across new prices. */
+		priceKey: text("price_key").notNull(),
+		livemode: boolean("livemode").notNull(),
+		recordedAt: timestamp("recorded_at", { withTimezone: true }).defaultNow().notNull(),
+	},
+	(table) => [index("billing_catalog_prices_key_idx").on(table.priceKey)],
+).enableRLS();
+
+export type BillingCatalogPrice = typeof billingCatalogPrices.$inferSelect;

@@ -9,6 +9,7 @@
 import { stripe } from "@better-auth/stripe";
 import { PLAN_KEYS, stripePlanLookupKey } from "@workspace/config/plans";
 import { isOrgAdminRole } from "@workspace/config/roles";
+import { catalogPriceRole, type KnownCatalogPrices, knownCatalogPrices } from "@workspace/lib/billing/catalog-prices";
 import { db } from "@workspace/lib/db/db";
 import { member } from "@workspace/lib/db/schema";
 import { and, eq } from "drizzle-orm";
@@ -20,13 +21,49 @@ import { configuredStripeKey } from "./stripe-key";
 import { onStripeEvent } from "./tracking";
 import { STORED_SECRET_PLACEHOLDER, withConfiguredWebhookSecrets } from "./webhook-verify";
 
-/** Priced by lookup key, so one build runs against any bootstrapped Stripe account. */
-export function buildStripePlans() {
+export interface StripePlanEntry {
+	name: string;
+	lookupKey?: string;
+	annualDiscountLookupKey?: string;
+	priceId?: string;
+	annualDiscountPriceId?: string;
+}
+
+/** Priced by lookup key, so one build runs against any bootstrapped Stripe account. Checkout uses these. */
+export function currentStripePlans(): StripePlanEntry[] {
 	return PLAN_KEYS.map((key) => ({
 		name: key,
 		lookupKey: stripePlanLookupKey(key, "monthly"),
 		annualDiscountLookupKey: stripePlanLookupKey(key, "annual"),
 	}));
+}
+
+/**
+ * One entry per recorded plan price, matched by id: @better-auth/stripe recognizes a subscription item by price
+ * id or lookup key only, and a price whose lookup key moved to a newer price keeps its subscribers.
+ */
+export function recordedPlanEntries(known: KnownCatalogPrices): StripePlanEntry[] {
+	return [...known].flatMap(([priceId, priceKey]): StripePlanEntry[] => {
+		const role = catalogPriceRole(priceKey);
+		if (role?.kind !== "plan") return [];
+		return [
+			role.interval === "annual" ? { name: role.plan, annualDiscountPriceId: priceId } : { name: role.plan, priceId },
+		];
+	});
+}
+
+/**
+ * The current plans first, since the plugin picks the first entry of a name for checkout and the plan list;
+ * an unreadable table logs and leaves only the lookup keys.
+ */
+export async function buildStripePlans(
+	load: () => Promise<KnownCatalogPrices> = knownCatalogPrices,
+): Promise<StripePlanEntry[]> {
+	const known = await load().catch((error: unknown) => {
+		console.error("[billing] catalog prices unavailable:", error instanceof Error ? error.message : error);
+		return new Map<string, string>();
+	});
+	return [...currentStripePlans(), ...recordedPlanEntries(known)];
 }
 
 /** Managing the org's subscription (upgrade, cancel, restore, portal) is an org-admin action. */
@@ -48,10 +85,9 @@ export async function isOrgBillingAdmin(userId: string, organizationId: string):
 const CHECKOUT_SESSION_PARAMS = { allow_promotion_codes: true } as const;
 
 export function createStripeBillingPlugin() {
-	const mode = configuredStripeKey()?.mode ?? "test";
 	return stripe({
-		// Verifies deliveries with the secret stored by /admin/billing first, STRIPE_WEBHOOK_SECRET second.
-		stripeClient: withConfiguredWebhookSecrets(getStripeClient(), mode),
+		// Verifies deliveries with the secret /admin/billing stored for the key's mode; refuses them without a valid key.
+		stripeClient: withConfiguredWebhookSecrets(getStripeClient(), () => configuredStripeKey()?.mode ?? null),
 		stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET || STORED_SECRET_PLACEHOLDER,
 		// Billing is per org, so the customer is created at the org's first checkout.
 		createCustomerOnSignUp: false,
@@ -60,7 +96,7 @@ export function createStripeBillingPlugin() {
 		organization: { enabled: true },
 		subscription: {
 			enabled: true,
-			plans: buildStripePlans,
+			plans: () => buildStripePlans(),
 			requireEmailVerification: true,
 			authorizeReference: async ({ user, referenceId }) => isOrgBillingAdmin(user.id, referenceId),
 			getCheckoutSessionParams: async ({ plan }, request) => {
@@ -76,12 +112,12 @@ export function createStripeBillingPlugin() {
 						event.data.previous_attributes?.status,
 						stripeSubscription.status,
 					);
-					if (notice) await sendDunningNotice(subscription.referenceId, notice);
+					if (notice) await sendDunningNotice(subscription.referenceId, notice, event.id);
 				}
 			},
-			onSubscriptionDeleted: async ({ subscription }) => {
+			onSubscriptionDeleted: async ({ event, subscription }) => {
 				await savePremiumAddonQuantity(subscription.referenceId, 0);
-				await sendDunningNotice(subscription.referenceId, "subscription-ended");
+				await sendDunningNotice(subscription.referenceId, "subscription-ended", event.id);
 			},
 		},
 	});

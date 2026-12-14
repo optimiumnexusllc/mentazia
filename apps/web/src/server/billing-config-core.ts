@@ -33,6 +33,7 @@ import {
 	type WebhookInspection,
 	webhookIdempotencyKey,
 } from "@workspace/deployment/billing/admin";
+import type { CatalogPriceRecord } from "@workspace/lib/billing/catalog-prices";
 import {
 	appendBillingAudit,
 	type BillingAuditEntry,
@@ -76,6 +77,8 @@ export interface BillingDeps {
 	now: () => Date;
 	lastEvents: BillingEventsReader | null;
 	lastWebhookAt: (() => Promise<Date | null>) | null;
+	/** Stores catalog prices by id before a sync moves any lookup key (billing_catalog_prices). */
+	recordPrices: (records: CatalogPriceRecord[]) => Promise<void>;
 }
 
 export class BillingAccessError extends Error {}
@@ -100,6 +103,19 @@ const ACTIONS_PER_WINDOW = 6;
 
 export function actionLimit(userId: string): Limit {
 	return { key: `billing-config:${userId}`, max: ACTIONS_PER_WINDOW, windowMs: ACTION_WINDOW_MINUTES * MINUTE_MS };
+}
+
+/** The price preview reads every catalog price and up to 1,000 subscriptions per replaced price from Stripe. */
+const PREVIEWS_PER_WINDOW = 20;
+
+export function previewLimit(userId: string): Limit {
+	return { key: `billing-preview:${userId}`, max: PREVIEWS_PER_WINDOW, windowMs: ACTION_WINDOW_MINUTES * MINUTE_MS };
+}
+
+export class BillingRateLimitError extends Error {
+	constructor() {
+		super("Trop de lectures de Stripe en peu de temps : réessayez dans quelques minutes.");
+	}
 }
 
 export type ActionRefusal = GuardRefusal | "rate-limited" | "impersonated" | "plan-changed" | "not-configured";
@@ -138,6 +154,11 @@ function refused<T>(refusal: ActionRefusal): ActionResult<T> {
 export interface ActionInput {
 	confirmation?: string;
 	password?: string;
+	/**
+	 * Random per click, from the browser: part of every Stripe idempotency key, so a retry of the click creates
+	 * nothing twice and a later click is never answered from Stripe's cache of an earlier one.
+	 */
+	attempt: string;
 }
 
 /** Rate limit, then the live-mode proofs; a refusal past the rate limit is audited. */
@@ -190,6 +211,8 @@ export interface WebhookStatus {
 	listError: string | null;
 	stored: StoredWebhookView | null;
 	envSecret: boolean;
+	/** STRIPE_WEBHOOK_SECRET is set but no longer accepted, since a secret is stored: it should be removed. */
+	envSecretIgnored: boolean;
 	/** Which secret the webhook verifies with first. */
 	secretSource: "stored" | "env" | "none";
 	repairPlan: WebhookAction[];
@@ -249,6 +272,7 @@ export async function webhookStatus(actor: BillingActor, deps: BillingDeps): Pro
 		listError,
 		stored,
 		envSecret,
+		envSecretIgnored: envSecret && stored !== null && !stored.envSecretAccepted,
 		secretSource: secretSource(stored, envSecret),
 		repairPlan,
 		recentEvents,
@@ -297,7 +321,7 @@ export async function repairWebhook(
 			apiVersion,
 		}));
 		const result = await applyWebhookPlan(client, actions, {
-			idempotencyKey: webhookIdempotencyKey(key.mode, actions),
+			idempotencyKey: webhookIdempotencyKey(key.mode, actions, input.attempt),
 			onCreated: (endpoint, secret) =>
 				saveStoredWebhook(
 					{
@@ -363,6 +387,7 @@ async function subscriberCounts(client: CatalogClient, actions: readonly SyncAct
 export async function previewPriceSync(actor: BillingActor, deps: BillingDeps): Promise<PricePreview> {
 	requireAdmin(actor);
 	const key = requireKey(deps);
+	if (!(await takeSlot(previewLimit(actor.userId), deps.now()))) throw new BillingRateLimitError();
 	const client = deps.client();
 	const state = await readCatalogState(client);
 	return {
@@ -376,7 +401,8 @@ export async function previewPriceSync(actor: BillingActor, deps: BillingDeps): 
 
 export interface SyncOutcome {
 	done: { kind: SyncAction["kind"]; lookupKey: string | null; id: string }[];
-	failed: { kind: SyncAction["kind"]; message: string } | null;
+	/** `kind` is null when the catalog prices could not be recorded, before any step. */
+	failed: { kind: SyncAction["kind"] | null; message: string } | null;
 }
 
 function lookupKeyOf(action: SyncAction): string | null {
@@ -393,19 +419,31 @@ export async function runPriceSync(
 	const refusal = await authorizeAction(actor, deps, key.mode, "prices.sync", input);
 	if (refusal) return refused(refusal);
 	const client = deps.client();
-	const state = await readCatalogState(client);
+	const audit = { actorId: actor.userId, actorEmail: actor.email, action: "prices.sync", mode: key.mode };
+	const state = await readCatalogState(client).catch(async (error: unknown) => {
+		await appendBillingAudit({
+			...audit,
+			outcome: "error",
+			summary: `Lecture de Stripe impossible : ${errorText(error)}`,
+		});
+		throw new Error(errorText(error));
+	});
 	if (planFingerprint(key.mode, state.actions) !== input.fingerprint) return refused("plan-changed");
 
-	const result = await executeCatalogSync(client, key.mode, state.actions, state.products);
+	const result = await executeCatalogSync(client, {
+		mode: key.mode,
+		state,
+		attempt: input.attempt,
+		record: deps.recordPrices,
+	});
 	const outcome: SyncOutcome = {
 		done: result.done.map((step) => ({ kind: step.action.kind, lookupKey: lookupKeyOf(step.action), id: step.id })),
-		failed: result.failed ? { kind: result.failed.action.kind, message: errorText(result.failed.message) } : null,
+		failed: result.failed
+			? { kind: result.failed.action?.kind ?? null, message: errorText(result.failed.message) }
+			: null,
 	};
 	await appendBillingAudit({
-		actorId: actor.userId,
-		actorEmail: actor.email,
-		action: "prices.sync",
-		mode: key.mode,
+		...audit,
 		outcome: result.failed ? "error" : "ok",
 		summary: result.failed
 			? `${result.done.length} étape(s) faite(s), échec : ${outcome.failed?.message}`

@@ -20,6 +20,8 @@ export interface FakePrice {
 	recurring: { interval: "month" | "year" };
 	currency_options: Record<string, { unit_amount: number }>;
 	product: string;
+	metadata: Record<string, string>;
+	livemode: boolean;
 }
 
 export interface FakeProduct {
@@ -85,10 +87,11 @@ export class FakeStripe {
 	asClient() {
 		return {
 			prices: {
-				list: (params: { lookup_keys?: string[]; active?: boolean }) => {
+				list: (params: { lookup_keys?: string[]; active?: boolean; product?: string }) => {
 					this.record("prices.list", params);
 					const data = this.prices
 						.filter((price) => !params.lookup_keys || params.lookup_keys.includes(price.lookup_key ?? ""))
+						.filter((price) => !params.product || price.product === params.product)
 						.filter((price) => params.active === undefined || price.active === params.active)
 						.map((price) => this.expandPrice(price));
 					return paged(data);
@@ -110,6 +113,8 @@ export class FakeStripe {
 							recurring: params.recurring as FakePrice["recurring"],
 							currency_options: (params.currency_options as FakePrice["currency_options"]) ?? {},
 							product: params.product as string,
+							metadata: (params.metadata as Record<string, string>) ?? {},
+							livemode: false,
 						};
 						this.prices.push(price);
 						return this.expandPrice(price);
@@ -120,6 +125,7 @@ export class FakeStripe {
 					const price = this.prices.find((candidate) => candidate.id === id);
 					if (!price) throw new Error(`No such price: ${id}`);
 					if (params.active !== undefined) price.active = params.active as boolean;
+					if (params.metadata) price.metadata = { ...price.metadata, ...(params.metadata as Record<string, string>) };
 					if (params.currency_options) {
 						price.currency_options = {
 							...price.currency_options,

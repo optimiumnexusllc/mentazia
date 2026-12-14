@@ -6,31 +6,45 @@
  */
 
 import { type BillingInterval, PREMIUM_ADDON_LOOKUP_KEYS } from "@workspace/config/plans";
+import {
+	catalogPriceKey,
+	catalogPriceRole,
+	type KnownCatalogPrices,
+	knownCatalogPrices,
+	type PriceLike,
+} from "@workspace/lib/billing/catalog-prices";
 import { db } from "@workspace/lib/db/db";
 import { organizationSettings } from "@workspace/lib/db/schema";
 import type Stripe from "stripe";
 import { getStripeClient } from "./stripe-client";
 
-const ADDON_LOOKUP_KEY_SET = new Set<string>(Object.values(PREMIUM_ADDON_LOOKUP_KEYS));
-
 export interface SubscriptionItemLike {
 	id: string;
 	quantity?: number | undefined;
-	price: { lookup_key?: string | null; recurring?: { interval?: string | null } | null };
+	price: PriceLike & { recurring?: { interval?: string | null } | null };
 }
 
-export function isPremiumAddonItem(item: SubscriptionItemLike): boolean {
-	return !!item.price.lookup_key && ADDON_LOOKUP_KEY_SET.has(item.price.lookup_key);
+/** By lookup key, price metadata or recorded price id, so an add-on item stays one after its price is replaced. */
+export function isPremiumAddonItem(item: SubscriptionItemLike, known?: KnownCatalogPrices): boolean {
+	return catalogPriceRole(catalogPriceKey(item.price, known))?.kind === "addon";
 }
 
-export function extractPremiumAddonQuantity(items: SubscriptionItemLike[]): number {
-	return items.filter(isPremiumAddonItem).reduce((sum, item) => sum + (item.quantity ?? 0), 0);
+export function extractPremiumAddonQuantity(items: SubscriptionItemLike[], known?: KnownCatalogPrices): number {
+	return items.filter((item) => isPremiumAddonItem(item, known)).reduce((sum, item) => sum + (item.quantity ?? 0), 0);
 }
 
 /** The add-on must share the base item's interval: Stripe rejects mixed-interval subscriptions. */
-export function baseItemInterval(items: SubscriptionItemLike[]): BillingInterval {
-	const base = items.find((item) => !isPremiumAddonItem(item));
+export function baseItemInterval(items: SubscriptionItemLike[], known?: KnownCatalogPrices): BillingInterval {
+	const base = items.find((item) => !isPremiumAddonItem(item, known));
 	return base?.price.recurring?.interval === "year" ? "annual" : "monthly";
+}
+
+/** An unreadable table only loses the id fallback: lookup keys and metadata still recognize the add-on. */
+async function knownPrices(): Promise<KnownCatalogPrices> {
+	return knownCatalogPrices().catch((error: unknown) => {
+		console.error("[billing] catalog prices unavailable:", error instanceof Error ? error.message : error);
+		return new Map<string, string>();
+	});
 }
 
 /** Upserts, because most orgs have no settings row. */
@@ -48,7 +62,8 @@ export async function syncPremiumAddonFromSubscription(
 	organizationId: string,
 	stripeSubscription: Pick<Stripe.Subscription, "items">,
 ): Promise<void> {
-	await savePremiumAddonQuantity(organizationId, extractPremiumAddonQuantity(stripeSubscription.items.data));
+	const items = stripeSubscription.items.data;
+	await savePremiumAddonQuantity(organizationId, extractPremiumAddonQuantity(items, await knownPrices()));
 }
 
 /** The caller checks authorization and that the org's plan sells the add-on. */
@@ -65,7 +80,8 @@ export async function setPremiumAddonQuantity(input: {
 	const stripe = getStripeClient();
 	const subscription = await stripe.subscriptions.retrieve(input.stripeSubscriptionId);
 	const items = subscription.items.data;
-	const existing = items.find((item) => isPremiumAddonItem(item));
+	const known = await knownPrices();
+	const existing = items.find((item) => isPremiumAddonItem(item, known));
 
 	if (quantity === 0) {
 		if (existing) {
@@ -79,7 +95,7 @@ export async function setPremiumAddonQuantity(input: {
 			});
 		}
 	} else {
-		const lookupKey = PREMIUM_ADDON_LOOKUP_KEYS[baseItemInterval(items)];
+		const lookupKey = PREMIUM_ADDON_LOOKUP_KEYS[baseItemInterval(items, known)];
 		const prices = await stripe.prices.list({ lookup_keys: [lookupKey], limit: 1 });
 		const price = prices.data[0];
 		if (!price) {

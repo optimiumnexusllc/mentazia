@@ -3,14 +3,32 @@
  * signing secret only when it creates it, and the API cannot roll a secret (the Dashboard can), so whenever
  * Mentazia does not hold the secret of the endpoint in place, or the endpoint was made for another API
  * version (which cannot be changed afterwards), the repair creates a new endpoint, stores its secret, then
- * deletes the old one. Deliveries overlap for a moment rather than stop; the webhook ignores an event id it
- * has already handled.
+ * deletes the old one. Deliveries overlap for a moment rather than stop: an event sent to both endpoints is
+ * journaled once and e-mails once (both keyed on the event id), and better-auth applies the same subscription
+ * state twice, which changes nothing. Deleting the old endpoint cancels Stripe's pending retries to it.
+ *
+ * Only endpoints of this instance are ever changed or deleted: the one whose secret is stored, those at this
+ * instance's exact URL, and those tagged with this instance's origin. Another instance sharing the Stripe
+ * account (staging, another domain) is left alone.
  */
 
 import { createHash } from "node:crypto";
 import Stripe from "stripe";
 
 export const ENDPOINT_METADATA = { mentazia: "billing" } as const;
+
+/** The metadata of an endpoint this instance creates: the tag, and its origin so other instances leave it alone. */
+export function endpointMetadata(url: string): Record<string, string> {
+	return { ...ENDPOINT_METADATA, origin: originOf(url) ?? "" };
+}
+
+function originOf(url: string): string | null {
+	try {
+		return new URL(url).origin;
+	} catch {
+		return null;
+	}
+}
 
 /** Events are shaped for the SDK's version, the one @better-auth/stripe and our handlers are typed against. */
 export const WEBHOOK_API_VERSION = Stripe.API_VERSION;
@@ -22,6 +40,8 @@ export interface EndpointSummary {
 	enabledEvents: string[];
 	apiVersion: string | null;
 	taggedByUs: boolean;
+	/** The origin recorded in the tag, null on endpoints tagged before origins were recorded. */
+	taggedOrigin: string | null;
 	livemode: boolean;
 }
 
@@ -57,6 +77,7 @@ export function summarizeEndpoint(endpoint: Stripe.WebhookEndpoint): EndpointSum
 		enabledEvents: [...endpoint.enabled_events],
 		apiVersion: endpoint.api_version,
 		taggedByUs: endpoint.metadata?.mentazia === ENDPOINT_METADATA.mentazia,
+		taggedOrigin: endpoint.metadata?.origin || null,
 		livemode: endpoint.livemode,
 	};
 }
@@ -112,7 +133,13 @@ export function inspectWebhookEndpoints(
 	options: InspectOptions,
 ): WebhookInspection {
 	const expected = options.apiVersion ?? WEBHOOK_API_VERSION;
-	const matching = endpoints.filter((endpoint) => endpoint.url === options.url || endpoint.taggedByUs);
+	const origin = originOf(options.url);
+	const matching = endpoints.filter(
+		(endpoint) =>
+			endpoint.url === options.url ||
+			endpoint.id === options.storedEndpointId ||
+			(endpoint.taggedByUs && endpoint.taggedOrigin !== null && endpoint.taggedOrigin === origin),
+	);
 	const current =
 		matching.find((endpoint) => endpoint.id === options.storedEndpointId) ??
 		matching.find((endpoint) => endpoint.url === options.url) ??
@@ -147,8 +174,8 @@ function needsUpdate(endpoint: EndpointSummary, url: string, events: readonly st
 
 /**
  * Keeps the endpoint Mentazia holds the secret of when it is on the right API version, fixing its address,
- * events and status; otherwise (or on a rotation) creates a fresh one. Every other endpoint at our address
- * or tagged as ours is deleted, so each event arrives once.
+ * events and status; otherwise (or on a rotation) creates a fresh one. Every other endpoint of this instance
+ * (see inspectWebhookEndpoints) is deleted, so each event arrives once.
  */
 export function planWebhookRepair(
 	inspection: WebhookInspection,
@@ -174,9 +201,12 @@ export function planWebhookRepair(
 
 const KEY_HASH_LENGTH = 24;
 
-/** The same plan for the same mode always gets the same key, so a double submission creates one endpoint. */
-export function webhookIdempotencyKey(mode: string, actions: readonly WebhookAction[]): string {
-	const digest = createHash("sha256").update(JSON.stringify({ mode, actions })).digest("hex");
+/**
+ * `attempt` is random per click: a retry of that click reuses the key and creates one endpoint, while a new click
+ * (say, after the endpoint was deleted by hand) is a new request that Stripe does not answer from its cache.
+ */
+export function webhookIdempotencyKey(mode: string, actions: readonly WebhookAction[], attempt: string): string {
+	const digest = createHash("sha256").update(JSON.stringify({ mode, actions, attempt })).digest("hex");
 	return `mentazia-webhook-${digest.slice(0, KEY_HASH_LENGTH)}`;
 }
 
@@ -215,7 +245,7 @@ async function createEndpoint(
 			enabled_events: action.events as Stripe.WebhookEndpointCreateParams.EnabledEvent[],
 			api_version: action.apiVersion as Stripe.WebhookEndpointCreateParams.ApiVersion,
 			description: "Mentazia billing (better-auth)",
-			metadata: { ...ENDPOINT_METADATA },
+			metadata: endpointMetadata(action.url),
 		},
 		{ idempotencyKey: `${options.idempotencyKey}-create` },
 	);
@@ -235,7 +265,7 @@ async function updateEndpoint(
 		{
 			url: action.url,
 			enabled_events: action.events as Stripe.WebhookEndpointUpdateParams.EnabledEvent[],
-			metadata: { ...ENDPOINT_METADATA },
+			metadata: endpointMetadata(action.url),
 			...(action.enable ? { disabled: false } : {}),
 		},
 		{ idempotencyKey: `${options.idempotencyKey}-update-${action.id}` },

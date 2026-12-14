@@ -1,7 +1,9 @@
 import { PREMIUM_ADDON_LOOKUP_KEYS, stripePlanLookupKey } from "@workspace/config/plans";
+import type { CatalogPriceRecord } from "@workspace/lib/billing/catalog-prices";
 import { describe, expect, it } from "vitest";
 import {
 	type CatalogClient,
+	type CatalogState,
 	countSubscribers,
 	desiredCatalog,
 	executeCatalogSync,
@@ -16,11 +18,22 @@ const PRO_CFA = 149_000;
 const ONE_DOLLAR = 100;
 const BILLED_SUBSCRIPTIONS = 3;
 
+function run(client: CatalogClient, state: CatalogState, attempt = "attempt-1", recorded: CatalogPriceRecord[] = []) {
+	return executeCatalogSync(client, {
+		mode: "test",
+		state,
+		attempt,
+		record: async (records) => {
+			recorded.push(...records);
+		},
+	});
+}
+
 async function synced(): Promise<FakeStripe> {
 	const fake = new FakeStripe();
 	const client = fake.asStripe<CatalogClient>();
 	const state = await readCatalogState(client);
-	const result = await executeCatalogSync(client, "test", state.actions, state.products);
+	const result = await run(client, state);
 	expect(result.failed).toBeNull();
 	fake.calls = [];
 	return fake;
@@ -145,7 +158,7 @@ describe("execution", () => {
 		old.unit_amount = 1;
 		const client = fake.asStripe<CatalogClient>();
 		const state = await readCatalogState(client);
-		const result = await executeCatalogSync(client, "test", state.actions, state.products);
+		const result = await run(client, state);
 		expect(result.failed).toBeNull();
 		const [create] = fake.callsTo("prices.create");
 		expect(create?.params).toMatchObject({ lookup_key: PRO_MONTHLY, transfer_lookup_key: true, currency: "usd" });
@@ -160,8 +173,8 @@ describe("execution", () => {
 		const fake = new FakeStripe();
 		const client = fake.asStripe<CatalogClient>();
 		const state = await readCatalogState(client);
-		await executeCatalogSync(client, "test", state.actions, state.products);
-		await executeCatalogSync(client, "test", state.actions, state.products);
+		await run(client, state, "click-1");
+		await run(client, state, "click-1");
 		expect(fake.products).toHaveLength(new Set(desiredCatalog().map((price) => price.productKey)).size);
 		expect(fake.prices).toHaveLength(desiredCatalog().length);
 	});
@@ -171,10 +184,71 @@ describe("execution", () => {
 		const client = fake.asStripe<CatalogClient>();
 		const state = await readCatalogState(client);
 		fake.failOn = "prices.create";
-		const result = await executeCatalogSync(client, "test", state.actions, state.products);
-		expect(result.failed?.action.kind).toBe("create-price");
+		const result = await run(client, state);
+		expect(result.failed?.action?.kind).toBe("create-price");
 		expect(result.done.every((step) => step.action.kind === "create-product")).toBe(true);
 		expect(fake.callsTo("prices.create")).toHaveLength(1);
+	});
+});
+
+describe("recognition of replaced prices", () => {
+	it("tags and records the old price before its lookup key moves, and tags the new one", async () => {
+		const fake = await synced();
+		const old = priceOf(fake, PRO_MONTHLY);
+		old.metadata = {};
+		old.unit_amount += ONE_DOLLAR;
+		const client = fake.asStripe<CatalogClient>();
+		const state = await readCatalogState(client);
+		expect(state.actions.map((action) => action.kind)).toEqual(["tag-price", "create-price"]);
+		const recorded: CatalogPriceRecord[] = [];
+		const result = await run(client, state, "attempt-1", recorded);
+		expect(result.failed).toBeNull();
+		expect(recorded).toContainEqual({ stripePriceId: old.id, priceKey: PRO_MONTHLY, livemode: false });
+		const replaced = fake.prices.find((price) => price.id === old.id);
+		expect(replaced).toMatchObject({ lookup_key: null, metadata: { elmo_price_key: PRO_MONTHLY } });
+		const current = priceOf(fake, PRO_MONTHLY);
+		expect(current.metadata).toEqual({ elmo_price_key: PRO_MONTHLY });
+		expect(recorded).toContainEqual({ stripePriceId: current.id, priceKey: PRO_MONTHLY, livemode: false });
+	});
+
+	it("finds prices whose lookup key moved before metadata existed, from their product and interval", async () => {
+		const fake = await synced();
+		const addon = priceOf(fake, PREMIUM_ADDON_LOOKUP_KEYS.annual);
+		fake.prices.push({ ...addon, id: "price_legacy_addon", lookup_key: null, metadata: {}, active: false });
+		const state = await readCatalogState(fake.asStripe<CatalogClient>());
+		expect(state.known).toContainEqual({
+			stripePriceId: "price_legacy_addon",
+			priceKey: PREMIUM_ADDON_LOOKUP_KEYS.annual,
+			livemode: false,
+		});
+	});
+
+	it("changes nothing in Stripe when the prices cannot be recorded", async () => {
+		const fake = await synced();
+		priceOf(fake, PRO_MONTHLY).unit_amount += ONE_DOLLAR;
+		const client = fake.asStripe<CatalogClient>();
+		const state = await readCatalogState(client);
+		fake.calls = [];
+		const result = await executeCatalogSync(client, {
+			mode: "test",
+			state,
+			attempt: "a",
+			record: async () => {
+				throw new Error("database down");
+			},
+		});
+		expect(result.failed?.message).toContain("database down");
+		expect(fake.calls.filter((call) => /create|update/.test(call.method))).toEqual([]);
+	});
+
+	it("runs a new click again rather than replaying the previous one's answer", async () => {
+		const fake = new FakeStripe();
+		const client = fake.asStripe<CatalogClient>();
+		const state = await readCatalogState(client);
+		await run(client, state, "click-1");
+		fake.prices = [];
+		await run(client, await readCatalogState(client), "click-2");
+		expect(fake.prices).toHaveLength(desiredCatalog().length);
 	});
 });
 

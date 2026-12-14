@@ -119,6 +119,7 @@ export function mrrByCurrency(subscriptions: readonly MrrSubscription[], at: Dat
 }
 
 export interface ChurnSubscription {
+	status: string;
 	startedAt: Date | null;
 	endedAt: Date | null;
 	trialEnd: Date | null;
@@ -135,6 +136,9 @@ export interface MonthMovement {
 	started: number;
 }
 
+/** A first payment that never succeeded: no customer was won, so none is lost. */
+const NEVER_PAID: ReadonlySet<string> = new Set(["incomplete", "incomplete_expired"]);
+
 function payingAt(subscription: ChurnSubscription, at: Date): boolean {
 	if (!subscription.startedAt || subscription.startedAt >= at) return false;
 	if (subscription.endedAt && subscription.endedAt < at) return false;
@@ -145,13 +149,14 @@ const within = (date: Date | null, from: Date, to: Date) => date !== null && dat
 
 /** Customer churn for the month [from, to): a trial that is not converted is not counted as churn. */
 export function monthMovement(subscriptions: readonly ChurnSubscription[], from: Date, to: Date): MonthMovement {
-	const paying = subscriptions.filter((subscription) => payingAt(subscription, from));
+	const counted = subscriptions.filter((subscription) => !NEVER_PAID.has(subscription.status));
+	const paying = counted.filter((subscription) => payingAt(subscription, from));
 	const churned = paying.filter((subscription) => within(subscription.endedAt, from, to)).length;
 	return {
 		payingAtStart: paying.length,
 		churned,
 		churnRate: paying.length > 0 ? churned / paying.length : null,
-		started: subscriptions.filter((subscription) => within(subscription.startedAt, from, to)).length,
+		started: counted.filter((subscription) => within(subscription.startedAt, from, to)).length,
 	};
 }
 
