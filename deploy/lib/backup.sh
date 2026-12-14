@@ -1341,6 +1341,7 @@ cmd_backup() {
 		3) warn "Sauvegarde $id faite localement, mais la copie hors site a échoué." ;;
 		*) die "Sauvegarde en échec (détails ci-dessus)." ;;
 		esac
+		backup_show_password_once
 		;;
 	--scheduled)
 		require_root
