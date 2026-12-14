@@ -17,7 +17,7 @@ import {
 } from "@workspace/lib/maintenance";
 import { cachedMaintenance, readMaintenance, writeMaintenance } from "@workspace/lib/maintenance/store";
 import { z } from "zod";
-import { getAuthSession, isAdmin, requirePlatformAdmin } from "@/lib/auth/helpers";
+import { getAuthSession, getFreshSession, isConfirmedPlatformAdmin, requirePlatformAdmin } from "@/lib/auth/helpers";
 
 async function requireAdmin() {
 	return requirePlatformAdmin();
@@ -109,7 +109,9 @@ export const getMaintenanceNoticeFn = createServerFn({ method: "GET" }).handler(
 		const endsAt = settings.endsAt?.toISOString() ?? null;
 		// Only administrators get past the maintenance page, so only they can see this one.
 		if (isMaintenanceActive(settings, now)) {
-			return isAdmin(session) ? { kind: "active", message: maintenanceMessage(settings, locale), endsAt } : null;
+			return (await isConfirmedPlatformAdmin(await getFreshSession()))
+				? { kind: "active", message: maintenanceMessage(settings, locale), endsAt }
+				: null;
 		}
 		const startsAt = upcomingMaintenance(settings, now);
 		return startsAt

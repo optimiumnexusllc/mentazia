@@ -1,5 +1,7 @@
+import { ApplyError } from "@workspace/lib/apply";
 import { DrizzleQueryError } from "drizzle-orm/errors";
 import { describe, expect, it } from "vitest";
+import { ClientAccessError } from "@/lib/auth/helpers";
 import { toPublicError } from "@/lib/public-error";
 
 function pgError(message: string): Error {
@@ -37,6 +39,26 @@ describe("toPublicError, what a failing server function tells the browser", () =
 		const outcome = toPublicError(error);
 		expect(outcome).toEqual({ kind: "pass", error });
 		expect("cause" in (outcome.error as Error)).toBe(false);
+	});
+
+	it("lets the app's own error classes through with the message written for the customer", () => {
+		const unverified = new ApplyError("unverified");
+		expect(toPublicError(unverified)).toEqual({ kind: "pass", error: unverified });
+		expect(unverified.message).toBe(new ApplyError("unverified").message);
+		const denied = new ClientAccessError("Forbidden: Client access is read-only");
+		expect(toPublicError(denied)).toEqual({ kind: "pass", error: denied });
+	});
+
+	it("keeps an app error's message even when a runtime error caused it, and drops the cause", () => {
+		const unreachable = new ApplyError("network", { cause: new TypeError("fetch failed") });
+		const outcome = toPublicError(unreachable);
+		expect(outcome.kind).toBe("pass");
+		expect("cause" in (outcome.error as Error)).toBe(false);
+	});
+
+	it("still replaces an app error whose message quotes the database", () => {
+		const leaky = new ClientAccessError('duplicate key value violates unique constraint "members_pkey"');
+		expect(toPublicError(leaky).kind).toBe("replace");
 	});
 
 	it("leaves redirects and other thrown values alone", () => {

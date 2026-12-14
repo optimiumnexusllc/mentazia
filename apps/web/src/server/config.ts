@@ -10,7 +10,7 @@ import { getDeployment } from "@workspace/deployment";
 import { getDefaultDelayHours } from "@workspace/lib/constants";
 import { countUsers } from "@workspace/lib/db/provisioning";
 import { storedCredentialsLoaded, withStoredCredentials } from "@workspace/lib/secrets";
-import { getAuthSession, isAdmin } from "@/lib/auth/helpers";
+import { getFreshSession, isConfirmedPlatformAdmin } from "@/lib/auth/helpers";
 import { hostsFromEnv } from "@/lib/site-routing";
 
 export type PublicClientConfig = Omit<ClientConfig, "branding"> & {
@@ -77,8 +77,7 @@ export const getClientConfig = createServerFn({ method: "GET" }).handler(async (
 async function mayListMissingEnv(mode: string): Promise<boolean> {
 	if (mode === "local" || process.env.NODE_ENV !== "production") return true;
 	try {
-		const session = await getAuthSession();
-		return Boolean(session && isAdmin(session));
+		return await isConfirmedPlatformAdmin(await getFreshSession());
 	} catch {
 		return false;
 	}

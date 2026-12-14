@@ -282,7 +282,11 @@ function refuseRequest(
 	}
 
 	const held = principalScopes(auth);
-	const missing = (opts.scopes ?? []).find((scope) => !held.has(scope));
+	// Whatever a route declares, a method that changes something needs the write scope.
+	const required: ApiScope[] = WRITE_METHODS.has(request.method)
+		? [...(opts.scopes ?? []), "write"]
+		: (opts.scopes ?? []);
+	const missing = required.find((scope) => !held.has(scope));
 	if (missing) {
 		return errorResponse(
 			403,

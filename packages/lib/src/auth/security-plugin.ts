@@ -13,12 +13,18 @@ import {
 	adminSecurityState,
 	adminTwoFactorRequired,
 	endSessionAfterRepeatedFailures,
+	isMfaSession,
 	markSessionMfa,
+	recentChallengeFailures,
+	STEP_UP_MAX_FAILURES,
+	twoFactorStanding,
 } from "../security/admin-mfa";
 import { enforceIssuerStanding, revokeKeysIssuedBy } from "../security/api-key-owners";
 import { recordSecurityEvent, type SecurityAction, type SecurityEventInput } from "../security/audit";
 
 export const ADMIN_TWO_FACTOR_REQUIRED = "ADMIN_TWO_FACTOR_REQUIRED";
+export const TWO_FACTOR_SESSION_UNCONFIRMED = "TWO_FACTOR_SESSION_UNCONFIRMED";
+export const TWO_FACTOR_TOO_MANY_ATTEMPTS = "TWO_FACTOR_TOO_MANY_ATTEMPTS";
 
 type HookContext = Parameters<Parameters<typeof createAuthMiddleware>[0]>[0];
 
@@ -104,6 +110,58 @@ async function keepAdminSecondFactor(ctx: HookContext): Promise<void> {
 			message: "Instance admins keep two-factor authentication; the operator can reset it",
 		});
 	}
+}
+
+const TWO_FACTOR_PREFIX = "/two-factor/";
+/**
+ * The endpoints that check a code against the factor already stored. Every
+ * other /two-factor/ endpoint, including any a later better-auth adds, changes
+ * or reveals the factor.
+ */
+const FACTOR_CHECK_PATHS = new Set([
+	"/two-factor/verify-totp",
+	"/two-factor/verify-backup-code",
+	"/two-factor/send-otp",
+	"/two-factor/verify-otp",
+]);
+
+/**
+ * A session that signed in without the second factor (Google, a trusted
+ * device) must not be able to mint backup codes, read the TOTP secret, enroll
+ * a new factor or remove it: it would then pass the factor it just made.
+ */
+async function requireConfirmedSession(session: SessionData): Promise<void> {
+	if ((await twoFactorStanding(session.user.id)) !== "established") return;
+	if (await isMfaSession(session.session.id)) return;
+	throw new APIError("FORBIDDEN", {
+		code: TWO_FACTOR_SESSION_UNCONFIRMED,
+		message: "Confirm a code from your current second factor for this session first",
+	});
+}
+
+/** Counted per account, so opening a new session does not buy new attempts. */
+async function requireStandingFactor(path: string, session: SessionData): Promise<void> {
+	if ((await recentChallengeFailures(session.user.id)) >= STEP_UP_MAX_FAILURES) {
+		throw new APIError("TOO_MANY_REQUESTS", {
+			code: TWO_FACTOR_TOO_MANY_ATTEMPTS,
+			message: "Too many wrong codes for this account; try again in 15 minutes",
+		});
+	}
+	const standing = await twoFactorStanding(session.user.id);
+	// A pending enrollment is confirmed by its TOTP code only; its backup codes prove nothing yet.
+	if (standing === "established" || (standing === "pending" && path === "/two-factor/verify-totp")) return;
+	throw new APIError("BAD_REQUEST", {
+		code: "TWO_FACTOR_NOT_ENABLED",
+		message: "Two-factor authentication is not turned on for this account",
+	});
+}
+
+async function guardTwoFactorEndpoint(ctx: HookContext): Promise<void> {
+	const session = await currentSession(ctx);
+	// No session: a sign-in challenge, which better-auth counts on its own.
+	if (!session) return;
+	if (FACTOR_CHECK_PATHS.has(ctx.path)) await requireStandingFactor(ctx.path, session);
+	else await requireConfirmedSession(session);
 }
 
 const ADMIN_PREFIX = "/admin/";
@@ -322,6 +380,12 @@ export function securityPlugin(): BetterAuthPlugin {
 					matcher: (ctx) => ctx.path === "/two-factor/disable",
 					handler: createAuthMiddleware(async (ctx) => {
 						await keepAdminSecondFactor(ctx);
+					}),
+				},
+				{
+					matcher: (ctx) => Boolean(ctx.path?.startsWith(TWO_FACTOR_PREFIX)),
+					handler: createAuthMiddleware(async (ctx) => {
+						await guardTwoFactorEndpoint(ctx);
 					}),
 				},
 			],

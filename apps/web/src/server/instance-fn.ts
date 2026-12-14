@@ -4,13 +4,12 @@
  */
 
 import { createServerFn } from "@tanstack/react-start";
-import { isAdmin, requireAuthSession } from "@/lib/auth/helpers";
+import { requirePlatformAdmin } from "@/lib/auth/helpers";
 import { type InstanceStatusView, loadInstanceStatus } from "@/server/instance-files";
 
 export type { InstanceStatusView } from "@/server/instance-files";
 
 export const getInstanceStatusFn = createServerFn({ method: "GET" }).handler(async (): Promise<InstanceStatusView> => {
-	const session = await requireAuthSession();
-	if (!isAdmin(session)) throw new Error("Unauthorized: Admin access required");
+	await requirePlatformAdmin();
 	return loadInstanceStatus();
 });

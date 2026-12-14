@@ -75,6 +75,11 @@ async function seedApiKeys(client: pg.Client): Promise<void> {
   }
 
   await client.query("DELETE FROM apikey WHERE name LIKE 'E2E %'");
+  const [{ owners }] = (
+    await client.query<{ owners: boolean }>(
+      "SELECT to_regclass('public.api_key_owners') IS NOT NULL AS owners",
+    )
+  ).rows;
 
   const keys = Object.values(API_KEYS) as ApiKeyFixture[];
   for (const [index, key] of keys.entries()) {
@@ -96,6 +101,14 @@ async function seedApiKeys(client: pg.Client): Promise<void> {
         key.brandIds === null ? null : JSON.stringify({ brandIds: key.brandIds }),
       ],
     );
+    // A key with no issuer on record is refused; these stand for keys issued before issuers were recorded.
+    if (owners) {
+      await client.query(
+        `INSERT INTO api_key_owners (key_id, organization_id, needs_review)
+         VALUES ($1, $2, true) ON CONFLICT (key_id) DO NOTHING`,
+        [`e2e-apikey-${index + 1}`, key.organizationId],
+      );
+    }
   }
   console.log(`  Created ${keys.length} API keys`);
 }

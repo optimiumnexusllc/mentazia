@@ -36,9 +36,12 @@ export function secretVersion(secret: string): number {
 
 /**
  * Better-auth's own encrypted data (TOTP secrets, backup codes, signing keys)
- * follows the same rotation. Before any rotation nothing changes. During one,
- * the oldest previous secret stays the legacy key, because data written before
- * the first rotation carries no version.
+ * follows the same rotation. It always runs with versioned secrets, rotation or
+ * not: once a rotation has rewritten that data under the new secret, dropping
+ * BETTER_AUTH_SECRET_PREVIOUS must not send better-auth back to the unversioned
+ * mode, which cannot read what was rewritten. The legacy secret reads data
+ * written before versioning (it carries no version): the current secret before
+ * any rotation, the oldest previous one during a rotation.
  */
 export function betterAuthSecrets(env: Env = process.env): {
 	secret: string | undefined;
@@ -46,9 +49,8 @@ export function betterAuthSecrets(env: Env = process.env): {
 } {
 	const { current, previous } = secretKeyring(env);
 	if (!current) return { secret: undefined };
-	if (previous.length === 0) return { secret: current };
 	return {
-		secret: previous[previous.length - 1],
+		secret: previous[previous.length - 1] ?? current,
 		secrets: [current, ...previous].map((value) => ({ version: secretVersion(value), value })),
 	};
 }

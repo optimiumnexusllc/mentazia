@@ -102,6 +102,27 @@ async function resealSigningKeys(): Promise<ResealReport> {
 
 type KeyConfig = ReturnType<typeof betterAuthKeyConfig>;
 
+/** How a column wraps better-auth's ciphertext; null for a value that holds no ciphertext. */
+interface StoredCipher {
+	unwrap: (stored: string) => string | null;
+	wrap: (cipher: string) => string;
+}
+
+const BARE: StoredCipher = { unwrap: (stored) => stored, wrap: (cipher) => cipher };
+
+/** The JWT plugin stores the encrypted private key as a JSON string literal, and JSON.parses it before decrypting. */
+const JSON_STRING: StoredCipher = {
+	unwrap: (stored) => {
+		try {
+			const parsed: unknown = JSON.parse(stored);
+			return typeof parsed === "string" ? parsed : null;
+		} catch {
+			return null;
+		}
+	},
+	wrap: (cipher) => JSON.stringify(cipher),
+};
+
 function isCurrentEnvelope(value: string, key: KeyConfig): boolean {
 	if (typeof key === "string") return true;
 	return parseEnvelope(value)?.version === key.currentVersion;
@@ -122,18 +143,21 @@ async function resealBetterAuthColumn(
 	key: string,
 	column: PgColumn,
 	label: string,
+	stored: StoredCipher = BARE,
 ): Promise<ResealReport> {
 	const keyConfig = betterAuthKeyConfig();
 	const rows = (await db.select({ value: column }).from(table).where(isNotNull(column))) as { value: string }[];
 	return rows.reduce<Promise<ResealReport>>(
 		async (previous, { value }) => {
 			const report = await previous;
-			if (isCurrentEnvelope(value, keyConfig)) return tally(report, "kept");
-			const next = await reencrypt(value, keyConfig);
+			const cipher = stored.unwrap(value);
+			if (cipher === null) return tally(report, "unreadable");
+			if (isCurrentEnvelope(cipher, keyConfig)) return tally(report, "kept");
+			const next = await reencrypt(cipher, keyConfig);
 			if (next === null) return tally(report, "unreadable");
 			await db
 				.update(table)
-				.set({ [key]: next } as never)
+				.set({ [key]: stored.wrap(next) } as never)
 				.where(eq(column, value));
 			return tally(report, "resealed");
 		},
@@ -155,7 +179,7 @@ export async function resealAllSecrets(): Promise<ResealReport[]> {
 		await resealSigningKeys(),
 		await resealBetterAuthColumn(twoFactor, "secret", twoFactor.secret, "two_factor.secret"),
 		await resealBetterAuthColumn(twoFactor, "backupCodes", twoFactor.backupCodes, "two_factor.backup_codes"),
-		await resealBetterAuthColumn(jwks, "privateKey", jwks.privateKey, "jwks.private_key"),
+		await resealBetterAuthColumn(jwks, "privateKey", jwks.privateKey, "jwks.private_key", JSON_STRING),
 	];
 	const all = [...reports, ...extra];
 	await recordSecurityEvent({

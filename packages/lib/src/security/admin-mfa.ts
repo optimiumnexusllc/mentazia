@@ -6,7 +6,7 @@
 
 import { and, count, eq, gte, sql } from "drizzle-orm";
 import { db } from "../db/db";
-import { oauthAccessToken, oauthRefreshToken, session, twoFactor, user } from "../db/schema-auth";
+import { oauthAccessToken, oauthConsent, oauthRefreshToken, session, twoFactor, user } from "../db/schema-auth";
 import { mfaSessions, securityEvents } from "../db/schema-security";
 import { recordSecurityEvent } from "./audit";
 
@@ -60,7 +60,8 @@ export async function adminSecurityState(
 /**
  * The operator's way back in for an admin who lost their authenticator and
  * backup codes: removes the second factor and signs the account out
- * everywhere, so the next sign-in asks for a new enrollment.
+ * everywhere, MCP connections included, so the next sign-in asks for a new
+ * enrollment and every client must be authorized again.
  */
 export async function resetTwoFactorByEmail(email: string): Promise<{ userId: string } | null> {
 	const [row] = await db
@@ -73,6 +74,9 @@ export async function resetTwoFactorByEmail(email: string): Promise<{ userId: st
 		await tx.delete(twoFactor).where(eq(twoFactor.userId, row.id));
 		await tx.update(user).set({ twoFactorEnabled: false }).where(eq(user.id, row.id));
 		await tx.delete(session).where(eq(session.userId, row.id));
+		await deleteOauthGrants(tx, row.id);
+		// The account is presumed to have been in someone else's hands: a client they authorized asks again.
+		await tx.delete(oauthConsent).where(eq(oauthConsent.userId, row.id));
 	});
 	await recordSecurityEvent({
 		action: "two_factor.reset_by_operator",
@@ -83,29 +87,44 @@ export async function resetTwoFactorByEmail(email: string): Promise<{ userId: st
 	return { userId: row.id };
 }
 
+async function deleteOauthGrants(executor: Pick<typeof db, "delete">, userId: string): Promise<void> {
+	await executor.delete(oauthRefreshToken).where(eq(oauthRefreshToken.userId, userId));
+	await executor.delete(oauthAccessToken).where(eq(oauthAccessToken.userId, userId));
+}
+
 /**
  * After a reset the account may have been in someone else's hands: their MCP
  * refresh tokens go with the sessions better-auth already revoked.
  */
 export async function revokeOauthGrants(userId: string): Promise<void> {
 	await db.transaction(async (tx) => {
-		await tx.delete(oauthRefreshToken).where(eq(oauthRefreshToken.userId, userId));
-		await tx.delete(oauthAccessToken).where(eq(oauthAccessToken.userId, userId));
+		await deleteOauthGrants(tx, userId);
 	});
+}
+
+/**
+ * "established": the account has a confirmed second factor, which only a
+ * session that passed it may change. "pending": an enrollment started but
+ * not confirmed. "none": nothing to protect yet, anyone signed in may enroll.
+ */
+export type TwoFactorStanding = "none" | "pending" | "established";
+
+export async function twoFactorStanding(userId: string): Promise<TwoFactorStanding> {
+	const [account] = await db.select({ enabled: user.twoFactorEnabled }).from(user).where(eq(user.id, userId)).limit(1);
+	const [factor] = await db
+		.select({ verified: twoFactor.verified })
+		.from(twoFactor)
+		.where(eq(twoFactor.userId, userId))
+		.limit(1);
+	if (account?.enabled === true || (factor && factor.verified !== false)) return "established";
+	return factor ? "pending" : "none";
 }
 
 export const STEP_UP_MAX_FAILURES = 5;
 const STEP_UP_WINDOW_MS = 15 * 60_000;
 
-/**
- * A signed-in session confirming a code has no attempt counter of its own in
- * better-auth, so repeated wrong codes from one session end that session.
- */
-export async function endSessionAfterRepeatedFailures(
-	userId: string,
-	sessionId: string,
-	now = new Date(),
-): Promise<boolean> {
+/** Wrong codes sent by any signed-in session of the account in the last 15 minutes. */
+export async function recentChallengeFailures(userId: string, now = new Date()): Promise<number> {
 	const since = new Date(now.getTime() - STEP_UP_WINDOW_MS);
 	const [row] = await db
 		.select({ failures: count() })
@@ -117,7 +136,19 @@ export async function endSessionAfterRepeatedFailures(
 				gte(securityEvents.createdAt, since),
 			),
 		);
-	if ((row?.failures ?? 0) < STEP_UP_MAX_FAILURES) return false;
+	return row?.failures ?? 0;
+}
+
+/**
+ * A signed-in session confirming a code has no attempt counter of its own in
+ * better-auth, so repeated wrong codes from one session end that session.
+ */
+export async function endSessionAfterRepeatedFailures(
+	userId: string,
+	sessionId: string,
+	now = new Date(),
+): Promise<boolean> {
+	if ((await recentChallengeFailures(userId, now)) < STEP_UP_MAX_FAILURES) return false;
 	await db.delete(session).where(eq(session.id, sessionId));
 	return true;
 }

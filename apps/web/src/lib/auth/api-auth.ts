@@ -6,6 +6,7 @@ import { issuerStanding, revokeForStanding } from "@workspace/lib/security/api-k
 import { recordSecurityEvent } from "@workspace/lib/security/audit";
 import { and, eq, inArray } from "drizzle-orm";
 import { API_SCOPES, type ApiScope, permissionsToScopes } from "@/lib/api/scopes";
+import { clientAddress } from "@/server/client-address";
 import { type AdminApiKey, getAdminApiKeys, timingSafeStringEqual } from "./policies";
 
 export interface AdminAuth {
@@ -143,6 +144,10 @@ function isAdminKey(token: string): boolean {
 
 const FINGERPRINT_CHARS = 12;
 
+function knownAddress(address: string): string | null {
+	return address === "unknown" ? null : address;
+}
+
 /** Logged on every use, by fingerprint: the key itself is never written anywhere. */
 function recordAdminKeyUse(request: Request, token: string, readOnly: boolean): void {
 	const fingerprint = createHash("sha256").update(token).digest("hex").slice(0, FINGERPRINT_CHARS);
@@ -152,7 +157,7 @@ function recordAdminKeyUse(request: Request, token: string, readOnly: boolean): 
 		action: "admin.api_key_used",
 		targetType: "admin_api_key",
 		targetId: fingerprint,
-		ipAddress: request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null,
+		ipAddress: knownAddress(clientAddress(request.headers)),
 		userAgent: request.headers.get("user-agent"),
 		details: { method: request.method, path: pathname, readOnly },
 	});

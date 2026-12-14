@@ -59,8 +59,8 @@ function SecurityPage() {
 				<h1 className="text-3xl font-bold">{tl("Sécurité du compte", "Account Security")}</h1>
 				<p className="text-muted-foreground">
 					{tl(
-						"La vérification en deux étapes demande, en plus du mot de passe, un code de votre téléphone.",
-						"Two-step verification asks for a code from your phone on top of your password.",
+						"La vérification en deux étapes demande un code de votre téléphone en plus du mot de passe, lors d’une connexion par e-mail. Une connexion par Google n’en demande pas : votre compte Google la protège. Le code reste exigé pour modifier ce réglage et, pour les administrateurs de l’instance, pour ouvrir la console d’administration.",
+						"Two-step verification asks for a code from your phone on top of your password when you sign in with your email. Signing in with Google does not ask for one: your Google account protects it. The code is still required to change this setting and, for instance admins, to open the admin console.",
 					)}
 				</p>
 			</header>
@@ -253,7 +253,34 @@ function EnableTwoFactor({ hasPassword }: { hasPassword: boolean }) {
 	);
 }
 
+function ConfirmBeforeManaging({ security }: { security: AccountSecurity }) {
+	const refresh = useRefresh();
+	// The admin notice above already asks for the code.
+	const askedAbove = security.isAdmin && security.adminState === "verify";
+	return (
+		<div className="space-y-4">
+			<p className="text-sm text-muted-foreground">
+				{askedAbove
+					? tl(
+							"Confirmez d’abord cette session avec un code, ci-dessus, pour gérer la vérification en deux étapes.",
+							"First confirm this session with a code, above, to manage two-step verification.",
+						)
+					: tl(
+							"Cette session a été ouverte sans second facteur. Saisissez un code de votre application ou un code de secours pour gérer la vérification en deux étapes.",
+							"This session was opened without a second factor. Enter a code from your app or a backup code to manage two-step verification.",
+						)}
+			</p>
+			{askedAbove ? null : <TwoFactorCodeForm submitLabel={tl("Confirmer", "Confirm")} onVerified={refresh} />}
+		</div>
+	);
+}
+
 function ManageTwoFactor({ security }: { security: AccountSecurity }) {
+	if (!security.sessionConfirmed) return <ConfirmBeforeManaging security={security} />;
+	return <ManageConfirmedTwoFactor security={security} />;
+}
+
+function ManageConfirmedTwoFactor({ security }: { security: AccountSecurity }) {
 	const refresh = useRefresh();
 	const [password, setPassword] = useState("");
 	const [codes, setCodes] = useState<string[] | null>(null);

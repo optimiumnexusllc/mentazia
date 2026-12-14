@@ -7,7 +7,7 @@
 import { randomUUID } from "node:crypto";
 import { API_KEY_PREFIX } from "@workspace/config/constants";
 import { db } from "@workspace/lib/db/db";
-import { apikey, member, organization, session, user } from "@workspace/lib/db/schema";
+import { account, apikey, member, organization, session, twoFactor, user } from "@workspace/lib/db/schema";
 import { apiKeyOwners, mfaSessions, securityEvents } from "@workspace/lib/db/schema-security";
 import { and, eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -34,6 +34,7 @@ const HTTP_OK = 200;
 const HTTP_FORBIDDEN = 403;
 const HTTP_NOT_FOUND = 404;
 const HTTP_UNAUTHORIZED = 401;
+const HTTP_TOO_MANY_REQUESTS = 429;
 const WRONG_CODES = 5;
 const TAG_CHARS = 8;
 const KEY_LIFETIME_SECONDS = 30 * 86_400;
@@ -282,6 +283,106 @@ describe("the second factor of instance admins", () => {
 	});
 });
 
+describe("a session that never passed the second factor (a Google sign-in)", () => {
+	async function googleOnly(label: string, role: "admin" | "user"): Promise<{ id: string; email: string; jar: Jar }> {
+		const person = await signUp(label);
+		await db.update(user).set({ role }).where(eq(user.id, person.id));
+		const { jar } = await signIn(person.email);
+		await db.delete(account).where(and(eq(account.userId, person.id), eq(account.providerId, "credential")));
+		await db.insert(account).values({
+			id: `google-${label}-${tag}`,
+			accountId: `google-${label}-${tag}`,
+			providerId: "google",
+			userId: person.id,
+			createdAt: new Date(),
+			updatedAt: new Date(),
+		});
+		const enabled = await call(jar, "/two-factor/enable", { body: {} });
+		expect(enabled.status).toBe(HTTP_OK);
+		const verified = await call(jar, "/two-factor/verify-totp", { body: { code: await totpCode(person.id) } });
+		expect(verified.status).toBe(HTTP_OK);
+		await db.delete(mfaSessions).where(eq(mfaSessions.userId, person.id));
+		return { ...person, jar };
+	}
+
+	async function factorRow(userId: string) {
+		const [row] = await db.select().from(twoFactor).where(eq(twoFactor.userId, userId));
+		return row;
+	}
+
+	it("cannot mint backup codes and then confirm itself with one", async () => {
+		const admin = await googleOnly("google-admin-codes", "admin");
+		const before = await factorRow(admin.id);
+		const minted = await call(admin.jar, "/two-factor/generate-backup-codes", { body: {} });
+		expect(minted.status).toBe(HTTP_FORBIDDEN);
+		expect(minted.body.backupCodes).toBeUndefined();
+		expect((await factorRow(admin.id))?.backupCodes).toBe(before?.backupCodes);
+		expect((await call(admin.jar, "/admin/list-users")).status).toBe(HTTP_FORBIDDEN);
+	});
+
+	it("cannot read the authenticator secret", async () => {
+		const admin = await googleOnly("google-admin-uri", "admin");
+		const uri = await call(admin.jar, "/two-factor/get-totp-uri", { body: {} });
+		expect(uri.status).toBe(HTTP_FORBIDDEN);
+		expect(uri.body.totpURI).toBeUndefined();
+	});
+
+	it("cannot enroll a new factor over the existing one", async () => {
+		const admin = await googleOnly("google-admin-enroll", "admin");
+		const before = await factorRow(admin.id);
+		const enrolled = await call(admin.jar, "/two-factor/enable", { body: {} });
+		expect(enrolled.status).toBe(HTTP_FORBIDDEN);
+		expect((await factorRow(admin.id))?.secret).toBe(before?.secret);
+	});
+
+	it("cannot turn off the second factor of an ordinary account", async () => {
+		const person = await googleOnly("google-user-disable", "user");
+		const disabled = await call(person.jar, "/two-factor/disable", { body: {} });
+		expect(disabled.status).toBe(HTTP_FORBIDDEN);
+		expect(await factorRow(person.id)).toBeDefined();
+		const [row] = await db.select({ enabled: user.twoFactorEnabled }).from(user).where(eq(user.id, person.id));
+		expect(row?.enabled).toBe(true);
+	});
+
+	it("manages the factor once it has confirmed a code from the existing one", async () => {
+		const person = await googleOnly("google-user-confirmed", "user");
+		const confirmed = await call(person.jar, "/two-factor/verify-totp", { body: { code: await totpCode(person.id) } });
+		expect(confirmed.status).toBe(HTTP_OK);
+		const minted = await call(person.jar, "/two-factor/generate-backup-codes", { body: {} });
+		expect(minted.status).toBe(HTTP_OK);
+		expect(minted.body.backupCodes).toHaveLength(10);
+	});
+
+	it("does not count a backup code of an enrollment it has not confirmed yet", async () => {
+		const person = await signUp("pending-enrollment");
+		const enrolled = await call(person.jar, "/two-factor/enable", { body: { password: PASSWORD } });
+		const [code] = enrolled.body.backupCodes as string[];
+		const used = await call(person.jar, "/two-factor/verify-backup-code", { body: { code } });
+		expect(used.status).not.toBe(HTTP_OK);
+		expect(await db.select().from(mfaSessions).where(eq(mfaSessions.userId, person.id))).toHaveLength(0);
+	});
+
+	it("stops confirming codes for the account after repeated failures, whatever the session", async () => {
+		const person = await signUp("locked-out");
+		const sessions = await Array.from({ length: WRONG_CODES + 1 }).reduce<Promise<Jar[]>>(
+			async (collected) => [...(await collected), (await signIn(person.email)).jar],
+			Promise.resolve([]),
+		);
+		await enableTwoFactor(person);
+		await db.delete(mfaSessions).where(eq(mfaSessions.userId, person.id));
+		const [last, ...guessing] = sessions;
+		await guessing.reduce<Promise<unknown>>(
+			(previous, jar) => previous.then(() => call(jar, "/two-factor/verify-totp", { body: { code: "000000" } })),
+			Promise.resolve(),
+		);
+		const refused = await call(last ?? new Map(), "/two-factor/verify-totp", {
+			body: { code: await totpCode(person.id) },
+		});
+		expect(refused.status).toBe(HTTP_TOO_MANY_REQUESTS);
+		expect(await db.select().from(mfaSessions).where(eq(mfaSessions.userId, person.id))).toHaveLength(0);
+	});
+});
+
 describe("organization API keys and their issuer", () => {
 	const ORG = `org-keys-${tag}`;
 	let owner: { id: string; email: string; jar: Jar };
@@ -393,6 +494,15 @@ describe("organization API keys and their issuer", () => {
 		await db.insert(apiKeyOwners).values({ keyId: created.id, organizationId: ORG, needsReview: true });
 		await db.delete(member).where(eq(member.id, `m-issuer-legacy-${tag}`));
 		expect(await resolveApiAuth(bearer(created.key))).toMatchObject({ auth: { kind: "organization" } });
+	});
+
+	it("are refused when nobody is on record as their issuer, and turned off", async () => {
+		const issuer = await addAdmin("issuer-unknown");
+		const created = await auth.api.createApiKey({
+			body: { name: "unknown", organizationId: ORG, userId: issuer.id, prefix: API_KEY_PREFIX },
+		});
+		expect(await resolveApiAuth(bearer(created.key))).toMatchObject({ failure: { status: HTTP_UNAUTHORIZED } });
+		expect(await ownerRow(created.id)).toEqual({ reason: "unknown-issuer", enabled: false });
 	});
 
 	it("remind their issuer before they expire, once", async () => {

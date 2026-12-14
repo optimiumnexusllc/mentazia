@@ -13,8 +13,10 @@ vi.mock("@tanstack/react-start", () => ({
 
 const session = { current: { user: { id: "admin-1", role: "admin" }, session: { id: "s" } } };
 vi.mock("@/lib/auth/helpers", () => ({
-	isAdmin: (value: { user: { role: string } }) => value.user.role === "admin",
-	requireAuthSession: async () => session.current,
+	requirePlatformAdmin: async () => {
+		if (session.current.user.role !== "admin") throw new Error("Unauthorized: Admin access required");
+		return session.current;
+	},
 }));
 
 const { Route: healthRoute } = await import("@/routes/api/health/index");

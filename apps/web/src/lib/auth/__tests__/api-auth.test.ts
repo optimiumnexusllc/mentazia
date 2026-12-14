@@ -5,6 +5,8 @@ import { principalScopes, resolveApiAuth } from "@/lib/auth/api-auth";
 
 const verifyApiKey = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/auth/server", () => ({ auth: { api: { verifyApiKey } } }));
+const recordSecurityEvent = vi.hoisted(() => vi.fn(async () => undefined));
+vi.mock("@workspace/lib/security/audit", () => ({ recordSecurityEvent }));
 
 const KEY_1 = "key-1-0123456789abcdefghijklmnopqrstuv";
 const KEY_2 = "key-2-0123456789abcdefghijklmnopqrstuv";
@@ -76,5 +78,21 @@ describe("resolveApiAuth, for an instance admin key", () => {
 
 		const result = await resolveApiAuth(bearer(`Bearer ${KEY_2}`));
 		expect("auth" in result && [...principalScopes(result.auth)]).toEqual(["read"]);
+	});
+});
+
+describe("the security log of an instance admin key's use", () => {
+	it("records the address the proxy saw, not one the caller wrote into X-Forwarded-For", async () => {
+		vi.stubEnv("ADMIN_API_KEYS", KEY_1);
+		vi.stubEnv("TRUSTED_PROXY_HOPS", "1");
+		const request = new Request("http://localhost/api/v1/brands", {
+			headers: { Authorization: `Bearer ${KEY_1}`, "X-Forwarded-For": "203.0.113.9, 198.51.100.7" },
+		});
+
+		await resolveApiAuth(request);
+
+		expect(recordSecurityEvent).toHaveBeenCalledWith(
+			expect.objectContaining({ action: "admin.api_key_used", ipAddress: "198.51.100.7" }),
+		);
 	});
 });

@@ -53,6 +53,14 @@ export async function adminStateOf(session: SessionLike): Promise<AdminSecurityS
 }
 
 /**
+ * An admin role and a session that passed the second factor: what lets a
+ * session act as an instance admin. Give it a session read past the cookie cache.
+ */
+export async function isConfirmedPlatformAdmin(session: SessionLike | null | undefined): Promise<boolean> {
+	return Boolean(session && isAdmin(session) && (await adminStateOf(session)) === "ok");
+}
+
+/**
  * Every instance-admin server function starts here: a current admin role, not
  * one cached in the cookie, and a session that passed a second factor.
  */

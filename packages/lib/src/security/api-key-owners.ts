@@ -20,7 +20,13 @@ export const DEFAULT_API_KEY_EXPIRY_DAYS = ONE_YEAR;
 export const API_KEY_REMINDER_DAYS = 14;
 const DAY_MS = 86_400_000;
 
-export type RevocationReason = "left-organization" | "lost-admin-role" | "banned" | "user-removed" | "revoked";
+export type RevocationReason =
+	| "left-organization"
+	| "lost-admin-role"
+	| "banned"
+	| "user-removed"
+	| "unknown-issuer"
+	| "revoked";
 
 export interface KeyOwner {
 	keyId: string;
@@ -69,16 +75,18 @@ export async function listKeyOwners(organizationId: string): Promise<Map<string,
 	);
 }
 
-export type IssuerStanding = { ok: true; owner: KeyOwner | null } | { ok: false; reason: RevocationReason };
+export type IssuerStanding = { ok: true; owner: KeyOwner } | { ok: false; reason: RevocationReason };
 
 /**
- * Whether a key may still authenticate. A key with no issuer on record
- * predates this check and stays valid, flagged for review; any other key needs
- * its issuer to still be an unbanned admin of the key's organization.
+ * Whether a key may still authenticate. A key issued before issuers were
+ * recorded has a row flagged for review and stays valid; any other key needs
+ * its issuer to still be an unbanned admin of the key's organization. A key
+ * with no row at all was not issued from the key page (the migration gave
+ * every older key one), so nobody answers for it: refused.
  */
 export async function issuerStanding(keyId: string, organizationId: string, now = new Date()): Promise<IssuerStanding> {
 	const [owner] = await db.select().from(apiKeyOwners).where(eq(apiKeyOwners.keyId, keyId)).limit(1);
-	if (!owner) return { ok: true, owner: null };
+	if (!owner) return { ok: false, reason: "unknown-issuer" };
 	if (owner.revokedAt) return { ok: false, reason: (owner.revokedReason as RevocationReason | null) ?? "revoked" };
 	if (!owner.createdByUserId) return { ok: true, owner };
 
@@ -184,7 +192,22 @@ export async function markKeyRevoked(keyId: string): Promise<void> {
 
 /** Refused at use time: the key is switched off then too, so the page shows it. */
 export async function revokeForStanding(keyId: string, reason: RevocationReason): Promise<void> {
+	if (reason === "unknown-issuer") await recordUnknownIssuer(keyId);
 	await revokeKeys([keyId], reason, null);
+}
+
+/** A row for a key that has none, so it can be switched off and listed like the others. */
+async function recordUnknownIssuer(keyId: string): Promise<void> {
+	const [key] = await db
+		.select({ organizationId: apikey.referenceId })
+		.from(apikey)
+		.where(eq(apikey.id, keyId))
+		.limit(1);
+	if (!key?.organizationId) return;
+	await db
+		.insert(apiKeyOwners)
+		.values({ keyId, organizationId: key.organizationId, needsReview: true })
+		.onConflictDoNothing({ target: apiKeyOwners.keyId });
 }
 
 export interface ExpiringKey {
