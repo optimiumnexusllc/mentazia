@@ -247,8 +247,8 @@ export function HowItWorksPage() {
 			<CtaBand
 				title={l({ fr: "Commencez par savoir où vous en êtes", en: "Start by knowing where you stand" })}
 				text={l({
-					fr: "Le test IA gratuit pose une question de vos clients à trois IA, en direct, et vous montre qui elles recommandent.",
-					en: "The free AI check asks three AI assistants a customer question, live, and shows who they recommend.",
+					fr: "Le test IA gratuit pose une question de vos clients à jusqu’à trois IA, en direct, et vous montre qui elles recommandent.",
+					en: "The free AI check asks up to three AI assistants a customer question, live, and shows who they recommend.",
 				})}
 			/>
 		</MarketingShell>

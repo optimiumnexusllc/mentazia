@@ -104,4 +104,4 @@ Yes, especially on specific, local questions (a city, a need, a niche), where bi
 
 ### How can I quickly check whether ChatGPT recommends me?
 
-Ask a customer’s question without your name and see who is cited. The [free AI check](/en/ai-check) does it live on three engines.
+Ask a customer’s question without your name and see who is cited. The [free AI check](/en/ai-check) does it live on up to three engines.

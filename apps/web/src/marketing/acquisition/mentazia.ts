@@ -5,23 +5,14 @@
  */
 
 import { formatMoney, planPrice } from "@workspace/config/currency";
-import { getModelMeta } from "@workspace/config/models";
-import { CLOUD_PLATFORMS, PLAN_KEYS, PLANS, PREMIUM_MODELS, premiumModelLabel } from "@workspace/config/plans";
+import { PLAN_KEYS, PLANS } from "@workspace/config/plans";
+import { engineLabel, enginesSentence } from "../engines";
 import type { Localized } from "../paths";
-
-/** Every platform Mentazia Cloud sells, picked or grounded. */
-export function mentaziaPlatforms(): string[] {
-	return Object.keys(CLOUD_PLATFORMS).map((model) => getModelMeta(model).label);
-}
-
-const listFormat = (items: string[], locale: "fr" | "en") =>
-	new Intl.ListFormat(locale, { type: "conjunction" }).format(items);
 
 const usd = (amount: number, locale: "fr" | "en") => (locale === "fr" ? `${amount} $` : `$${amount}`);
 
 const cheapestPaid = PLAN_KEYS[0];
 const largest = PLAN_KEYS[PLAN_KEYS.length - 1];
-const multiEngine = PLAN_KEYS.find((key) => PLANS[key].platformPicks > 1) ?? "basic";
 const firstPremium = PLAN_KEYS.find((key) => PLANS[key].premiumIncluded > 0) ?? "pro";
 
 export function mentaziaEntryPrice(locale: "fr" | "en"): string {
@@ -35,9 +26,8 @@ export function mentaziaEntryPrice(locale: "fr" | "en"): string {
 /** The comparison table's Mentazia column, one value per criterion. */
 export function mentaziaColumn(): Record<CriterionId, Localized> {
 	const free = PLANS.free;
-	const platforms = mentaziaPlatforms();
-	const grounded = PREMIUM_MODELS.map(premiumModelLabel);
-	const picks = PLANS[multiEngine].platformPicks;
+	const singleEngine = PLAN_KEYS.filter((key) => PLANS[key].platformMenu.length === 1).map((key) => PLANS[key].name);
+	const onlyEngine = engineLabel(PLANS.free.platformMenu[0]);
 	return {
 		price: { fr: mentaziaEntryPrice("fr"), en: mentaziaEntryPrice("en") },
 		free: {
@@ -45,8 +35,8 @@ export function mentaziaColumn(): Record<CriterionId, Localized> {
 			en: `Free plan with no card: ${free.maxBrands} brand, ${free.maxPrompts} prompts, ChatGPT once a week. Free AI check and GEO audit with no account.`,
 		},
 		engines: {
-			fr: `${platforms.length} plateformes : ${listFormat(platforms, "fr")}. ${picks} au choix par marque dès ${PLANS[multiEngine].name}, plus des réponses avec recherche web (${listFormat(grounded, "fr")}) dès ${PLANS[firstPremium].name}.`,
-			en: `${platforms.length} platforms: ${listFormat(platforms, "en")}. ${picks} of your choice per brand from ${PLANS[multiEngine].name}, plus web-grounded answers (${listFormat(grounded, "en")}) from ${PLANS[firstPremium].name}.`,
+			fr: `${enginesSentence("fr")} ${[free.name, ...singleEngine].join(" et ")} : ${onlyEngine} seul.`,
+			en: `${enginesSentence("en")} ${[free.name, ...singleEngine].join(" and ")}: ${onlyEngine} only.`,
 		},
 		geo: {
 			fr: "230 pays et 93 langues ; chaque réponse garde le pays et la langue dans lesquels elle a été relevée, et indique si le fournisseur a pu la localiser.",

@@ -49,7 +49,7 @@ Measured AI traffic is a **floor**, not a total. Watch branded searches and dire
 
 ## Step 3: Read Your Server Logs {#logs}
 
-Logs show which crawlers visit: **search crawlers** (OAI-SearchBot, Claude-SearchBot, PerplexityBot), **user-triggered fetchers** (ChatGPT-User, Claude-User, Perplexity-User), whose visits often mean a user’s question led the assistant to your page, and **training crawlers** (GPTBot, ClaudeBot). [Cloudflare data](https://blog.cloudflare.com/crawlers-click-ai-bots-training/) from July 2025 showed hundreds to tens of thousands of crawls per referred visit depending on the company: do not expect every crawl to become a customer. Beware of impostors using known crawler names; see [AI crawlers and robots.txt](/en/resources/ai-crawlers-robots-txt).
+Logs show which crawlers visit: **search crawlers** (OAI-SearchBot, Claude-SearchBot, PerplexityBot), **user-triggered fetchers** (ChatGPT-User, Claude-User, Perplexity-User), whose visits often mean a user’s question led the assistant to your page, and **training crawlers** (GPTBot, ClaudeBot). [Cloudflare data](https://blog.cloudflare.com/crawlers-click-ai-bots-training/) from July 2025 counted, per referred visit, from a few crawls at Google (about 5) to tens of thousands at Anthropic (about 38,000), with about 41 at Microsoft, 195 at Perplexity and 1,091 at OpenAI: do not expect every crawl to become a customer. Beware of impostors using known crawler names; see [AI crawlers and robots.txt](/en/resources/ai-crawlers-robots-txt).
 
 ## Step 4: Tie Traffic to Revenue {#revenue}
 

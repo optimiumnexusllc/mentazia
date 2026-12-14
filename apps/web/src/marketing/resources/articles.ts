@@ -5,6 +5,7 @@
  */
 
 import type { Locale } from "@workspace/i18n";
+import { fillEngineTokens } from "../engines";
 import type { Localized } from "../paths";
 import { type ParsedArticle, parseArticle } from "./markdown";
 
@@ -369,7 +370,7 @@ const FILES = import.meta.glob<string>("./articles/*.md", { query: "?raw", impor
 function bodyOf(key: string, locale: Locale): Article["body"][Locale] {
 	const source = FILES[`./articles/${key}.${locale}.md`];
 	if (source === undefined) throw new Error(`Missing article file ${key}.${locale}.md`);
-	const parsed = parseArticle(source);
+	const parsed = parseArticle(fillEngineTokens(source, locale));
 	return {
 		...parsed,
 		title: parsed.meta.title ?? "",

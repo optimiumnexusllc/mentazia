@@ -67,7 +67,7 @@ A mention does not guarantee a click. Ahrefs found that an AI Overview goes alon
 3. **Add GEO-specific work**: earn mentions in the sources AI cites, keep your identity consistent, correct wrong facts, track citation frequency.
 4. **Do not split teams.** Same people, wider roadmap.
 
-Mentazia tracks both: Google and Bing rankings (with AI Overview presence) in its [search module](/en/features#search-engines), and your visibility in 12 AIs.
+Mentazia tracks both: Google and Bing rankings (with AI Overview presence) in its [search module](/en/features#search-engines), and your visibility in {{ENGINE_COUNT}} AI engines ({{ENGINES_NUANCE}}).
 
 ## Frequently Asked Questions {#faq}
 

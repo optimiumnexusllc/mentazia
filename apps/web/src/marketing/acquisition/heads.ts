@@ -5,7 +5,7 @@ import { getLocale } from "@workspace/i18n";
 import { absolute, comparePath, countryPath, type Localized, PAGES, useCasePath } from "../paths";
 import { breadcrumbLd, faqLd, marketingHead, ORG_ID } from "../seo";
 import { BEST_FAQ, type ComparePage } from "./comparisons";
-import { COMPETITORS, VERIFIED_ON } from "./competitors";
+import { COMPETITORS, VERIFIED_LABEL, VERIFIED_ON } from "./competitors";
 import type { Country } from "./countries";
 import type { UseCase } from "./use-cases";
 
@@ -26,8 +26,6 @@ const crumbs = (section: keyof typeof SECTION_NAMES, leaf?: { name: Localized; p
 	return breadcrumbLd(items);
 };
 
-const VERIFIED_LABEL: Localized = { fr: "vérifiés le 14 décembre 2026", en: "checked on December 14, 2026" };
-
 /** The page's own title, description and H1, so the head and the page can never disagree. */
 type Copy = { title: Localized; description: Localized; h1: Localized };
 type PageOf<K extends ComparePage["kind"]> = Extract<ComparePage, { kind: K }>;
@@ -41,7 +39,7 @@ const COPY_BY_KIND: { [K in ComparePage["kind"]]: (page: PageOf<K>) => Copy } = 
 				fr: `Prix, IA suivies, pays et fonctions de ${name} et de Mentazia, ${VERIFIED_LABEL.fr} sur leurs sites, et ce que chacun fait mieux.`,
 				en: `Prices, AI engines, countries and features of ${name} and Mentazia, ${VERIFIED_LABEL.en} on their sites, and what each does best.`,
 			},
-			h1: { fr: `Mentazia vs ${name} : comparatif honnête`, en: `Mentazia vs ${name}: an honest comparison` },
+			h1: { fr: `Mentazia vs ${name} : comparatif sourcé`, en: `Mentazia vs ${name}: a sourced comparison` },
 		};
 	},
 	alternatives: (page) => {

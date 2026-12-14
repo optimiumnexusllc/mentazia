@@ -88,4 +88,4 @@ Non, si vos clients posent leurs questions en français. Les assistants réponde
 
 ### Par où commencer avec un petit budget ?
 
-Fiche Google Business Profile complète, robots.txt vérifié, trois à cinq pages qui répondent aux questions les plus fréquentes de vos clients, puis une mesure régulière. Le [test IA gratuit](/test-ia) vous montre en direct ce que répondent trois moteurs.
+Fiche Google Business Profile complète, robots.txt vérifié, trois à cinq pages qui répondent aux questions les plus fréquentes de vos clients, puis une mesure régulière. Le [test IA gratuit](/test-ia) vous montre en direct ce que répondent jusqu’à trois moteurs.

@@ -83,7 +83,7 @@ Il n’existe pas de pourcentage universel ; tout dépend de votre point de dép
 3. **Ajoutez les actions propres au GEO** : obtenir des mentions dans les sources que les IA citent, rendre votre identité cohérente partout, corriger les informations fausses, et suivre la fréquence de citation dans le temps.
 4. **Ne dupliquez pas les équipes.** Ce sont les mêmes personnes, avec une feuille de route élargie.
 
-Mentazia suit les deux à la fois : vos positions Google et Bing (avec la présence des Aperçus IA) dans le module [référencement Google et Bing](/fonctionnalites#search-engines), et votre visibilité dans 12 IA.
+Mentazia suit les deux à la fois : vos positions Google et Bing (avec la présence des Aperçus IA) dans le module [référencement Google et Bing](/fonctionnalites#search-engines), et votre visibilité dans {{ENGINE_COUNT}} IA ({{ENGINES_NUANCE}}).
 
 ## Questions fréquentes {#faq}
 

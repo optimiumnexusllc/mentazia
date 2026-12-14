@@ -26,7 +26,7 @@ Le terme GEO vient d’un article de recherche présenté à la conférence KDD 
 | Ajout de citations    | Insérer des citations de sources reconnues         | Parmi les meilleures méthodes, environ 40 % de visibilité en plus sur la mesure principale |
 | Ajout de statistiques | Remplacer des affirmations vagues par des chiffres | Gain net, de l’ordre de 30 %                                                               |
 | Citer ses sources     | Mentionner des sources fiables                     | Gain net, de l’ordre de 25 à 30 %                                                          |
-| Fluidité et clarté    | Rendre le texte plus lisible                       | Gain modéré                                                                                |
+| Fluidité et clarté    | Rendre le texte plus lisible                       | Gain net, de l’ordre de 30 %, comparable à « citer ses sources »                           |
 | Bourrage de mots-clés | Répéter les termes de la requête                   | Aucun gain, voire une baisse                                                               |
 
 Les auteurs soulignent que l’efficacité varie selon les domaines : les statistiques aident davantage sur certains sujets, les citations sur d’autres. Et ces expériences portent sur un moteur de recherche expérimental et sur Perplexity en 2023-2024 : les moteurs ont évolué depuis. Le principe général reste solide : **un texte riche en faits vérifiables est plus facile à reprendre pour une IA**.

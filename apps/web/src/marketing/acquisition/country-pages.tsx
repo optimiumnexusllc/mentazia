@@ -4,12 +4,13 @@ import { PLANS } from "@workspace/config/plans";
 import { getLocale } from "@workspace/i18n";
 import { languageName, marketFor, marketsByRegion, regionName } from "@workspace/lib/markets";
 import { CITIES, INDUSTRIES } from "../content";
+import { ENGINES_SHORT } from "../engines";
 import { CtaBand, l, MarketingShell, quote } from "../layout";
 import { countryPath, industryPath, type Localized, locationPath, PAGES } from "../paths";
 import type { Source } from "./competitors";
 import {
 	AI_ESTIMATES_SOURCE,
-	COPILOT_LOCALIZED,
+	BING_LOCALIZED,
 	COUNTRIES,
 	type Country,
 	type CountryFigure,
@@ -156,14 +157,14 @@ function WhatWeMeasure({ country }: { country: Country }) {
 	const market = marketFor(country.code);
 	const languages = market ? market.languages.map((code) => languageName(code, getLocale())) : [];
 	const listed = new Intl.ListFormat(getLocale(), { type: "conjunction" }).format(languages);
-	const copilot: Localized = COPILOT_LOCALIZED.has(country.code)
+	const bing: Localized = BING_LOCALIZED.has(country.code)
 		? {
-				fr: "Copilot peut y être relevé localisé : Bing documente un marché pour ce pays.",
-				en: "Copilot can be read localized there: Bing documents a market for this country.",
+				fr: "Bing AI Mode (Microsoft) peut y être relevé localisé : Bing documente un marché pour ce pays.",
+				en: "Bing AI Mode (Microsoft) can be read localized there: Bing documents a market for this country.",
 			}
 		: {
-				fr: "Bing ne documente pas de marché pour ce pays : selon le fournisseur, Copilot peut y être relevé sans localisation. Mentazia l’indique sur chaque réponse concernée.",
-				en: "Bing documents no market for this country: depending on the provider, Copilot may be read unlocalized there. Mentazia flags every such answer.",
+				fr: "Bing ne documente pas de marché pour ce pays : selon le fournisseur, Bing AI Mode (Microsoft) peut y être relevé sans localisation. Mentazia l’indique sur chaque réponse concernée.",
+				en: "Bing documents no market for this country: depending on the provider, Bing AI Mode (Microsoft) may be read unlocalized there. Mentazia flags every such answer.",
 			};
 	return (
 		<Section
@@ -175,8 +176,8 @@ function WhatWeMeasure({ country }: { country: Country }) {
 			<ul className="list-disc space-y-2 pl-6 text-lg">
 				<li>
 					{l({
-						fr: `Vos questions posées chaque jour à ChatGPT, Gemini, Google AI Overviews, AI Mode, Copilot et aux autres IA de votre choix, comme un internaute ${country.inName.fr}, parmi les 230 pays couverts. La localisation se fait au niveau du pays, pas de la ville.`,
-						en: `Your questions asked daily to ChatGPT, Gemini, Google AI Overviews, AI Mode, Copilot and the other AIs you choose, as a user ${country.inName.en}, among the 230 countries covered. Localization is by country, not by city.`,
+						fr: `Vos questions posées chaque jour aux IA de votre offre (${ENGINES_SHORT.fr}), comme un internaute ${country.inName.fr}, parmi les 230 pays couverts. La localisation se fait au niveau du pays, pas de la ville.`,
+						en: `Your questions asked daily to the AI engines in your plan (${ENGINES_SHORT.en}), as a user ${country.inName.en}, among the 230 countries covered. Localization is by country, not by city.`,
 					})}
 				</li>
 				<li>
@@ -185,7 +186,7 @@ function WhatWeMeasure({ country }: { country: Country }) {
 						en: `Languages offered for this country: ${listed}.`,
 					})}
 				</li>
-				<li>{l(copilot)}</li>
+				<li>{l(bing)}</li>
 				<li>
 					{l({
 						fr: `Prix : ${plansIn(country.code)} par mois. Paiement par carte via Stripe ; virement ou mobile money sur demande.`,

@@ -63,7 +63,7 @@ Vos journaux de serveur (ou ceux de votre CDN) enregistrent le nom des robots qu
 - **Les robots à la demande** (ChatGPT-User, Claude-User, Perplexity-User) : leur passage signifie souvent qu’un utilisateur a posé une question qui a conduit l’assistant à lire votre page. C’est un signal de visibilité, même sans clic.
 - **Les robots d’entraînement** (GPTBot, ClaudeBot) : utiles pour savoir qui collecte vos contenus.
 
-Les données de [Cloudflare](https://blog.cloudflare.com/crawlers-click-ai-bots-training/) rappellent l’écart entre lecture et visites : en juillet 2025, Cloudflare mesurait des centaines, voire des dizaines de milliers de passages de robots selon les éditeurs pour chaque visite renvoyée. Ne vous attendez pas à ce que chaque passage de robot se traduise en client.
+Les données de [Cloudflare](https://blog.cloudflare.com/crawlers-click-ai-bots-training/) rappellent l’écart entre lecture et visites : en juillet 2025, Cloudflare comptait, pour chaque visite renvoyée, de quelques passages de robots chez Google (environ 5) à des dizaines de milliers chez Anthropic (environ 38 000), en passant par environ 41 chez Microsoft, 195 chez Perplexity et 1 091 chez OpenAI. Ne vous attendez pas à ce que chaque passage de robot se traduise en client.
 
 Attention aux imitateurs : certains robots malveillants se présentent sous le nom de GPTBot ou d’autres robots connus. Les éditeurs publient des moyens de vérifier leurs robots ; reportez-vous à leur documentation, ou à notre article sur les [robots IA](/ressources/robots-ia-robots-txt).
 

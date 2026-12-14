@@ -1,6 +1,7 @@
 /** The comparison section: one page per head-to-head, two "alternatives" pages and the 2026 roundup. */
 
 import type { Faq } from "../content";
+import { PICKS_PER_BRAND } from "../engines";
 import type { Localized } from "../paths";
 import { COMPETITORS, type Competitor, competitorById } from "./competitors";
 
@@ -63,8 +64,8 @@ const ALTERNATIVES: ComparePage[] = [
 			{
 				id: "otterly",
 				why: {
-					fr: "L’entrée de gamme la plus accessible des outils dédiés (29 €), avec un essai sans carte.",
-					en: "The most affordable entry among dedicated tools (€29), with a no-card trial.",
+					fr: "L’une des entrées de gamme les plus basses des outils dédiés (29 €), avec un essai qui démarre sans carte bancaire.",
+					en: "One of the lowest entry points among dedicated tools (€29), with a trial that starts with no credit card.",
 				},
 			},
 			{
@@ -93,8 +94,8 @@ const ALTERNATIVES: ComparePage[] = [
 			{
 				q: { fr: "Pourquoi chercher une alternative à Profound ?", en: "Why look for a Profound alternative?" },
 				a: {
-					fr: "Le plus souvent pour le prix : Profound ne publie plus de tarif pour les nouvelles marques. D’autres cherchent un essai, une offre agence ou un marché que Profound ne met pas en avant.",
-					en: "Most often for price: Profound no longer publishes a price for new brands. Others want a trial, an agency plan or a market Profound does not focus on.",
+					fr: "Le prix, notamment : Profound ne publie plus de tarif pour les nouvelles marques. On peut aussi chercher un essai, une offre agence ou un marché que Profound ne met pas en avant.",
+					en: "Price, for one: Profound no longer publishes a price for new brands. You may also want a trial, an agency plan or a market Profound does not focus on.",
 				},
 			},
 			{
@@ -112,15 +113,15 @@ const ALTERNATIVES: ComparePage[] = [
 		competitor: competitorById("peec-ai"),
 		keyword: { fr: "alternative à peec ai", en: "peec ai alternatives" },
 		intro: {
-			fr: "Peec AI limite chaque offre à 3 modèles actifs et à 1 ou 3 pays avant l’Enterprise. Si vous avez besoin de plus de moteurs à la fois, de plus de pays, d’un essai ou de prix en francs CFA, voici les autres options et ce que chacune fait le mieux.",
-			en: "Peec AI limits each plan to 3 active models and 1 or 3 countries below Enterprise. If you need more engines at once, more countries, a trial or prices in CFA francs, here are the other options and what each does best.",
+			fr: "Peec AI limite chaque offre à 3 modèles actifs et à 1 ou 3 pays avant l’Enterprise. Si vous avez besoin de plus de moteurs à la fois, de plus de pays ou de prix en francs CFA, voici les autres options et ce que chacune fait le mieux.",
+			en: "Peec AI limits each plan to 3 active models and 1 or 3 countries below Enterprise. If you need more engines at once, more countries or prices in CFA francs, here are the other options and what each does best.",
 		},
 		picks: [
 			{
 				id: "otterly",
 				why: {
-					fr: "Pays, marques et concurrents illimités sur toutes les offres, dès 29 €, avec un essai sans carte.",
-					en: "Unlimited countries, brands and competitors on every plan, from €29, with a no-card trial.",
+					fr: "Pays, marques et concurrents illimités sur toutes les offres, dès 29 €, avec un essai qui démarre sans carte bancaire.",
+					en: "Unlimited countries, brands and competitors on every plan, from €29, with a trial that starts with no credit card.",
 				},
 			},
 			{
@@ -161,8 +162,8 @@ const ALTERNATIVES: ComparePage[] = [
 			{
 				id: "mentazia",
 				why: {
-					fr: "Pour une marque ou une agence francophone : 4 plateformes au choix dès 99 $, 230 pays, prix en FCFA et en euros, marque blanche dès Pro. Nouvel acteur, sans résultats clients publiés à ce jour.",
-					en: "For a French-speaking brand or agency: 4 platforms of your choice from $99, 230 countries, prices in CFA francs and euros, white label from Pro. A new entrant with no published customer results yet.",
+					fr: `Pour une marque ou une agence francophone : ${PICKS_PER_BRAND} plateformes au choix dès 99 $, 230 pays, prix en FCFA et en euros, marque blanche dès Pro. Nouvel acteur, sans résultats clients publiés à ce jour.`,
+					en: `For a French-speaking brand or agency: ${PICKS_PER_BRAND} platforms of your choice from $99, 230 countries, prices in CFA francs and euros, white label from Pro. A new entrant with no published customer results yet.`,
 				},
 			},
 		],
@@ -170,8 +171,8 @@ const ALTERNATIVES: ComparePage[] = [
 			{
 				q: { fr: "Pourquoi chercher une alternative à Peec AI ?", en: "Why look for a Peec AI alternative?" },
 				a: {
-					fr: "Surtout pour le nombre de modèles actifs (3 par offre) ou de pays (1 à 3 avant l’Enterprise), ou pour payer dans une autre devise que le dollar.",
-					en: "Mostly for the number of active models (3 per plan) or countries (1 to 3 below Enterprise), or to pay in a currency other than US dollars.",
+					fr: "Par exemple pour le nombre de modèles actifs (3 par offre) ou de pays (1 à 3 avant l’Enterprise), ou pour payer dans une autre devise que le dollar.",
+					en: "For example for the number of active models (3 per plan) or countries (1 to 3 below Enterprise), or to pay in a currency other than US dollars.",
 				},
 			},
 			{
@@ -226,8 +227,8 @@ export const BEST_FAQ: Faq[] = [
 	{
 		q: { fr: "Quel outil choisir avec un petit budget ?", en: "Which tool fits a small budget?" },
 		a: {
-			fr: "Les entrées de gamme les plus basses relevées sont Otterly.AI Lite (29 €), Mentazia Starter (29 $) et les offres gratuites d’AthenaHQ (Essential) et de Mentazia (Free). Comparez le nombre de prompts et de moteurs inclus, pas seulement le prix.",
-			en: "The lowest entry points we found are Otterly.AI Lite (€29), Mentazia Starter ($29) and the free plans of AthenaHQ (Essential) and Mentazia (Free). Compare the prompts and engines included, not just the price.",
+			fr: "Les entrées de gamme les plus basses relevées sont Otterly.AI Lite (29 €), Mentazia Starter (29 $) et les offres gratuites d’AthenaHQ et de Mentazia (Free). Comparez le nombre de prompts et de moteurs inclus, pas seulement le prix.",
+			en: "The lowest entry points we found are Otterly.AI Lite (€29), Mentazia Starter ($29) and the free plans of AthenaHQ and Mentazia (Free). Compare the prompts and engines included, not just the price.",
 		},
 	},
 	{
@@ -240,6 +241,6 @@ export const BEST_FAQ: Faq[] = [
 ];
 
 export const COMPARE_INDEX_INTRO: Localized = {
-	fr: "Comparatifs honnêtes entre Mentazia et les autres outils de GEO : prix et fonctions vérifiés sur leurs pages officielles, ce que chacun fait mieux, et pour qui chaque outil est le meilleur choix.",
-	en: "Honest comparisons between Mentazia and other GEO tools: prices and features checked on their official pages, what each does better, and who each tool suits best.",
+	fr: "Comparatifs sourcés entre Mentazia et les autres outils de GEO : prix et fonctions vérifiés sur leurs pages officielles, ce que chacun fait mieux, et pour qui chaque outil est le meilleur choix.",
+	en: "Sourced comparisons between Mentazia and other GEO tools: prices and features checked on their official pages, what each does better, and who each tool suits best.",
 };

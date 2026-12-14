@@ -69,8 +69,8 @@ const PAGE_LABELS: Partial<Record<PageKey, PageLabel>> = {
 	aiCheck: {
 		title: { fr: "Test IA gratuit", en: "Free AI check" },
 		note: {
-			fr: "pose une question de client à trois IA en direct et montre si la marque est citée",
-			en: "asks a customer’s question to three AI engines live and shows whether the brand is named, its rank and who is recommended instead",
+			fr: "pose une question de client à jusqu’à trois IA en direct et montre si la marque est citée",
+			en: "asks a customer’s question to up to three AI engines live and shows whether the brand is named, its rank and who is recommended instead",
 		},
 	},
 	audit: {
