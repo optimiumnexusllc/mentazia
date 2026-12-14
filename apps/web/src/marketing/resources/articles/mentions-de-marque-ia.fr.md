@@ -33,7 +33,7 @@ Ahrefs a analysé environ 75 000 marques pour voir quels indicateurs accompagnen
 
 L’écart est frappant : les marques du quart supérieur en nombre de mentions apparaissaient en moyenne 169 fois dans les Aperçus IA, contre 14 pour le quart suivant.
 
-> **Prudence de lecture.** Ce sont des corrélations, pas des causes : une marque très mentionnée est souvent aussi une marque connue, recherchée et ancienne. L’échantillon exclut les petits sites (autorité supérieure à 40) et porte sur Google, pas sur ChatGPT. Mais la tendance rejoint la logique de fonctionnement des assistants : ils synthétisent ce que le web dit.
+> **Prudence de lecture.** Ce sont des corrélations, pas des causes : une marque très mentionnée est souvent aussi une marque connue, recherchée et ancienne. L’échantillon ne retient que les sites dont l’autorité (Domain Rating d’Ahrefs) dépasse 40 et porte sur Google, pas sur ChatGPT. Mais la tendance rejoint la logique de fonctionnement des assistants : ils synthétisent ce que le web dit.
 
 ### Les sources tierces sont omniprésentes
 

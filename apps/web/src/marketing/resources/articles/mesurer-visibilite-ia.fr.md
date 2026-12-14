@@ -86,7 +86,7 @@ Le trafic envoyé par les assistants IA se repère dans Google Analytics ou vos 
 
 ## Passer à l’échelle {#outils}
 
-Au-delà de quelques questions, le suivi manuel devient vite intenable : 30 questions × 6 moteurs × plusieurs essais par semaine, cela fait des centaines de réponses à lire. C’est le rôle des outils de suivi GEO. Nous avons rassemblé les critères pour les comparer dans [choisir un outil GEO](/ressources/choisir-outil-geo). Mentazia pose vos questions chaque jour, depuis le pays et dans la langue de vos clients, et publie sa [méthodologie](/methodologie). Pour une première photographie gratuite, le [test IA](/test-ia) interroge trois moteurs en direct.
+Au-delà de quelques questions, le suivi manuel devient vite intenable : 30 questions × 6 moteurs × plusieurs essais par semaine, cela fait des centaines de réponses à lire. C’est le rôle des outils de suivi GEO. Nous avons rassemblé les critères pour les comparer dans [choisir un outil GEO](/ressources/choisir-outil-geo). Mentazia pose vos questions chaque jour, depuis le pays et dans la langue de vos clients, et publie sa [méthodologie](/methodologie). Pour une première photographie gratuite, le [test IA](/test-ia) interroge jusqu’à trois moteurs en direct.
 
 ## Questions fréquentes {#faq}
 

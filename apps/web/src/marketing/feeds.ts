@@ -11,6 +11,7 @@ import { AI_CRAWLERS } from "@workspace/lib/site-audit/crawlers";
 import { LEGAL_CONTENT } from "@/lib/legal-content";
 import { acquisitionPages } from "./acquisition/pages";
 import { CITIES, FEATURES, GLOSSARY, HOME_FAQ, INDUSTRIES } from "./content";
+import { ENGINES_SENTENCE } from "./engines";
 import { GUIDE_FAQ, GUIDE_INTRO, GUIDE_SECTIONS, GUIDE_TITLE, GUIDE_UPDATED } from "./guide";
 import {
 	APP_URL,
@@ -194,7 +195,7 @@ export function llmsTxt(): string {
 	return [
 		`# ${BRAND.name}`,
 		"",
-		`> ${BRAND.name} is a GEO (Generative Engine Optimization) platform. It measures every day whether ChatGPT, Google AI Mode, Google AI Overviews, Gemini, Microsoft Copilot, Claude, Perplexity, Mistral, DeepSeek, Qwen, Kimi and Grok recommend a brand versus its competitors, explains why, and gives an action plan to get cited more. Available in French and English, built first for French-speaking markets in Africa and Europe.`,
+		`> ${BRAND.name} is a GEO (Generative Engine Optimization) platform. It measures every day whether AI engines recommend a brand versus its competitors, explains why, and gives an action plan to get cited more. It tracks ${ENGINES_SENTENCE.en} Available in French and English, built first for French-speaking markets in Africa and Europe.`,
 		"",
 		`Published by ${BRAND.legalEntity} (Delaware, USA). Plans from $${entryPrice} per month; the AI check and the site audit are free and need no account. Contact: ${BRAND.supportEmail}.`,
 		"",
@@ -202,7 +203,7 @@ export function llmsTxt(): string {
 		link(
 			"Does AI recommend your brand? (free AI check)",
 			PAGES.aiCheck.en,
-			"asks a customer’s question to three AI engines live and shows whether the brand is named, its rank and who is recommended instead",
+			"asks a customer’s question to up to three AI engines live and shows whether the brand is named, its rank and who is recommended instead",
 		),
 		link(
 			"Free GEO site audit",

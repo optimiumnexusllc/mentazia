@@ -9,10 +9,10 @@
 import { BRAND } from "@workspace/config/brand";
 import { type Currency, formatMoney, planPrice } from "@workspace/config/currency";
 import { SERVICE_OFFERS } from "@workspace/config/geo-services";
-import { getModelMeta } from "@workspace/config/models";
-import { CLOUD_PLATFORMS, PLAN_KEYS, PLANS, type PlanKey } from "@workspace/config/plans";
+import { PLAN_KEYS, PLANS, type PlanKey } from "@workspace/config/plans";
 import type { Locale } from "@workspace/i18n";
 import { MARKET_LANGUAGES, MARKETS } from "@workspace/lib/markets";
+import { ENGINES_SENTENCE } from "../engines";
 import { APP_URL, absolute, type Localized, PAGES, SITE_URL } from "../paths";
 
 export interface BrandSettings {
@@ -62,11 +62,6 @@ export function formatLaunchDate(date: string, locale: Locale): string {
 	return new Intl.DateTimeFormat(locale === "fr" ? "fr-FR" : "en-US", { dateStyle: "long", timeZone: "UTC" }).format(
 		new Date(`${date}T00:00:00Z`),
 	);
-}
-
-/** The engines Mentazia sells tracking on; which ones a customer gets depends on the plan. */
-export function trackedEngines(): string[] {
-	return Object.keys(CLOUD_PLATFORMS).map((model) => getModelMeta(model).label);
 }
 
 const PRICE_CURRENCIES: readonly Currency[] = ["usd", "eur", "xof"];
@@ -200,7 +195,7 @@ export function officialFacts(settings: BrandSettings): Fact[] {
 		{
 			id: "engines",
 			label: both("IA suivies (selon l’offre)", "AI engines tracked (by plan)"),
-			value: both(trackedEngines().join(", "), trackedEngines().join(", ")),
+			value: both(ENGINES_SENTENCE.fr, ENGINES_SENTENCE.en),
 		},
 		{ id: "markets", label: both("Marchés", "Markets"), value: MARKETS_TEXT },
 		{

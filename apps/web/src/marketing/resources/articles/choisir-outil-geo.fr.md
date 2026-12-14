@@ -88,7 +88,7 @@ Ces sources ne montrent pas ce que l’IA dit de vos concurrents, ni les questio
 
 ## Appliquer la grille à Mentazia {#mentazia}
 
-Par cohérence, voici nos réponses. Mentazia publie sa [méthodologie](/methodologie), pose vos questions chaque jour sur 12 IA depuis le pays et dans la langue de vos clients, calcule visibilité, part de voix et sentiment, affiche les sources citées et propose un plan d’action avec vérification avant/après ; les détails sont sur la page [fonctionnalités](/fonctionnalites) et les prix sur la page [tarifs](/tarifs). Mentazia est un produit récent : jugez-le sur sa méthode et sur un essai, comme n’importe quel autre outil. Le [test IA gratuit](/test-ia) permet de voir le principe sans compte.
+Par cohérence, voici nos réponses. Mentazia publie sa [méthodologie](/methodologie), pose vos questions chaque jour à des IA choisies parmi {{ENGINE_COUNT}} ({{ENGINES_NUANCE}}), depuis le pays et dans la langue de vos clients, calcule visibilité, part de voix et sentiment, affiche les sources citées et propose un plan d’action avec vérification avant/après ; les détails sont sur la page [fonctionnalités](/fonctionnalites) et les prix sur la page [tarifs](/tarifs). Mentazia est un produit récent : jugez-le sur sa méthode et sur un essai, comme n’importe quel autre outil. Le [test IA gratuit](/test-ia) permet de voir le principe sans compte.
 
 ## Questions fréquentes {#faq}
 

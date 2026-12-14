@@ -92,11 +92,14 @@ export function SourceList({ sources, verifiedOn }: { sources: Source[]; verifie
 		<Section id="sources" title={l({ fr: "Sources", en: "Sources" })}>
 			{verifiedOn && (
 				<p className="text-muted-foreground">
-					{l({ fr: "Informations sur les autres outils vérifiées le", en: "Information about other tools checked on" })}{" "}
+					{l({
+						fr: "Dernière revue de ce comparatif le",
+						en: "Comparison last reviewed on",
+					})}{" "}
 					<time dateTime={verifiedOn}>{formatDate(verifiedOn)}</time>
 					{l({
-						fr: " sur leurs pages officielles. Les offres changent vite : suivez les liens pour la version à jour.",
-						en: " on their official pages. Plans change quickly: follow the links for the current version.",
+						fr: ". Chaque fait sur un autre outil vient de sa page officielle, dont la date de lecture est indiquée à côté du lien. Les offres changent vite : suivez les liens pour la version à jour.",
+						en: ". Every fact about another tool comes from its official page; the day each page was read is shown next to its link. Plans change quickly: follow the links for the current version.",
 					})}
 				</p>
 			)}
@@ -104,6 +107,12 @@ export function SourceList({ sources, verifiedOn }: { sources: Source[]; verifie
 				{unique.map((source) => (
 					<li key={source.url}>
 						<ExternalLink href={source.url}>{source.label}</ExternalLink>
+						{source.checkedOn && (
+							<span className="text-muted-foreground">
+								{l({ fr: " (consultée le ", en: " (read on " })}
+								<time dateTime={source.checkedOn}>{formatDate(source.checkedOn)}</time>)
+							</span>
+						)}
 					</li>
 				))}
 			</ul>

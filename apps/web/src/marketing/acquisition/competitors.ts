@@ -5,16 +5,51 @@
  */
 
 import type { Faq } from "../content";
+import { ENGINE_COUNT, enginesBeyond, PICKS_PER_BRAND } from "../engines";
 import type { Localized } from "../paths";
 import type { CriterionId } from "./mentazia";
 
-/** The day every competitor fact below was read on the vendor's page. */
+/**
+ * The day the comparison was last reviewed as a whole. Each source also keeps
+ * the day it was read; none may be later than this one. Before launch and every
+ * month after, follow docs/lancement-seo.md: read every source again, archive a
+ * dated capture of it and move these dates.
+ */
 export const VERIFIED_ON = "2026-12-14";
 
 export interface Source {
 	label: string;
 	url: string;
+	/** ISO day the page was read, shown next to the link. */
+	checkedOn?: string;
 }
+
+const dateIn = (locale: "fr" | "en", iso: string) =>
+	new Intl.DateTimeFormat(locale === "fr" ? "fr-FR" : "en-US", { dateStyle: "long", timeZone: "UTC" }).format(
+		new Date(`${iso}T00:00:00Z`),
+	);
+
+/** « vérifiés au 14 décembre 2026 », from VERIFIED_ON. */
+export const VERIFIED_LABEL: Localized = {
+	fr: `vérifiés au ${dateIn("fr", VERIFIED_ON)}`,
+	en: `checked by ${dateIn("en", VERIFIED_ON)}`,
+};
+
+/** The engine ids a competitor's own page names, to say which ones Mentazia adds. */
+const SEMRUSH_ENGINES = ["chatgpt", "google-ai-mode"];
+const PROFOUND_ENGINES = [
+	"chatgpt",
+	"perplexity",
+	"google-ai-mode",
+	"gemini",
+	"grok",
+	"deepseek",
+	"claude",
+	"google-ai-overview",
+	"meta",
+	"qwen",
+];
+const AHREFS_ENGINES = ["google-ai-overview", "google-ai-mode", "chatgpt", "gemini", "perplexity", "claude"];
 
 export interface Competitor {
 	id: string;
@@ -82,7 +117,7 @@ export const COMPETITORS: Competitor[] = [
 		id: "profound",
 		name: "Profound",
 		site: "https://www.tryprofound.com",
-		sources: [{ label: "Profound — Pricing", url: "https://www.tryprofound.com/pricing" }],
+		sources: [{ label: "Profound — Pricing", url: "https://www.tryprofound.com/pricing", checkedOn: "2026-12-14" }],
 		keyword: { fr: "mentazia vs profound", en: "mentazia vs profound" },
 		intro: {
 			fr: "Profound est une plateforme de visibilité dans les IA tournée vers les grandes entreprises. Sa page tarifs ne présente plus qu’une offre Enterprise sur devis : ses offres Starter et Growth pour les marques ont été retirées en septembre 2026.",
@@ -102,8 +137,8 @@ export const COMPETITORS: Competitor[] = [
 			prompts: { fr: "Sur mesure, relevés quotidiens.", en: "Custom, read daily." },
 			agency: { fr: "Sièges illimités, projets.", en: "Unlimited seats, projects." },
 			action: {
-				fr: "Agents réutilisables pour les tâches marketing, suggestions illimitées, ChatGPT Shopping, Agent Analytics (trafic et attribution venus des IA), volumes de prompts avec export et API.",
-				en: "Reusable agents for marketing work, unlimited suggestions, ChatGPT Shopping, Agent Analytics (AI-sourced traffic and attribution), prompt volumes with export and API.",
+				fr: "Agents (des flux de travail réutilisables pour les tâches marketing récurrentes), suggestions illimitées, ChatGPT Shopping, Agent Analytics (trafic et attribution venus des IA), volumes de prompts avec export et API.",
+				en: "Agents (reusable workflows for recurring marketing work), unlimited suggestions, ChatGPT Shopping, Agent Analytics (AI-sourced traffic and attribution), prompt volumes with export and API.",
 			},
 			enterprise: {
 				fr: "SSO ; support par Slack dédié ou spécialiste dédié avec un délai de réponse de 24 h.",
@@ -121,8 +156,8 @@ export const COMPETITORS: Competitor[] = [
 				en: "Exa Search, an engine Mentazia does not track.",
 			},
 			{
-				fr: "Des volumes de prompts exportables et accessibles par API, et des agents réutilisables pour les équipes marketing.",
-				en: "Prompt volumes you can export and reach through an API, and reusable agents for marketing teams.",
+				fr: "Des volumes de prompts exportables et accessibles par API, et des agents pour automatiser le travail marketing récurrent.",
+				en: "Prompt volumes you can export and reach through an API, and agents to automate recurring marketing work.",
 			},
 			{
 				fr: "Un historique de clients, quand Mentazia est un nouvel acteur sans résultats clients publiés.",
@@ -161,8 +196,8 @@ export const COMPETITORS: Competitor[] = [
 			{
 				q: { fr: "Lequel suit le plus de moteurs d’IA ?", en: "Which one tracks more AI engines?" },
 				a: {
-					fr: "Profound annonce jusqu’à 11 moteurs, dont Exa Search. Mentazia propose 13 plateformes, dont Copilot, Mistral et Kimi, mais une marque en suit 4 au choix à la fois, plus des réponses avec recherche web dès l’offre Pro.",
-					en: "Profound lists up to 11 engines, including Exa Search. Mentazia offers 13 platforms, including Copilot, Mistral and Kimi, but a brand tracks 4 of its choice at a time, plus web-grounded answers from the Pro plan.",
+					fr: `Profound annonce jusqu’à 11 moteurs, dont Exa Search. Mentazia en propose ${ENGINE_COUNT}, dont ${enginesBeyond(PROFOUND_ENGINES, "fr")}, mais une marque en suit un nombre limité à la fois selon son offre.`,
+					en: `Profound lists up to 11 engines, including Exa Search. Mentazia offers ${ENGINE_COUNT}, including ${enginesBeyond(PROFOUND_ENGINES, "en")}, but a brand tracks a limited number at a time depending on its plan.`,
 				},
 			},
 			newcomerFaq("Profound"),
@@ -173,8 +208,8 @@ export const COMPETITORS: Competitor[] = [
 		name: "Peec AI",
 		site: "https://peec.ai",
 		sources: [
-			{ label: "Peec AI — Pricing", url: "https://peec.ai/pricing" },
-			{ label: "Peec AI — Pricing for agencies", url: "https://peec.ai/pricing-agencies" },
+			{ label: "Peec AI — Pricing", url: "https://peec.ai/pricing", checkedOn: "2026-12-14" },
+			{ label: "Peec AI — Pricing for agencies", url: "https://peec.ai/pricing-agencies", checkedOn: "2026-12-14" },
 		],
 		keyword: { fr: "mentazia vs peec ai", en: "mentazia vs peec ai" },
 		intro: {
@@ -183,10 +218,13 @@ export const COMPETITORS: Competitor[] = [
 		},
 		column: {
 			price: {
-				fr: "Starter 95 $/mois, Pro 245 $, Advanced 495 $, Enterprise sur devis ; grille agences de 245 à 795 $/mois.",
-				en: "Starter $95/month, Pro $245, Advanced $495, Enterprise on quote; agency plans from $245 to $795/month.",
+				fr: "Starter 95 $/mois, Pro 245 $, Advanced 495 $, Enterprise sur devis ; grille agences de 245 à 1 195 $/mois selon les crédits, Comprehensive sur devis.",
+				en: "Starter $95/month, Pro $245, Advanced $495, Enterprise on quote; agency plans from $245 to $1,195/month depending on credits, Comprehensive on quote.",
 			},
-			free: NOT_STATED,
+			free: {
+				fr: "Essai proposé (« start trial » sur la grille agences), durée non précisée ; pas d’offre gratuite permanente affichée.",
+				en: "Trial offered (“start trial” on the agency price list), length not stated; no permanent free plan shown.",
+			},
 			engines: {
 				fr: "3 modèles actifs au choix parmi 10 (ChatGPT, Qwen, Perplexity, AI Overview, AI Mode, Gemini, Naver AI Briefing, ERNIE, Bing AI Mode, Meta AI), modèle supplémentaire dès 30 $/mois ; jusqu’à 26 en Enterprise.",
 				en: "3 active models chosen from 10 (ChatGPT, Qwen, Perplexity, AI Overview, AI Mode, Gemini, Naver AI Briefing, ERNIE, Bing AI Mode, Meta AI), extra model from $30/month; up to 26 on Enterprise.",
@@ -208,8 +246,8 @@ export const COMPETITORS: Competitor[] = [
 				en: "Fact-checking, agent credits, AI crawler visits, MCP; API from Pro; Looker Studio connector from Advanced.",
 			},
 			enterprise: {
-				fr: "SSO et rapport SOC 2 Type II sur demande (Enterprise).",
-				en: "SSO and a SOC 2 Type II report on request (Enterprise).",
+				fr: "SOC 2 indiqué sur toutes les offres ; rapport SOC 2 Type II remis sur demande aux clients Enterprise ; SSO.",
+				en: "SOC 2 listed on every plan; SOC 2 Type II report provided on request to Enterprise customers; SSO.",
 			},
 			currency: { fr: "Prix affichés en dollars.", en: "Prices shown in US dollars." },
 		},
@@ -219,8 +257,8 @@ export const COMPETITORS: Competitor[] = [
 				en: "Asian engines Mentazia does not track: Naver AI Briefing and ERNIE, and up to 26 models on Enterprise.",
 			},
 			{
-				fr: "Un rapport SOC 2 Type II disponible sur demande, utile pour les achats d’entreprise.",
-				en: "A SOC 2 Type II report on request, useful for enterprise procurement.",
+				fr: "Un rapport SOC 2 Type II remis sur demande en Enterprise, utile pour les achats d’entreprise.",
+				en: "A SOC 2 Type II report on request on Enterprise, useful for enterprise procurement.",
 			},
 			{
 				fr: "Des projets de prospection pour les agences inclus dès la plus petite offre agences.",
@@ -229,8 +267,8 @@ export const COMPETITORS: Competitor[] = [
 		],
 		mentaziaEdge: [
 			{
-				fr: "Une entrée de gamme plus basse (offre Free, puis Starter à 29 $) et 4 plateformes au choix par marque dès l’offre Basic.",
-				en: "A lower entry point (Free plan, then Starter at $29) and 4 platforms of your choice per brand from the Basic plan.",
+				fr: `Une entrée de gamme plus basse (offre Free, puis Starter à 29 $) et ${PICKS_PER_BRAND} plateformes au choix par marque dès l’offre Basic.`,
+				en: `A lower entry point (Free plan, then Starter at $29) and ${PICKS_PER_BRAND} platforms of your choice per brand from the Basic plan.`,
 			},
 			{
 				fr: "Le pays de relevé se choisit parmi 230 sur toutes les offres, sans supplément par pays.",
@@ -270,7 +308,7 @@ export const COMPETITORS: Competitor[] = [
 		id: "athenahq",
 		name: "AthenaHQ",
 		site: "https://www.athenahq.ai",
-		sources: [{ label: "AthenaHQ — Pricing", url: "https://www.athenahq.ai/pricing" }],
+		sources: [{ label: "AthenaHQ — Pricing", url: "https://www.athenahq.ai/pricing", checkedOn: "2026-12-13" }],
 		keyword: { fr: "mentazia vs athenahq", en: "mentazia vs athenahq" },
 		intro: {
 			fr: "AthenaHQ est une plateforme de GEO facturée au crédit (un crédit pour une réponse d’IA), avec une offre gratuite, une offre Starter et une offre Enterprise.",
@@ -278,10 +316,13 @@ export const COMPETITORS: Competitor[] = [
 		},
 		column: {
 			price: {
-				fr: "Essential gratuit (300 crédits) ; Starter 295 $/mois (3 600 crédits, −17 % en annuel) ; Enterprise sur devis.",
-				en: "Essential free (300 credits); Starter $295/month (3,600 credits, 17% off annually); Enterprise on quote.",
+				fr: "Offre gratuite (300 crédits) ; Starter 295 $/mois (3 600 crédits, −17 % en annuel) ; Enterprise sur devis.",
+				en: "Free plan (300 credits); Starter $295/month (3,600 credits, 17% off annually); Enterprise on quote.",
 			},
-			free: { fr: "Offre Essential gratuite avec 300 crédits.", en: "Free Essential plan with 300 credits." },
+			free: {
+				fr: "Offre gratuite, appelée Essential sur sa carte et Essentials dans le tableau comparatif, avec 300 crédits.",
+				en: "Free plan, called Essential on its card and Essentials in the comparison table, with 300 credits.",
+			},
 			engines: {
 				fr: "11 en Starter : ChatGPT, Perplexity, AI Overviews, AI Mode, Gemini, Claude, Copilot, Grok, DeepSeek, Meta AI et Mistral ; d’autres sur demande.",
 				en: "11 on Starter: ChatGPT, Perplexity, AI Overviews, AI Mode, Gemini, Claude, Copilot, Grok, DeepSeek, Meta AI and Mistral; more on request.",
@@ -307,8 +348,8 @@ export const COMPETITORS: Competitor[] = [
 		},
 		better: [
 			{
-				fr: "Tous les moteurs de l’offre Starter suivis en même temps (11), là où Mentazia en suit 4 au choix par marque.",
-				en: "All 11 Starter engines tracked at once, where Mentazia tracks 4 of your choice per brand.",
+				fr: `Tous les moteurs de l’offre Starter suivis en même temps (11), là où Mentazia en suit ${PICKS_PER_BRAND} au choix par marque.`,
+				en: `All 11 Starter engines tracked at once, where Mentazia tracks ${PICKS_PER_BRAND} of your choice per brand.`,
 			},
 			{
 				fr: "Prompts et concurrents illimités : on paie à la réponse, pas au prompt.",
@@ -344,8 +385,8 @@ export const COMPETITORS: Competitor[] = [
 			{
 				q: { fr: "Lequel a une offre gratuite ?", en: "Which one has a free plan?" },
 				a: {
-					fr: "Les deux. AthenaHQ Essential donne 300 crédits ; Mentazia Free suit une marque sur 10 prompts dans ChatGPT chaque semaine, sans carte.",
-					en: "Both. AthenaHQ Essential gives 300 credits; Mentazia Free tracks one brand on 10 prompts in ChatGPT weekly, with no card.",
+					fr: "Les deux. L’offre gratuite d’AthenaHQ donne 300 crédits ; Mentazia Free suit une marque sur 10 prompts dans ChatGPT chaque semaine, sans carte.",
+					en: "Both. AthenaHQ’s free plan gives 300 credits; Mentazia Free tracks one brand on 10 prompts in ChatGPT weekly, with no card.",
 				},
 			},
 			{
@@ -362,7 +403,7 @@ export const COMPETITORS: Competitor[] = [
 		id: "scrunch",
 		name: "Scrunch",
 		site: "https://scrunch.com",
-		sources: [{ label: "Scrunch — Pricing", url: "https://scrunch.com/pricing" }],
+		sources: [{ label: "Scrunch — Pricing", url: "https://scrunch.com/pricing", checkedOn: "2026-12-13" }],
 		keyword: { fr: "mentazia vs scrunch", en: "mentazia vs scrunch" },
 		intro: {
 			fr: "Scrunch est une plateforme de visibilité dans les IA avec une offre Core à prix public et une offre Enterprise, qui met en avant les personas, la vérification des pages et une expérience dédiée aux agents IA (Agent Pages).",
@@ -400,8 +441,8 @@ export const COMPETITORS: Competitor[] = [
 				en: "Personas on the Core plan, to measure by buyer profile.",
 			},
 			{
-				fr: "8 moteurs suivis ensemble dès Core, contre 4 au choix par marque chez Mentazia.",
-				en: "8 engines tracked together on Core, versus 4 of your choice per brand at Mentazia.",
+				fr: `8 moteurs suivis ensemble dès Core, contre ${PICKS_PER_BRAND} au choix par marque chez Mentazia.`,
+				en: `8 engines tracked together on Core, versus ${PICKS_PER_BRAND} of your choice per brand at Mentazia.`,
 			},
 			{
 				fr: "Un accompagnement Enterprise affiché : responsable de compte dédié, revues de stratégie, reporting pour la direction.",
@@ -455,13 +496,18 @@ export const COMPETITORS: Competitor[] = [
 		name: "Otterly.AI",
 		site: "https://otterly.ai",
 		sources: [
-			{ label: "Otterly.AI — Pricing", url: "https://otterly.ai/pricing" },
-			{ label: "Otterly.AI — Home", url: "https://otterly.ai/" },
+			{ label: "Otterly.AI — Pricing", url: "https://otterly.ai/pricing", checkedOn: "2026-12-14" },
+			{
+				label: "Otterly.AI Help Center — What are the plans and the pricing of OtterlyAI? (December 11, 2026)",
+				url: "https://help.otterly.ai/pricing-of-otterlyai",
+				checkedOn: "2026-12-13",
+			},
+			{ label: "Otterly.AI — Home", url: "https://otterly.ai/", checkedOn: "2026-12-14" },
 		],
 		keyword: { fr: "mentazia vs otterly", en: "mentazia vs otterly" },
 		intro: {
-			fr: "Otterly.AI est un outil de suivi de la visibilité dans les IA, accessible dès 29 € par mois, avec audit GEO, recommandations, API et MCP selon les offres.",
-			en: "Otterly.AI is an AI visibility tracker starting at €29 a month, with a GEO audit, recommendations, API and MCP depending on the plan.",
+			fr: "Otterly.AI est un outil de suivi de la visibilité dans les IA, accessible dès 29 € par mois, facturé en crédits (un crédit pour une question relevée une fois sur un moteur), avec audit GEO, recommandations, API et MCP selon les offres.",
+			en: "Otterly.AI is an AI visibility tracker starting at €29 a month, billed in credits (one credit for one question checked once on one engine), with a GEO audit, recommendations, API and MCP depending on the plan.",
 		},
 		column: {
 			price: {
@@ -469,20 +515,20 @@ export const COMPETITORS: Competitor[] = [
 				en: "Lite €29/month, Standard €189, Premium €489, Enterprise on quote (15% off annually).",
 			},
 			free: {
-				fr: "Essai gratuit de 7 jours sans carte bancaire.",
-				en: "7-day free trial with no credit card.",
+				fr: "Essai gratuit pour les nouveaux utilisateurs, sans carte bancaire pour commencer ; durée non précisée.",
+				en: "Free trial for new users, no credit card to start; length not stated.",
 			},
 			engines: {
-				fr: "4 moteurs sur 11 selon les fiches d’offres (dont ChatGPT, AI Overviews, Perplexity, AI Mode, Gemini, Bing AI Mode, Claude, Grok, Meta AI, Naver, DeepSeek) ; illimité en Enterprise.",
-				en: "4 of 11 engines per the plan cards (including ChatGPT, AI Overviews, Perplexity, AI Mode, Gemini, Bing AI Mode, Claude, Grok, Meta AI, Naver, DeepSeek); unlimited on Enterprise.",
+				fr: "4 moteurs sur 11 selon la page tarifs (ChatGPT, AI Overviews, Perplexity, Bing AI Mode, AI Mode, Gemini, Claude, Grok, Meta AI, Naver, DeepSeek), modifiables par espace de travail ; le coût en crédits varie selon le moteur (Claude et DeepSeek 3 par relevé, Grok 8, Meta 16, les autres 1) ; illimité en Enterprise.",
+				en: "4 of 11 engines per the pricing page (ChatGPT, AI Overviews, Perplexity, Bing AI Mode, AI Mode, Gemini, Claude, Grok, Meta AI, Naver, DeepSeek), changeable per workspace; the credit cost varies by engine (Claude and DeepSeek 3 per check, Grok 8, Meta 16, the others 1); unlimited on Enterprise.",
 			},
 			geo: {
 				fr: "Marques, concurrents, pays et membres illimités sur toutes les offres.",
 				en: "Unlimited brands, competitors, countries and team members on every plan.",
 			},
 			prompts: {
-				fr: "16 prompts (2 000 crédits) en Lite, 120 en Standard, 403 en Premium.",
-				en: "16 prompts (2,000 credits) on Lite, 120 on Standard, 403 on Premium.",
+				fr: "Sur 4 moteurs à 1 crédit : 16 prompts (2 000 crédits par mois) en Lite, 120 (15 000) en Standard, 403 (50 000) en Premium, relevés chaque jour.",
+				en: "On 4 one-credit engines: 16 prompts (2,000 credits a month) on Lite, 120 (15,000) on Standard, 403 (50,000) on Premium, checked daily.",
 			},
 			agency: { fr: "Espaces de travail illimités dès Standard.", en: "Unlimited workspaces from Standard." },
 			action: {
@@ -493,12 +539,15 @@ export const COMPETITORS: Competitor[] = [
 				fr: "SSO et conformité d’entreprise (Enterprise).",
 				en: "SSO and enterprise compliance (Enterprise).",
 			},
-			currency: { fr: "Dollars ou euros, hors taxes.", en: "US dollars or euros, excluding tax." },
+			currency: {
+				fr: "Dollars ou euros selon la localisation, hors taxes ; −15 % en annuel.",
+				en: "US dollars or euros depending on location, excluding tax; 15% off annually.",
+			},
 		},
 		better: [
 			{
-				fr: "Un essai gratuit de 7 jours sans carte bancaire.",
-				en: "A 7-day free trial with no credit card.",
+				fr: "Un essai gratuit qui démarre sans carte bancaire.",
+				en: "A free trial that starts with no credit card.",
 			},
 			{
 				fr: "Marques, concurrents et pays illimités sur toutes les offres : pratique pour comparer beaucoup de marchés.",
@@ -509,14 +558,14 @@ export const COMPETITORS: Competitor[] = [
 				en: "A claimed base of 40,000+ marketing professionals and recognitions shown on its site (including Gartner Cool Vendor 2025).",
 			},
 			{
-				fr: "Naver parmi les moteurs proposés.",
-				en: "Naver among the available engines.",
+				fr: "Naver parmi les moteurs proposés, un moteur que Mentazia ne suit pas.",
+				en: "Naver among the available engines, one Mentazia does not track.",
 			},
 		],
 		mentaziaEdge: [
 			{
-				fr: "Une offre Starter au même niveau de prix (29 $) avec 50 prompts suivis chaque jour, et une offre Free permanente.",
-				en: "A Starter plan at the same price point ($29) with 50 prompts tracked daily, and a permanent Free plan.",
+				fr: "Une offre Starter au même niveau de prix (29 $) avec 50 prompts suivis chaque jour sur ChatGPT, et une offre Free permanente.",
+				en: "A Starter plan at the same price point ($29) with 50 prompts tracked daily on ChatGPT, and a permanent Free plan.",
 			},
 			SHARED_EDGE.apply,
 			SHARED_EDGE.accuracy,
@@ -535,8 +584,8 @@ export const COMPETITORS: Competitor[] = [
 			{
 				q: { fr: "Lequel est le moins cher ?", en: "Which is cheaper?" },
 				a: {
-					fr: "Les entrées de gamme se valent (29 € chez Otterly.AI, 29 $ chez Mentazia). Otterly.AI Lite inclut 16 prompts sur 4 moteurs ; Mentazia Starter suit 50 prompts chaque jour sur ChatGPT, et l’offre Basic à 99 $ passe à 4 plateformes au choix.",
-					en: "Entry prices are similar (€29 at Otterly.AI, $29 at Mentazia). Otterly.AI Lite includes 16 prompts on 4 engines; Mentazia Starter tracks 50 prompts daily on ChatGPT, and the $99 Basic plan moves to 4 platforms of your choice.",
+					fr: `Les entrées de gamme sont proches (29 € chez Otterly.AI, 29 $ chez Mentazia). Selon son centre d’aide, Otterly.AI Lite permet 16 prompts sur 4 moteurs relevés chaque jour ; Mentazia Starter suit 50 prompts chaque jour sur ChatGPT seul, et l’offre Basic à 99 $ passe à ${PICKS_PER_BRAND} plateformes au choix.`,
+					en: `Entry prices are close (€29 at Otterly.AI, $29 at Mentazia). Per its help center, Otterly.AI Lite allows 16 prompts on 4 engines checked daily; Mentazia Starter tracks 50 prompts daily on ChatGPT only, and the $99 Basic plan moves to ${PICKS_PER_BRAND} platforms of your choice.`,
 				},
 			},
 			{
@@ -553,7 +602,7 @@ export const COMPETITORS: Competitor[] = [
 		id: "ahrefs-brand-radar",
 		name: "Ahrefs Brand Radar",
 		site: "https://ahrefs.com/brand-radar",
-		sources: [{ label: "Ahrefs — Brand Radar", url: "https://ahrefs.com/brand-radar" }],
+		sources: [{ label: "Ahrefs — Brand Radar", url: "https://ahrefs.com/brand-radar", checkedOn: "2026-12-13" }],
 		keyword: { fr: "mentazia vs ahrefs brand radar", en: "mentazia vs ahrefs brand radar" },
 		intro: {
 			fr: "Brand Radar est l’outil d’Ahrefs pour suivre la présence d’une marque dans les réponses des IA. Il combine un index de prompts issus de recherches réelles et des prompts personnalisés, dans l’écosystème SEO d’Ahrefs.",
@@ -574,15 +623,18 @@ export const COMPETITORS: Competitor[] = [
 			},
 			geo: NOT_STATED,
 			prompts: {
-				fr: "Index de plus de 618 millions de prompts ; Custom Prompts de 5 à 20 prompts selon le palier.",
-				en: "Index of 618 million+ prompts; Custom Prompts from 5 to 20 prompts by tier.",
+				fr: "Index de plus de 618 millions de prompts ; Custom Prompts de 5 à 20 prompts selon le palier, palier Enterprise à partir de 83 prompts.",
+				en: "Index of 618 million+ prompts; Custom Prompts from 5 to 20 prompts by tier, Enterprise tier from 83 prompts.",
 			},
 			agency: NOT_STATED,
 			action: {
 				fr: "Lié aux données SEO d’Ahrefs ; YouTube, TikTok, Reddit et demande de recherche pour les clients Ahrefs.",
 				en: "Tied to Ahrefs SEO data; YouTube, TikTok, Reddit and search demand for Ahrefs customers.",
 			},
-			enterprise: { fr: "Palier Enterprise dès 2 500 vérifications.", en: "Enterprise tier from 2,500 checks." },
+			enterprise: {
+				fr: "Palier Enterprise des Custom Prompts dès 2 500 vérifications par mois et 83 prompts.",
+				en: "Custom Prompts Enterprise tier from 2,500 checks a month and 83 prompts.",
+			},
 			currency: { fr: "Dollars, hors taxes.", en: "US dollars, excluding tax." },
 		},
 		better: [
@@ -605,8 +657,8 @@ export const COMPETITORS: Competitor[] = [
 				en: "Readings localized in 230 countries, with the country and language kept for every answer.",
 			},
 			{
-				fr: "Copilot, Mistral, DeepSeek, Qwen, Kimi, Grok et Meta parmi les plateformes proposées.",
-				en: "Copilot, Mistral, DeepSeek, Qwen, Kimi, Grok and Meta among the available platforms.",
+				fr: `D’autres plateformes : ${enginesBeyond(AHREFS_ENGINES, "fr")}.`,
+				en: `More platforms: ${enginesBeyond(AHREFS_ENGINES, "en")}.`,
 			},
 			SHARED_EDGE.apply,
 			SHARED_EDGE.cfa,
@@ -649,22 +701,23 @@ export const COMPETITORS: Competitor[] = [
 			{
 				label: "Semrush Knowledge Base — AI Visibility Toolkit",
 				url: "https://www.semrush.com/kb/1493-ai-visibility-toolkit",
+				checkedOn: "2026-12-14",
 			},
 		],
 		keyword: { fr: "mentazia vs semrush ai toolkit", en: "mentazia vs semrush ai toolkit" },
 		intro: {
-			fr: "La boîte à outils IA de Semrush, appelée AI Visibility Toolkit dans sa documentation, montre comment une marque et ses concurrents apparaissent dans les réponses des IA. Elle s’ajoute à l’abonnement SEO ou s’achète dans le forfait Semrush One.",
-			en: "Semrush’s AI toolkit, called the AI Visibility Toolkit in its documentation, shows how a brand and its competitors appear in AI answers. It is added to the SEO subscription or bought in the Semrush One bundle.",
+			fr: "La boîte à outils IA de Semrush, appelée AI Visibility Toolkit dans sa documentation, montre comment une marque et ses concurrents apparaissent dans les réponses des IA. Elle s’achète seule, s’ajoute à un abonnement SEO annuel ou se prend dans le forfait Semrush One ; un abonnement payant est nécessaire.",
+			en: "Semrush’s AI toolkit, called the AI Visibility Toolkit in its documentation, shows how a brand and its competitors appear in AI answers. It is bought on its own, added to an annual SEO subscription or taken within the Semrush One bundle; a paid subscription is required.",
 		},
 		column: {
 			price: {
-				fr: "99 $/mois ; 50 prompts supplémentaires pour 60 $/mois.",
-				en: "$99/month; 50 extra prompts for $60/month.",
+				fr: "99 $/mois par utilisateur ; 50 prompts supplémentaires pour 60 $/mois.",
+				en: "$99/month per user; 50 extra prompts for $60/month.",
 			},
 			free: { fr: "Pas d’essai gratuit.", en: "No free trial." },
 			engines: {
-				fr: "Suivi de prompts : Google AI Mode et ChatGPT.",
-				en: "Prompt tracking: Google AI Mode and ChatGPT.",
+				fr: "Suivi de prompts : la documentation cite Google AI Mode et ChatGPT (« des plateformes comme »).",
+				en: "Prompt tracking: the documentation names Google AI Mode and ChatGPT (“platforms like”).",
 			},
 			geo: {
 				fr: "Suivi de prompts dans plus de 220 pays et territoires ; 42 pays pour les rapports de visibilité et de concurrence.",
@@ -698,12 +751,12 @@ export const COMPETITORS: Competitor[] = [
 		],
 		mentaziaEdge: [
 			{
-				fr: "Au même prix (99 $, offre Basic) : 50 prompts sur 4 plateformes au choix, relevés 4 fois par jour.",
-				en: "At the same price ($99, Basic plan): 50 prompts on 4 platforms of your choice, read 4 times a day.",
+				fr: `Au même prix (99 $, offre Basic) : 50 prompts sur ${PICKS_PER_BRAND} plateformes au choix, relevés 4 fois par jour.`,
+				en: `At the same price ($99, Basic plan): 50 prompts on ${PICKS_PER_BRAND} platforms of your choice, read 4 times a day.`,
 			},
 			{
-				fr: "Gemini, Claude, Copilot, AI Overviews et d’autres moteurs en plus de ChatGPT et AI Mode.",
-				en: "Gemini, Claude, Copilot, AI Overviews and more engines beyond ChatGPT and AI Mode.",
+				fr: `D’autres moteurs que ChatGPT et AI Mode : ${enginesBeyond(SEMRUSH_ENGINES, "fr")}.`,
+				en: `Engines beyond ChatGPT and AI Mode: ${enginesBeyond(SEMRUSH_ENGINES, "en")}.`,
 			},
 			SHARED_EDGE.free,
 			SHARED_EDGE.apply,
@@ -724,15 +777,15 @@ export const COMPETITORS: Competitor[] = [
 					en: "Which engines does Semrush’s prompt tracking cover?",
 				},
 				a: {
-					fr: "Selon sa documentation : Google AI Mode et ChatGPT. Mentazia propose aussi Gemini, Claude, Copilot, AI Overviews, Perplexity, Mistral, DeepSeek, Qwen, Kimi, Grok et Meta.",
-					en: "Per its documentation: Google AI Mode and ChatGPT. Mentazia also offers Gemini, Claude, Copilot, AI Overviews, Perplexity, Mistral, DeepSeek, Qwen, Kimi, Grok and Meta.",
+					fr: `Sa documentation cite Google AI Mode et ChatGPT, comme exemples. Mentazia propose aussi ${enginesBeyond(SEMRUSH_ENGINES, "fr")}.`,
+					en: `Its documentation names Google AI Mode and ChatGPT, as examples. Mentazia also offers ${enginesBeyond(SEMRUSH_ENGINES, "en")}.`,
 				},
 			},
 			{
 				q: { fr: "Faut-il un abonnement Semrush ?", en: "Do you need a Semrush subscription?" },
 				a: {
-					fr: "La documentation ne dit pas qu’il est obligatoire : la boîte à outils s’ajoute à un abonnement SEO annuel ou se prend dans Semrush One.",
-					en: "The documentation does not say it is required: the toolkit is added to an annual SEO subscription or taken within Semrush One.",
+					fr: "Un abonnement payant, oui : la documentation indique qu’il en faut un pour accéder à la boîte à outils. Elle s’achète seule (99 $ par mois et par utilisateur), s’ajoute à un abonnement SEO annuel ou se prend dans Semrush One. Il n’y a pas d’essai gratuit.",
+					en: "A paid subscription, yes: the documentation says one is needed to access the toolkit. It can be bought on its own ($99 a month per user), added to an annual SEO subscription or taken within Semrush One. There is no free trial.",
 				},
 			},
 			newcomerFaq("Semrush"),

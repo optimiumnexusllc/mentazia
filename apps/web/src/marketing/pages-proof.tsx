@@ -7,6 +7,7 @@ import { buttonVariants } from "@workspace/ui/components/button";
 import { useId, useState } from "react";
 import { CaseStudyPeriods, CaseStudyView } from "@/components/proof/case-study-view";
 import type { PublicStudyView } from "@/server/case-studies-public-fn";
+import { API_ENGINE_IDS, INTERFACE_ENGINE_IDS, listEngines } from "./engines";
 import { Breadcrumbs, CtaBand, l, MarketingShell } from "./layout";
 import { caseStudyPath, PAGES } from "./paths";
 
@@ -37,8 +38,8 @@ export function CaseStudiesPage({ studies }: { studies: PublicStudyView[] }) {
 						</p>
 						<p className="mt-2 text-muted-foreground">
 							{l({
-								fr: "Mentazia est jeune : nous publierons les premiers résultats dès que des clients auront assez de recul et nous auront donné leur accord. En attendant, notre méthode de mesure est publique, et vous pouvez tester votre marque gratuitement.",
-								en: "Mentazia is young: we will publish the first results as soon as customers have enough hindsight and have given their consent. Meanwhile our measurement method is public, and you can test your brand for free.",
+								fr: "Mentazia est jeune : nous publierons les premiers résultats dès que des marques suivies auront assez de recul et nous auront donné leur accord. En attendant, notre méthode de mesure est publique, et vous pouvez tester votre marque gratuitement.",
+								en: "Mentazia is young: we will publish the first results as soon as tracked brands have enough hindsight and have given their consent. Meanwhile our measurement method is public, and you can test your brand for free.",
 							})}
 						</p>
 						<div className="mt-5 flex flex-wrap gap-3">
@@ -161,8 +162,8 @@ const METHOD: MethodSection[] = [
 		title: { fr: "Moteurs et façon de les lire", en: "Engines and how they are read" },
 		paragraphs: [
 			{
-				fr: "ChatGPT, Gemini, Google AI Overviews, AI Mode et Copilot sont lus sur leur interface publique, comme un internaute les voit, sources et cartes produits comprises, par des fournisseurs spécialisés (Cloro, DataForSEO et d’autres selon l’instance). Les modèles appelés par API (OpenAI, Anthropic, Mistral, OpenRouter) sont indiqués comme tels : leur réponse peut différer de celle de l’application grand public.",
-				en: "ChatGPT, Gemini, Google AI Overviews, AI Mode and Copilot are read on their public interface, as a user sees them, sources and product cards included, through specialist providers (Cloro, DataForSEO and others depending on the instance). Models called through an API (OpenAI, Anthropic, Mistral, OpenRouter) are labelled as such: their answer may differ from the consumer app’s.",
+				fr: `${listEngines(INTERFACE_ENGINE_IDS, "fr")} sont lus sur leur interface publique, comme un internaute les voit, sources et cartes produits comprises, par des fournisseurs spécialisés (Cloro, DataForSEO et d’autres selon l’instance). ${listEngines(API_ENGINE_IDS, "fr")} sont appelés par API (directement ou par un intermédiaire comme OpenRouter) et indiqués comme tels : leur réponse peut différer de celle de l’application grand public.`,
+				en: `${listEngines(INTERFACE_ENGINE_IDS, "en")} are read on their public interface, as a user sees them, sources and product cards included, through specialist providers (Cloro, DataForSEO and others depending on the instance). ${listEngines(API_ENGINE_IDS, "en")} are called through an API (directly or through an intermediary such as OpenRouter) and labelled as such: their answer may differ from the consumer app’s.`,
 			},
 			{
 				fr: "Chaque réponse enregistrée garde le moteur, le fournisseur, la version du modèle quand elle est connue, la date, le pays et la langue du relevé. Chaque question est posée dans une conversation neuve, sans compte ni historique, pour éviter toute personnalisation.",

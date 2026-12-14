@@ -644,8 +644,8 @@ export const COUNTRIES: Country[] = [
 			source: GDPR,
 		},
 		reading: {
-			fr: "Plus d’un tiers des 16-74 ans utilisent déjà l’IA générative selon Eurostat. Mentazia relève depuis la France ChatGPT, Gemini, AI Overviews, AI Mode et Copilot, localisé sur le marché Bing fr-FR, pour comparer votre marque à vos concurrents sur les questions de vos clients.",
-			en: "More than a third of people aged 16 to 74 already use generative AI according to Eurostat. Mentazia reads ChatGPT, Gemini, AI Overviews, AI Mode and Copilot from France, localized on Bing’s fr-FR market, to compare your brand with competitors on your customers’ questions.",
+			fr: "Plus d’un tiers des 16-74 ans utilisent déjà l’IA générative selon Eurostat. Mentazia relève depuis la France ChatGPT, Gemini, AI Overviews, AI Mode et Bing AI Mode (Microsoft), ce dernier localisé sur le marché Bing fr-FR, pour comparer votre marque à vos concurrents sur les questions de vos clients.",
+			en: "More than a third of people aged 16 to 74 already use generative AI according to Eurostat. Mentazia reads ChatGPT, Gemini, AI Overviews, AI Mode and Bing AI Mode (Microsoft) from France, the latter localized on Bing’s fr-FR market, to compare your brand with competitors on your customers’ questions.",
 		},
 		questions: [
 			{ fr: "Quel logiciel de paie choisir pour une PME ?", en: "Which payroll software for a small business?" },
@@ -675,8 +675,8 @@ export const COUNTRIES: Country[] = [
 			source: GDPR,
 		},
 		reading: {
-			fr: "Marché trilingue, la Belgique demande de suivre au moins le français et le néerlandais : les IA peuvent ne pas recommander les mêmes acteurs selon la langue de la question. Mentazia relève les réponses en français, néerlandais ou allemand, et Copilot y est localisé (marchés Bing fr-BE et nl-BE).",
-			en: "A three-language market, Belgium requires tracking at least French and Dutch: AI may not recommend the same players depending on the question’s language. Mentazia reads answers in French, Dutch or German, and Copilot is localized there (Bing’s fr-BE and nl-BE markets).",
+			fr: "Marché trilingue, la Belgique demande de suivre au moins le français et le néerlandais : les IA peuvent ne pas recommander les mêmes acteurs selon la langue de la question. Mentazia relève les réponses en français, néerlandais ou allemand, et Bing AI Mode (Microsoft) y est localisé (marchés Bing fr-BE et nl-BE).",
+			en: "A three-language market, Belgium requires tracking at least French and Dutch: AI may not recommend the same players depending on the question’s language. Mentazia reads answers in French, Dutch or German, and Bing AI Mode (Microsoft) is localized there (Bing’s fr-BE and nl-BE markets).",
 		},
 		questions: [
 			{ fr: "Quelle agence de communication à Bruxelles ?", en: "Which communications agency in Brussels?" },
@@ -706,8 +706,8 @@ export const COUNTRIES: Country[] = [
 			source: dlaPiper("CH"),
 		},
 		reading: {
-			fr: "Près d’un résident sur deux utilise l’IA générative selon Eurostat, l’un des taux les plus élevés de cette page. En Suisse romande comme alémanique, les IA comparent banques, assurances et cabinets : Mentazia relève en français, allemand ou italien, avec Copilot localisé (marchés Bing fr-CH et de-CH). Les prix y sont affichés en dollars.",
-			en: "Nearly one resident in two uses generative AI according to Eurostat, one of the highest rates on this page. In French- and German-speaking Switzerland alike, AI compares banks, insurers and firms: Mentazia reads in French, German or Italian, with Copilot localized (Bing’s fr-CH and de-CH markets). Prices there are shown in US dollars.",
+			fr: "Près d’un résident sur deux utilise l’IA générative selon Eurostat, l’un des taux les plus élevés de cette page. En Suisse romande comme alémanique, les IA comparent banques, assurances et cabinets : Mentazia relève en français, allemand ou italien, avec Bing AI Mode (Microsoft) localisé (marchés Bing fr-CH et de-CH). Les prix y sont affichés en dollars.",
+			en: "Nearly one resident in two uses generative AI according to Eurostat, one of the highest rates on this page. In French- and German-speaking Switzerland alike, AI compares banks, insurers and firms: Mentazia reads in French, German or Italian, with Bing AI Mode (Microsoft) localized (Bing’s fr-CH and de-CH markets). Prices there are shown in US dollars.",
 		},
 		questions: [
 			{ fr: "Quelle banque privée à Genève ?", en: "Which private bank in Geneva?" },
@@ -743,8 +743,8 @@ export const COUNTRIES: Country[] = [
 			source: dlaPiper("CA"),
 		},
 		reading: {
-			fr: "Au Québec, ChatGPT domine nettement, mais Copilot et Gemini comptent chacun pour une part notable des usagers. Mentazia relève depuis le Canada en français, avec Copilot localisé sur le marché Bing fr-CA, et peut suivre la même marque en anglais pour le reste du pays. Les chiffres de connexion ci-dessous portent sur tout le Canada.",
-			en: "In Quebec, ChatGPT clearly leads, but Copilot and Gemini each account for a notable share of users. Mentazia reads from Canada in French, with Copilot localized on Bing’s fr-CA market, and can track the same brand in English for the rest of the country. The connectivity figures below cover all of Canada.",
+			fr: "Au Québec, ChatGPT domine nettement, mais Copilot et Gemini comptent chacun pour une part notable des usagers. Mentazia ne suit pas l’application Copilot, qui demande désormais une connexion, mais Bing AI Mode, la réponse IA de Microsoft dans Bing : il le relève depuis le Canada en français, localisé sur le marché Bing fr-CA, et peut suivre la même marque en anglais pour le reste du pays. Les chiffres de connexion ci-dessous portent sur tout le Canada.",
+			en: "In Quebec, ChatGPT clearly leads, but Copilot and Gemini each account for a notable share of users. Mentazia does not track the Copilot app, which now requires a login, but Bing AI Mode, Microsoft’s AI answer in Bing: it reads it from Canada in French, localized on Bing’s fr-CA market, and can track the same brand in English for the rest of the country. The connectivity figures below cover all of Canada.",
 		},
 		questions: [
 			{
@@ -774,14 +774,14 @@ export const COUNTRIES: Country[] = [
 		},
 		law: {
 			text: {
-				fr: "Pas de loi fédérale générale sur la protection des données ; DLA Piper recense 19 lois générales d’États, dont le CCPA en Californie.",
-				en: "No comprehensive federal data protection law; DLA Piper lists 19 comprehensive state laws, including California’s CCPA.",
+				fr: "Pas de loi fédérale générale sur la protection des données ; DLA Piper recense une vingtaine de lois générales d’États, dont le CCPA en Californie.",
+				en: "No comprehensive federal data protection law; DLA Piper lists about twenty comprehensive state laws, including California’s CCPA.",
 			},
 			source: dlaPiper("US"),
 		},
 		reading: {
-			fr: "Beaucoup de fournisseurs de relevés IA répondent, sans pays indiqué, comme pour un internaute américain : c’est le marché par défaut, et la référence pour une marque africaine ou européenne qui vend aux États-Unis. Mentazia y relève en anglais ou en espagnol, avec Copilot localisé (marchés Bing en-US et es-US) ; une marque en .com doit choisir ce pays dans ses paramètres.",
-			en: "Many AI reading providers answer, when no country is given, as for a U.S. user: it is the default market, and the benchmark for an African or European brand selling in the U.S. Mentazia reads in English or Spanish there, with Copilot localized (Bing’s en-US and es-US markets); a .com brand must choose this country in its settings.",
+			fr: "Beaucoup de fournisseurs de relevés IA répondent, sans pays indiqué, comme pour un internaute américain : c’est le marché par défaut, et la référence pour une marque africaine ou européenne qui vend aux États-Unis. Mentazia y relève en anglais ou en espagnol, avec Bing AI Mode (Microsoft) localisé (marchés Bing en-US et es-US) ; une marque en .com doit choisir ce pays dans ses paramètres.",
+			en: "Many AI reading providers answer, when no country is given, as for a U.S. user: it is the default market, and the benchmark for an African or European brand selling in the U.S. Mentazia reads in English or Spanish there, with Bing AI Mode (Microsoft) localized (Bing’s en-US and es-US markets); a .com brand must choose this country in its settings.",
 		},
 		questions: [
 			{
@@ -795,6 +795,6 @@ export const COUNTRIES: Country[] = [
 
 /**
  * Countries where Bing documents a market for one of the languages Mentazia offers there,
- * so Copilot can be read localized (see packages/lib/src/providers/localization.ts).
+ * so Bing AI Mode can be read localized (see packages/lib/src/providers/localization.ts).
  */
-export const COPILOT_LOCALIZED = new Set(["FR", "BE", "CH", "CA", "US"]);
+export const BING_LOCALIZED = new Set(["FR", "BE", "CH", "CA", "US"]);

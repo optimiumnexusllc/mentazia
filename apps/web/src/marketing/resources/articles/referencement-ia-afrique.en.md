@@ -54,4 +54,4 @@ Not if your customers ask in French: assistants answer in the question’s langu
 
 ### Where do I start on a small budget?
 
-A complete Google Business Profile, a checked robots.txt, three to five pages answering your most frequent customer questions, then regular measurement. The [free AI check](/en/ai-check) shows what three engines answer, live.
+A complete Google Business Profile, a checked robots.txt, three to five pages answering your most frequent customer questions, then regular measurement. The [free AI check](/en/ai-check) shows what up to three engines answer, live.

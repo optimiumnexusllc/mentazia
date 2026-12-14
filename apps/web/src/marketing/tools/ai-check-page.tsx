@@ -14,6 +14,7 @@ import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { AiCheckReport } from "@/components/ai-check/ai-check-report";
+import { ENGINE_COUNT } from "@/marketing/engines";
 import { l, MarketingShell } from "@/marketing/layout";
 import { APP_URL, PAGES } from "@/marketing/paths";
 import { aiCheckAvailableFn, runPublicAiCheckFn } from "@/server/site-audit-fn";
@@ -198,8 +199,8 @@ export function AiCheckPage() {
 										</p>
 										<p className="text-sm text-muted-foreground">
 											{tl(
-												"Mentazia mesure votre visibilité sur 10+ IA, montre quelles sources elles citent et vous dit quoi publier pour passer devant vos concurrents.",
-												"Mentazia measures your visibility on 10+ AIs, shows which sources they cite and tells you what to publish to get ahead of competitors.",
+												`Mentazia mesure votre visibilité dans les IA de votre offre, parmi ${ENGINE_COUNT}, montre quelles sources elles citent et vous dit quoi publier pour passer devant vos concurrents.`,
+												`Mentazia measures your visibility in the AI engines of your plan, among ${ENGINE_COUNT}, shows which sources they cite and tells you what to publish to get ahead of competitors.`,
 											)}
 										</p>
 									</div>

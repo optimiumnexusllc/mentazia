@@ -4,6 +4,7 @@
  * site comes from the product itself or the plan catalog.
  */
 
+import { ENGINES_SENTENCE, ENGINES_SHORT } from "./engines";
 import type { Localized } from "./paths";
 
 export interface Industry {
@@ -499,16 +500,13 @@ export const HOME_FAQ: Faq[] = [
 	{
 		q: { fr: "Qu’est-ce que Mentazia ?", en: "What is Mentazia?" },
 		a: {
-			fr: "Mentazia est une plateforme de GEO : elle mesure chaque jour si ChatGPT, Gemini, Claude, Perplexity, Google AI et Copilot recommandent votre marque, face à vos concurrents, et vous dit quoi faire pour être cité davantage.",
-			en: "Mentazia is a GEO platform: it measures every day whether ChatGPT, Gemini, Claude, Perplexity, Google AI and Copilot recommend your brand versus your competitors, and tells you what to do to get cited more.",
+			fr: `Mentazia est une plateforme de GEO : elle mesure chaque jour si les IA (${ENGINES_SHORT.fr}) recommandent votre marque, face à vos concurrents, et vous dit quoi faire pour être cité davantage.`,
+			en: `Mentazia is a GEO platform: it measures every day whether AI engines (${ENGINES_SHORT.en}) recommend your brand versus your competitors, and tells you what to do to get cited more.`,
 		},
 	},
 	{
 		q: { fr: "Quels moteurs d’IA sont suivis ?", en: "Which AI engines are tracked?" },
-		a: {
-			fr: "ChatGPT, Google AI Mode, Google AI Overviews, Gemini, Microsoft Copilot, Claude, Perplexity, Mistral, DeepSeek, Qwen, Kimi et Grok, selon votre offre.",
-			en: "ChatGPT, Google AI Mode, Google AI Overviews, Gemini, Microsoft Copilot, Claude, Perplexity, Mistral, DeepSeek, Qwen, Kimi and Grok, depending on your plan.",
-		},
+		a: ENGINES_SENTENCE,
 	},
 	{
 		q: {
@@ -554,8 +552,8 @@ export const FEATURES: Feature[] = [
 		id: "tracking",
 		title: { fr: "Suivi quotidien, depuis votre pays", en: "Daily tracking, from your country" },
 		text: {
-			fr: "Vos questions clés posées chaque jour à ChatGPT, Gemini, Claude, Perplexity, Google AI, Copilot et d’autres, comme un internaute d’Abidjan, de Dakar, de Paris ou de New York, dans sa langue (230 pays), avec la demande réelle estimée derrière chaque question.",
-			en: "Your key questions asked every day to ChatGPT, Gemini, Claude, Perplexity, Google AI, Copilot and more, as a user in Abidjan, Dakar, Paris or New York would, in their language (230 countries), with the real demand estimated behind each question.",
+			fr: `Vos questions clés posées chaque jour aux IA de votre offre (${ENGINES_SHORT.fr}), comme un internaute d’Abidjan, de Dakar, de Paris ou de New York, dans sa langue (230 pays), avec la demande réelle estimée derrière chaque question.`,
+			en: `Your key questions asked every day to the AI engines in your plan (${ENGINES_SHORT.en}), as a user in Abidjan, Dakar, Paris or New York would, in their language (230 countries), with the real demand estimated behind each question.`,
 		},
 	},
 	{

@@ -29,7 +29,7 @@ AI assistants do not recommend a brand because its own site says it is great. Th
 
 In the [Ahrefs study](https://ahrefs.com/blog/ai-overview-brand-correlation/), brands in the top quartile for mentions averaged 169 AI Overview appearances versus 14 for the next quartile.
 
-> **Read with care.** These are correlations: heavily mentioned brands are also well known, searched for and established. The sample excludes small sites (Domain Rating above 40) and covers Google, not ChatGPT. The pattern still fits how assistants work: they synthesize what the web says.
+> **Read with care.** These are correlations: heavily mentioned brands are also well known, searched for and established. The sample only keeps sites with a Domain Rating above 40 and covers Google, not ChatGPT. The pattern still fits how assistants work: they synthesize what the web says.
 
 [Pew Research Center](https://www.pewresearch.org/short-reads/2025/07/22/google-users-are-less-likely-to-click-on-links-when-an-ai-summary-appears-in-the-results/), observing 68,879 searches by 900 US adults, found Wikipedia, YouTube and Reddit among the most cited sources in Google’s AI summaries, 15% of sources combined. The rest is widely scattered.
 

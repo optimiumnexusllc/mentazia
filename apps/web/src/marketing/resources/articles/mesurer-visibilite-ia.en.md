@@ -80,7 +80,7 @@ Compute visibility weekly, log what you did (new page, press coverage, technical
 
 ## Scaling Up {#tools}
 
-Beyond a handful of questions, manual tracking breaks down: 30 questions × 6 engines × several runs a week is hundreds of answers to read. That is what GEO tracking tools are for; see [how to choose a GEO tool](/en/resources/choose-a-geo-tool). Mentazia asks your questions daily, from your customers’ country and in their language, and publishes its [methodology](/en/methodology). For a free first snapshot, the [AI check](/en/ai-check) queries three engines live.
+Beyond a handful of questions, manual tracking breaks down: 30 questions × 6 engines × several runs a week is hundreds of answers to read. That is what GEO tracking tools are for; see [how to choose a GEO tool](/en/resources/choose-a-geo-tool). Mentazia asks your questions daily, from your customers’ country and in their language, and publishes its [methodology](/en/methodology). For a free first snapshot, the [AI check](/en/ai-check) queries up to three engines live.
 
 ## Frequently Asked Questions {#faq}
 

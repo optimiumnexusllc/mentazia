@@ -20,24 +20,12 @@ import { cn } from "@workspace/ui/lib/utils";
 import { CurrencyPicker, money, usePreferredCurrency } from "@/components/currency";
 import type { PreferredCurrency } from "@/server/currency-fn";
 import { type Faq, FEATURES, HOME_FAQ, INDUSTRIES } from "./content";
+import { ENGINE_COUNT_LABEL, ENGINES_NOTE, engineLabel, TRACKED_ENGINE_IDS } from "./engines";
 import { CtaBand, l, MarketingShell, quote } from "./layout";
 import { APP_URL, industryPath, type Localized, PAGES } from "./paths";
 import { PRICING_FAQ } from "./pricing-faq";
 
-const ENGINES = [
-	"ChatGPT",
-	"Google AI Mode",
-	"AI Overviews",
-	"Gemini",
-	"Copilot",
-	"Claude",
-	"Perplexity",
-	"Mistral",
-	"DeepSeek",
-	"Qwen",
-	"Kimi",
-	"Grok",
-];
+const ENGINES = TRACKED_ENGINE_IDS.map(engineLabel);
 
 export function FaqList({ faqs }: { faqs: Faq[] }) {
 	return (
@@ -213,9 +201,7 @@ export function HomePage({ initialCurrency }: { initialCurrency?: PreferredCurre
 						</a>
 					</p>
 					<div className="mx-auto mt-14 max-w-4xl">
-						<p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-							{l({ fr: "12 moteurs d’IA suivis", en: "12 AI engines tracked" })}
-						</p>
+						<p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{l(ENGINE_COUNT_LABEL)}</p>
 						<ul className="mt-4 flex flex-wrap justify-center gap-2">
 							{ENGINES.map((engine) => (
 								<li key={engine} className="rounded-full border bg-background px-3 py-1 text-sm">
@@ -223,6 +209,7 @@ export function HomePage({ initialCurrency }: { initialCurrency?: PreferredCurre
 								</li>
 							))}
 						</ul>
+						<p className="mt-3 text-sm text-muted-foreground">{l(ENGINES_NOTE)}</p>
 					</div>
 				</div>
 			</section>

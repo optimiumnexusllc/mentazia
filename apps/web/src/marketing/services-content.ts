@@ -4,6 +4,7 @@
  */
 
 import type { Faq } from "./content";
+import { ENGINES_SHORT } from "./engines";
 import type { Localized } from "./paths";
 
 // ── How it works ───────────────────────────────────────────────────────────
@@ -90,8 +91,8 @@ export const HOW_STEPS: HowStep[] = [
 		title: { fr: "Mesure quotidienne", en: "Daily measurement" },
 		when: { fr: "Chaque jour, automatiquement", en: "Every day, automatically" },
 		summary: {
-			fr: "Mentazia pose vos questions plusieurs fois par jour aux principales IA (ChatGPT, Gemini, Claude, Perplexity, Google AI, Copilot et d’autres) et enregistre chaque réponse.",
-			en: "Mentazia asks your questions several times a day to the main AI assistants (ChatGPT, Gemini, Claude, Perplexity, Google AI, Copilot and others) and records every answer.",
+			fr: `Mentazia pose vos questions plusieurs fois par jour aux IA de votre offre (${ENGINES_SHORT.fr}) et enregistre chaque réponse.`,
+			en: `Mentazia asks your questions several times a day to the AI engines in your plan (${ENGINES_SHORT.en}) and records every answer.`,
 		},
 		mentazia: [
 			{

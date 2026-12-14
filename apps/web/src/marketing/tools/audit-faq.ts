@@ -1,4 +1,5 @@
 import type { Faq } from "../content";
+import { ENGINES_SENTENCE, ENGINES_SHORT } from "../engines";
 
 /** The questions shown under the free audit, also given to search engines as its FAQ. */
 export const AUDIT_FAQ: Faq[] = [
@@ -38,8 +39,8 @@ export const AUDIT_FAQ: Faq[] = [
 			en: "What does Mentazia do beyond the audit?",
 		},
 		a: {
-			fr: "Mentazia suit chaque jour ce que ChatGPT, Google AI Mode, Gemini, Claude, Perplexity et Copilot répondent sur votre marché : votre part de voix face aux concurrents, le sentiment, les sources citées et un plan d’action pour gagner des citations.",
-			en: "Mentazia tracks every day what ChatGPT, Google AI Mode, Gemini, Claude, Perplexity and Copilot answer about your market: your share of voice against competitors, sentiment, cited sources and an action plan to earn citations.",
+			fr: `Mentazia suit chaque jour ce que les IA (${ENGINES_SHORT.fr}) répondent sur votre marché : votre part de voix face aux concurrents, le sentiment, les sources citées et un plan d’action pour gagner des citations.`,
+			en: `Mentazia tracks every day what AI engines (${ENGINES_SHORT.en}) answer about your market: your share of voice against competitors, sentiment, cited sources and an action plan to earn citations.`,
 		},
 	},
 	{
@@ -47,9 +48,6 @@ export const AUDIT_FAQ: Faq[] = [
 			fr: "Quels moteurs d’IA sont couverts ?",
 			en: "Which AI engines are covered?",
 		},
-		a: {
-			fr: "ChatGPT, Google AI Mode, Google AI Overviews, Gemini, Microsoft Copilot (Bing), Claude, Perplexity, Mistral, DeepSeek, Qwen, Kimi et Grok.",
-			en: "ChatGPT, Google AI Mode, Google AI Overviews, Gemini, Microsoft Copilot (Bing), Claude, Perplexity, Mistral, DeepSeek, Qwen, Kimi and Grok.",
-		},
+		a: ENGINES_SENTENCE,
 	},
 ];

@@ -8,7 +8,7 @@ Objectif : que Google, Bing et les assistants (ChatGPT, Gemini, Claude, Perplexi
 
 - Un domaine neuf ne se classe pas en quelques jours. Google indique que l’exploration d’une page demandée peut prendre de quelques jours à quelques semaines, et qu’insister ne l’accélère pas ([Google Search Central](https://developers.google.com/search/docs/crawling-indexing/ask-google-to-recrawl)). Comptez **2 à 6 semaines** pour voir la plupart des pages indexées, et **3 à 6 mois** pour des positions stables sur des requêtes concurrentielles (« outil GEO », « visibilité IA »).
 - Les assistants s’appuient sur les moteurs (Bing pour Copilot et en partie ChatGPT, Google pour Gemini et AI Overviews) et sur ce que **d’autres sites** disent de la marque. Tant que personne ne parle de Mentazia, les IA en parleront peu, ou mal. Le travail des semaines 1 à 12 vise surtout ces mentions extérieures.
-- Les modèles sans recherche web (réponses « de mémoire ») ne connaîtront Mentazia qu’après leur prochain entraînement : des mois. Ne vous fiez pas à eux pour juger le lancement ; regardez les réponses **avec recherche web** (GPT Search, Perplexity, AI Overviews, Copilot).
+- Les modèles sans recherche web (réponses « de mémoire ») ne connaîtront Mentazia qu’après leur prochain entraînement : des mois. Ne vous fiez pas à eux pour juger le lancement ; regardez les réponses **avec recherche web** (GPT Search, Perplexity Sonar, AI Overviews, Bing AI Mode ; Mentazia ne suit plus l’application Copilot, qui demande une connexion).
 - **llms.txt et versions Markdown** : leur utilité est débattue. Google dit que sa recherche n’en a pas besoin et ne les utilise pas ([Google Search Central, AI features](https://developers.google.com/search/docs/appearance/ai-features)). Mentazia les publie pour les autres assistants, parce qu’ils sont générés depuis le site et ne coûtent rien à tenir à jour. Ne les présentez jamais comme un levier de classement.
 
 ## 1. Ce qui est déjà en place dans le code
@@ -37,6 +37,7 @@ Variables à remplir dans `.env` (puis `sudo ./deploy/mentazia.sh update`) :
 3. Créez les **profils officiels** (section 6), même vides, avec le même nom, le même logo (`/icons/mentazia-icon-512.png`) et la même phrase de présentation (le paragraphe de `/presse`).
 4. Relisez `/presse` et `/en/press` en production : chaque fait doit être juste au jour J.
 5. Préparez le communiqué (section 5) et la liste de 20 journalistes ou médias.
+6. **Revérifiez les comparatifs** selon la procédure de la section 9 : la date affichée sur les pages `/comparatifs` doit être celle de votre propre relecture.
 
 ## 3. Jour J
 
@@ -181,7 +182,7 @@ Ne pas saisir : chiffre d’affaires, nombre de clients, fondateurs ou adresses 
 ### 7.1 Mise en place (J)
 
 - Créer **trois marques** sur le compte opérateur : « Mentazia » marché Côte d’Ivoire / français ; « Mentazia FR » marché France / français ; « Mentazia EN » marché États-Unis / anglais (une marque = un pays et une langue de relevé).
-- Site : `https://www.mentazia.com`. Plateformes : ChatGPT, Google AI Overviews, Google AI Mode, Gemini, Perplexity, Claude, Bing AI Mode ; en premium (recherche web) : GPT Search, Perplexity Sonar, Claude (web).
+- Site : `https://www.mentazia.com`. Plateformes (4 au choix par marque) : ChatGPT, Google AI Overviews, Google AI Mode et Bing AI Mode ; en premium (recherche web, offre Pro ou plus) : GPT Search, Perplexity Sonar, Claude (web). Perplexity, Grok et Meta ne se suivent qu’en premium.
 - **Concurrents** : Profound, Peec AI, AthenaHQ, Scrunch, Otterly.AI, Ahrefs Brand Radar, Semrush (AI Toolkit). Ajouter tout acteur local que les réponses citent.
 - **Exactitude** : saisir comme faits de référence le nom légal, le site, les prix des offres, les langues, les marchés et « ne garantit aucune position » (tous lisibles sur `/presse`). Toute réponse d’IA qui les contredit remontera comme erreur, avec ses sources probables.
 - **Référencement** : brancher la Search Console et Bing Webmaster de mentazia.com sur la marque.
@@ -239,6 +240,7 @@ Brand and comparisons (EN):
 
 ## 8. Ce que seul le propriétaire peut faire
 
+- Revérifier chaque mois les pages des concurrents et archiver les captures datées (section 9).
 - Confirmer l’orthographe exacte de la société et corriger `legalEntity` si besoin.
 - Fixer la date J et remplir `MENTAZIA_LAUNCH_DATE`, `PRESS_CONTACT_EMAIL`, `BRAND_SAME_AS`.
 - Valider la propriété du domaine dans Search Console et Bing Webmaster (accès DNS).
@@ -247,3 +249,16 @@ Brand and comparisons (EN):
 - Envoyer le communiqué et répondre aux journalistes ; donner des interviews.
 - Soumettre l’élément Wikidata avec son compte et une déclaration de lien d’intérêt ; décider de verser ou non le logo sur Wikimedia Commons.
 - Obtenir le consentement écrit de tout client avant une étude de cas.
+
+## 9. Revérifier les comparatifs (avant la mise en ligne, puis chaque mois)
+
+Les pages `/comparatifs` et `/en/comparisons` sont de la publicité comparative. L’article L.122-5 du Code de la consommation impose à l’annonceur de pouvoir prouver, dans un bref délai, l’exactitude matérielle de ce qu’il affirme : il faut donc garder la preuve de chaque fait au jour où il a été lu.
+
+1. Ouvrez chaque lien de `sources` dans `apps/web/src/marketing/acquisition/competitors.ts` (pages tarifs, documentation, centre d’aide), dans un navigateur sans extension ni connexion.
+2. Comparez chaque cellule de la fiche (`column`, `better`, `faq`, `intro`) avec la page. Si une information n’y figure plus, remplacez-la par « Non précisé sur la page consultée » plutôt que de la garder.
+3. **Archivez une capture datée** de chaque page lue (PDF « page entière » ou capture complète), nommée `AAAA-MM-JJ_concurrent_page.pdf`, dans un dossier privé partagé (pas dans le dépôt public). Ajoutez si possible une archive publique (Wayback Machine, « Save Page Now ») et notez son lien à côté de la capture.
+4. Mettez à jour `checkedOn` de chaque source relue, puis `VERIFIED_ON` (date de cette revue d’ensemble) : la date affichée dans les titres, les descriptions et le bloc « Sources » en découle. Le test `engines.test.tsx` refuse une source lue après `VERIFIED_ON`.
+5. Lancez `pnpm --filter web test` : les tests vérifient aussi que les pages n’annoncent pas un moteur d’IA que Mentazia ne suit pas, ni un autre nombre de moteurs que celui du catalogue (`packages/config/src/plans.ts`).
+6. Si un concurrent conteste un fait, retrouvez la capture du jour indiqué sur la page, corrigez sans attendre si le fait était faux, et gardez l’échange.
+
+Les listes et nombres de moteurs de Mentazia ne s’écrivent plus à la main : ils viennent de `apps/web/src/marketing/engines.ts`, qui lit `CLOUD_PLATFORMS` et les offres. Dans les articles Markdown, utilisez `{{ENGINE_COUNT}}`, `{{PICKABLE_ENGINE_COUNT}}`, `{{ENGINES_NUANCE}}` ou `{{ENGINES_LIST}}` plutôt qu’un chiffre.

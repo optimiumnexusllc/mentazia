@@ -64,13 +64,17 @@ None of these shows what AI says about competitors or where you are missing: tha
 
 ## Applying the Grid to Mentazia {#mentazia}
 
-For consistency, our answers: Mentazia publishes its [methodology](/en/methodology), asks your questions daily on 12 AIs from your customers’ country and in their language, computes visibility, share of voice and sentiment, shows cited sources and offers an action plan with before/after checks; details on the [features](/en/features) page and prices on [pricing](/en/pricing). Mentazia is a young product: judge it on its method and a trial, like any other. The [free AI check](/en/ai-check) shows the principle without an account.
+For consistency, our answers: Mentazia publishes its [methodology](/en/methodology), asks your questions daily to AI engines picked among {{ENGINE_COUNT}} ({{ENGINES_NUANCE}}), from your customers’ country and in their language, computes visibility, share of voice and sentiment, shows cited sources and offers an action plan with before/after checks; details on the [features](/en/features) page and prices on [pricing](/en/pricing). Mentazia is a young product: judge it on its method and a trial, like any other. The [free AI check](/en/ai-check) shows the principle without an account.
 
 ## Frequently Asked Questions {#faq}
 
 ### Is a classic SEO tool enough for GEO?
 
 It covers the base (indexing, rankings, links) but does not read AI answers. Some SEO suites add AI modules: apply the same grid.
+
+### How much does a GEO tool cost?
+
+Prices vary widely with the number of questions, engines and brands tracked. Compare the cost of one question tracked on one engine, at the same frequency.
 
 ### Do I need a tool when starting out?
 

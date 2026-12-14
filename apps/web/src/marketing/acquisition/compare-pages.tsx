@@ -73,8 +73,8 @@ function NewcomerNotice() {
 	return (
 		<Disclosure>
 			{l({
-				fr: "Cette page est publiée par Mentazia, qui est donc partie prenante. Mentazia est un nouvel acteur, lancé en 2026, sans résultats clients publiés à ce jour. Chaque fait sur un autre outil renvoie à sa page officielle et a été vérifié le ",
-				en: "This page is published by Mentazia, an interested party. Mentazia is a new entrant, launched in 2026, with no published customer results yet. Every fact about another tool links to its official page and was checked on ",
+				fr: "Cette page est publiée par Mentazia, qui est donc partie prenante. Mentazia est un nouvel acteur, lancé en 2026, sans résultats clients publiés à ce jour. Chaque fait sur un autre outil renvoie à sa page officielle, avec sa date de lecture ; dernière revue le ",
+				en: "This page is published by Mentazia, an interested party. Mentazia is a new entrant, launched in 2026, with no published customer results yet. Every fact about another tool links to its official page, with the day it was read; last reviewed on ",
 			})}
 			<time dateTime={VERIFIED_ON}>{formatDate(VERIFIED_ON)}</time>.
 		</Disclosure>

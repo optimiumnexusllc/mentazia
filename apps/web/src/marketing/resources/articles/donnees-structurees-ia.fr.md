@@ -23,10 +23,10 @@ Les [données structurées](/glossaire/donnees-structurees) sont un code invisib
 
 ^ Études sur les données structurées et les citations IA
 
-| Étude                                                                                          | Méthode                                                                                       | Résultat                                                                                                                                            |
-| ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Semrush, janvier 2026](https://www.semrush.com/blog/technical-seo-impact-on-ai-search-study/) | 5 millions d’URL citées par la recherche ChatGPT et le Mode IA de Google ; observation        | Le balisage Organization figure sur 25 % des pages citées par ChatGPT et 34 % de celles citées par le Mode IA ; le JSON-LD sur environ 30 % et 40 % |
-| [Ahrefs, mai 2026](https://ahrefs.com/blog/schema-ai-citations/)                               | 1 885 pages ayant ajouté du JSON-LD, comparées à des pages témoins ; avant/après sur 30 jours | Pas de hausse : −4,6 % sur les Aperçus IA (baisse déjà en cours), +2,4 % sur le Mode IA et +2,2 % sur ChatGPT, non significatifs                    |
+| Étude                                                                                          | Méthode                                                                                       | Résultat                                                                                                                                                                                                                       |
+| ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [Semrush, janvier 2026](https://www.semrush.com/blog/technical-seo-impact-on-ai-search-study/) | 5 millions d’URL citées par la recherche ChatGPT et le Mode IA de Google ; observation        | Le balisage Organization figure sur 25 % des pages citées par ChatGPT et 34 % de celles citées par le Mode IA ; le JSON-LD sur environ 30 % et 40 %                                                                            |
+| [Ahrefs, mai 2026](https://ahrefs.com/blog/schema-ai-citations/)                               | 1 885 pages ayant ajouté du JSON-LD, comparées à des pages témoins ; avant/après sur 30 jours | Pas de hausse : +2,4 % sur le Mode IA et +2,2 % sur ChatGPT, non significatifs ; −4,6 % sur les Aperçus IA, écart significatif, dans une baisse commune aux deux groupes que l’étude n’attribue pas avec certitude au balisage |
 
 ### Les études d’observation
 
@@ -34,7 +34,7 @@ L’étude Semrush décrit ce que l’on trouve sur les pages citées : des bali
 
 ### Le test contrôlé d’Ahrefs
 
-Ahrefs a cherché à isoler l’effet. L’équipe a repéré des pages déjà citées par les IA qui ont ajouté du JSON-LD entre août 2025 et mars 2026, et les a comparées à des pages similaires qui n’en ont pas ajouté, 30 jours avant et 30 jours après. Résultat : aucune hausse mesurable des citations sur les Aperçus IA, le Mode IA ou ChatGPT. La légère baisse observée sur les Aperçus IA concernait déjà les deux groupes avant l’ajout ; Ahrefs ne l’attribue pas au balisage.
+Ahrefs a cherché à isoler l’effet. L’équipe a repéré des pages déjà citées par les IA qui ont ajouté du JSON-LD entre août 2025 et mars 2026, et les a comparées à des pages similaires qui n’en ont pas ajouté, 30 jours avant et 30 jours après. Résultat : aucune hausse significative des citations. Sur le Mode IA (+2,4 %) et ChatGPT (+2,2 %), les écarts avec les pages témoins ne sont pas significatifs. Sur les Aperçus IA, les pages balisées ont reculé un peu plus vite que les témoins (−4,6 %, écart cette fois significatif), alors que les deux groupes baissaient déjà avant l’ajout ; Ahrefs dit ne pas pouvoir distinguer un léger effet négatif du balisage d’autres facteurs.
 
 L’article d’Ahrefs mentionne aussi une expérience de searchVIU selon laquelle cinq systèmes d’IA ignoraient le JSON-LD lorsqu’ils lisaient une page en temps réel.
 

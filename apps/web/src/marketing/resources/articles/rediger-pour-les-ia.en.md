@@ -26,7 +26,7 @@ The term GEO comes from a paper presented at KDD 2024 by Pranjal Aggarwal and co
 | Quotation addition  | Insert quotes from recognized sources | Among the best, about 40% more visibility on the main metric |
 | Statistics addition | Replace vague claims with figures     | Clear gain, around 30%                                       |
 | Cite sources        | Reference reliable sources            | Clear gain, around 25–30%                                    |
-| Fluency             | Make text easier to read              | Moderate gain                                                |
+| Fluency             | Make text easier to read              | Clear gain, around 30%, comparable to citing sources         |
 | Keyword stuffing    | Repeat query terms                    | No gain, sometimes worse                                     |
 
 Effectiveness varied by domain, and the experiments used an experimental engine and Perplexity in 2023–2024; engines have changed since. The principle holds: **fact-dense text is easier for AI to reuse**.

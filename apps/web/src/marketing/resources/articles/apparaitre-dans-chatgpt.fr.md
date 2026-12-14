@@ -107,4 +107,4 @@ Oui, surtout sur des questions précises et locales (une ville, un besoin, un se
 
 ### Comment savoir rapidement si ChatGPT me recommande ?
 
-Posez une question de client, sans votre nom, et regardez qui est cité. Le [test IA gratuit](/test-ia) le fait en direct sur trois moteurs.
+Posez une question de client, sans votre nom, et regardez qui est cité. Le [test IA gratuit](/test-ia) le fait en direct sur jusqu’à trois moteurs.
