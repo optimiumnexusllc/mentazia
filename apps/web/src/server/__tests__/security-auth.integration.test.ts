@@ -38,6 +38,10 @@ const WRONG_CODES = 5;
 const TAG_CHARS = 8;
 const KEY_LIFETIME_SECONDS = 30 * 86_400;
 const SIGNED_IN_TWICE = 2;
+const MS_PER_SECOND = 1000;
+const DAY_MS = 86_400_000;
+const REMINDER_LEAD_MS = 7 * DAY_MS;
+const RETENTION_DAYS = 90;
 const tag = randomUUID().slice(0, TAG_CHARS);
 // A cookie being cleared: matches "Max-Age=0", keeps "Max-Age=604800".
 // https://regex101.com/?regex=max-age%3D0%5Cb&flags=i
@@ -389,5 +393,41 @@ describe("organization API keys and their issuer", () => {
 		await db.insert(apiKeyOwners).values({ keyId: created.id, organizationId: ORG, needsReview: true });
 		await db.delete(member).where(eq(member.id, `m-issuer-legacy-${tag}`));
 		expect(await resolveApiAuth(bearer(created.key))).toMatchObject({ auth: { kind: "organization" } });
+	});
+
+	it("remind their issuer before they expire, once", async () => {
+		const { runSecurityMaintenance } = await import("@workspace/deployment/security-email");
+		const issuer = await addAdmin("issuer-expiring");
+		const { id } = await issue(issuer, "expiring");
+		const sent: string[] = [];
+		const send = async (to: string) => {
+			sent.push(to);
+		};
+		const soon = new Date(Date.now() + KEY_LIFETIME_SECONDS * MS_PER_SECOND - REMINDER_LEAD_MS);
+
+		await runSecurityMaintenance({ send, now: soon, appUrl: "https://app.example.com" });
+		expect(sent).toContain(issuer.email);
+		const first = sent.length;
+		await runSecurityMaintenance({ send, now: soon, appUrl: "https://app.example.com" });
+		expect(sent).toHaveLength(first);
+		expect(await events("api_key.expiry_reminder_sent", { target: id })).toHaveLength(1);
+	});
+});
+
+describe("the security log's retention", () => {
+	it("drops events older than the retention, and only those", async () => {
+		const { purgeSecurityEvents } = await import("@workspace/lib/security/audit");
+		const old = `old-${tag}`;
+		const recent = `recent-${tag}`;
+		await db.insert(securityEvents).values([
+			{ action: "auth.sign_in", targetId: old, createdAt: new Date(Date.now() - (RETENTION_DAYS + 1) * DAY_MS) },
+			{ action: "auth.sign_in", targetId: recent },
+		]);
+		await purgeSecurityEvents(RETENTION_DAYS);
+		const left = await db
+			.select()
+			.from(securityEvents)
+			.where(inArray(securityEvents.targetId, [old, recent]));
+		expect(left.map((event) => event.targetId)).toEqual([recent]);
 	});
 });

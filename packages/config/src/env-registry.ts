@@ -51,6 +51,25 @@ export const ENV_REGISTRY: EnvVarSpec[] = [
 		description: "Session cookie encryption secret.",
 	},
 	{
+		name: "BETTER_AUTH_SECRET_PREVIOUS",
+		scope: "server",
+		requiredBy: "optional",
+		description:
+			"Comma-separated secrets BETTER_AUTH_SECRET replaced, newest first: still decrypt stored secrets until `pnpm -C packages/lib run security reseal` has run.",
+	},
+	{
+		name: "ADMIN_TWO_FACTOR",
+		scope: "server",
+		requiredBy: "optional",
+		description: "required (default outside white-label) or off: whether instance admins need a second factor.",
+	},
+	{
+		name: "SECURITY_EVENTS_RETENTION_DAYS",
+		scope: "server",
+		requiredBy: "optional",
+		description: "Days the security log is kept (default 365, at least 30).",
+	},
+	{
 		name: "AUTH0_DOMAIN",
 		scope: "server",
 		requiredBy: ["whitelabel"],
@@ -288,7 +307,8 @@ export const ENV_REGISTRY: EnvVarSpec[] = [
 		name: "ADMIN_API_KEYS",
 		scope: "server",
 		requiredBy: "optional",
-		description: "Comma-separated bearer tokens accepted by the admin API.",
+		description:
+			"Comma-separated bearer tokens accepted by the admin API, each at least 32 characters; `read:<key>` reads only. Every use is logged.",
 	},
 	{
 		name: "DEFAULT_BRAND_DOMAINS",

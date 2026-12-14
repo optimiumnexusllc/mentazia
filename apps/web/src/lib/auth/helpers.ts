@@ -13,9 +13,14 @@ import { AuthenticationRequiredError } from "./session-errors";
 
 type SessionLike = { user: { id: string; [key: string]: unknown }; session?: unknown };
 
+/**
+ * Reads may use the session cookie's cache (a minute); a write reads the
+ * session itself, so a banned user or a revoked session can change nothing
+ * from the moment it happens.
+ */
 export async function getAuthSession() {
 	const headers = getRequestHeaders();
-	return auth.api.getSession({ headers });
+	return auth.api.getSession({ headers, ...(isReadRequest() ? {} : { query: { disableCookieCache: true } }) });
 }
 
 export async function requireAuthSession() {

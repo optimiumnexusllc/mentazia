@@ -61,13 +61,13 @@ vi.mock("@tanstack/react-start", () => {
 	}
 	return { createServerFn: () => builder() };
 });
-vi.mock("@/lib/auth/helpers", () => ({
-	isAdmin: () => true,
-	requireAuthSession: async () => ({
+vi.mock("@/lib/auth/helpers", () => {
+	const session = async () => ({
 		user: { id: "admin-1", email: "admin@example.com", name: "Admin", role: "admin" },
 		session: { id: "s" },
-	}),
-}));
+	});
+	return { isAdmin: () => true, requireAuthSession: session, requirePlatformAdmin: session };
+});
 
 const DAY = 86_400_000;
 const PRO_MONTH_XOF = 149_000;

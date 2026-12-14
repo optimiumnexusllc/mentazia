@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { signEmailToken, verifyEmailToken } from "./token";
 
 const KEY = "test-secret-test-secret-test-secret";
@@ -24,5 +24,18 @@ describe("email tokens", () => {
 		for (const token of ["", "abc", "a.b.c", ".sig", "id."]) {
 			expect(verifyEmailToken("unsubscribe-digest", token, KEY)).toBeNull();
 		}
+	});
+});
+
+describe("unsubscribe links across a rotation of BETTER_AUTH_SECRET", () => {
+	it("keep working while the old secret is listed as previous, and stop once it is removed", () => {
+		const old = "old-secret-old-secret-old-secret-0001";
+		const token = signEmailToken("unsubscribe-digest", "user_123", old);
+		vi.stubEnv("BETTER_AUTH_SECRET", "new-secret-new-secret-new-secret-0002");
+		vi.stubEnv("BETTER_AUTH_SECRET_PREVIOUS", old);
+		expect(verifyEmailToken("unsubscribe-digest", token)).toBe("user_123");
+		vi.stubEnv("BETTER_AUTH_SECRET_PREVIOUS", "");
+		expect(verifyEmailToken("unsubscribe-digest", token)).toBeNull();
+		vi.unstubAllEnvs();
 	});
 });

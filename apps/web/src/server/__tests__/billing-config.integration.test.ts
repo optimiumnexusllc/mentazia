@@ -149,7 +149,7 @@ describe("webhook in one click", () => {
 		const [row] = await db.select().from(billingConfigWebhook);
 		const created = fake.endpoints[0];
 		expect(row?.endpointId).toBe(created?.id);
-		expect(row?.secretSealed.startsWith("v1.")).toBe(true);
+		expect(row?.secretSealed.startsWith("v2.")).toBe(true);
 		expect(row?.secretSealed).not.toContain("whsec_");
 		expect(openSecret(row?.secretSealed ?? "", SEALED.billingWebhookSecret)?.startsWith("whsec_")).toBe(true);
 		const audit = await auditRows();

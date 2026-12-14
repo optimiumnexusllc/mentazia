@@ -16,7 +16,7 @@ describe("toPublicError, what a failing server function tells the browser", () =
 		const outcome = toPublicError(failure);
 		expect(outcome.kind).toBe("replace");
 		const shown = outcome.error as Error;
-		const serialized = JSON.stringify({ message: shown.message, ...shown });
+		const serialized = JSON.stringify({ ...shown, message: shown.message });
 		expect(serialized).not.toMatch(/select|org-secret|OFFSET|brands/i);
 		expect(outcome.kind === "replace" && shown.message).toContain(outcome.kind === "replace" ? outcome.reference : "");
 	});

@@ -5,6 +5,7 @@
  */
 
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { secretKeyring } from "../auth/secrets";
 
 export type EmailTokenPurpose = "unsubscribe-digest" | "unsubscribe-client-report";
 
@@ -22,14 +23,22 @@ export function signEmailToken(purpose: EmailTokenPurpose, userId: string, key =
 	return `${Buffer.from(userId).toString("base64url")}.${signature(purpose, userId, key)}`;
 }
 
-/** The user id the token was issued for, or null when it is malformed or forged. */
-export function verifyEmailToken(purpose: EmailTokenPurpose, token: string, key = secret()): string | null {
+function matches(purpose: EmailTokenPurpose, userId: string, given: string, key: string): boolean {
+	const expected = Buffer.from(signature(purpose, userId, key));
+	const actual = Buffer.from(given);
+	return expected.length === actual.length && timingSafeEqual(expected, actual);
+}
+
+/**
+ * The user id the token was issued for, or null when it is malformed or forged.
+ * Without an explicit key, a link signed before a rotation of BETTER_AUTH_SECRET
+ * still works while the old secret is listed in BETTER_AUTH_SECRET_PREVIOUS.
+ */
+export function verifyEmailToken(purpose: EmailTokenPurpose, token: string, key?: string): string | null {
 	const [encodedId, given, extra] = token.split(".");
 	if (!encodedId || !given || extra !== undefined) return null;
 	const userId = Buffer.from(encodedId, "base64url").toString("utf8");
 	if (!userId) return null;
-	const expected = Buffer.from(signature(purpose, userId, key));
-	const actual = Buffer.from(given);
-	if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) return null;
-	return userId;
+	const keys = key === undefined ? [secret(), ...secretKeyring().previous] : [key];
+	return keys.some((candidate) => matches(purpose, userId, given, candidate)) ? userId : null;
 }

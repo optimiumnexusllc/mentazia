@@ -3,7 +3,7 @@
  * for how long, free resources only for a proven address, the instance-admin
  * guard, and the reads that used to write or say too much.
  */
-import { randomUUID } from "node:crypto";
+import { createCipheriv, hkdfSync, randomBytes, randomUUID } from "node:crypto";
 import { db } from "@workspace/lib/db/db";
 import { brands, member, organization, session, user } from "@workspace/lib/db/schema";
 import { agentSettings } from "@workspace/lib/db/schema-agentic";
@@ -73,11 +73,24 @@ const TAG_CHARS = 8;
 const DAY_MS = 86_400_000;
 const DEFAULT_EXPIRY_DAYS = 365;
 const DAYS_SLACK = 1;
+const KEY_BYTES = 32;
+const IV_BYTES = 12;
 const tag = randomUUID().slice(0, TAG_CHARS);
 const ORG = `org-sec-${tag}`;
 const BRAND = `brand-sec-${tag}`;
 const PASSWORD = `pw-${randomUUID()}`;
 const userIds: string[] = [];
+
+/** A value as the first version of secret-box wrote it, before key ids and column binding. */
+function sealedV1(plain: string, secret: string): string {
+	const key = Buffer.from(hkdfSync("sha256", secret, "mentazia-secret-box", "stored-credentials", KEY_BYTES));
+	const iv = randomBytes(IV_BYTES);
+	const cipher = createCipheriv("aes-256-gcm", key, iv);
+	const data = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
+	return ["v1", iv, cipher.getAuthTag(), data]
+		.map((part) => (typeof part === "string" ? part : part.toString("base64url")))
+		.join(".");
+}
 
 async function signUp(label: string): Promise<{ id: string; email: string; cookie: string }> {
 	const email = `${label}-${tag}@example.com`;
@@ -252,6 +265,28 @@ describe("numbers sent to a server function", () => {
 	});
 });
 
+describe("rotating BETTER_AUTH_SECRET", () => {
+	it("keeps a customer's stored key readable, and reseal moves it under the new secret", async () => {
+		const { openSecret } = await import("@workspace/lib/secret-box");
+		const { SEALED } = await import("@workspace/lib/sealed-contexts");
+		const { resealAllSecrets } = await import("@workspace/lib/security/reseal");
+		const { brandSearchSettings } = await import("@workspace/lib/db/schema");
+		const previous = "previous-secret-previous-secret-0003";
+		await db.insert(brandSearchSettings).values({ brandId: BRAND, bingApiKey: sealedV1("bing-key", previous) });
+
+		vi.stubEnv("BETTER_AUTH_SECRET_PREVIOUS", previous);
+		const stored = async () =>
+			(await db.select().from(brandSearchSettings).where(eq(brandSearchSettings.brandId, BRAND)))[0]?.bingApiKey ?? "";
+		expect(openSecret(await stored(), SEALED.bingApiKey)).toBe("bing-key");
+		const reports = await resealAllSecrets();
+		expect(reports.find((report) => report.column.startsWith(SEALED.bingApiKey.context))?.resealed).toBeGreaterThan(0);
+		vi.stubEnv("BETTER_AUTH_SECRET_PREVIOUS", "");
+
+		expect((await stored()).startsWith("v2.")).toBe(true);
+		expect(openSecret(await stored(), SEALED.bingApiKey)).toBe("bing-key");
+	});
+});
+
 describe("database errors", () => {
 	it("never reach the browser as SQL", async () => {
 		const { toPublicError } = await import("@/lib/public-error");
@@ -264,6 +299,6 @@ describe("database errors", () => {
 		const outcome = toPublicError(error);
 		expect(outcome.kind).toBe("replace");
 		const shown = outcome.error as Error;
-		expect(JSON.stringify({ message: shown.message, ...shown })).not.toMatch(SQL_LEAK);
+		expect(JSON.stringify({ ...shown, message: shown.message })).not.toMatch(SQL_LEAK);
 	});
 });

@@ -37,7 +37,14 @@ function tally(report: ResealReport, outcome: "kept" | "resealed" | "unreadable"
 	};
 }
 
-async function resealColumn(table: PgTable, column: PgColumn, context: string, label: string): Promise<ResealReport> {
+/** `key` is the column's property on the table object, which is what `set` takes. */
+async function resealColumn(
+	table: PgTable,
+	key: string,
+	column: PgColumn,
+	context: string,
+	label: string,
+): Promise<ResealReport> {
 	const rows = (await db.select({ value: column }).from(table).where(isNotNull(column))) as { value: string }[];
 	return rows.reduce<Promise<ResealReport>>(
 		async (previous, { value }) => {
@@ -48,7 +55,7 @@ async function resealColumn(table: PgTable, column: PgColumn, context: string, l
 			// Keyed on the old value, which is unique (random IV), so no primary key is needed.
 			await db
 				.update(table)
-				.set({ [column.name]: next } as never)
+				.set({ [key]: next } as never)
 				.where(eq(column, value));
 			return tally(report, "resealed");
 		},
@@ -110,18 +117,23 @@ async function reencrypt(value: string, key: KeyConfig): Promise<string | null> 
 }
 
 /** better-auth's own encrypted columns: TOTP secrets, backup codes and the signing keys of MCP tokens. */
-async function resealBetterAuthColumn(table: PgTable, column: PgColumn, label: string): Promise<ResealReport> {
-	const key = betterAuthKeyConfig();
+async function resealBetterAuthColumn(
+	table: PgTable,
+	key: string,
+	column: PgColumn,
+	label: string,
+): Promise<ResealReport> {
+	const keyConfig = betterAuthKeyConfig();
 	const rows = (await db.select({ value: column }).from(table).where(isNotNull(column))) as { value: string }[];
 	return rows.reduce<Promise<ResealReport>>(
 		async (previous, { value }) => {
 			const report = await previous;
-			if (isCurrentEnvelope(value, key)) return tally(report, "kept");
-			const next = await reencrypt(value, key);
+			if (isCurrentEnvelope(value, keyConfig)) return tally(report, "kept");
+			const next = await reencrypt(value, keyConfig);
 			if (next === null) return tally(report, "unreadable");
 			await db
 				.update(table)
-				.set({ [column.name]: next } as never)
+				.set({ [key]: next } as never)
 				.where(eq(column, value));
 			return tally(report, "resealed");
 		},
@@ -134,13 +146,16 @@ export async function resealAllSecrets(): Promise<ResealReport[]> {
 		const done = await previous;
 		const column = (entry.table as unknown as Record<string, PgColumn>)[entry.column];
 		if (!column) return done;
-		return [...done, await resealColumn(entry.table, column, entry.context, `${entry.context} (${entry.column})`)];
+		return [
+			...done,
+			await resealColumn(entry.table, entry.column, column, entry.context, `${entry.context} (${entry.column})`),
+		];
 	}, Promise.resolve([]));
 	const extra = [
 		await resealSigningKeys(),
-		await resealBetterAuthColumn(twoFactor, twoFactor.secret, "two_factor.secret"),
-		await resealBetterAuthColumn(twoFactor, twoFactor.backupCodes, "two_factor.backup_codes"),
-		await resealBetterAuthColumn(jwks, jwks.privateKey, "jwks.private_key"),
+		await resealBetterAuthColumn(twoFactor, "secret", twoFactor.secret, "two_factor.secret"),
+		await resealBetterAuthColumn(twoFactor, "backupCodes", twoFactor.backupCodes, "two_factor.backup_codes"),
+		await resealBetterAuthColumn(jwks, "privateKey", jwks.privateKey, "jwks.private_key"),
 	];
 	const all = [...reports, ...extra];
 	await recordSecurityEvent({
