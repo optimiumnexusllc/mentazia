@@ -119,17 +119,28 @@ configure_firewall() {
 	ok "Ports ouverts : SSH ($(ssh_ports | paste -sd, -)), 80, 443 tcp/udp ; tout le reste est fermé (la base n'est pas exposée)"
 }
 
+# The monitoring line lives in its own marked block of the cron file; backup.sh manages its block
+# the same way, so each module rewrites only its own lines.
+install_monitor_cron() {
+	local kept="" line=""
+	has_fn monitor_cron_line && line="$(monitor_cron_line)"
+	[[ -f "$CRON_FILE" ]] && kept="$(awk '/^# >>> supervision/ { skip = 1 } !skip && !/ monitor run/ { print }
+		/^# <<< supervision/ { skip = 0 }' "$CRON_FILE")"
+	{
+		grep -q '^SHELL=' <<<"$kept" || echo "SHELL=/bin/bash"
+		grep -q '^PATH=' <<<"$kept" || echo "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+		[[ -z "$kept" ]] || printf '%s\n' "$kept"
+		if [[ -n "$line" ]]; then
+			echo "# >>> supervision (deploy/lib/monitor.sh) : toutes les 5 minutes"
+			printf '%s\n' "$line"
+			echo "# <<< supervision"
+		fi
+	} >"$CRON_FILE.tmp" && mv "$CRON_FILE.tmp" "$CRON_FILE" && chmod 644 "$CRON_FILE"
+}
+
 install_cron() {
-	step "Sauvegardes automatiques"
-	cat >"$CRON_FILE" <<EOF
-# Mentazia : sauvegarde de la base chaque nuit à 03:17, conservation $BACKUP_KEEP_DAYS jours.
-SHELL=/bin/bash
-PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-17 3 * * * root $APP_DIR/deploy/mentazia.sh backup >> /var/log/mentazia-backup.log 2>&1
-$(has_fn monitor_cron_line && monitor_cron_line)
-EOF
-	chmod 644 "$CRON_FILE"
-	ok "Sauvegarde quotidienne programmée dans $BACKUP_DIR"
+	install_monitor_cron
+	backup_setup || warn "Sauvegardes à finaliser : « sudo $APP_DIR/deploy/mentazia.sh backup setup »."
 }
 
 # ── DNS ──────────────────────────────────────────────────────────────────────

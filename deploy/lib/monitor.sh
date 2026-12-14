@@ -599,7 +599,7 @@ notify_operator() {
 # ── Supervision continue ─────────────────────────────────────────────────────
 monitor_scheduled() { grep -qs ' monitor run' "$CRON_FILE"; }
 
-# The line install_cron (host.sh) adds to the instance's cron file, unless the operator turned monitoring off.
+# The line install_monitor_cron (host.sh) adds to the instance's cron file, unless the operator turned monitoring off.
 monitor_cron_line() {
 	[[ -f "$MENTAZIA_STATE_DIR/monitor.disabled" ]] && return 0
 	printf '*/5 * * * * root flock -n /run/mentazia-monitor.lock "%s/deploy/mentazia.sh" monitor run >> "%s" 2>&1\n' \
@@ -751,7 +751,7 @@ monitor_install() {
 	mkdir -p "$MENTAZIA_STATE_DIR"
 	rm -f "$MENTAZIA_STATE_DIR/monitor.disabled"
 	monitor_public_dir || true
-	install_cron >/dev/null
+	install_monitor_cron
 	cat >"$MONITOR_LOGROTATE_FILE" <<EOF
 $MONITOR_LOG_FILE {
 	weekly
@@ -805,7 +805,7 @@ monitor_remove() {
 	require_root
 	mkdir -p "$MENTAZIA_STATE_DIR"
 	touch "$MENTAZIA_STATE_DIR/monitor.disabled"
-	install_cron >/dev/null
+	install_monitor_cron
 	ok "Supervision désactivée (l'état reste dans $MENTAZIA_STATE_DIR)"
 }
 

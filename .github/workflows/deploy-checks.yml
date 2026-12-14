@@ -87,6 +87,10 @@ jobs:
           docker rm "$id" >/dev/null
           caddy version
 
+      # Real backup round trip in deploy/tests/backup.test.sh (pg_dump/pg_restore 16 and restic).
+      - name: restic and PostgreSQL client for the backup tests
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq restic postgresql-client-16
+
       - name: Script tests (deploy/tests/*.test.sh)
         env:
           MENTAZIA_TEST_PG_ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres

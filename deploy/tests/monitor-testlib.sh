@@ -77,6 +77,9 @@ healthy_server() {
 	echo "0.30 0.40 0.50 1/200 1234" >"$WORK/proc/loadavg"
 	echo yes >"$FAKE_DIR/ntp"
 	touch -d '-2 hours' "$WORK/backups/mentazia-20261214-031700.dump"
+	# What deploy/lib/backup.sh records after a successful backup (read by backup_latest_ok).
+	mkdir -p "$WORK/backups/state"
+	echo "$(date -u -d '-2 hours' +%Y-%m-%dT%H:%M:%SZ) 20261214-031700" >"$WORK/backups/state/last-ok"
 }
 
 # route <url> <code> [body] [headers (one per line)] [redirect]

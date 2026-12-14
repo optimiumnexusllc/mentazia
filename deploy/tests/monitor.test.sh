@@ -231,6 +231,8 @@ test_recipients_fall_back_to_admins() {
 }
 
 test_install_schedules_every_five_minutes() {
+	# The backup block (deploy/lib/backup.sh) is already there and must survive.
+	printf '# >>> sauvegardes\n17 3 * * * root /x/deploy/mentazia.sh backup --scheduled\n# <<< sauvegardes\n' >"$CRON_FILE"
 	monitor_install >/dev/null
 	check grep -qE '^\*/5 \* \* \* \* root flock -n .*mentazia.sh" monitor run' "$CRON_FILE"
 	check grep -qE '^MONITOR_HEALTH_TOKEN=[0-9a-f]{64}$' "$ENV_FILE"

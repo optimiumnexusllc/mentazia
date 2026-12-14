@@ -21,8 +21,10 @@
 #   sudo ./deploy/mentazia.sh restart        Redémarre après modification du .env
 #   sudo ./deploy/mentazia.sh config [--config fichier]
 #                                            Modifie la configuration puis redémarre
-#   sudo ./deploy/mentazia.sh backup         Sauvegarde la base (automatique chaque nuit)
-#   sudo ./deploy/mentazia.sh restore <id>   Restaure une sauvegarde
+#   sudo ./deploy/mentazia.sh backup [list|verify|status|password|setup|help]
+#                                            Sauvegardes chiffrées locales et hors site (chaque nuit)
+#   sudo ./deploy/mentazia.sh restore <id> | --from-remote
+#                                            Restaure une sauvegarde (ou reprise sur serveur neuf)
 #   sudo ./deploy/mentazia.sh admin <email>  Donne les droits admin à un compte existant
 #   sudo ./deploy/mentazia.sh admin-invite <email>
 #                                            Crée (ou retrouve) le compte admin et envoie un lien d'accès
@@ -67,7 +69,8 @@ done
 unset _module
 
 usage() {
-	sed -n '2,43p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+	# The whole header comment, so new commands never fall outside a fixed line range.
+	awk 'NR > 1 && !/^#/ { exit } NR > 1 && !/^# ─/ { sub(/^# ?/, ""); print }' "${BASH_SOURCE[0]}"
 }
 
 # shellcheck disable=SC2034 # ASSUME_YES and CONFIG_FILE are read by the modules

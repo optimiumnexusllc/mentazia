@@ -653,7 +653,8 @@ cmd_status() {
 	fi
 	report_missing_keys
 	cmd_version
-	if has_fn backup_latest_ok; then
+	if has_fn backup_status_report; then
+		backup_status_report
 		return 0
 	fi
 	local last

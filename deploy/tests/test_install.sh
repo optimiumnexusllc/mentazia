@@ -13,6 +13,7 @@ A
 	chmod 600 "$SANDBOX/answers.env"
 	cat >>"$APP/deploy/lib/backup.sh" <<'B'
 backup_now() { echo "backup_now $*" >>"$FAKE_LOG"; echo "backup-$1"; }
+backup_setup() { BACKUP_LOGROTATE_FILE="$CRON_FILE.logrotate" backup_install_schedule >/dev/null; }
 B
 }
 

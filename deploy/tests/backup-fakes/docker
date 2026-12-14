@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+# Test double of docker for deploy/tests/backup.test.sh.
+#   FAKE_PG=fake : psql/pg_dump/pg_restore are simulated (FAKE_FACTS is the facts JSON).
+#   FAKE_PG=real : they run against the local PostgreSQL (PGHOST=localhost, PGPASSWORD=postgres);
+#                  `docker run` of the verify container creates a database of the same name.
+set -uo pipefail
+log() { printf '%s\n' "$*" >>"${FAKE_LOG:-/dev/null}"; }
+log "docker $*"
+
+pg_fake() {
+	local tool="$1"
+	shift
+	case "$tool" in
+	pg_isready) exit 0 ;;
+	pg_dump)
+		[[ "${FAKE_DUMP_FAIL:-0}" == 1 ]] && exit 1
+		printf 'PGDMP fake dump %s\n' "${FAKE_DUMP_CONTENT:-v1}"
+		;;
+	pg_restore)
+		cat >/dev/null
+		exit "${FAKE_RESTORE_RC:-0}"
+		;;
+	psql)
+		local line
+		while IFS= read -r line; do
+			log "SQL: $line"
+			case "$line" in
+			*pg_export_snapshot*) printf '00000003-0000001C-1\n' ;;
+			*json_build_object*) printf '%s\n' "$FAKE_FACTS" ;;
+			"SELECT pg_database_size(current_database());") printf '1000\n' ;;
+			esac
+		done
+		;;
+	*) exit 0 ;;
+	esac
+}
+
+pg_real() {
+	PGHOST=localhost PGPASSWORD=postgres exec "$@"
+}
+
+run_pg() {
+	if [[ "${FAKE_PG:-fake}" == real ]]; then pg_real "$@"; else pg_fake "$@"; fi
+}
+
+compose() {
+	while (($#)); do
+		case "$1" in
+		--project-directory | -f | --profile) shift 2 ;;
+		*) break ;;
+		esac
+	done
+	local sub="$1"
+	shift
+	case "$sub" in
+	exec)
+		[[ "$1" == -T ]] && shift
+		shift # service
+		run_pg "$@"
+		;;
+	run)
+		local args=() a
+		[[ " $* " == *" caddy "* ]] || exit "${FAKE_MIGRATE_RC:-0}"
+		while (($#)); do
+			case "$1" in
+			--rm | --no-deps | -T) shift ;;
+			--entrypoint) shift 2 ;;
+			caddy) shift ;;
+			*) break ;;
+			esac
+		done
+		for a in "$@"; do
+			[[ "$a" == /data ]] && a="$FAKE_CADDY_DIR"
+			args+=("$a")
+		done
+		[[ "${FAKE_CADDY_FAIL:-0}" == 1 ]] && exit 1
+		exec tar "${args[@]}"
+		;;
+	ps) echo webcontainer ;;
+	config) printf '{"services":{"postgres":{"image":"postgres:16-alpine"}}}\n' ;;
+	stop | up | build | pull) [[ "$sub" == up && "${FAKE_UP_FAIL:-0}" == 1 ]] && exit 1 || exit 0 ;;
+	*) exit 0 ;;
+	esac
+}
+
+container_exec() {
+	[[ "$1" == -i ]] && shift
+	local name="$1" args=() prev=""
+	shift
+	if [[ "${FAKE_PG:-fake}" != real ]]; then
+		pg_fake "$@"
+		return
+	fi
+	for a in "$@"; do
+		case "$prev:$a" in
+		-U:mentazia) a=postgres ;;
+		-d:mentazia) a="$name" ;;
+		esac
+		args+=("$a")
+		prev="$a"
+	done
+	pg_real "${args[@]}"
+}
+
+case "${1:-}" in
+compose)
+	shift
+	compose "$@"
+	;;
+run)
+	name=""
+	while (($#)); do
+		[[ "$1" == --name ]] && name="$2"
+		shift
+	done
+	echo "$name" >>"${FAKE_CONTAINERS:-/dev/null}"
+	[[ "${FAKE_PG:-fake}" == real ]] && PGPASSWORD=postgres createdb -h localhost -U postgres "$name"
+	echo "c0ffee$RANDOM"
+	;;
+exec)
+	shift
+	container_exec "$@"
+	;;
+rm)
+	name="${*: -1}"
+	[[ "${FAKE_PG:-fake}" == real ]] && PGPASSWORD=postgres dropdb -h localhost -U postgres --if-exists "$name"
+	exit 0
+	;;
+inspect) echo "${FAKE_HEALTH:-healthy}" ;;
+volume) exit "${FAKE_VOLUME_RC:-1}" ;;
+*) exit 0 ;;
+esac
