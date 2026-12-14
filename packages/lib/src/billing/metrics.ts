@@ -56,6 +56,8 @@ export function formatMinor(amount: number, currency: string, locale: "fr" | "en
 		maximumFractionDigits: digits,
 	})
 		.format(amount / DECIMAL_BASE ** digits)
+		.replace("F\u00a0CFA", "FCFA")
+		.replace("F\u202fCFA", "FCFA")
 		.replace("F CFA", "FCFA");
 }
 
