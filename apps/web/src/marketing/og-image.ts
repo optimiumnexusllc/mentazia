@@ -21,6 +21,9 @@ const CACHED_CARDS = 500;
 /** A drawn card; backed by a plain ArrayBuffer, as a Response body needs. */
 export type Png = Uint8Array<ArrayBuffer>;
 const CARD_CACHE = new TtlCache<Png | null>({ max: CACHED_CARDS, ttlMs: DAY_SECONDS * MS_PER_SECOND });
+const MISS_SECONDS = 60;
+/** Pages that had no image a moment ago: asked again within a minute, they are not rendered again. */
+const MISSES = new TtlCache<true>({ max: CACHED_CARDS, ttlMs: MISS_SECONDS * MS_PER_SECOND });
 
 /** The page an /og/ address draws, or null when it is not the card of a known page. */
 export function ogPageOf(pathname: string): string | null {
@@ -116,6 +119,7 @@ async function drawCard(origin: URL, page: string, fetchPage: PageFetcher, rende
 export interface OgImageOptions {
 	render?: CardRenderer;
 	cache?: TtlCache<Png | null>;
+	misses?: TtlCache<true>;
 }
 
 /** The share image of `page`, drawn from the page's own head; 404 when the page does not exist. */
@@ -123,7 +127,7 @@ export async function ogImageResponse(
 	request: Request,
 	page: string | null,
 	fetchPage: PageFetcher,
-	{ render = defaultRenderer, cache = CARD_CACHE }: OgImageOptions = {},
+	{ render = defaultRenderer, cache = CARD_CACHE, misses = MISSES }: OgImageOptions = {},
 ): Promise<Response> {
 	const notFound = () =>
 		new Response("Not found", {
@@ -132,8 +136,17 @@ export async function ogImageResponse(
 		});
 	if (!page || (request.method !== "GET" && request.method !== "HEAD")) return notFound();
 	const origin = new URL(request.url);
-	const png = await cache.getOrCompute(page, () => drawCard(origin, page, fetchPage, render));
-	if (!png) return notFound();
+	if (misses.has(page)) return notFound();
+	// A missing page is remembered for a minute only: a case study just published soon gets its image.
+	const png = await cache.getOrCompute(
+		page,
+		() => drawCard(origin, page, fetchPage, render),
+		(drawn) => drawn !== null,
+	);
+	if (!png) {
+		misses.set(page, true);
+		return notFound();
+	}
 	return new Response(request.method === "HEAD" ? null : png, {
 		headers: {
 			"Content-Type": "image/png",
