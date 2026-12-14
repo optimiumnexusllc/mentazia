@@ -3,12 +3,14 @@ import { BRAND } from "@workspace/config/brand";
 import { getLocale } from "@workspace/i18n";
 import { buttonVariants } from "@workspace/ui/components/button";
 import { fillQuestion, packFor } from "@/lib/sector-packs";
+import { COUNTRIES } from "./acquisition/countries";
+import { USE_CASES } from "./acquisition/use-cases";
 import { NOT_CLAIMED } from "./brand/facts";
 import { CITIES, type City, GLOSSARY, INDUSTRIES, type Industry, type Term } from "./content";
 import { GUIDE_FAQ, GUIDE_INTRO, GUIDE_SECTIONS, GUIDE_TITLE, GUIDE_UPDATED } from "./guide";
 import { Breadcrumbs, CtaBand, l, MarketingShell, quote } from "./layout";
 import { FaqList } from "./pages-main";
-import { industryPath, locationPath, PAGES, termPath } from "./paths";
+import { countryPath, industryPath, locationPath, PAGES, termPath, useCasePath } from "./paths";
 
 const home = () => ({ name: l({ fr: "Accueil", en: "Home" }), href: l(PAGES.home) });
 
@@ -166,6 +168,7 @@ function PackPreview({ sector }: { sector: string }) {
 export function IndustryPage({ industry }: { industry: Industry }) {
 	const others = INDUSTRIES.filter((other) => other.slug.fr !== industry.slug.fr).slice(0, 6);
 	const cities = CITIES.filter((city) => city.focus.includes(industry.slug.fr));
+	const useCases = USE_CASES.filter((useCase) => useCase.industries.includes(industry.slug.fr));
 	return (
 		<MarketingShell alternate={industryPath(industry.slug)}>
 			<PageHero
@@ -227,6 +230,20 @@ export function IndustryPage({ industry }: { industry: Industry }) {
 						))}
 					</ul>
 				</section>
+				{useCases.length > 0 && (
+					<p>
+						{useCases.map((useCase) => (
+							<a
+								key={useCase.slug.fr}
+								href={l(useCasePath(useCase.slug))}
+								className="mr-4 inline-flex items-center gap-1 font-medium text-primary hover:underline"
+							>
+								{l({ fr: "Cas d’usage :", en: "Use case:" })} {l(useCase.name)}
+								<IconArrowRight className="size-4" />
+							</a>
+						))}
+					</p>
+				)}
 				{cities.length > 0 && (
 					<section className="space-y-4">
 						<h2 className="text-2xl font-bold">{l({ fr: "Par ville", en: "By city" })}</h2>
@@ -301,6 +318,7 @@ export function LocationPage({ city }: { city: City }) {
 	const industries = city.focus
 		.map((slug) => INDUSTRIES.find((industry) => industry.slug.fr === slug))
 		.filter((industry): industry is Industry => Boolean(industry));
+	const country = COUNTRIES.find((candidate) => candidate.cities.includes(city.slug));
 	return (
 		<MarketingShell alternate={locationPath(city.slug)}>
 			<PageHero
@@ -349,6 +367,20 @@ export function LocationPage({ city }: { city: City }) {
 						))}
 					</div>
 				</section>
+				{country && (
+					<p>
+						<a
+							href={l(countryPath(country.slug))}
+							className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+						>
+							{l({
+								fr: `Langues, usage de l’IA et prix ${country.inName.fr}`,
+								en: `Languages, AI use and prices ${country.inName.en}`,
+							})}
+							<IconArrowRight className="size-4" />
+						</a>
+					</p>
+				)}
 				<section className="space-y-4">
 					<h2 className="text-2xl font-bold">{l({ fr: "Comment ça marche", en: "How it works" })}</h2>
 					<ol className="list-decimal space-y-2 pl-6 text-lg">

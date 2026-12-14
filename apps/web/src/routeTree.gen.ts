@@ -42,6 +42,10 @@ import { Route as AuthLogoutRouteImport } from './routes/auth/logout'
 import { Route as AuthRegisterRouteImport } from './routes/auth/register'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth/reset-password'
 import { Route as BadgeTokenRouteImport } from './routes/badge.$token'
+import { Route as CasUsageIndexRouteImport } from './routes/cas-usage.index'
+import { Route as CasUsageSlugRouteImport } from './routes/cas-usage.$slug'
+import { Route as ComparatifsIndexRouteImport } from './routes/comparatifs.index'
+import { Route as ComparatifsSlugRouteImport } from './routes/comparatifs.$slug'
 import { Route as EnIndexRouteImport } from './routes/en/index'
 import { Route as EnAboutRouteImport } from './routes/en/about'
 import { Route as EnAiBarometerRouteImport } from './routes/en/ai-barometer'
@@ -60,6 +64,8 @@ import { Route as GlossaireIndexRouteImport } from './routes/glossaire.index'
 import { Route as GlossaireSlugRouteImport } from './routes/glossaire.$slug'
 import { Route as LegalSlugRouteImport } from './routes/legal/$slug'
 import { Route as PartageTokenRouteImport } from './routes/partage.$token'
+import { Route as PaysIndexRouteImport } from './routes/pays.index'
+import { Route as PaysSlugRouteImport } from './routes/pays.$slug'
 import { Route as PitchTokenRouteImport } from './routes/pitch.$token'
 import { Route as SecteursIndexRouteImport } from './routes/secteurs.index'
 import { Route as SecteursSlugRouteImport } from './routes/secteurs.$slug'
@@ -104,12 +110,18 @@ import { Route as ApiV1MeRouteImport } from './routes/api/v1/me'
 import { Route as ApiV1ModelsRouteImport } from './routes/api/v1/models'
 import { Route as EnCaseStudiesIndexRouteImport } from './routes/en/case-studies/index'
 import { Route as EnCaseStudiesSlugRouteImport } from './routes/en/case-studies/$slug'
+import { Route as EnCompareIndexRouteImport } from './routes/en/compare/index'
+import { Route as EnCompareSlugRouteImport } from './routes/en/compare/$slug'
+import { Route as EnCountriesIndexRouteImport } from './routes/en/countries/index'
+import { Route as EnCountriesSlugRouteImport } from './routes/en/countries/$slug'
 import { Route as EnGlossaryIndexRouteImport } from './routes/en/glossary/index'
 import { Route as EnGlossarySlugRouteImport } from './routes/en/glossary/$slug'
 import { Route as EnIndustriesIndexRouteImport } from './routes/en/industries/index'
 import { Route as EnIndustriesSlugRouteImport } from './routes/en/industries/$slug'
 import { Route as EnLocationsIndexRouteImport } from './routes/en/locations/index'
 import { Route as EnLocationsSlugRouteImport } from './routes/en/locations/$slug'
+import { Route as EnUseCasesIndexRouteImport } from './routes/en/use-cases/index'
+import { Route as EnUseCasesSlugRouteImport } from './routes/en/use-cases/$slug'
 import { Route as AuthedAdminServicesIndexRouteImport } from './routes/_authed/admin/services.index'
 import { Route as AuthedAdminServicesIdRouteImport } from './routes/_authed/admin/services.$id'
 import { Route as AuthedAppOrgOrgRouteImport } from './routes/_authed/app/org/$org'
@@ -372,6 +384,26 @@ const BadgeTokenRoute = BadgeTokenRouteImport.update({
   path: '/badge/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CasUsageIndexRoute = CasUsageIndexRouteImport.update({
+  id: '/cas-usage/',
+  path: '/cas-usage/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CasUsageSlugRoute = CasUsageSlugRouteImport.update({
+  id: '/cas-usage/$slug',
+  path: '/cas-usage/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ComparatifsIndexRoute = ComparatifsIndexRouteImport.update({
+  id: '/comparatifs/',
+  path: '/comparatifs/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ComparatifsSlugRoute = ComparatifsSlugRouteImport.update({
+  id: '/comparatifs/$slug',
+  path: '/comparatifs/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EnIndexRoute = EnIndexRouteImport.update({
   id: '/en/',
   path: '/en/',
@@ -460,6 +492,16 @@ const LegalSlugRoute = LegalSlugRouteImport.update({
 const PartageTokenRoute = PartageTokenRouteImport.update({
   id: '/partage/$token',
   path: '/partage/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PaysIndexRoute = PaysIndexRouteImport.update({
+  id: '/pays/',
+  path: '/pays/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PaysSlugRoute = PaysSlugRouteImport.update({
+  id: '/pays/$slug',
+  path: '/pays/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PitchTokenRoute = PitchTokenRouteImport.update({
@@ -687,6 +729,26 @@ const EnCaseStudiesSlugRoute = EnCaseStudiesSlugRouteImport.update({
   path: '/en/case-studies/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EnCompareIndexRoute = EnCompareIndexRouteImport.update({
+  id: '/en/compare/',
+  path: '/en/compare/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnCompareSlugRoute = EnCompareSlugRouteImport.update({
+  id: '/en/compare/$slug',
+  path: '/en/compare/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnCountriesIndexRoute = EnCountriesIndexRouteImport.update({
+  id: '/en/countries/',
+  path: '/en/countries/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnCountriesSlugRoute = EnCountriesSlugRouteImport.update({
+  id: '/en/countries/$slug',
+  path: '/en/countries/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EnGlossaryIndexRoute = EnGlossaryIndexRouteImport.update({
   id: '/en/glossary/',
   path: '/en/glossary/',
@@ -715,6 +777,16 @@ const EnLocationsIndexRoute = EnLocationsIndexRouteImport.update({
 const EnLocationsSlugRoute = EnLocationsSlugRouteImport.update({
   id: '/en/locations/$slug',
   path: '/en/locations/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnUseCasesIndexRoute = EnUseCasesIndexRouteImport.update({
+  id: '/en/use-cases/',
+  path: '/en/use-cases/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnUseCasesSlugRoute = EnUseCasesSlugRouteImport.update({
+  id: '/en/use-cases/$slug',
+  path: '/en/use-cases/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthedAdminServicesIndexRoute =
@@ -1304,6 +1376,8 @@ export interface FileRoutesByFullPath {
   '/auth/register': typeof AuthRegisterRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/badge/$token': typeof BadgeTokenRoute
+  '/cas-usage/$slug': typeof CasUsageSlugRoute
+  '/comparatifs/$slug': typeof ComparatifsSlugRoute
   '/en/about': typeof EnAboutRoute
   '/en/ai-barometer': typeof EnAiBarometerRoute
   '/en/ai-check': typeof EnAiCheckRoute
@@ -1319,12 +1393,16 @@ export interface FileRoutesByFullPath {
   '/glossaire/$slug': typeof GlossaireSlugRoute
   '/legal/$slug': typeof LegalSlugRoute
   '/partage/$token': typeof PartageTokenRoute
+  '/pays/$slug': typeof PaysSlugRoute
   '/pitch/$token': typeof PitchTokenRoute
   '/secteurs/$slug': typeof SecteursSlugRoute
   '/villes/$slug': typeof VillesSlugRoute
+  '/cas-usage/': typeof CasUsageIndexRoute
+  '/comparatifs/': typeof ComparatifsIndexRoute
   '/en/': typeof EnIndexRoute
   '/etudes-de-cas/': typeof EtudesDeCasIndexRoute
   '/glossaire/': typeof GlossaireIndexRoute
+  '/pays/': typeof PaysIndexRoute
   '/secteurs/': typeof SecteursIndexRoute
   '/villes/': typeof VillesIndexRoute
   '/.well-known/oauth-authorization-server/$': typeof DotwellKnownOauthAuthorizationServerSplatRoute
@@ -1354,9 +1432,12 @@ export interface FileRoutesByFullPath {
   '/api/v1/me': typeof ApiV1MeRoute
   '/api/v1/models': typeof ApiV1ModelsRoute
   '/en/case-studies/$slug': typeof EnCaseStudiesSlugRoute
+  '/en/compare/$slug': typeof EnCompareSlugRoute
+  '/en/countries/$slug': typeof EnCountriesSlugRoute
   '/en/glossary/$slug': typeof EnGlossarySlugRoute
   '/en/industries/$slug': typeof EnIndustriesSlugRoute
   '/en/locations/$slug': typeof EnLocationsSlugRoute
+  '/en/use-cases/$slug': typeof EnUseCasesSlugRoute
   '/.well-known/oauth-authorization-server/': typeof DotwellKnownOauthAuthorizationServerIndexRoute
   '/.well-known/oauth-protected-resource/': typeof DotwellKnownOauthProtectedResourceIndexRoute
   '/admin/': typeof AuthedAdminIndexRoute
@@ -1369,9 +1450,12 @@ export interface FileRoutesByFullPath {
   '/api/site-icon/': typeof ApiSiteIconIndexRoute
   '/api/unsubscribe/': typeof ApiUnsubscribeIndexRoute
   '/en/case-studies/': typeof EnCaseStudiesIndexRoute
+  '/en/compare/': typeof EnCompareIndexRoute
+  '/en/countries/': typeof EnCountriesIndexRoute
   '/en/glossary/': typeof EnGlossaryIndexRoute
   '/en/industries/': typeof EnIndustriesIndexRoute
   '/en/locations/': typeof EnLocationsIndexRoute
+  '/en/use-cases/': typeof EnUseCasesIndexRoute
   '/admin/services/$id': typeof AuthedAdminServicesIdRoute
   '/app/org/$org': typeof AuthedAppOrgOrgRouteWithChildren
   '/reports/render/$reportId': typeof AuthedReportsRenderReportIdRoute
@@ -1499,6 +1583,8 @@ export interface FileRoutesByTo {
   '/auth/register': typeof AuthRegisterRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/badge/$token': typeof BadgeTokenRoute
+  '/cas-usage/$slug': typeof CasUsageSlugRoute
+  '/comparatifs/$slug': typeof ComparatifsSlugRoute
   '/en/about': typeof EnAboutRoute
   '/en/ai-barometer': typeof EnAiBarometerRoute
   '/en/ai-check': typeof EnAiCheckRoute
@@ -1514,12 +1600,16 @@ export interface FileRoutesByTo {
   '/glossaire/$slug': typeof GlossaireSlugRoute
   '/legal/$slug': typeof LegalSlugRoute
   '/partage/$token': typeof PartageTokenRoute
+  '/pays/$slug': typeof PaysSlugRoute
   '/pitch/$token': typeof PitchTokenRoute
   '/secteurs/$slug': typeof SecteursSlugRoute
   '/villes/$slug': typeof VillesSlugRoute
+  '/cas-usage': typeof CasUsageIndexRoute
+  '/comparatifs': typeof ComparatifsIndexRoute
   '/en': typeof EnIndexRoute
   '/etudes-de-cas': typeof EtudesDeCasIndexRoute
   '/glossaire': typeof GlossaireIndexRoute
+  '/pays': typeof PaysIndexRoute
   '/secteurs': typeof SecteursIndexRoute
   '/villes': typeof VillesIndexRoute
   '/.well-known/oauth-authorization-server/$': typeof DotwellKnownOauthAuthorizationServerSplatRoute
@@ -1549,9 +1639,12 @@ export interface FileRoutesByTo {
   '/api/v1/me': typeof ApiV1MeRoute
   '/api/v1/models': typeof ApiV1ModelsRoute
   '/en/case-studies/$slug': typeof EnCaseStudiesSlugRoute
+  '/en/compare/$slug': typeof EnCompareSlugRoute
+  '/en/countries/$slug': typeof EnCountriesSlugRoute
   '/en/glossary/$slug': typeof EnGlossarySlugRoute
   '/en/industries/$slug': typeof EnIndustriesSlugRoute
   '/en/locations/$slug': typeof EnLocationsSlugRoute
+  '/en/use-cases/$slug': typeof EnUseCasesSlugRoute
   '/.well-known/oauth-authorization-server': typeof DotwellKnownOauthAuthorizationServerIndexRoute
   '/.well-known/oauth-protected-resource': typeof DotwellKnownOauthProtectedResourceIndexRoute
   '/admin': typeof AuthedAdminIndexRoute
@@ -1564,9 +1657,12 @@ export interface FileRoutesByTo {
   '/api/site-icon': typeof ApiSiteIconIndexRoute
   '/api/unsubscribe': typeof ApiUnsubscribeIndexRoute
   '/en/case-studies': typeof EnCaseStudiesIndexRoute
+  '/en/compare': typeof EnCompareIndexRoute
+  '/en/countries': typeof EnCountriesIndexRoute
   '/en/glossary': typeof EnGlossaryIndexRoute
   '/en/industries': typeof EnIndustriesIndexRoute
   '/en/locations': typeof EnLocationsIndexRoute
+  '/en/use-cases': typeof EnUseCasesIndexRoute
   '/admin/services/$id': typeof AuthedAdminServicesIdRoute
   '/reports/render/$reportId': typeof AuthedReportsRenderReportIdRoute
   '/api/case-studies/public/$slug': typeof ApiCaseStudiesPublicSlugRoute
@@ -1696,6 +1792,8 @@ export interface FileRoutesById {
   '/auth/register': typeof AuthRegisterRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/badge/$token': typeof BadgeTokenRoute
+  '/cas-usage/$slug': typeof CasUsageSlugRoute
+  '/comparatifs/$slug': typeof ComparatifsSlugRoute
   '/en/about': typeof EnAboutRoute
   '/en/ai-barometer': typeof EnAiBarometerRoute
   '/en/ai-check': typeof EnAiCheckRoute
@@ -1711,12 +1809,16 @@ export interface FileRoutesById {
   '/glossaire/$slug': typeof GlossaireSlugRoute
   '/legal/$slug': typeof LegalSlugRoute
   '/partage/$token': typeof PartageTokenRoute
+  '/pays/$slug': typeof PaysSlugRoute
   '/pitch/$token': typeof PitchTokenRoute
   '/secteurs/$slug': typeof SecteursSlugRoute
   '/villes/$slug': typeof VillesSlugRoute
+  '/cas-usage/': typeof CasUsageIndexRoute
+  '/comparatifs/': typeof ComparatifsIndexRoute
   '/en/': typeof EnIndexRoute
   '/etudes-de-cas/': typeof EtudesDeCasIndexRoute
   '/glossaire/': typeof GlossaireIndexRoute
+  '/pays/': typeof PaysIndexRoute
   '/secteurs/': typeof SecteursIndexRoute
   '/villes/': typeof VillesIndexRoute
   '/.well-known/oauth-authorization-server/$': typeof DotwellKnownOauthAuthorizationServerSplatRoute
@@ -1746,9 +1848,12 @@ export interface FileRoutesById {
   '/api/v1/me': typeof ApiV1MeRoute
   '/api/v1/models': typeof ApiV1ModelsRoute
   '/en/case-studies/$slug': typeof EnCaseStudiesSlugRoute
+  '/en/compare/$slug': typeof EnCompareSlugRoute
+  '/en/countries/$slug': typeof EnCountriesSlugRoute
   '/en/glossary/$slug': typeof EnGlossarySlugRoute
   '/en/industries/$slug': typeof EnIndustriesSlugRoute
   '/en/locations/$slug': typeof EnLocationsSlugRoute
+  '/en/use-cases/$slug': typeof EnUseCasesSlugRoute
   '/.well-known/oauth-authorization-server/': typeof DotwellKnownOauthAuthorizationServerIndexRoute
   '/.well-known/oauth-protected-resource/': typeof DotwellKnownOauthProtectedResourceIndexRoute
   '/_authed/admin/': typeof AuthedAdminIndexRoute
@@ -1761,9 +1866,12 @@ export interface FileRoutesById {
   '/api/site-icon/': typeof ApiSiteIconIndexRoute
   '/api/unsubscribe/': typeof ApiUnsubscribeIndexRoute
   '/en/case-studies/': typeof EnCaseStudiesIndexRoute
+  '/en/compare/': typeof EnCompareIndexRoute
+  '/en/countries/': typeof EnCountriesIndexRoute
   '/en/glossary/': typeof EnGlossaryIndexRoute
   '/en/industries/': typeof EnIndustriesIndexRoute
   '/en/locations/': typeof EnLocationsIndexRoute
+  '/en/use-cases/': typeof EnUseCasesIndexRoute
   '/_authed/admin/services/$id': typeof AuthedAdminServicesIdRoute
   '/_authed/app/org/$org': typeof AuthedAppOrgOrgRouteWithChildren
   '/_authed/reports/render/$reportId': typeof AuthedReportsRenderReportIdRoute
@@ -1896,6 +2004,8 @@ export interface FileRouteTypes {
     | '/auth/register'
     | '/auth/reset-password'
     | '/badge/$token'
+    | '/cas-usage/$slug'
+    | '/comparatifs/$slug'
     | '/en/about'
     | '/en/ai-barometer'
     | '/en/ai-check'
@@ -1911,12 +2021,16 @@ export interface FileRouteTypes {
     | '/glossaire/$slug'
     | '/legal/$slug'
     | '/partage/$token'
+    | '/pays/$slug'
     | '/pitch/$token'
     | '/secteurs/$slug'
     | '/villes/$slug'
+    | '/cas-usage/'
+    | '/comparatifs/'
     | '/en/'
     | '/etudes-de-cas/'
     | '/glossaire/'
+    | '/pays/'
     | '/secteurs/'
     | '/villes/'
     | '/.well-known/oauth-authorization-server/$'
@@ -1946,9 +2060,12 @@ export interface FileRouteTypes {
     | '/api/v1/me'
     | '/api/v1/models'
     | '/en/case-studies/$slug'
+    | '/en/compare/$slug'
+    | '/en/countries/$slug'
     | '/en/glossary/$slug'
     | '/en/industries/$slug'
     | '/en/locations/$slug'
+    | '/en/use-cases/$slug'
     | '/.well-known/oauth-authorization-server/'
     | '/.well-known/oauth-protected-resource/'
     | '/admin/'
@@ -1961,9 +2078,12 @@ export interface FileRouteTypes {
     | '/api/site-icon/'
     | '/api/unsubscribe/'
     | '/en/case-studies/'
+    | '/en/compare/'
+    | '/en/countries/'
     | '/en/glossary/'
     | '/en/industries/'
     | '/en/locations/'
+    | '/en/use-cases/'
     | '/admin/services/$id'
     | '/app/org/$org'
     | '/reports/render/$reportId'
@@ -2091,6 +2211,8 @@ export interface FileRouteTypes {
     | '/auth/register'
     | '/auth/reset-password'
     | '/badge/$token'
+    | '/cas-usage/$slug'
+    | '/comparatifs/$slug'
     | '/en/about'
     | '/en/ai-barometer'
     | '/en/ai-check'
@@ -2106,12 +2228,16 @@ export interface FileRouteTypes {
     | '/glossaire/$slug'
     | '/legal/$slug'
     | '/partage/$token'
+    | '/pays/$slug'
     | '/pitch/$token'
     | '/secteurs/$slug'
     | '/villes/$slug'
+    | '/cas-usage'
+    | '/comparatifs'
     | '/en'
     | '/etudes-de-cas'
     | '/glossaire'
+    | '/pays'
     | '/secteurs'
     | '/villes'
     | '/.well-known/oauth-authorization-server/$'
@@ -2141,9 +2267,12 @@ export interface FileRouteTypes {
     | '/api/v1/me'
     | '/api/v1/models'
     | '/en/case-studies/$slug'
+    | '/en/compare/$slug'
+    | '/en/countries/$slug'
     | '/en/glossary/$slug'
     | '/en/industries/$slug'
     | '/en/locations/$slug'
+    | '/en/use-cases/$slug'
     | '/.well-known/oauth-authorization-server'
     | '/.well-known/oauth-protected-resource'
     | '/admin'
@@ -2156,9 +2285,12 @@ export interface FileRouteTypes {
     | '/api/site-icon'
     | '/api/unsubscribe'
     | '/en/case-studies'
+    | '/en/compare'
+    | '/en/countries'
     | '/en/glossary'
     | '/en/industries'
     | '/en/locations'
+    | '/en/use-cases'
     | '/admin/services/$id'
     | '/reports/render/$reportId'
     | '/api/case-studies/public/$slug'
@@ -2287,6 +2419,8 @@ export interface FileRouteTypes {
     | '/auth/register'
     | '/auth/reset-password'
     | '/badge/$token'
+    | '/cas-usage/$slug'
+    | '/comparatifs/$slug'
     | '/en/about'
     | '/en/ai-barometer'
     | '/en/ai-check'
@@ -2302,12 +2436,16 @@ export interface FileRouteTypes {
     | '/glossaire/$slug'
     | '/legal/$slug'
     | '/partage/$token'
+    | '/pays/$slug'
     | '/pitch/$token'
     | '/secteurs/$slug'
     | '/villes/$slug'
+    | '/cas-usage/'
+    | '/comparatifs/'
     | '/en/'
     | '/etudes-de-cas/'
     | '/glossaire/'
+    | '/pays/'
     | '/secteurs/'
     | '/villes/'
     | '/.well-known/oauth-authorization-server/$'
@@ -2337,9 +2475,12 @@ export interface FileRouteTypes {
     | '/api/v1/me'
     | '/api/v1/models'
     | '/en/case-studies/$slug'
+    | '/en/compare/$slug'
+    | '/en/countries/$slug'
     | '/en/glossary/$slug'
     | '/en/industries/$slug'
     | '/en/locations/$slug'
+    | '/en/use-cases/$slug'
     | '/.well-known/oauth-authorization-server/'
     | '/.well-known/oauth-protected-resource/'
     | '/_authed/admin/'
@@ -2352,9 +2493,12 @@ export interface FileRouteTypes {
     | '/api/site-icon/'
     | '/api/unsubscribe/'
     | '/en/case-studies/'
+    | '/en/compare/'
+    | '/en/countries/'
     | '/en/glossary/'
     | '/en/industries/'
     | '/en/locations/'
+    | '/en/use-cases/'
     | '/_authed/admin/services/$id'
     | '/_authed/app/org/$org'
     | '/_authed/reports/render/$reportId'
@@ -2482,6 +2626,8 @@ export interface RootRouteChildren {
   AuthRegisterRoute: typeof AuthRegisterRoute
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
   BadgeTokenRoute: typeof BadgeTokenRoute
+  CasUsageSlugRoute: typeof CasUsageSlugRoute
+  ComparatifsSlugRoute: typeof ComparatifsSlugRoute
   EnAboutRoute: typeof EnAboutRoute
   EnAiBarometerRoute: typeof EnAiBarometerRoute
   EnAiCheckRoute: typeof EnAiCheckRoute
@@ -2497,12 +2643,16 @@ export interface RootRouteChildren {
   GlossaireSlugRoute: typeof GlossaireSlugRoute
   LegalSlugRoute: typeof LegalSlugRoute
   PartageTokenRoute: typeof PartageTokenRoute
+  PaysSlugRoute: typeof PaysSlugRoute
   PitchTokenRoute: typeof PitchTokenRoute
   SecteursSlugRoute: typeof SecteursSlugRoute
   VillesSlugRoute: typeof VillesSlugRoute
+  CasUsageIndexRoute: typeof CasUsageIndexRoute
+  ComparatifsIndexRoute: typeof ComparatifsIndexRoute
   EnIndexRoute: typeof EnIndexRoute
   EtudesDeCasIndexRoute: typeof EtudesDeCasIndexRoute
   GlossaireIndexRoute: typeof GlossaireIndexRoute
+  PaysIndexRoute: typeof PaysIndexRoute
   SecteursIndexRoute: typeof SecteursIndexRoute
   VillesIndexRoute: typeof VillesIndexRoute
   DotwellKnownOauthAuthorizationServerSplatRoute: typeof DotwellKnownOauthAuthorizationServerSplatRoute
@@ -2522,9 +2672,12 @@ export interface RootRouteChildren {
   ApiV1MeRoute: typeof ApiV1MeRoute
   ApiV1ModelsRoute: typeof ApiV1ModelsRoute
   EnCaseStudiesSlugRoute: typeof EnCaseStudiesSlugRoute
+  EnCompareSlugRoute: typeof EnCompareSlugRoute
+  EnCountriesSlugRoute: typeof EnCountriesSlugRoute
   EnGlossarySlugRoute: typeof EnGlossarySlugRoute
   EnIndustriesSlugRoute: typeof EnIndustriesSlugRoute
   EnLocationsSlugRoute: typeof EnLocationsSlugRoute
+  EnUseCasesSlugRoute: typeof EnUseCasesSlugRoute
   DotwellKnownOauthAuthorizationServerIndexRoute: typeof DotwellKnownOauthAuthorizationServerIndexRoute
   DotwellKnownOauthProtectedResourceIndexRoute: typeof DotwellKnownOauthProtectedResourceIndexRoute
   ApiHealthIndexRoute: typeof ApiHealthIndexRoute
@@ -2534,9 +2687,12 @@ export interface RootRouteChildren {
   ApiSiteIconIndexRoute: typeof ApiSiteIconIndexRoute
   ApiUnsubscribeIndexRoute: typeof ApiUnsubscribeIndexRoute
   EnCaseStudiesIndexRoute: typeof EnCaseStudiesIndexRoute
+  EnCompareIndexRoute: typeof EnCompareIndexRoute
+  EnCountriesIndexRoute: typeof EnCountriesIndexRoute
   EnGlossaryIndexRoute: typeof EnGlossaryIndexRoute
   EnIndustriesIndexRoute: typeof EnIndustriesIndexRoute
   EnLocationsIndexRoute: typeof EnLocationsIndexRoute
+  EnUseCasesIndexRoute: typeof EnUseCasesIndexRoute
   ApiCaseStudiesPublicSlugRoute: typeof ApiCaseStudiesPublicSlugRoute
   ApiCollectV1EventsRoute: typeof ApiCollectV1EventsRoute
   ApiCollectV1LogsRoute: typeof ApiCollectV1LogsRoute
@@ -2796,6 +2952,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BadgeTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/cas-usage/': {
+      id: '/cas-usage/'
+      path: '/cas-usage'
+      fullPath: '/cas-usage/'
+      preLoaderRoute: typeof CasUsageIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cas-usage/$slug': {
+      id: '/cas-usage/$slug'
+      path: '/cas-usage/$slug'
+      fullPath: '/cas-usage/$slug'
+      preLoaderRoute: typeof CasUsageSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/comparatifs/': {
+      id: '/comparatifs/'
+      path: '/comparatifs'
+      fullPath: '/comparatifs/'
+      preLoaderRoute: typeof ComparatifsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/comparatifs/$slug': {
+      id: '/comparatifs/$slug'
+      path: '/comparatifs/$slug'
+      fullPath: '/comparatifs/$slug'
+      preLoaderRoute: typeof ComparatifsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/en/': {
       id: '/en/'
       path: '/en'
@@ -2920,6 +3104,20 @@ declare module '@tanstack/react-router' {
       path: '/partage/$token'
       fullPath: '/partage/$token'
       preLoaderRoute: typeof PartageTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pays/': {
+      id: '/pays/'
+      path: '/pays'
+      fullPath: '/pays/'
+      preLoaderRoute: typeof PaysIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pays/$slug': {
+      id: '/pays/$slug'
+      path: '/pays/$slug'
+      fullPath: '/pays/$slug'
+      preLoaderRoute: typeof PaysSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pitch/$token': {
@@ -3230,6 +3428,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EnCaseStudiesSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/en/compare/': {
+      id: '/en/compare/'
+      path: '/en/compare'
+      fullPath: '/en/compare/'
+      preLoaderRoute: typeof EnCompareIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/en/compare/$slug': {
+      id: '/en/compare/$slug'
+      path: '/en/compare/$slug'
+      fullPath: '/en/compare/$slug'
+      preLoaderRoute: typeof EnCompareSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/en/countries/': {
+      id: '/en/countries/'
+      path: '/en/countries'
+      fullPath: '/en/countries/'
+      preLoaderRoute: typeof EnCountriesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/en/countries/$slug': {
+      id: '/en/countries/$slug'
+      path: '/en/countries/$slug'
+      fullPath: '/en/countries/$slug'
+      preLoaderRoute: typeof EnCountriesSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/en/glossary/': {
       id: '/en/glossary/'
       path: '/en/glossary'
@@ -3270,6 +3496,20 @@ declare module '@tanstack/react-router' {
       path: '/en/locations/$slug'
       fullPath: '/en/locations/$slug'
       preLoaderRoute: typeof EnLocationsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/en/use-cases/': {
+      id: '/en/use-cases/'
+      path: '/en/use-cases'
+      fullPath: '/en/use-cases/'
+      preLoaderRoute: typeof EnUseCasesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/en/use-cases/$slug': {
+      id: '/en/use-cases/$slug'
+      path: '/en/use-cases/$slug'
+      fullPath: '/en/use-cases/$slug'
+      preLoaderRoute: typeof EnUseCasesSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authed/admin/services/': {
@@ -4294,6 +4534,8 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRegisterRoute: AuthRegisterRoute,
   AuthResetPasswordRoute: AuthResetPasswordRoute,
   BadgeTokenRoute: BadgeTokenRoute,
+  CasUsageSlugRoute: CasUsageSlugRoute,
+  ComparatifsSlugRoute: ComparatifsSlugRoute,
   EnAboutRoute: EnAboutRoute,
   EnAiBarometerRoute: EnAiBarometerRoute,
   EnAiCheckRoute: EnAiCheckRoute,
@@ -4309,12 +4551,16 @@ const rootRouteChildren: RootRouteChildren = {
   GlossaireSlugRoute: GlossaireSlugRoute,
   LegalSlugRoute: LegalSlugRoute,
   PartageTokenRoute: PartageTokenRoute,
+  PaysSlugRoute: PaysSlugRoute,
   PitchTokenRoute: PitchTokenRoute,
   SecteursSlugRoute: SecteursSlugRoute,
   VillesSlugRoute: VillesSlugRoute,
+  CasUsageIndexRoute: CasUsageIndexRoute,
+  ComparatifsIndexRoute: ComparatifsIndexRoute,
   EnIndexRoute: EnIndexRoute,
   EtudesDeCasIndexRoute: EtudesDeCasIndexRoute,
   GlossaireIndexRoute: GlossaireIndexRoute,
+  PaysIndexRoute: PaysIndexRoute,
   SecteursIndexRoute: SecteursIndexRoute,
   VillesIndexRoute: VillesIndexRoute,
   DotwellKnownOauthAuthorizationServerSplatRoute:
@@ -4336,9 +4582,12 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1MeRoute: ApiV1MeRoute,
   ApiV1ModelsRoute: ApiV1ModelsRoute,
   EnCaseStudiesSlugRoute: EnCaseStudiesSlugRoute,
+  EnCompareSlugRoute: EnCompareSlugRoute,
+  EnCountriesSlugRoute: EnCountriesSlugRoute,
   EnGlossarySlugRoute: EnGlossarySlugRoute,
   EnIndustriesSlugRoute: EnIndustriesSlugRoute,
   EnLocationsSlugRoute: EnLocationsSlugRoute,
+  EnUseCasesSlugRoute: EnUseCasesSlugRoute,
   DotwellKnownOauthAuthorizationServerIndexRoute:
     DotwellKnownOauthAuthorizationServerIndexRoute,
   DotwellKnownOauthProtectedResourceIndexRoute:
@@ -4350,9 +4599,12 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSiteIconIndexRoute: ApiSiteIconIndexRoute,
   ApiUnsubscribeIndexRoute: ApiUnsubscribeIndexRoute,
   EnCaseStudiesIndexRoute: EnCaseStudiesIndexRoute,
+  EnCompareIndexRoute: EnCompareIndexRoute,
+  EnCountriesIndexRoute: EnCountriesIndexRoute,
   EnGlossaryIndexRoute: EnGlossaryIndexRoute,
   EnIndustriesIndexRoute: EnIndustriesIndexRoute,
   EnLocationsIndexRoute: EnLocationsIndexRoute,
+  EnUseCasesIndexRoute: EnUseCasesIndexRoute,
   ApiCaseStudiesPublicSlugRoute: ApiCaseStudiesPublicSlugRoute,
   ApiCollectV1EventsRoute: ApiCollectV1EventsRoute,
   ApiCollectV1LogsRoute: ApiCollectV1LogsRoute,

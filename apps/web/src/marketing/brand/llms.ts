@@ -71,12 +71,21 @@ const PAGE_LABELS: Partial<Record<PageKey, PageLabel>> = {
 	industries: { title: { fr: "Visibilité IA par secteur", en: "AI visibility by industry" } },
 	locations: { title: { fr: "Visibilité IA par ville", en: "AI visibility by city" } },
 	glossary: { title: { fr: "Glossaire du GEO", en: "Glossary of GEO and AI search" } },
+	compare: {
+		title: { fr: "Comparatifs des outils GEO", en: "GEO tool comparisons" },
+		note: {
+			fr: "Mentazia face à Profound, Peec AI, AthenaHQ, Scrunch, Otterly, Ahrefs et Semrush, sources datées",
+			en: "Mentazia against Profound, Peec AI, AthenaHQ, Scrunch, Otterly, Ahrefs and Semrush, with dated sources",
+		},
+	},
+	countries: { title: { fr: "Visibilité IA par pays", en: "AI visibility by country" } },
+	useCases: { title: { fr: "Cas d’usage", en: "Use cases" } },
 };
 
 const START_HERE: readonly PageKey[] = ["press", "home", "howItWorks", "features", "pricing", "services", "about"];
 const FREE_TOOLS: readonly PageKey[] = ["aiCheck", "audit"];
-const RESOURCES: readonly PageKey[] = ["guide", "methodology", "barometer", "caseStudies", "glossary"];
-const LISTINGS: readonly PageKey[] = ["industries", "locations"];
+const RESOURCES: readonly PageKey[] = ["guide", "methodology", "barometer", "caseStudies", "glossary", "compare"];
+const LISTINGS: readonly PageKey[] = ["industries", "locations", "countries", "useCases"];
 const CURATED = new Set<PageKey>([...START_HERE, ...FREE_TOOLS, ...RESOURCES, ...LISTINGS]);
 
 const mdLink = (title: string, path: string, note?: string) =>
