@@ -4,7 +4,8 @@ import { and, asc, eq, gte, lt } from "drizzle-orm";
 import { db } from "../db/db";
 import { organization } from "../db/schema";
 import { billingEvents } from "../db/schema-billing";
-import { intervalKey, loadSubscriptions, type SubscriptionRow } from "./dashboard";
+import { hasKnownPrice, intervalKey, loadSubscriptions, type SubscriptionRow } from "./dashboard";
+import { eventsInMode, type LivemodeFilter } from "./events";
 import { minorToDecimalString, subscriptionMonthly } from "./metrics";
 
 const MAX_EXPORT_ROWS = 50_000;
@@ -28,12 +29,12 @@ export function toCsv(header: readonly string[], rows: ReadonlyArray<ReadonlyArr
 const money = (amount: number | null, currency: string | null) =>
 	amount === null || !currency ? "" : minorToDecimalString(amount, currency);
 
-export async function eventsCsv(from: Date, to: Date): Promise<string> {
+export async function eventsCsv(from: Date, to: Date, livemode: LivemodeFilter = null): Promise<string> {
 	const rows = await db
 		.select({ event: billingEvents, orgName: organization.name })
 		.from(billingEvents)
 		.leftJoin(organization, eq(organization.id, billingEvents.organizationId))
-		.where(and(gte(billingEvents.stripeCreatedAt, from), lt(billingEvents.stripeCreatedAt, to)))
+		.where(and(gte(billingEvents.stripeCreatedAt, from), lt(billingEvents.stripeCreatedAt, to), eventsInMode(livemode)))
 		.orderBy(asc(billingEvents.stripeCreatedAt))
 		.limit(MAX_EXPORT_ROWS);
 	return toCsv(
@@ -86,14 +87,20 @@ const modeOf = (livemode: boolean | undefined) => {
 const iso = (date: Date | null) => date?.toISOString() ?? null;
 
 function subscriptionLine(row: SubscriptionRow, now: Date) {
-	const monthly = row.price
-		? Math.round(
-				subscriptionMonthly(
-					{ status: row.status, currency: row.price.currency, lines: row.price.lines, discounts: row.price.discounts },
-					now,
-				),
-			)
-		: null;
+	const monthly =
+		row.price && hasKnownPrice(row)
+			? Math.round(
+					subscriptionMonthly(
+						{
+							status: row.status,
+							currency: row.price.currency,
+							lines: row.price.lines,
+							discounts: row.price.discounts,
+						},
+						now,
+					),
+				)
+			: null;
 	return [
 		row.organizationId,
 		row.organizationName,
@@ -113,8 +120,8 @@ function subscriptionLine(row: SubscriptionRow, now: Date) {
 	];
 }
 
-export async function subscriptionsCsv(now = new Date()): Promise<string> {
-	const rows = await loadSubscriptions();
+export async function subscriptionsCsv(now = new Date(), livemode: LivemodeFilter = null): Promise<string> {
+	const rows = await loadSubscriptions(undefined, livemode);
 	return toCsv(
 		[
 			"organization_id",

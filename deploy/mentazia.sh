@@ -11,7 +11,7 @@
 #   sudo ./deploy/mentazia.sh backup         Sauvegarde la base (automatique chaque nuit)
 #   sudo ./deploy/mentazia.sh restore <fich> Restaure une sauvegarde
 #   sudo ./deploy/mentazia.sh admin <email>  Donne les droits admin à un compte
-#   sudo ./deploy/mentazia.sh stripe-setup   Crée les offres et prix dans Stripe
+#   sudo ./deploy/mentazia.sh stripe-setup [--dry-run|--yes]   Aligne les offres et prix Stripe sur le code
 #   sudo ./deploy/mentazia.sh stripe-verify [--wait]
 #                                            Vérifie prix, webhook et secret avec la clé de test
 #   sudo ./deploy/mentazia.sh check-dns      Vérifie que le domaine pointe sur ce serveur
@@ -529,13 +529,17 @@ cmd_maintenance() {
 	esac
 }
 
+# Prints what would change, then applies it; in live mode it asks to type LIVE (or takes --yes). Audited.
 cmd_stripe_setup() {
 	require_root
 	require_repo
 	[[ -n "$(get_env STRIPE_SECRET_KEY)" ]] || die "STRIPE_SECRET_KEY est vide : « sudo ./deploy/mentazia.sh config »."
-	step "Création des offres Stripe (sans risque à relancer)"
+	local tty=()
+	[[ -t 0 && -t 1 ]] || tty=(-T)
+	step "Synchronisation des offres Stripe avec le code (aperçu, puis confirmation en mode live)"
 	compose --profile tools build tools
-	compose --profile tools run --rm --no-deps tools pnpm -C packages/deployment exec tsx scripts/bootstrap-stripe.ts
+	compose --profile tools run --rm --no-deps "${tty[@]}" tools pnpm -C packages/deployment exec tsx scripts/bootstrap-stripe.ts "$@" ||
+		die "Catalogue Stripe non synchronisé (voir ci-dessus) ; relancez une fois corrigé : seules les étapes restantes seront faites."
 	ok "Catalogue Stripe à jour"
 }
 
@@ -588,7 +592,7 @@ main() {
 	backup) cmd_backup ;;
 	restore) cmd_restore "$@" ;;
 	admin) cmd_admin "$@" ;;
-	stripe-setup) cmd_stripe_setup ;;
+	stripe-setup) cmd_stripe_setup "$@" ;;
 	stripe-verify) cmd_stripe_verify "$@" ;;
 	maintenance) cmd_maintenance "$@" ;;
 	indexnow) cmd_indexnow ;;

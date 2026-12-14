@@ -3,10 +3,15 @@
  * event journal. Every function takes the caller's session and refuses anyone but an instance administrator.
  */
 
-import { stripeMode } from "@workspace/deployment/billing/tracking";
-import { BackfillAlreadyRunningError, type BackfillResult } from "@workspace/lib/billing/backfill";
-import { type BillingDashboard, billingDashboard, loadSubscriptions } from "@workspace/lib/billing/dashboard";
-import { type BillingEventView, organizationEvents, toEventView } from "@workspace/lib/billing/events";
+import { billingEmailConfigured, currentLivemode, stripeMode } from "@workspace/deployment/billing/tracking";
+import { BackfillAlreadyRunningError } from "@workspace/lib/billing/backfill";
+import {
+	type BillingDashboard,
+	billingDashboard,
+	hasKnownPrice,
+	loadSubscriptions,
+} from "@workspace/lib/billing/dashboard";
+import { type BillingEventView, eventsInMode, organizationEvents, toEventView } from "@workspace/lib/billing/events";
 import { eventsCsv, subscriptionsCsv } from "@workspace/lib/billing/exports";
 import { REVENUE_STATUSES, stripeCustomerUrl, subscriptionMonthly } from "@workspace/lib/billing/metrics";
 import { db } from "@workspace/lib/db/db";
@@ -23,12 +28,21 @@ export function assertBillingAdmin(session: Session): void {
 
 export interface SuiviView {
 	dashboard: BillingDashboard;
+	/** The mode of the server's key; every figure covers that mode only. */
 	mode: "test" | "live" | null;
+	/** Without Resend, neither operator alerts nor customer dunning e-mails go out. */
+	emailConfigured: boolean;
 }
 
 export async function suiviView(session: Session, now = new Date()): Promise<SuiviView> {
 	assertBillingAdmin(session);
-	return { dashboard: await billingDashboard(now), mode: stripeMode() };
+	const emailConfigured = billingEmailConfigured();
+	if (!emailConfigured) {
+		console.warn(
+			"[billing] RESEND_API_KEY or RESEND_FROM_EMAIL missing: billing alerts and dunning e-mails are not sent",
+		);
+	}
+	return { dashboard: await billingDashboard(now, currentLivemode()), mode: stripeMode(), emailConfigured };
 }
 
 export interface JournalFilter {
@@ -48,6 +62,8 @@ export async function journal(session: Session, filter: JournalFilter): Promise<
 	if (filter.type)
 		conditions.push(like(billingEvents.type, `${filter.type.replaceAll("%", "").replaceAll("_", "\\_")}%`));
 	if (filter.status) conditions.push(eq(billingEvents.status, filter.status));
+	const mode = eventsInMode(currentLivemode());
+	if (mode) conditions.push(mode);
 	if (filter.before) conditions.push(lt(billingEvents.receivedAt, new Date(filter.before)));
 	const rows = await db
 		.select()
@@ -88,24 +104,28 @@ export async function customerView(session: Session, organizationId: string, now
 	assertBillingAdmin(session);
 	const [org] = await db.select().from(organization).where(eq(organization.id, organizationId)).limit(1);
 	if (!org) throw new Error("Organization not found");
-	const [rows, events] = await Promise.all([loadSubscriptions(organizationId), organizationEvents(organizationId)]);
+	const livemode = currentLivemode();
+	const [rows, events] = await Promise.all([
+		loadSubscriptions(organizationId, livemode),
+		organizationEvents(organizationId, livemode),
+	]);
 	const customerId =
 		org.stripeCustomerId ?? rows.find((row) => row.stripeCustomerId)?.stripeCustomerId ?? events[0]?.stripeCustomerId;
-	const livemode = rows.find((row) => row.price)?.price?.livemode ?? events[0]?.livemode ?? stripeMode() === "live";
+	const shownLivemode = livemode ?? rows.find((row) => row.price)?.price?.livemode ?? events[0]?.livemode ?? false;
 	return {
 		organizationId: org.id,
 		name: org.name,
 		slug: org.slug,
 		stripeCustomerId: customerId ?? null,
-		stripeUrl: customerId ? stripeCustomerUrl(customerId, livemode) : null,
-		livemode,
+		stripeUrl: customerId ? stripeCustomerUrl(customerId, shownLivemode) : null,
+		livemode: shownLivemode,
 		subscriptions: rows.map((row) => ({
 			plan: row.plan,
 			status: row.status,
 			interval: row.billingInterval,
 			currency: row.price?.currency ?? null,
 			monthly:
-				row.price && REVENUE_STATUSES.has(row.status)
+				row.price && hasKnownPrice(row) && REVENUE_STATUSES.has(row.status)
 					? Math.round(subscriptionMonthly({ ...row.price, status: row.status }, now))
 					: null,
 			periodEnd: iso(row.periodEnd),
@@ -118,17 +138,18 @@ export async function customerView(session: Session, organizationId: string, now
 	};
 }
 
-export type BackfillOutcome = { ok: true; result: BackfillResult } | { ok: false; reason: "running" | "no-key" };
+export type BackfillOutcome = { ok: true; runId: string } | { ok: false; reason: "running" | "no-key" };
 
+/** Starts a catch-up run (atomically: one at a time) and hands it to the worker; `start` returns the run id. */
 export async function backfill(
 	session: Session,
-	run: (requestedBy: string) => Promise<BackfillResult>,
+	start: (requestedBy: string) => Promise<string>,
 ): Promise<BackfillOutcome> {
 	assertBillingAdmin(session);
 	if (!stripeMode()) return { ok: false, reason: "no-key" };
 	const requestedBy = typeof session.user.email === "string" ? session.user.email : session.user.id;
 	try {
-		return { ok: true, result: await run(requestedBy) };
+		return { ok: true, runId: await start(requestedBy) };
 	} catch (error) {
 		if (error instanceof BackfillAlreadyRunningError) return { ok: false, reason: "running" };
 		throw error;
@@ -144,11 +165,15 @@ export async function exportCsv(
 ): Promise<{ filename: string; csv: string }> {
 	assertBillingAdmin(session);
 	const day = (date: Date) => date.toISOString().slice(0, "yyyy-mm-dd".length);
+	const livemode = currentLivemode();
 	if (kind === "subscriptions") {
-		return { filename: `mentazia-abonnements-${day(new Date())}.csv`, csv: await subscriptionsCsv() };
+		return {
+			filename: `mentazia-abonnements-${day(new Date())}.csv`,
+			csv: await subscriptionsCsv(new Date(), livemode),
+		};
 	}
 	return {
 		filename: `mentazia-evenements-stripe-${day(range.from)}-${day(range.to)}.csv`,
-		csv: await eventsCsv(range.from, range.to),
+		csv: await eventsCsv(range.from, range.to, livemode),
 	};
 }

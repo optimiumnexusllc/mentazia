@@ -2,8 +2,11 @@
  * Brings a Stripe account's products and prices in line with plans.ts and currency.ts, for the
  * `stripe-setup` command and the /admin/billing page alike. Prices are found by lookup key. Stripe prices are
  * immutable, so a changed amount, interval or default currency gets a new price that takes over the lookup
- * key (`transfer_lookup_key`): new checkouts use it, existing subscriptions stay on the old price. A currency
- * missing from a price is added to it, which changes nothing for current subscribers.
+ * key (`transfer_lookup_key`): new checkouts use it, existing subscriptions stay on the old price, which then
+ * has no lookup key. So every catalog price carries its key in metadata (`elmo_price_key`), and every price
+ * of a catalog product is recorded by id (billing_catalog_prices) before any key moves: the old price's
+ * subscribers stay recognized as on their plan or add-on. A currency missing from a price is added to it,
+ * which changes nothing for current subscribers.
  */
 
 import { createHash } from "node:crypto";
@@ -22,6 +25,7 @@ import {
 	PREMIUM_ADDON_LOOKUP_KEYS,
 	stripePlanLookupKey,
 } from "@workspace/config/plans";
+import { type CatalogPriceRecord, PRICE_KEY_METADATA } from "@workspace/lib/billing/catalog-prices";
 import type Stripe from "stripe";
 import { catalogLookupKeys } from "./catalog";
 
@@ -80,6 +84,9 @@ export interface ExistingPrice {
 	amounts: Record<string, number | null>;
 	productId: string;
 	productActive: boolean | null;
+	/** The catalog key in the price's metadata, if any. */
+	priceKey: string | null;
+	livemode: boolean;
 }
 
 function productOf(price: Stripe.Price): { id: string; active: boolean | null } {
@@ -108,6 +115,8 @@ export function summarizePrice(price: Stripe.Price): ExistingPrice {
 		amounts,
 		productId: product.id,
 		productActive: product.active,
+		priceKey: price.metadata?.[PRICE_KEY_METADATA] ?? null,
+		livemode: price.livemode,
 	};
 }
 
@@ -193,12 +202,21 @@ export type SyncAction =
 			replaces: string | null;
 	  }
 	| { kind: "add-currencies"; priceId: string; lookupKey: string; amounts: Partial<Record<Currency, number>> }
-	| { kind: "reactivate-price"; priceId: string; lookupKey: string };
+	| { kind: "reactivate-price"; priceId: string; lookupKey: string }
+	/** Writes the catalog key into the price's metadata, so it is recognized after its lookup key moves. */
+	| { kind: "tag-price"; priceId: string; lookupKey: string };
+
+function tagAction(row: DiffRow): SyncAction[] {
+	const { desired, existing } = row;
+	if (!existing || existing.priceKey === desired.lookupKey) return [];
+	return [{ kind: "tag-price", priceId: existing.id, lookupKey: desired.lookupKey }];
+}
 
 function priceActions(row: DiffRow): SyncAction[] {
 	const { desired, existing } = row;
 	if (!existing || row.status === "changed") {
 		return [
+			...tagAction(row),
 			{
 				kind: "create-price",
 				lookupKey: desired.lookupKey,
@@ -209,7 +227,7 @@ function priceActions(row: DiffRow): SyncAction[] {
 			},
 		];
 	}
-	const actions: SyncAction[] = [];
+	const actions: SyncAction[] = [...tagAction(row)];
 	if (!existing.active) actions.push({ kind: "reactivate-price", priceId: existing.id, lookupKey: desired.lookupKey });
 	const missing = row.cells.filter((cell) => cell.status === "missing-currency");
 	if (missing.length > 0) {
@@ -270,9 +288,12 @@ export function planFingerprint(mode: string, actions: readonly SyncAction[]): s
 	return digest({ mode, actions });
 }
 
-/** Same action on the same account state, same key: a repeated click or network retry creates nothing twice. */
-export function syncIdempotencyKey(mode: string, action: SyncAction): string {
-	return `mentazia-sync-${digest({ mode, action })}`;
+/**
+ * `attempt` is random per click (or CLI run): a network retry of that click reuses its keys and creates nothing
+ * twice, while a later click is a new request Stripe does not answer from its 24-hour idempotency cache.
+ */
+export function syncIdempotencyKey(mode: string, action: SyncAction, attempt: string): string {
+	return `mentazia-sync-${digest({ mode, action, attempt })}`;
 }
 
 export type CatalogClient = {
@@ -332,16 +353,49 @@ export async function countSubscribers(
 	return { count: live.length, capped: subscriptions.length >= SUBSCRIBER_COUNT_CAP };
 }
 
+const MAX_PRICES_PER_PRODUCT = 1000;
+
+/**
+ * Every price of every catalog product, archived or keyless included, with the catalog key its product and
+ * interval stand for: it finds the old prices whose lookup key already moved.
+ */
+export async function fetchProductPrices(
+	client: CatalogClient,
+	products: readonly CatalogProduct[],
+): Promise<CatalogPriceRecord[]> {
+	const desired = desiredCatalog();
+	const lists = await Promise.all(
+		products.map(async (product) => {
+			const prices = await client.prices
+				.list({ product: product.id, limit: LIST_PAGE })
+				.autoPagingToArray({ limit: MAX_PRICES_PER_PRODUCT });
+			return prices.flatMap((price): CatalogPriceRecord[] => {
+				const key = desired.find(
+					(wanted) => wanted.productKey === product.key && wanted.interval === price.recurring?.interval,
+				)?.lookupKey;
+				return key ? [{ stripePriceId: price.id, priceKey: key, livemode: price.livemode }] : [];
+			});
+		}),
+	);
+	return lists.flat();
+}
+
 export interface CatalogState {
 	rows: DiffRow[];
 	products: CatalogProduct[];
 	actions: SyncAction[];
+	/** Every catalog price found, to be recorded before any step runs. */
+	known: CatalogPriceRecord[];
 }
 
 export async function readCatalogState(client: CatalogClient): Promise<CatalogState> {
 	const [prices, products] = await Promise.all([fetchCatalogPrices(client), fetchCatalogProducts(client)]);
 	const rows = diffCatalog(desiredCatalog(), prices);
-	return { rows, products, actions: planCatalogSync(rows, products) };
+	const byLookupKey = prices.flatMap((price): CatalogPriceRecord[] =>
+		price.lookupKey ? [{ stripePriceId: price.id, priceKey: price.lookupKey, livemode: price.livemode }] : [],
+	);
+	const known = [...byLookupKey, ...(await fetchProductPrices(client, products))];
+	return { rows, products, actions: planCatalogSync(rows, products), known };
 }
 
 function currencyOptions(amounts: Partial<Record<Currency, number>>, except: string) {
@@ -362,6 +416,7 @@ interface RunContext {
 	client: CatalogClient;
 	mode: string;
 	productIds: Map<string, string>;
+	record: (records: CatalogPriceRecord[]) => Promise<void>;
 }
 
 type StepRunner<K extends SyncAction["kind"]> = (
@@ -383,7 +438,7 @@ const STEP_RUNNERS: { [K in SyncAction["kind"]]: StepRunner<K> } = {
 		await client.products.update(action.productId, { active: true }, options);
 		return action.productId;
 	},
-	"create-price": async ({ client, productIds }, action, options) => {
+	"create-price": async ({ client, productIds, record }, action, options) => {
 		const product = productIds.get(action.productKey);
 		if (!product) throw new Error(`No Stripe product for "${action.productKey}"`);
 		const price = await client.prices.create(
@@ -395,10 +450,16 @@ const STEP_RUNNERS: { [K in SyncAction["kind"]]: StepRunner<K> } = {
 				currency_options: currencyOptions(action.amounts, "usd"),
 				lookup_key: action.lookupKey,
 				transfer_lookup_key: true,
+				metadata: { [PRICE_KEY_METADATA]: action.lookupKey },
 			},
 			options,
 		);
+		await record([{ stripePriceId: price.id, priceKey: action.lookupKey, livemode: price.livemode }]);
 		return price.id;
+	},
+	"tag-price": async ({ client }, action, options) => {
+		await client.prices.update(action.priceId, { metadata: { [PRICE_KEY_METADATA]: action.lookupKey } }, options);
+		return action.priceId;
 	},
 	"add-currencies": async ({ client }, action, options) => {
 		await client.prices.update(action.priceId, { currency_options: currencyOptions(action.amounts, "usd") }, options);
@@ -410,38 +471,54 @@ const STEP_RUNNERS: { [K in SyncAction["kind"]]: StepRunner<K> } = {
 	},
 };
 
-function runStep(context: RunContext, action: SyncAction): Promise<string> {
+function runStep(context: RunContext, action: SyncAction, attempt: string): Promise<string> {
 	const runner = STEP_RUNNERS[action.kind] as StepRunner<SyncAction["kind"]>;
-	return runner(context, action as never, { idempotencyKey: syncIdempotencyKey(context.mode, action) });
+	return runner(context, action as never, { idempotencyKey: syncIdempotencyKey(context.mode, action, attempt) });
+}
+
+export interface SyncRun {
+	mode: string;
+	state: Pick<CatalogState, "actions" | "products" | "known">;
+	/** Random per click or CLI run, reused only by a retry of that same run. */
+	attempt: string;
+	/** Stores catalog prices by id (billing_catalog_prices); a failure stops the run before any key moves. */
+	record: (records: CatalogPriceRecord[]) => Promise<void>;
+}
+
+export type SyncOutcome = { done: SyncStepResult[]; failed: { action: SyncAction | null; message: string } | null };
+
+function errorMessage(error: unknown): string {
+	return error instanceof Error ? error.message : String(error);
 }
 
 /**
- * Runs the steps in order and stops at the first failure, returning what was done. Re-running is safe:
- * finished steps no longer appear in a fresh plan, and identical steps reuse their idempotency key.
+ * Records every catalog price found, then runs the steps in order and stops at the first failure, returning
+ * what was done. Re-running is safe: finished steps no longer appear in a fresh plan.
  */
-export async function executeCatalogSync(
-	client: CatalogClient,
-	mode: string,
-	actions: readonly SyncAction[],
-	products: readonly CatalogProduct[],
-): Promise<{ done: SyncStepResult[]; failed: { action: SyncAction; message: string } | null }> {
+export async function executeCatalogSync(client: CatalogClient, run: SyncRun): Promise<SyncOutcome> {
+	const { actions, products, known } = run.state;
+	try {
+		await run.record(known);
+	} catch (error) {
+		return { done: [], failed: { action: null, message: `catalog prices not recorded: ${errorMessage(error)}` } };
+	}
 	// An active product wins over an archived one with the same catalog key.
 	const ordered = [...products].sort((a, b) => Number(a.active) - Number(b.active));
 	const context: RunContext = {
 		client,
-		mode,
+		mode: run.mode,
 		productIds: new Map(ordered.map((product) => [product.key, product.id])),
+		record: run.record,
 	};
-	type Outcome = { done: SyncStepResult[]; failed: { action: SyncAction; message: string } | null };
+	type Outcome = SyncOutcome;
 	return actions.reduce<Promise<Outcome>>(
 		async (previous, action) => {
 			const outcome = await previous;
 			if (outcome.failed) return outcome;
 			try {
-				return { done: [...outcome.done, { action, id: await runStep(context, action) }], failed: null };
+				return { done: [...outcome.done, { action, id: await runStep(context, action, run.attempt) }], failed: null };
 			} catch (error) {
-				const message = error instanceof Error ? error.message : String(error);
-				return { done: outcome.done, failed: { action, message } };
+				return { done: outcome.done, failed: { action, message: errorMessage(error) } };
 			}
 		},
 		Promise.resolve({ done: [], failed: null }),

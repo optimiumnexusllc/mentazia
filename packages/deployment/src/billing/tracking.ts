@@ -11,31 +11,45 @@ import {
 	alertConfig,
 	alertsFor,
 	type BillingAlert,
+	claimEmailKey,
+	confirmEmailKey,
 	currentSignals,
-	markAlertSent,
+	releaseEmailKey,
 	unsentAlerts,
 } from "@workspace/lib/billing/alerts";
 import { type BackfillClient, type BackfillResult, backfillFromStripe } from "@workspace/lib/billing/backfill";
-import { type TrackDeps, type TrackResult, trackStripeEvent } from "@workspace/lib/billing/events";
-import type { StripeEventLike } from "@workspace/lib/billing/extract";
+import {
+	type CatalogPriceRecord,
+	catalogPriceRole,
+	PRICE_KEY_METADATA,
+	recordCatalogPrices,
+} from "@workspace/lib/billing/catalog-prices";
+import { type LivemodeFilter, type TrackDeps, type TrackResult, trackStripeEvent } from "@workspace/lib/billing/events";
+import { type StripeEventLike, SUBSCRIPTION_COST_EXPAND } from "@workspace/lib/billing/extract";
 import { formatMinor } from "@workspace/lib/billing/metrics";
 import { operatorRecipients } from "@workspace/lib/proof/store";
 import type Stripe from "stripe";
 import { sendEmail as resendEmail } from "../email";
 import { type EmailContent, escapeHtml } from "../email-templates";
 import { getStripeClient } from "./stripe-client";
+import { stripeKeyInfo } from "./stripe-key";
 
 export type StripeMode = "test" | "live";
 
-/** The mode of the server's key, from its prefix only; the key itself never leaves the server. */
+/** The mode of the server's key, null when it is missing or not an sk_/rk_ key; the key never leaves the server. */
 export function stripeMode(key = process.env.STRIPE_SECRET_KEY): StripeMode | null {
-	if (!key) return null;
-	return key.startsWith("sk_live_") || key.startsWith("rk_live_") ? "live" : "test";
+	return stripeKeyInfo(key)?.mode ?? null;
+}
+
+/** Which journal rows the follow-up figures cover: those of the key's mode, never test and live together. */
+export function currentLivemode(key = process.env.STRIPE_SECRET_KEY): LivemodeFilter {
+	const mode = stripeMode(key);
+	return mode === null ? null : mode === "live";
 }
 
 export function stripeTrackDeps(stripe: Stripe): TrackDeps {
 	return {
-		retrieveSubscription: (id) => stripe.subscriptions.retrieve(id, { expand: ["discounts"] }),
+		retrieveSubscription: (id) => stripe.subscriptions.retrieve(id, { expand: SUBSCRIPTION_COST_EXPAND }),
 		chargeCustomer: async (chargeId) => {
 			const charge = await stripe.charges.retrieve(chargeId);
 			return typeof charge.customer === "string" ? charge.customer : (charge.customer?.id ?? null);
@@ -49,6 +63,21 @@ export interface OnEventDeps {
 	track?: (event: StripeEventLike) => Promise<TrackResult>;
 	alert?: () => Promise<unknown>;
 	log?: (message: string, error: unknown) => void;
+	recordPrices?: (records: CatalogPriceRecord[]) => Promise<void>;
+}
+
+type ItemPrice = { id?: unknown; metadata?: Record<string, unknown> | null };
+
+/** Catalog prices a subscription event names in metadata, so a price made outside the sync is known by id too. */
+export function catalogPricesInEvent(event: StripeEventLike): CatalogPriceRecord[] {
+	if (!event.type.startsWith("customer.subscription.")) return [];
+	const items = (event.data.object as { items?: { data?: Array<{ price?: ItemPrice }> } }).items?.data ?? [];
+	return items.flatMap((item): CatalogPriceRecord[] => {
+		const id = item.price?.id;
+		const key = item.price?.metadata?.[PRICE_KEY_METADATA];
+		if (typeof id !== "string" || typeof key !== "string" || !catalogPriceRole(key)) return [];
+		return [{ stripePriceId: id, priceKey: key, livemode: event.livemode }];
+	});
 }
 
 const defaultLog = (message: string, error: unknown) =>
@@ -72,9 +101,12 @@ export async function onStripeEvent(event: StripeEventLike, deps: OnEventDeps = 
 		const track =
 			deps.track ?? ((received) => trackStripeEvent(received, "webhook", stripeTrackDeps(getStripeClient())));
 		const result = await track(event);
+		const prices = catalogPricesInEvent(event);
+		if (prices.length > 0) await (deps.recordPrices ?? recordCatalogPrices)(prices);
 		if (result.inserted && ALERTING_TYPES.has(event.type)) {
 			const alert = deps.alert ?? (() => checkBillingAlerts());
-			// Not awaited: the operator's e-mail must not hold Stripe's request; the hourly check catches a miss.
+			// Not awaited: the operator's e-mail must not hold Stripe's request. Each alert key is claimed before its
+			// e-mail goes out, so this and the hourly check never both send it.
 			void runQuietly(alert, log);
 		}
 	} catch (error) {
@@ -128,21 +160,28 @@ function alertLines(alert: BillingAlert): { subject: string; lines: string[] } {
 			],
 		};
 	}
+	const quiet =
+		alert.quietDays === null
+			? tl(
+					"Aucun événement Stripe n’est jamais arrivé par le webhook.",
+					"No Stripe event has ever come through the webhook.",
+				)
+			: tl(
+					`Dernier événement reçu par le webhook : ${dateLabel(alert.lastEventAt)} (il y a ${alert.quietDays} jour(s)).`,
+					`Last event received through the webhook: ${dateLabel(alert.lastEventAt)} (${alert.quietDays} day(s) ago).`,
+				);
 	return {
-		subject: tl("Mentazia : aucun événement Stripe reçu", "Mentazia: no Stripe event received"),
+		subject: tl("Mentazia : renouvellements Stripe non reçus", "Mentazia: Stripe renewals not received"),
 		lines: [
 			tl(
-				`Aucun événement Stripe n’est arrivé par le webhook depuis ${alert.days} jours (dernier : ${dateLabel(alert.lastEventAt)}), alors que ${alert.subscriptions} abonnement(s) sont en cours. Le webhook est probablement cassé : vérifiez son adresse et son secret dans Stripe, puis lancez « Rattraper depuis Stripe ».`,
-				`No Stripe event has come through the webhook for ${alert.days} days (last: ${dateLabel(alert.lastEventAt)}) while ${alert.subscriptions} subscription(s) are running. The webhook is probably broken: check its URL and secret in Stripe, then run “Catch Up from Stripe”.`,
+				`${alert.overdueRenewals} abonnement(s) sur ${alert.subscriptions} en cours auraient dû être renouvelés il y a plus d’un jour sans que l’application en soit informée. Le webhook est probablement cassé.`,
+				`${alert.overdueRenewals} of ${alert.subscriptions} running subscription(s) should have renewed over a day ago without the app hearing about it. The webhook is probably broken.`,
 			),
-			...(alert.overdueRenewals > 0
-				? [
-						tl(
-							`${alert.overdueRenewals} abonnement(s) auraient dû être renouvelés sans que l’application en soit informée.`,
-							`${alert.overdueRenewals} subscription(s) should have renewed without the app hearing about it.`,
-						),
-					]
-				: []),
+			quiet,
+			tl(
+				"Vérifiez son adresse et son secret sur la page Paiements › Configuration, puis renvoyez les événements manqués depuis Stripe (Workbench › Webhooks › Renvoyer) : seuls ces renvois mettent à jour le statut des abonnements. « Rattraper depuis Stripe » complète le journal des paiements mais ne change pas ces statuts.",
+				"Check its URL and secret on the Payments › Setup page, then resend the missed events from Stripe (Workbench › Webhooks › Resend): only those deliveries update subscription statuses. “Catch Up from Stripe” fills in the payment log but does not change those statuses.",
+			),
 		],
 	};
 }
@@ -171,19 +210,25 @@ export interface AlertRunDeps {
 	recipients?: () => Promise<string[]>;
 	config?: AlertConfig;
 	now?: Date;
+	/** Defaults to the mode of the server's key. */
+	livemode?: LivemodeFilter;
 }
 
-const canEmail = () => Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL);
+/** Whether billing e-mails (alerts, dunning notices) can go out at all. */
+export const billingEmailConfigured = () => Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL);
 
+/** Claims the alert's key, sends, then confirms; frees the claim if no recipient got it, so a later check retries. */
 async function deliver(
 	alert: BillingAlert,
 	recipients: readonly string[],
 	send: NonNullable<AlertRunDeps["sendEmail"]>,
+	now: Date,
 ): Promise<number> {
+	if (!(await claimEmailKey(alert.key, alert.kind, now))) return 0;
 	const content = billingAlertEmail(alert);
 	const results = await Promise.allSettled(recipients.map((to) => send(to, content)));
 	const delivered = results.filter((result) => result.status === "fulfilled").length;
-	if (delivered > 0) await markAlertSent(alert, delivered);
+	await (delivered > 0 ? confirmEmailKey(alert.key, delivered) : releaseEmailKey(alert.key));
 	results
 		.filter((result): result is PromiseRejectedResult => result.status === "rejected")
 		.forEach((result) => {
@@ -194,16 +239,23 @@ async function deliver(
 
 /** Sends each alert the current state calls for and that has not gone out yet; returns the alerts sent. */
 export async function checkBillingAlerts(deps: AlertRunDeps = {}): Promise<BillingAlert[]> {
-	const send = deps.sendEmail ?? (canEmail() ? resendEmail : undefined);
-	if (!send) return [];
+	const send = deps.sendEmail ?? (billingEmailConfigured() ? resendEmail : undefined);
+	if (!send) {
+		console.warn("[billing] alerts not checked: RESEND_API_KEY and RESEND_FROM_EMAIL are needed to e-mail them");
+		return [];
+	}
 	const config = deps.config ?? alertConfig();
 	const now = deps.now ?? new Date();
-	const pending = await unsentAlerts(alertsFor(await currentSignals(config, now), config, now));
+	const livemode = deps.livemode === undefined ? currentLivemode() : deps.livemode;
+	const pending = await unsentAlerts(alertsFor(await currentSignals(config, now, livemode), config, now));
 	if (pending.length === 0) return [];
 	const recipients = await (deps.recipients ?? operatorRecipients)();
-	if (recipients.length === 0) return [];
+	if (recipients.length === 0) {
+		console.warn(`[billing] ${pending.length} alert(s) pending but no operator recipient is set`);
+		return [];
+	}
 	const delivered = await pending.reduce(
-		async (sent, alert) => [...(await sent), ...((await deliver(alert, recipients, send)) > 0 ? [alert] : [])],
+		async (sent, alert) => [...(await sent), ...((await deliver(alert, recipients, send, now)) > 0 ? [alert] : [])],
 		Promise.resolve([] as BillingAlert[]),
 	);
 	return delivered;
@@ -219,8 +271,17 @@ export function stripeBackfillClient(stripe: Stripe): BackfillClient {
 	};
 }
 
-export function runStripeBackfill(requestedBy: string): Promise<BackfillResult> {
-	return backfillFromStripe(stripeBackfillClient(getStripeClient()), requestedBy);
+/** The worker queue of "Catch up from Stripe": a run can read Stripe for minutes, too long for a request. */
+export const BILLING_BACKFILL_QUEUE = "billing-backfill";
+
+export interface BillingBackfillData {
+	runId: string;
+	requestedBy: string;
+}
+
+/** Runs a catch-up the console started (`runId`), in the worker. */
+export function runStripeBackfill(requestedBy: string, runId?: string): Promise<BackfillResult> {
+	return backfillFromStripe(stripeBackfillClient(getStripeClient()), requestedBy, new Date(), runId);
 }
 
 export interface InvoiceView {

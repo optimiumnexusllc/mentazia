@@ -1,9 +1,11 @@
 /**
  * "Catch up from Stripe": reads the last 30 days of events through the API (Stripe keeps no more) and writes those
- * the webhook missed. Re-running it adds nothing new, since each Stripe event id is stored once.
+ * the webhook missed. Re-running it adds nothing new, since each Stripe event id is stored once. It fills the journal
+ * and the stored prices only: better-auth's subscription statuses change when Stripe delivers (or re-sends) the
+ * events to the webhook, never from here.
  */
 
-import { and, desc, eq, gt, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { db } from "../db/db";
 import { subscription } from "../db/schema";
 import { billingBackfillRuns, billingSubscriptionPrices } from "../db/schema-billing";
@@ -75,7 +77,10 @@ function readEvents(client: BackfillClient, since: Date) {
 	return readPages(client, Math.floor(since.getTime() / MS_PER_SECOND), []);
 }
 
-/** Subscriptions the app counts on whose price the journal does not know, read once from Stripe. */
+/**
+ * Subscriptions the app counts on whose price the journal does not know (or not in their currency), read once
+ * from Stripe. One that cannot be read (from the other mode, deleted) is skipped.
+ */
 async function syncMissingPrices(client: BackfillClient): Promise<number> {
 	if (!client.retrieveSubscription) return 0;
 	const missing = await db
@@ -88,7 +93,10 @@ async function syncMissingPrices(client: BackfillClient): Promise<number> {
 		.where(
 			and(
 				inArray(subscription.status, [...REVENUE_STATUSES, "trialing"]),
-				isNull(billingSubscriptionPrices.stripeSubscriptionId),
+				or(
+					isNull(billingSubscriptionPrices.stripeSubscriptionId),
+					sql`${billingSubscriptionPrices.lines} = '[]'::jsonb`,
+				),
 			),
 		)
 		.limit(MAX_SUBSCRIPTION_READS);
@@ -96,38 +104,58 @@ async function syncMissingPrices(client: BackfillClient): Promise<number> {
 	const synced = await missing.reduce(async (countPromise, row) => {
 		const count = await countPromise;
 		if (!row.id) return count;
-		const facts = subscriptionFacts(await retrieve(row.id));
+		const readAt = new Date();
+		const facts = await retrieve(row.id).then(subscriptionFacts, () => null);
 		if (!facts) return count;
-		await saveSubscriptionFacts(facts, new Date(), await organizationForCustomer(row.customer, row.id));
+		await saveSubscriptionFacts(facts, readAt, await organizationForCustomer(row.customer, row.id));
 		return count + 1;
 	}, Promise.resolve(0));
 	return synced;
 }
 
-async function startRun(requestedBy: string, now: Date): Promise<string> {
-	const [running] = await db
-		.select({ id: billingBackfillRuns.id })
-		.from(billingBackfillRuns)
-		.where(
-			and(
-				isNull(billingBackfillRuns.finishedAt),
-				gt(billingBackfillRuns.startedAt, new Date(now.getTime() - RUN_LOCK_MS)),
-			),
-		)
-		.orderBy(desc(billingBackfillRuns.startedAt))
-		.limit(1);
-	if (running) throw new BackfillAlreadyRunningError();
-	const [run] = await db.insert(billingBackfillRuns).values({ requestedBy, startedAt: now }).returning();
-	if (!run) throw new Error("could not record the catch-up run");
-	return run.id;
+/** Serializes the check-then-insert below across processes; released when its transaction ends. */
+const BACKFILL_LOCK_KEY = 0x6d656e74;
+
+/** Atomic: two clicks or two workers at once start one run, the other gets BackfillAlreadyRunningError. */
+export async function startBackfillRun(requestedBy: string, now = new Date()): Promise<string> {
+	return db.transaction(async (tx) => {
+		await tx.execute(sql`select pg_advisory_xact_lock(${BACKFILL_LOCK_KEY})`);
+		// A run that never finished (its process died) stops blocking after RUN_LOCK_MS.
+		await tx
+			.update(billingBackfillRuns)
+			.set({ finishedAt: now, error: "abandoned" })
+			.where(
+				and(
+					isNull(billingBackfillRuns.finishedAt),
+					lt(billingBackfillRuns.startedAt, new Date(now.getTime() - RUN_LOCK_MS)),
+				),
+			);
+		const [running] = await tx
+			.select({ id: billingBackfillRuns.id })
+			.from(billingBackfillRuns)
+			.where(
+				and(
+					isNull(billingBackfillRuns.finishedAt),
+					gt(billingBackfillRuns.startedAt, new Date(now.getTime() - RUN_LOCK_MS)),
+				),
+			)
+			.orderBy(desc(billingBackfillRuns.startedAt))
+			.limit(1);
+		if (running) throw new BackfillAlreadyRunningError();
+		const [run] = await tx.insert(billingBackfillRuns).values({ requestedBy, startedAt: now }).returning();
+		if (!run) throw new Error("could not record the catch-up run");
+		return run.id;
+	});
 }
 
+/** Runs a catch-up; `runId` is one startBackfillRun returned (the console starts it, the worker runs it). */
 export async function backfillFromStripe(
 	client: BackfillClient,
 	requestedBy: string,
 	now = new Date(),
+	startedRunId?: string,
 ): Promise<BackfillResult> {
-	const runId = await startRun(requestedBy, now);
+	const runId = startedRunId ?? (await startBackfillRun(requestedBy, now));
 	try {
 		const { events, truncated } = await readEvents(client, new Date(now.getTime() - BACKFILL_DAYS * DAY_MS));
 		const chronological = [...events].sort((a, b) => a.created - b.created);
@@ -156,4 +184,12 @@ export async function backfillFromStripe(
 			.where(eq(billingBackfillRuns.id, runId));
 		throw error;
 	}
+}
+
+/** Closes a run that never reached the worker (its job could not be queued). */
+export async function abandonBackfillRun(runId: string, error: unknown): Promise<void> {
+	await db
+		.update(billingBackfillRuns)
+		.set({ finishedAt: new Date(), error: safeError(error) })
+		.where(and(eq(billingBackfillRuns.id, runId), isNull(billingBackfillRuns.finishedAt)));
 }

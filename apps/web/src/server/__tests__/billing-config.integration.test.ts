@@ -1,6 +1,13 @@
-import { PREVIOUS_SECRET_GRACE_MS, storedWebhookSecrets } from "@workspace/lib/billing/config-store";
+import { randomUUID } from "node:crypto";
+import { knownCatalogPrices, recordCatalogPrices } from "@workspace/lib/billing/catalog-prices";
+import {
+	ENV_SECRET_GRACE_MS,
+	PREVIOUS_SECRET_GRACE_MS,
+	saveStoredWebhook,
+	storedWebhookSecrets,
+} from "@workspace/lib/billing/config-store";
 import { db } from "@workspace/lib/db/db";
-import { billingAuditLog, billingConfigWebhook } from "@workspace/lib/db/schema-billing";
+import { billingAuditLog, billingCatalogPrices, billingConfigWebhook } from "@workspace/lib/db/schema-billing";
 import { publicToolCounters } from "@workspace/lib/db/schema-public-tools";
 import { openSecret } from "@workspace/lib/secret-box";
 import { like } from "drizzle-orm";
@@ -61,8 +68,11 @@ function deps(): BillingDeps {
 		now: () => now,
 		lastEvents: null,
 		lastWebhookAt: null,
+		recordPrices: recordCatalogPrices,
 	};
 }
+
+const attempt = () => randomUUID();
 
 function actor(overrides: Partial<BillingActor> = {}): BillingActor {
 	userSeq += 1;
@@ -100,7 +110,8 @@ beforeEach(async () => {
 	envSecret = undefined;
 	await db.delete(billingConfigWebhook);
 	await db.delete(billingAuditLog);
-	await db.delete(publicToolCounters).where(like(publicToolCounters.key, "billing-config:%"));
+	await db.delete(publicToolCounters).where(like(publicToolCounters.key, "billing-%"));
+	await db.delete(billingCatalogPrices);
 });
 
 describe("access", () => {
@@ -108,13 +119,15 @@ describe("access", () => {
 		const user = actor({ isAdmin: false });
 		await expect(webhookStatus(user, deps())).rejects.toBeInstanceOf(BillingAccessError);
 		await expect(previewPriceSync(user, deps())).rejects.toBeInstanceOf(BillingAccessError);
-		await expect(repairWebhook(user, deps(), { rotate: false })).rejects.toBeInstanceOf(BillingAccessError);
+		await expect(repairWebhook(user, deps(), { rotate: false, attempt: attempt() })).rejects.toBeInstanceOf(
+			BillingAccessError,
+		);
 		await expect(readAudit(user)).rejects.toBeInstanceOf(BillingAccessError);
 		expect(fake.callsTo("webhookEndpoints.create")).toEqual([]);
 	});
 
 	it("refuses an administrator acting as another user, and audits it", async () => {
-		const result = await repairWebhook(actor({ impersonated: true }), deps(), { rotate: false });
+		const result = await repairWebhook(actor({ impersonated: true }), deps(), { rotate: false, attempt: attempt() });
 		expect(result).toMatchObject({ ok: false, refusal: "impersonated" });
 		expect((await auditRows())[0]).toMatchObject({ outcome: "denied", action: "webhook.repair" });
 	});
@@ -122,7 +135,7 @@ describe("access", () => {
 	it("limits the rate of actions per administrator", async () => {
 		const admin = actor();
 		const attempts = Array.from({ length: ACTIONS_ALLOWED + 1 }, (_, index) => index);
-		const results = await inTurn(attempts, () => repairWebhook(admin, deps(), { rotate: false }));
+		const results = await inTurn(attempts, () => repairWebhook(admin, deps(), { rotate: false, attempt: attempt() }));
 		expect(results.slice(0, ACTIONS_ALLOWED).every((result) => result.ok)).toBe(true);
 		expect(results[ACTIONS_ALLOWED]).toMatchObject({ ok: false, refusal: "rate-limited" });
 	});
@@ -130,7 +143,7 @@ describe("access", () => {
 
 describe("webhook in one click", () => {
 	it("creates the endpoint, stores its secret sealed, and audits without the secret", async () => {
-		const result = await repairWebhook(actor(), deps(), { rotate: false });
+		const result = await repairWebhook(actor(), deps(), { rotate: false, attempt: attempt() });
 		expect(result).toMatchObject({ ok: true, value: { created: true } });
 		const [row] = await db.select().from(billingConfigWebhook);
 		const created = fake.endpoints[0];
@@ -149,9 +162,19 @@ describe("webhook in one click", () => {
 		expect(JSON.stringify(status)).not.toContain("whsec_");
 	});
 
+	it("creates the endpoint again when a new click follows its deletion in Stripe", async () => {
+		const first = await repairWebhook(actor(), deps(), { rotate: false, attempt: attempt() });
+		expect(first).toMatchObject({ ok: true, value: { created: true } });
+		fake.endpoints = [];
+		const again = await repairWebhook(actor(), deps(), { rotate: false, attempt: attempt() });
+		expect(again).toMatchObject({ ok: true, value: { created: true } });
+		expect(fake.endpoints).toHaveLength(1);
+		expect((await webhookStatus(actor(), deps())).inspection?.healthy).toBe(true);
+	});
+
 	it("is idempotent: a second click changes nothing", async () => {
-		await repairWebhook(actor(), deps(), { rotate: false });
-		const again = await repairWebhook(actor(), deps(), { rotate: false });
+		await repairWebhook(actor(), deps(), { rotate: false, attempt: attempt() });
+		const again = await repairWebhook(actor(), deps(), { rotate: false, attempt: attempt() });
 		expect(again).toMatchObject({ ok: true, value: { actions: [], created: false } });
 		expect(fake.endpoints).toHaveLength(1);
 		expect(fake.callsTo("webhookEndpoints.create")).toHaveLength(1);
@@ -170,14 +193,15 @@ describe("webhook in one click", () => {
 		const before = await webhookStatus(actor(), deps());
 		expect(before.inspection?.issues.map((issue) => issue.code)).toContain("duplicate");
 		expect(before.repairPlan.map((action) => action.kind)).toEqual(["create", "delete", "delete"]);
-		await repairWebhook(actor(), deps(), { rotate: false });
+		await repairWebhook(actor(), deps(), { rotate: false, attempt: attempt() });
 		expect(fake.endpoints.map((endpoint) => endpoint.id)).not.toContain("we_manual1");
 		expect(fake.endpoints).toHaveLength(1);
 	});
 
-	it("verifies deliveries with the stored secret first, then STRIPE_WEBHOOK_SECRET", async () => {
-		await repairWebhook(actor(), deps(), { rotate: false });
-		const [stored] = await storedWebhookSecrets("test");
+	it("verifies deliveries with the stored secret first, then STRIPE_WEBHOOK_SECRET during its grace only", async () => {
+		now = new Date();
+		await repairWebhook(actor(), deps(), { rotate: false, attempt: attempt() });
+		const [stored] = (await storedWebhookSecrets("test")).secrets;
 		const client = withConfiguredWebhookSecrets(signer, "test", {
 			...DEFAULT_SECRET_SOURCES,
 			env: () => "whsec_from_env",
@@ -200,25 +224,55 @@ describe("webhook in one click", () => {
 		status = await webhookStatus(actor(), deps());
 		expect(status.stored?.lastEvent?.secret).toBe("env");
 		await expect(client.webhooks.constructEventAsync(payload, signed(payload, "whsec_other"), "x")).rejects.toThrow();
+
+		const later = new Date(now.getTime() + ENV_SECRET_GRACE_MS + MINUTE_MS);
+		expect((await storedWebhookSecrets("test", later)).envAccepted).toBe(false);
+		now = later;
+		envSecret = "whsec_from_env";
+		expect((await webhookStatus(actor(), deps())).envSecretIgnored).toBe(true);
+	});
+
+	it("falls back to STRIPE_WEBHOOK_SECRET when the stored secret no longer opens, and says so", async () => {
+		await saveStoredWebhook(
+			{
+				mode: "test",
+				accountId: null,
+				endpointId: "we_sealed_elsewhere",
+				url: WEBHOOK_URL,
+				enabledEvents: [],
+				secret: "whsec_sealed",
+				updatedBy: "ops@example.com",
+			},
+			new Date(START.getTime() - ENV_SECRET_GRACE_MS * 2),
+		);
+		vi.stubEnv("BETTER_AUTH_SECRET", "another-secret-after-a-rotation-long-enough");
+		try {
+			const stored = await storedWebhookSecrets("test");
+			expect(stored).toEqual({ secrets: [], envAccepted: true });
+			const status = await webhookStatus(actor(), deps());
+			expect(status.stored).toMatchObject({ hasSecret: false, secretUnreadable: true, envSecretAccepted: true });
+		} finally {
+			vi.stubEnv("BETTER_AUTH_SECRET", "integration-test-secret-that-is-long-enough");
+		}
 	});
 
 	it("rotates without a gap: the old secret still verifies for a grace period, then no more", async () => {
-		await repairWebhook(actor(), deps(), { rotate: false });
-		const [old] = await storedWebhookSecrets("test", now);
+		await repairWebhook(actor(), deps(), { rotate: false, attempt: attempt() });
+		const [old] = (await storedWebhookSecrets("test", now)).secrets;
 		const oldEndpoint = fake.endpoints[0]?.id;
-		const rotated = await repairWebhook(actor(), deps(), { rotate: true });
+		const rotated = await repairWebhook(actor(), deps(), { rotate: true, attempt: attempt() });
 		expect(rotated).toMatchObject({ ok: true, value: { created: true, deleted: [oldEndpoint] } });
-		const during = await storedWebhookSecrets("test", now);
+		const during = (await storedWebhookSecrets("test", now)).secrets;
 		expect(during.map((secret) => secret.source)).toEqual(["stored", "previous"]);
 		expect(during[1]?.secret).toBe(old?.secret);
-		const after = await storedWebhookSecrets("test", new Date(now.getTime() + PREVIOUS_SECRET_GRACE_MS + 1));
+		const after = (await storedWebhookSecrets("test", new Date(now.getTime() + PREVIOUS_SECRET_GRACE_MS + 1))).secrets;
 		expect(after.map((secret) => secret.source)).toEqual(["stored"]);
 		expect(after[0]?.secret).not.toBe(old?.secret);
 	});
 
 	it("keeps the test and live secrets apart", async () => {
-		await repairWebhook(actor(), deps(), { rotate: false });
-		expect(await storedWebhookSecrets("live")).toEqual([]);
+		await repairWebhook(actor(), deps(), { rotate: false, attempt: attempt() });
+		expect(await storedWebhookSecrets("live")).toEqual({ secrets: [], envAccepted: true });
 	});
 });
 
@@ -239,7 +293,7 @@ describe("live mode", () => {
 			[{}, { confirmation: "LIVE", password: "wrong" }, "password-wrong"],
 		];
 		const results = await inTurn(expectations, ([overrides, input]) =>
-			repairWebhook(actor(overrides), deps(), { rotate: false, ...input }),
+			repairWebhook(actor(overrides), deps(), { rotate: false, attempt: attempt(), ...input }),
 		);
 		expect(results.map((result) => (result.ok ? "ok" : result.refusal))).toEqual(
 			expectations.map(([, , refusal]) => refusal),
@@ -250,7 +304,12 @@ describe("live mode", () => {
 		expect(audit.every((row) => row.outcome === "denied" && row.mode === "live")).toBe(true);
 		expect(JSON.stringify(audit)).not.toContain(PASSWORD);
 
-		const ok = await repairWebhook(actor(), deps(), { rotate: false, confirmation: "LIVE", password: PASSWORD });
+		const ok = await repairWebhook(actor(), deps(), {
+			rotate: false,
+			attempt: attempt(),
+			confirmation: "LIVE",
+			password: PASSWORD,
+		});
 		expect(ok).toMatchObject({ ok: true });
 	});
 });
@@ -260,24 +319,42 @@ describe("price synchronization", () => {
 		const admin = actor();
 		const preview = await previewPriceSync(admin, deps());
 		expect(preview.actions.length).toBeGreaterThan(0);
-		const refused = await runPriceSync(admin, deps(), { fingerprint: "0".repeat(FINGERPRINT_LENGTH) });
+		const refused = await runPriceSync(admin, deps(), {
+			fingerprint: "0".repeat(FINGERPRINT_LENGTH),
+			attempt: attempt(),
+		});
 		expect(refused).toMatchObject({ ok: false, refusal: "plan-changed" });
 		expect(fake.callsTo("prices.create")).toEqual([]);
 
-		const run = await runPriceSync(admin, deps(), { fingerprint: preview.fingerprint });
+		const run = await runPriceSync(admin, deps(), { fingerprint: preview.fingerprint, attempt: attempt() });
 		expect(run).toMatchObject({ ok: true, value: { failed: null } });
 		const created = fake.prices.length;
-		const again = await runPriceSync(admin, deps(), { fingerprint: preview.fingerprint });
+		const again = await runPriceSync(admin, deps(), { fingerprint: preview.fingerprint, attempt: attempt() });
 		expect(again).toMatchObject({ ok: false, refusal: "plan-changed" });
 		expect(fake.prices).toHaveLength(created);
 		expect((await previewPriceSync(admin, deps())).actions).toEqual([]);
 		expect((await auditRows()).find((row) => row.action === "prices.sync" && row.outcome === "ok")).toBeDefined();
 	});
 
+	it("records every catalog price by id, the replaced one included, so its subscribers stay recognized", async () => {
+		const admin = actor();
+		const first = await previewPriceSync(admin, deps());
+		await runPriceSync(admin, deps(), { fingerprint: first.fingerprint, attempt: attempt() });
+		const price = fake.prices[0];
+		if (!price) throw new Error("no price");
+		price.unit_amount += 1;
+		const preview = await previewPriceSync(admin, deps());
+		await runPriceSync(admin, deps(), { fingerprint: preview.fingerprint, attempt: attempt() });
+		const known = await knownCatalogPrices();
+		expect(known.get(price.id)).toBe(price.metadata.elmo_price_key);
+		expect(fake.prices.find((candidate) => candidate.id === price.id)?.lookup_key).toBeNull();
+		expect(known.size).toBe(fake.prices.length);
+	});
+
 	it("counts the subscriptions that stay on a replaced price", async () => {
 		const admin = actor();
 		const first = await previewPriceSync(admin, deps());
-		await runPriceSync(admin, deps(), { fingerprint: first.fingerprint });
+		await runPriceSync(admin, deps(), { fingerprint: first.fingerprint, attempt: attempt() });
 		const price = fake.prices[0];
 		if (!price) throw new Error("no price");
 		price.unit_amount += 1;

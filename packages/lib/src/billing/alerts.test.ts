@@ -2,8 +2,17 @@ import { describe, expect, it } from "vitest";
 import { alertConfig, alertsFor } from "./alerts";
 
 const NOW = new Date("2026-12-14T12:00:00Z");
-const config = { burstThreshold: 3, burstHours: 24, silenceDays: 7 };
-const quiet = { disputes: [], recentFailures: 0, lastWebhookAt: NOW, runningSubscriptions: 4, overdueRenewals: 0 };
+const HOUR_MS = 3_600_000;
+const DAY_MS = 86_400_000;
+const config = { burstThreshold: 3, burstHours: 24 };
+const quiet = {
+	disputes: [],
+	failedInvoices: [],
+	lastBurstAlertAt: null,
+	lastWebhookAt: NOW,
+	runningSubscriptions: 4,
+	overdueRenewals: 0,
+};
 const dispute = {
 	disputeId: "dp_1",
 	status: "needs_response",
@@ -27,29 +36,39 @@ describe("alertsFor", () => {
 		expect(alerts.map((alert) => alert.key)).toEqual(["dispute:dp_1"]);
 	});
 
-	it("raises a burst alert from the threshold on, once per window", () => {
-		expect(alertsFor({ ...quiet, recentFailures: 2 }, config, NOW)).toEqual([]);
-		const first = alertsFor({ ...quiet, recentFailures: 3 }, config, NOW);
-		const later = alertsFor({ ...quiet, recentFailures: 5 }, config, new Date(NOW.getTime() + 3_600_000));
-		expect(first).toHaveLength(1);
-		expect(later[0]?.key).toBe(first[0]?.key);
+	it("counts each failing invoice once, however many attempts failed", () => {
+		expect(alertsFor({ ...quiet, failedInvoices: ["in_1", "in_2"] }, config, NOW)).toEqual([]);
+		const alerts = alertsFor({ ...quiet, failedInvoices: ["in_1", "in_2", "in_3"] }, config, NOW);
+		expect(alerts).toMatchObject([{ kind: "failed-burst", key: "failed-burst:in_1", failures: 3 }]);
 	});
 
-	it("reports a silent webhook only while subscriptions are running", () => {
-		const silentSince = new Date(NOW.getTime() - 8 * 86_400_000);
-		const silent = alertsFor({ ...quiet, lastWebhookAt: silentSince, overdueRenewals: 2 }, config, NOW);
-		expect(silent).toMatchObject([
-			{ kind: "silence", key: `silence:${silentSince.toISOString()}`, overdueRenewals: 2 },
-		]);
-		expect(alertsFor({ ...quiet, lastWebhookAt: silentSince, runningSubscriptions: 0 }, config, NOW)).toEqual([]);
-		expect(alertsFor({ ...quiet, lastWebhookAt: null }, config, NOW)[0]?.key).toBe("silence:never");
-		expect(alertsFor({ ...quiet, lastWebhookAt: new Date(NOW.getTime() - 86_400_000) }, config, NOW)).toEqual([]);
+	it("reports a lasting burst once per window counted from the last alert, not from a fixed clock", () => {
+		const failing = { ...quiet, failedInvoices: ["in_1", "in_2", "in_3", "in_4"] };
+		const sentAnHourAgo = new Date(NOW.getTime() - HOUR_MS);
+		expect(alertsFor({ ...failing, lastBurstAlertAt: sentAnHourAgo }, config, NOW)).toEqual([]);
+		const sentTwoDaysAgo = new Date(NOW.getTime() - 2 * DAY_MS);
+		expect(alertsFor({ ...failing, lastBurstAlertAt: sentTwoDaysAgo }, config, NOW)).toHaveLength(1);
+	});
+
+	it("reports a silent webhook when renewals are overdue, not after mere quiet days", () => {
+		const silentSince = new Date(NOW.getTime() - 8 * DAY_MS);
+		expect(alertsFor({ ...quiet, lastWebhookAt: silentSince }, config, NOW)).toEqual([]);
+		const silent = alertsFor(
+			{ ...quiet, lastWebhookAt: new Date(NOW.getTime() - 2 * DAY_MS), overdueRenewals: 2 },
+			config,
+			NOW,
+		);
+		expect(silent).toMatchObject([{ kind: "silence", overdueRenewals: 2, quietDays: 2 }]);
+		expect(alertsFor({ ...quiet, lastWebhookAt: null, overdueRenewals: 1 }, config, NOW)[0]).toMatchObject({
+			key: "silence:never",
+			quietDays: null,
+		});
 	});
 
 	it("reads its thresholds from the environment with safe defaults", () => {
 		expect(alertConfig({})).toEqual(config);
-		expect(alertConfig({ BILLING_SILENCE_DAYS: "2", BILLING_FAILED_BURST_THRESHOLD: "abc" })).toMatchObject({
-			silenceDays: 2,
+		expect(alertConfig({ BILLING_FAILED_BURST_HOURS: "6", BILLING_FAILED_BURST_THRESHOLD: "abc" })).toEqual({
+			burstHours: 6,
 			burstThreshold: 3,
 		});
 	});

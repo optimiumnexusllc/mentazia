@@ -26,6 +26,7 @@ function endpoint(overrides: Partial<EndpointSummary> = {}): EndpointSummary {
 		enabledEvents: [...REQUIRED],
 		apiVersion: WEBHOOK_API_VERSION,
 		taggedByUs: true,
+		taggedOrigin: "https://app.example.com",
 		livemode: false,
 		...overrides,
 	};
@@ -134,6 +135,30 @@ describe("repair plan", () => {
 	it("rotates on demand", () => {
 		expect(plan([endpoint()], "we_1", true).map((action) => action.kind)).toEqual(["create", "delete"]);
 	});
+
+	it("never deletes the endpoint of another instance sharing the Stripe account", () => {
+		const staging = endpoint({
+			id: "we_staging",
+			url: "https://staging.example.com/api/auth/stripe/webhook",
+			taggedOrigin: "https://staging.example.com",
+		});
+		const legacy = endpoint({ id: "we_legacy", url: "https://other.example.com/hooks", taggedOrigin: null });
+		expect(plan([endpoint(), staging, legacy], "we_1")).toEqual([]);
+		expect(plan([endpoint(), staging, legacy], "we_1", true)).not.toContainEqual(
+			expect.objectContaining({ kind: "delete", id: "we_staging" }),
+		);
+		expect(codes([endpoint(), staging])).toEqual(["other-origin"]);
+	});
+
+	it("still repairs this instance's endpoint after its domain changed", () => {
+		const moved = endpoint({
+			url: "https://old.example.com/api/auth/stripe/webhook",
+			taggedOrigin: "https://old.example.com",
+		});
+		expect(plan([moved], "we_1")).toEqual([
+			{ kind: "update", id: "we_1", url: URL_OK, events: REQUIRED, enable: false },
+		]);
+	});
 });
 
 describe("applying the plan", () => {
@@ -161,7 +186,7 @@ describe("applying the plan", () => {
 			expect(fake.endpoints.map((candidate) => candidate.id)).toContain("we_old");
 		});
 		const result = await applyWebhookPlan(client, actions, {
-			idempotencyKey: webhookIdempotencyKey("test", actions),
+			idempotencyKey: webhookIdempotencyKey("test", actions, "attempt-1"),
 			onCreated,
 		});
 		expect(onCreated).toHaveBeenCalledOnce();
@@ -172,6 +197,38 @@ describe("applying the plan", () => {
 		const created = fake.callsTo("webhookEndpoints.create")[0];
 		expect(created?.params).toMatchObject({ url: URL_OK, enabled_events: REQUIRED, api_version: WEBHOOK_API_VERSION });
 		expect(created?.idempotencyKey).toContain("mentazia-webhook-");
+		expect(created?.params).toMatchObject({ metadata: { mentazia: "billing", origin: "https://app.example.com" } });
+	});
+
+	it("creates the endpoint again on a new click after it was deleted, while a retry of one click creates one", async () => {
+		const fake = new FakeStripe();
+		const client = fake.asStripe<WebhookClient>();
+		let stored: string | null = null;
+		const actionsNow = async () =>
+			planWebhookRepair(
+				inspectWebhookEndpoints(await listEndpoints(client), {
+					url: URL_OK,
+					required: REQUIRED,
+					storedEndpointId: stored,
+				}),
+				stored,
+				{ rotate: false, required: REQUIRED },
+			);
+		const apply = (actions: Awaited<ReturnType<typeof actionsNow>>, attempt: string) =>
+			applyWebhookPlan(client, actions, {
+				idempotencyKey: webhookIdempotencyKey("test", actions, attempt),
+				onCreated: async (endpoint) => {
+					stored = endpoint.id;
+				},
+			});
+		const first = await actionsNow();
+		await apply(first, "click-1");
+		await apply(first, "click-1");
+		expect(fake.endpoints).toHaveLength(1);
+		fake.endpoints = [];
+		const again = await apply(await actionsNow(), "click-2");
+		expect(again.created).toBe(true);
+		expect(fake.endpoints).toHaveLength(1);
 	});
 
 	it("deletes nothing when the new secret could not be stored", async () => {
@@ -202,9 +259,10 @@ describe("applying the plan", () => {
 		expect(fake.callsTo("webhookEndpoints.del")).toEqual([]);
 	});
 
-	it("gives the same idempotency key to the same plan", () => {
+	it("gives the same idempotency key to a retry of the same click only", () => {
 		const actions = [{ kind: "create" as const, url: URL_OK, events: REQUIRED, apiVersion: WEBHOOK_API_VERSION }];
-		expect(webhookIdempotencyKey("live", actions)).toBe(webhookIdempotencyKey("live", actions));
-		expect(webhookIdempotencyKey("live", actions)).not.toBe(webhookIdempotencyKey("test", actions));
+		expect(webhookIdempotencyKey("live", actions, "a")).toBe(webhookIdempotencyKey("live", actions, "a"));
+		expect(webhookIdempotencyKey("live", actions, "a")).not.toBe(webhookIdempotencyKey("live", actions, "b"));
+		expect(webhookIdempotencyKey("live", actions, "a")).not.toBe(webhookIdempotencyKey("test", actions, "a"));
 	});
 });

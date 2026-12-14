@@ -50,8 +50,8 @@ describe("baseItemInterval", () => {
 });
 
 describe("buildStripePlans", () => {
-	it("declares every plan by key with monthly + annual lookup keys", () => {
-		const plans = buildStripePlans();
+	it("declares every plan by key with monthly + annual lookup keys", async () => {
+		const plans = await buildStripePlans(async () => new Map());
 		expect(plans.map((p) => p.name)).toEqual(PLAN_KEYS);
 		for (const plan of plans) {
 			expect(plan.lookupKey).toBe(stripePlanLookupKey(plan.name as PaidPlanKey, "monthly"));

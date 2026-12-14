@@ -1,6 +1,8 @@
 /**
  * The last step before an action changes the Stripe configuration. In test mode it only asks to confirm; in
- * live mode it asks for the word LIVE and the account password, which the server checks again.
+ * live mode it asks for the word LIVE and the account password, which the server checks again. Each opening
+ * draws a new attempt id for Stripe's idempotency keys: retrying inside the dialog reuses it, a new opening
+ * never replays an earlier action.
  */
 
 import { tl } from "@workspace/i18n";
@@ -15,11 +17,13 @@ import {
 } from "@workspace/ui/components/dialog";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
-import { type FormEvent, type ReactNode, useId, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useId, useState } from "react";
+import { v4 } from "uuid";
 
 export interface LiveProofs {
 	confirmation?: string;
 	password?: string;
+	attempt: string;
 }
 
 export function ConfirmActionDialog({
@@ -45,6 +49,10 @@ export function ConfirmActionDialog({
 }) {
 	const [confirmation, setConfirmation] = useState("");
 	const [password, setPassword] = useState("");
+	const [attempt, setAttempt] = useState(() => v4());
+	useEffect(() => {
+		if (open) setAttempt(v4());
+	}, [open]);
 	const confirmationId = useId();
 	const passwordId = useId();
 	const live = mode === "live";
@@ -53,7 +61,7 @@ export function ConfirmActionDialog({
 	const submit = (event: FormEvent) => {
 		event.preventDefault();
 		if (!ready || busy) return;
-		onConfirm(live ? { confirmation: confirmation.trim(), password } : {});
+		onConfirm(live ? { confirmation: confirmation.trim(), password, attempt } : { attempt });
 		setPassword("");
 	};
 

@@ -119,14 +119,24 @@ describe("monthMovement", () => {
 	it("divides the subscriptions that ended by those paying on the first of the month", () => {
 		const movement = monthMovement(
 			[
-				{ startedAt: at("2026-06-01T00:00:00Z"), endedAt: null, trialEnd: null },
-				{ startedAt: at("2026-06-01T00:00:00Z"), endedAt: null, trialEnd: null },
-				{ startedAt: at("2026-06-01T00:00:00Z"), endedAt: null, trialEnd: null },
-				{ startedAt: at("2026-09-01T00:00:00Z"), endedAt: at("2026-12-10T00:00:00Z"), trialEnd: null },
+				{ status: "active", startedAt: at("2026-06-01T00:00:00Z"), endedAt: null, trialEnd: null },
+				{ status: "active", startedAt: at("2026-06-01T00:00:00Z"), endedAt: null, trialEnd: null },
+				{ status: "active", startedAt: at("2026-06-01T00:00:00Z"), endedAt: null, trialEnd: null },
+				{
+					status: "active",
+					startedAt: at("2026-09-01T00:00:00Z"),
+					endedAt: at("2026-12-10T00:00:00Z"),
+					trialEnd: null,
+				},
 				// Ended last month: neither paying at the start nor churned now.
-				{ startedAt: at("2026-01-01T00:00:00Z"), endedAt: at("2026-11-20T00:00:00Z"), trialEnd: null },
+				{
+					status: "active",
+					startedAt: at("2026-01-01T00:00:00Z"),
+					endedAt: at("2026-11-20T00:00:00Z"),
+					trialEnd: null,
+				},
 				// Started this month.
-				{ startedAt: at("2026-12-05T00:00:00Z"), endedAt: null, trialEnd: null },
+				{ status: "active", startedAt: at("2026-12-05T00:00:00Z"), endedAt: null, trialEnd: null },
 			],
 			from,
 			to,
@@ -138,6 +148,7 @@ describe("monthMovement", () => {
 		const movement = monthMovement(
 			[
 				{
+					status: "canceled",
 					startedAt: at("2026-11-25T00:00:00Z"),
 					endedAt: at("2026-12-09T00:00:00Z"),
 					trialEnd: at("2026-12-09T00:00:00Z"),
@@ -147,6 +158,24 @@ describe("monthMovement", () => {
 			to,
 		);
 		expect(movement).toEqual({ payingAtStart: 0, churned: 0, churnRate: null, started: 0 });
+	});
+
+	it("leaves out subscriptions whose first payment never went through", () => {
+		const movement = monthMovement(
+			[
+				{ status: "active", startedAt: at("2026-10-01T00:00:00Z"), endedAt: null, trialEnd: null },
+				{
+					status: "incomplete_expired",
+					startedAt: at("2026-11-02T00:00:00Z"),
+					endedAt: at("2026-12-03T00:00:00Z"),
+					trialEnd: null,
+				},
+				{ status: "incomplete", startedAt: at("2026-12-04T00:00:00Z"), endedAt: null, trialEnd: null },
+			],
+			from,
+			to,
+		);
+		expect(movement).toEqual({ payingAtStart: 1, churned: 0, churnRate: 0, started: 0 });
 	});
 });
 
