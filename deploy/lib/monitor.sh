@@ -387,7 +387,7 @@ available_version() {
 	fi
 	declare -F release_target >/dev/null || return 0
 	value="$(release_target 2>/dev/null | tail -n 1 || true)"
-	[[ -n "$value" ]] || return 0
+	[[ -n "$value" && "$value" != source ]] || return 0
 	[[ -d "$MENTAZIA_STATE_DIR" && -w "$MENTAZIA_STATE_DIR" ]] && printf '%s\n' "$value" >"$cache"
 	printf '%s' "$value"
 }
