@@ -70,13 +70,27 @@ const CHECKOUT_ERRORS: Record<string, () => string> = {
 		),
 	no_provider: () =>
 		tl("Le paiement mobile money n’est pas disponible dans ce pays.", "Mobile money isn’t available in this country."),
-	unsupported_country: () => tl("Ce pays ne paie pas en francs CFA.", "This country doesn’t pay in CFA francs."),
+	unsupported_country: () =>
+		tl(
+			"Mentazia n’a pas encore de prix dans la devise de ce pays.",
+			"Mentazia has no prices in this country’s currency yet.",
+		),
 	too_many: () =>
 		tl(
 			"Trop de paiements commencés en une heure. Réessayez plus tard.",
 			"Too many payments started within an hour. Try again later.",
 		),
 	invalid_offer: () => tl("Offre inconnue.", "Unknown plan."),
+	over_limit: () =>
+		tl(
+			"Ce montant dépasse le plafond des portefeuilles de ce pays. Choisissez une durée plus courte.",
+			"This amount is above the limit of this country’s wallets. Choose a shorter period.",
+		),
+	wallets_closed: () =>
+		tl(
+			"Les portefeuilles mobile money de ce pays sont momentanément indisponibles. Réessayez plus tard.",
+			"This country’s mobile money wallets are unavailable for now. Try again later.",
+		),
 };
 
 export const startMobileMoneyCheckoutFn = createServerFn({ method: "POST" })

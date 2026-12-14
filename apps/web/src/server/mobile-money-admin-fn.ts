@@ -9,13 +9,15 @@
 import { createServerFn } from "@tanstack/react-start";
 import { DEFAULT_APP_URL } from "@workspace/config/constants";
 import { getEnv } from "@workspace/config/env";
-import { isMobileMoneyProviderId, type MobileMoneyProviderId } from "@workspace/config/mobile-money";
+import { isActivatableProvider, type MobileMoneyProviderId } from "@workspace/config/mobile-money";
 import { notifyActivated } from "@workspace/deployment/mobile-money";
 import { db } from "@workspace/lib/db/db";
 import { mobileMoneyPayments } from "@workspace/lib/db/schema-mobile-money";
 import {
 	activateManually,
 	checkPaymentNow,
+	confirmSigningKey,
+	createSigningKey,
 	type JournalItem,
 	listPayments,
 	listProviderConfigs,
@@ -26,15 +28,18 @@ import {
 	paymentsCsv,
 	recentJournal,
 	recordOfflineRefund,
+	refreshProviderAccount,
 	refundPayment,
 	refundSupported,
+	removeSigningKey,
+	resendPaymentNotification,
 	rotateWebhookToken,
 	saveProviderConfig,
 	setProviderEnabled,
 	startTestPayment,
 	storedProviderMode,
 	testProviderConfig,
-	withoutTrailingSlashes,
+	webhookAddress,
 } from "@workspace/lib/mobile-money";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -57,7 +62,8 @@ const MAX_COUNTRIES = 20;
 const MAX_TEST_ORGANIZATIONS = 20;
 const MAX_ID = 200;
 
-const providerSchema = z.string().refine(isMobileMoneyProviderId, { message: "Unknown provider" });
+/** Only providers that can still be set up: CinetPay is retired and cannot be saved, tested or switched on. */
+const providerSchema = z.string().refine(isActivatableProvider, { message: "Unknown provider" });
 const paymentIdSchema = z.string().uuid();
 const confirmSchema = z.string().max(MAX_TEXT).optional();
 /** An end date for the prepaid period typed by the administrator, when the value to take back cannot be computed. */
@@ -82,8 +88,7 @@ function assertConfirmed(typed: string | undefined, subject: string, live: boole
 
 function webhookUrl(config: ProviderConfigView): string | null {
 	if (!config.webhookToken) return null;
-	const base = withoutTrailingSlashes(getEnv("APP_URL", DEFAULT_APP_URL));
-	return `${base}/api/mobile-money/webhook/${config.provider}/${config.webhookToken}`;
+	return webhookAddress(getEnv("APP_URL", DEFAULT_APP_URL), config.provider, config.webhookToken);
 }
 
 export interface AdminProviderView extends Omit<ProviderConfigView, "webhookToken"> {
@@ -91,11 +96,20 @@ export interface AdminProviderView extends Omit<ProviderConfigView, "webhookToke
 	refundApi: boolean;
 }
 
+export interface AdminPaymentView extends PaymentListItem {
+	refundApi: boolean;
+	/** The provider can send its notification about this payment again (pawaPay, settled payments). */
+	canResend: boolean;
+}
+
 export interface MobileMoneyAdminView {
 	providers: AdminProviderView[];
-	payments: (PaymentListItem & { refundApi: boolean })[];
+	payments: AdminPaymentView[];
 	journal: (JournalItem & { provider: string | null })[];
 }
+
+/** pawaPay resends callbacks only for deposits in a final state. */
+const SETTLED = new Set(["succeeded", "failed", "refunded", "refund_pending", "refund_unknown", "refund_failed"]);
 
 const filtersSchema = z.object({
 	status: z.string().max(MAX_FILTER).optional(),
@@ -118,7 +132,11 @@ export const getMobileMoneyAdminFn = createServerFn({ method: "GET" })
 		]);
 		return {
 			providers: configs.map(providerView),
-			payments: payments.map((payment) => ({ ...payment, refundApi: refundSupported(payment.provider) })),
+			payments: payments.map((payment) => ({
+				...payment,
+				refundApi: refundSupported(payment.provider),
+				canResend: payment.provider === "pawapay" && SETTLED.has(payment.status),
+			})),
 			journal,
 		};
 	});
@@ -301,4 +319,61 @@ export const startMobileMoneyTestPaymentFn = createServerFn({ method: "POST" })
 		});
 		if (!result.ok) throw new Error(result.message ?? result.error);
 		return { url: result.url, paymentId: result.paymentId };
+	});
+
+/** Reads the pawaPay account's countries, wallets, limits and signature settings again. Reads only: no confirmation. */
+export const refreshMobileMoneyAccountFn = createServerFn({ method: "POST" })
+	.validator(z.object({ provider: providerSchema }))
+	.handler(async ({ data }): Promise<AdminProviderView> => {
+		const session = await requireAdmin();
+		const config = await refreshProviderAccount(data.provider as MobileMoneyProviderId, {
+			actor: session.user.id,
+			force: true,
+		});
+		if (!config) throw new Error("not_configured");
+		return providerView(config);
+	});
+
+const signingSchema = z.object({ provider: providerSchema, confirmText: confirmSchema });
+
+export const createMobileMoneySigningKeyFn = createServerFn({ method: "POST" })
+	.validator(signingSchema)
+	.handler(async ({ data }): Promise<AdminProviderView> => {
+		const session = await requireAdmin();
+		const provider = data.provider as MobileMoneyProviderId;
+		assertConfirmed(data.confirmText, data.provider, await isLive(provider));
+		const result = await createSigningKey(provider, session.user.id);
+		if (!result.ok) throw new Error(result.error);
+		return providerView(result.config);
+	});
+
+export const confirmMobileMoneySigningKeyFn = createServerFn({ method: "POST" })
+	.validator(signingSchema.extend({ keyId: z.string().min(1).max(MAX_ID) }))
+	.handler(async ({ data }): Promise<AdminProviderView> => {
+		const session = await requireAdmin();
+		const provider = data.provider as MobileMoneyProviderId;
+		// From now on every financial request is signed with this key: a key pawaPay lacks would block payments.
+		assertConfirmed(data.confirmText, data.provider, await isLive(provider));
+		const result = await confirmSigningKey(provider, data.keyId, session.user.id);
+		if (!result.ok) throw new Error(result.error);
+		return providerView(result.config);
+	});
+
+export const removeMobileMoneySigningKeyFn = createServerFn({ method: "POST" })
+	.validator(signingSchema.extend({ which: z.enum(["active", "pending"]) }))
+	.handler(async ({ data }): Promise<AdminProviderView> => {
+		const session = await requireAdmin();
+		const provider = data.provider as MobileMoneyProviderId;
+		assertConfirmed(data.confirmText, data.provider, await isLive(provider));
+		const result = await removeSigningKey(provider, data.which, session.user.id);
+		if (!result.ok) throw new Error(result.error);
+		return providerView(result.config);
+	});
+
+/** Asks the provider to send a settled payment's notification again: it checks the webhook end to end, nothing more. */
+export const resendMobileMoneyNotificationFn = createServerFn({ method: "POST" })
+	.validator(z.object({ paymentId: paymentIdSchema }))
+	.handler(async ({ data }): Promise<{ ok: boolean; message: string }> => {
+		const session = await requireAdmin();
+		return resendPaymentNotification(data.paymentId, `admin:${session.user.id}`);
 	});

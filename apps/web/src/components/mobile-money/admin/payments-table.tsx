@@ -17,6 +17,7 @@ import {
 	type MobileMoneyAdminView,
 	recordMobileMoneyRefundFn,
 	refundMobileMoneyPaymentFn,
+	resendMobileMoneyNotificationFn,
 } from "@/server/mobile-money-admin-fn";
 import { ConfirmDialog } from "./confirm-dialog";
 
@@ -170,6 +171,43 @@ export function PaymentsTable({ payments, onChange }: { payments: Payment[]; onC
 	);
 }
 
+/** Asks pawaPay to send this payment's callback again: checks the webhook address and signature end to end. */
+function ResendNotification({ paymentId }: { paymentId: string }) {
+	const [busy, setBusy] = useState(false);
+	const [result, setResult] = useState<string | null>(null);
+	const resend = async () => {
+		setBusy(true);
+		try {
+			const outcome = await resendMobileMoneyNotificationFn({ data: { paymentId } });
+			setResult(
+				outcome.ok
+					? tl(
+							"Callback renvoyé : suivez webhook_received dans le journal.",
+							"Callback resent: watch for webhook_received in the log.",
+						)
+					: tl(`Refusé par pawaPay : ${outcome.message}`, `Refused by pawaPay: ${outcome.message}`),
+			);
+		} catch (cause) {
+			setResult(cause instanceof Error ? cause.message : String(cause));
+		} finally {
+			setBusy(false);
+		}
+	};
+	return (
+		<div className="flex flex-wrap items-center gap-2">
+			<Button size="sm" variant="outline" disabled={busy} onClick={() => void resend()}>
+				{busy ? <Spinner /> : null}
+				{tl("Renvoyer le callback", "Resend Callback")}
+			</Button>
+			{result && (
+				<span role="status" className="text-xs">
+					{result}
+				</span>
+			)}
+		</div>
+	);
+}
+
 function PaymentDetail({ payment }: { payment: Payment }) {
 	const { data: entries, isPending: loading } = useQuery({
 		queryKey: ["admin", "mobile-money", "journal", payment.id],
@@ -189,6 +227,7 @@ function PaymentDetail({ payment }: { payment: Payment }) {
 					.filter(Boolean)
 					.join(" · ") || "—"}
 			</p>
+			{payment.canResend && <ResendNotification paymentId={payment.id} />}
 			{loading && <Spinner />}
 			<ul className="space-y-1">
 				{(entries ?? []).map((entry) => (

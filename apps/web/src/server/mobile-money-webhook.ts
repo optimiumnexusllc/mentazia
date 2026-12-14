@@ -2,16 +2,19 @@
  * Public endpoints of mobile money. The webhook address carries a random token
  * per provider (rotatable in the console); the body is read up to a small limit,
  * its signature checked by the provider module, and senders that fail the check
- * are slowed down. CinetPay pings the address with GET and expects 200.
+ * are slowed down. CinetPay pings the address with GET and expects 200. pawaPay
+ * callbacks are signed over the configured address (APP_URL), not the Host received.
  */
 
+import { DEFAULT_APP_URL } from "@workspace/config/constants";
+import { getEnv } from "@workspace/config/env";
 import { notifyActivated } from "@workspace/deployment/mobile-money";
 import { RateLimiter } from "@workspace/lib/ai-bots";
 import { receiveWebhook } from "@workspace/lib/mobile-money";
 import { clientAddress } from "./client-address";
 import { BodyTooLarge, readCapped } from "./read-capped";
 
-/** Both providers send a few hundred bytes to a few kilobytes. */
+/** Providers send a few hundred bytes to a few kilobytes. */
 const KIB = 1024;
 const WEBHOOK_KIB = 64;
 export const MAX_WEBHOOK_BYTES = WEBHOOK_KIB * KIB;
@@ -56,7 +59,13 @@ export async function handleMobileMoneyWebhook(request: Request, provider: strin
 		if (error instanceof BodyTooLarge) return json({ error: "too_large" }, TOO_LARGE);
 		return json({ error: "unreadable_body" }, BAD_REQUEST);
 	}
-	const outcome = await receiveWebhook({ provider, token, headers: request.headers, rawBody });
+	const outcome = await receiveWebhook({
+		provider,
+		token,
+		headers: request.headers,
+		rawBody,
+		appUrl: getEnv("APP_URL", DEFAULT_APP_URL),
+	});
 	if (!outcome.signed) unsignedBySender.take(sender);
 	if (outcome.activatedPaymentId) await notifyActivated(outcome.activatedPaymentId);
 	return json(outcome.body, outcome.httpStatus);

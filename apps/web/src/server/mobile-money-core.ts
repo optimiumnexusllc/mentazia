@@ -20,9 +20,17 @@ import {
 import { db } from "@workspace/lib/db/db";
 import { mobileMoneyPayments } from "@workspace/lib/db/schema-mobile-money";
 import { getOrgBillingState } from "@workspace/lib/entitlements";
-import { coveredCountries, type PaymentRow, stripeRule } from "@workspace/lib/mobile-money";
+import {
+	coveredCountries,
+	type PaymentRow,
+	providerRow,
+	stripeRule,
+	type WalletView,
+	walletsFor,
+} from "@workspace/lib/mobile-money";
 import { and, desc, eq } from "drizzle-orm";
 
+export type { WalletView } from "@workspace/lib/mobile-money";
 export { shouldAskProvider } from "./mobile-money-poll";
 
 const RECENT_PAYMENTS = 10;
@@ -31,7 +39,8 @@ export interface CountryOption {
 	code: string;
 	name: { fr: string; en: string };
 	currency: MobileMoneyCurrency;
-	providers: { id: MobileMoneyProviderId; label: string; wallets: string[] }[];
+	/** The one provider customers of this country pay through: pawaPay where it collects, else Flutterwave. */
+	providers: { id: MobileMoneyProviderId; label: string; wallets: string[]; walletDetails: WalletView[] }[];
 }
 
 export interface PaymentView {
@@ -85,23 +94,28 @@ export function paymentView(row: PaymentRow): PaymentView {
 	};
 }
 
-/** The countries this organization can pay from: live providers, and test ones that list it. */
+/**
+ * The countries this organization can pay from: live providers, and test ones
+ * that list it. Where two providers collect, only the preferred one is offered.
+ * pawaPay's wallets, limits and outages come from its account configuration.
+ */
 export async function countryOptions(organizationId?: string | null): Promise<CountryOption[]> {
-	const covered = await coveredCountries(organizationId);
+	const [covered, pawaPay] = await Promise.all([coveredCountries(organizationId), providerRow("pawapay")]);
 	return Object.entries(covered)
 		.flatMap(([code, providers]) => {
 			const currency = mobileMoneyCurrency(code);
-			if (!currency) return [];
+			const id = providers[0];
+			if (!currency || !id) return [];
+			const walletDetails = id === "pawapay" && pawaPay ? walletsFor(pawaPay, code) : [];
+			const wallets = walletDetails.length
+				? walletDetails.map((wallet) => wallet.name)
+				: [...(PROVIDER_COUNTRIES[id][code] ?? [])];
 			return [
 				{
 					code,
 					name: COUNTRY_NAMES[code] ?? { fr: code, en: code },
 					currency,
-					providers: providers.map((id) => ({
-						id,
-						label: MOBILE_MONEY_PROVIDER_LABELS[id],
-						wallets: [...(PROVIDER_COUNTRIES[id][code] ?? [])],
-					})),
+					providers: [{ id, label: MOBILE_MONEY_PROVIDER_LABELS[id], wallets, walletDetails }],
 				},
 			];
 		})
