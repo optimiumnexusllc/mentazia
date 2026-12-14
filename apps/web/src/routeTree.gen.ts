@@ -81,6 +81,7 @@ import { Route as DotwellKnownOauthProtectedResourceSplatRouteImport } from './r
 import { Route as AuthedAcceptInvitationInvitationIdRouteImport } from './routes/_authed/accept-invitation/$invitationId'
 import { Route as AuthedAdminIndexRouteImport } from './routes/_authed/admin/index'
 import { Route as AuthedAdminBarometerRouteImport } from './routes/_authed/admin/barometer'
+import { Route as AuthedAdminBillingRouteImport } from './routes/_authed/admin/billing'
 import { Route as AuthedAdminCaseStudiesRouteImport } from './routes/_authed/admin/case-studies'
 import { Route as AuthedAdminIntegrationsRouteImport } from './routes/_authed/admin/integrations'
 import { Route as AuthedAdminLeadsRouteImport } from './routes/_authed/admin/leads'
@@ -588,6 +589,11 @@ const AuthedAdminIndexRoute = AuthedAdminIndexRouteImport.update({
 const AuthedAdminBarometerRoute = AuthedAdminBarometerRouteImport.update({
   id: '/barometer',
   path: '/barometer',
+  getParentRoute: () => AuthedAdminRoute,
+} as any)
+const AuthedAdminBillingRoute = AuthedAdminBillingRouteImport.update({
+  id: '/billing',
+  path: '/billing',
   getParentRoute: () => AuthedAdminRoute,
 } as any)
 const AuthedAdminCaseStudiesRoute = AuthedAdminCaseStudiesRouteImport.update({
@@ -1448,6 +1454,7 @@ export interface FileRoutesByFullPath {
   '/.well-known/oauth-protected-resource/$': typeof DotwellKnownOauthProtectedResourceSplatRoute
   '/accept-invitation/$invitationId': typeof AuthedAcceptInvitationInvitationIdRoute
   '/admin/barometer': typeof AuthedAdminBarometerRoute
+  '/admin/billing': typeof AuthedAdminBillingRoute
   '/admin/case-studies': typeof AuthedAdminCaseStudiesRoute
   '/admin/integrations': typeof AuthedAdminIntegrationsRoute
   '/admin/leads': typeof AuthedAdminLeadsRoute
@@ -1661,6 +1668,7 @@ export interface FileRoutesByTo {
   '/.well-known/oauth-protected-resource/$': typeof DotwellKnownOauthProtectedResourceSplatRoute
   '/accept-invitation/$invitationId': typeof AuthedAcceptInvitationInvitationIdRoute
   '/admin/barometer': typeof AuthedAdminBarometerRoute
+  '/admin/billing': typeof AuthedAdminBillingRoute
   '/admin/case-studies': typeof AuthedAdminCaseStudiesRoute
   '/admin/integrations': typeof AuthedAdminIntegrationsRoute
   '/admin/leads': typeof AuthedAdminLeadsRoute
@@ -1876,6 +1884,7 @@ export interface FileRoutesById {
   '/.well-known/oauth-protected-resource/$': typeof DotwellKnownOauthProtectedResourceSplatRoute
   '/_authed/accept-invitation/$invitationId': typeof AuthedAcceptInvitationInvitationIdRoute
   '/_authed/admin/barometer': typeof AuthedAdminBarometerRoute
+  '/_authed/admin/billing': typeof AuthedAdminBillingRoute
   '/_authed/admin/case-studies': typeof AuthedAdminCaseStudiesRoute
   '/_authed/admin/integrations': typeof AuthedAdminIntegrationsRoute
   '/_authed/admin/leads': typeof AuthedAdminLeadsRoute
@@ -2094,6 +2103,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource/$'
     | '/accept-invitation/$invitationId'
     | '/admin/barometer'
+    | '/admin/billing'
     | '/admin/case-studies'
     | '/admin/integrations'
     | '/admin/leads'
@@ -2307,6 +2317,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource/$'
     | '/accept-invitation/$invitationId'
     | '/admin/barometer'
+    | '/admin/billing'
     | '/admin/case-studies'
     | '/admin/integrations'
     | '/admin/leads'
@@ -2521,6 +2532,7 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource/$'
     | '/_authed/accept-invitation/$invitationId'
     | '/_authed/admin/barometer'
+    | '/_authed/admin/billing'
     | '/_authed/admin/case-studies'
     | '/_authed/admin/integrations'
     | '/_authed/admin/leads'
@@ -3301,6 +3313,13 @@ declare module '@tanstack/react-router' {
       path: '/barometer'
       fullPath: '/admin/barometer'
       preLoaderRoute: typeof AuthedAdminBarometerRouteImport
+      parentRoute: typeof AuthedAdminRoute
+    }
+    '/_authed/admin/billing': {
+      id: '/_authed/admin/billing'
+      path: '/billing'
+      fullPath: '/admin/billing'
+      preLoaderRoute: typeof AuthedAdminBillingRouteImport
       parentRoute: typeof AuthedAdminRoute
     }
     '/_authed/admin/case-studies': {
@@ -4309,6 +4328,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthedAdminRouteChildren {
   AuthedAdminBarometerRoute: typeof AuthedAdminBarometerRoute
+  AuthedAdminBillingRoute: typeof AuthedAdminBillingRoute
   AuthedAdminCaseStudiesRoute: typeof AuthedAdminCaseStudiesRoute
   AuthedAdminIntegrationsRoute: typeof AuthedAdminIntegrationsRoute
   AuthedAdminLeadsRoute: typeof AuthedAdminLeadsRoute
@@ -4323,6 +4343,7 @@ interface AuthedAdminRouteChildren {
 
 const AuthedAdminRouteChildren: AuthedAdminRouteChildren = {
   AuthedAdminBarometerRoute: AuthedAdminBarometerRoute,
+  AuthedAdminBillingRoute: AuthedAdminBillingRoute,
   AuthedAdminCaseStudiesRoute: AuthedAdminCaseStudiesRoute,
   AuthedAdminIntegrationsRoute: AuthedAdminIntegrationsRoute,
   AuthedAdminLeadsRoute: AuthedAdminLeadsRoute,

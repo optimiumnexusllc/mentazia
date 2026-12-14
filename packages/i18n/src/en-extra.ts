@@ -316,6 +316,9 @@ export const EN_EXTRA: Record<string, string> = {
 	"Vos chiffres de visibilité IA dans Looker Studio, marque par marque et jour par jour.":
 		"Your AI visibility figures in Looker Studio, brand by brand and day by day.",
 	Intégrations: "Integrations",
+	Paiements: "Payments",
+	"Paiements › Configuration": "Payments › Setup",
+	"Connexion à Stripe, webhook et synchronisation des prix.": "Stripe connection, webhook and price synchronization.",
 	"Études de cas": "Case Studies",
 	"Étude de cas": "Case Study",
 	Baromètre: "Barometer",
