@@ -178,6 +178,15 @@ export async function storedProviderMode(provider: MobileMoneyProviderId): Promi
 	return row.mode === "live" ? "live" : "test";
 }
 
+/**
+ * The new account (or environment) has not been given our key yet: the active key
+ * goes back to pending, so requests stay unsigned until the administrator confirms it there.
+ */
+function unconfirmedKeys(keys: ProviderRow["signingKeys"] | undefined): ProviderRow["signingKeys"] {
+	if (!keys) return null;
+	return { active: null, pending: keys.pending ?? keys.active };
+}
+
 /** pawaPay's countries come from its active configuration, never from the form. */
 function formCountries(
 	provider: MobileMoneyProviderId,
@@ -216,7 +225,14 @@ export async function saveProviderConfig(input: {
 	// Another token or environment may be another account: what was read about the old one no longer holds.
 	const forget =
 		retest && input.provider === "pawapay"
-			? { countries: [], accountConfig: null, accountConfigAt: null, availability: null, availabilityAt: null }
+			? {
+					countries: [],
+					accountConfig: null,
+					accountConfigAt: null,
+					availability: null,
+					availabilityAt: null,
+					signingKeys: unconfirmedKeys(before?.signingKeys),
+				}
 			: {};
 	const values = {
 		mode,

@@ -996,6 +996,15 @@ describe("pawaPay", () => {
 		});
 		expect(check).toEqual({ ok: true, keyId: pending?.keyId });
 		expect(signed.reference).toMatch(UUID);
+
+		// Production is another dashboard: the key waits for confirmation there, and nothing is signed meanwhile.
+		const moved = await saveProviderConfig({ provider: "pawapay", mode: "live", countries: [], actor: "admin-1" });
+		expect(moved.ok && moved.config.signing).toEqual({
+			active: null,
+			pending: expect.objectContaining({ keyId: pending?.keyId }),
+		});
+		await saveProviderConfig({ provider: "pawapay", mode: "test", countries: [], actor: "admin-1" });
+		await testProviderConfig("pawapay", "admin-1", fakeFetch);
 	});
 
 	it("refunds under one id of ours, never twice, and settles on pawaPay's signed refund callback", async () => {
