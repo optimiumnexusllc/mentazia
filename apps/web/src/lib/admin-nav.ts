@@ -6,6 +6,7 @@ import {
 	IconMail,
 	IconPlugConnected,
 	IconReport,
+	IconReportMoney,
 	IconTable,
 	IconTimeline,
 	IconTool,
@@ -37,6 +38,7 @@ export function adminNavItems({
 		{ title: "Études de cas", link: { to: "/admin/case-studies" }, icon: IconCertificate },
 		{ title: "Baromètre", link: { to: "/admin/barometer" }, icon: IconChartBar },
 		{ title: "Intégrations", link: { to: "/admin/integrations" }, icon: IconPlugConnected },
+		{ title: "Paiements › Suivi", link: { to: "/admin/billing/suivi" }, icon: IconReportMoney },
 		{ title: "Maintenance", link: { to: "/admin/maintenance" }, icon: IconBarrierBlock },
 	];
 }

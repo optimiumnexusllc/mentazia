@@ -25,6 +25,7 @@ import {
 	PREMIUM_ADDON_MONTHLY_USD,
 	stripePlanLookupKey,
 } from "@workspace/config/plans";
+import { TRACKED_EVENT_TYPES } from "@workspace/lib/billing/extract";
 import Stripe from "stripe";
 import { pricesByLookupKey } from "../src/billing/catalog";
 
@@ -150,8 +151,7 @@ async function main() {
 
 	console.log("\nStripe catalog is in sync with packages/config/src/plans.ts");
 	console.log("Remember to configure the webhook endpoint: <APP_URL>/api/auth/stripe/webhook");
-	console.log("Events: checkout.session.completed, customer.subscription.created,");
-	console.log("        customer.subscription.updated, customer.subscription.deleted");
+	console.log(`Events: ${TRACKED_EVENT_TYPES.join(", ")}`);
 }
 
 main().catch((error) => {
