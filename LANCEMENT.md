@@ -441,3 +441,13 @@ Détails techniques dans `docs/features/` (edge-ia, connecteurs-cms, demande-ia,
 **Preuve** — études de cas générées depuis les vraies données d’une marque, publiées seulement avec son accord (nommées ou anonymisées ; tout nom de marque ou de concurrent est refusé dans une étude anonyme) ; page `/methodologie` ; baromètre public par secteur (`BAROMETER_ENABLED=1`, panels dans `/admin/barometer`, désactivé par défaut).
 
 **Revues** — deux revues indépendantes (sécurité, exactitude) ont relu chaque fonctionnalité ; leur soixantaine de constats est corrigée, chacun avec un test.
+
+## Quatrième vague : référencement naturel du site mentazia.com (décembre 2026)
+
+Détails : `docs/features/seo-du-site.md` (technique, contrôles automatiques) et **`docs/lancement-seo.md` (plan de lancement jour J → semaine 12, à suivre)**. Une migration (`0049_public_tool_counters`) s’applique avec la mise à jour habituelle. Nouvelles variables facultatives en fin de `.env.mentazia.example` : `BRAND_SAME_AS` (profils officiels), `MENTAZIA_LAUNCH_DATE`, `PRESS_CONTACT_EMAIL`, `PUBLIC_AUDIT_HOURLY_LIMIT`, `PUBLIC_AUDIT_DAILY_LIMIT`, `QUOTE_CONFIRMATION_DAILY_LIMIT`, et les clés Turnstile pour protéger l’audit et le devis.
+
+**Ce qui est en place** — pages servies sans JavaScript (100/100 Lighthouse mobile sur les pages mesurées), titres et descriptions uniques, versions FR/EN reliées, données structurées, image de partage par page, sitemap daté par page, redirections propres et vrais 404 ; section Ressources (12 articles sourcés), 10 comparatifs datés, 21 pages pays, 5 cas d’usage, page presse ; version Markdown de chaque page, llms.txt et faits officiels pour les IA ; accessibilité WCAG AA sans violation détectée ; outils gratuits utilisables sans JavaScript et protégés (taille, débit, plafonds, anti-CSRF).
+
+**Garde-fous** — `pnpm check:seo` dans la CI bloque toute régression (titres, descriptions, liens cassés, hreflang, JSON-LD, sitemap, pages statiques dépendant du visiteur) ; un hook Claude Code vérifie les contenus du site à chaque modification ; un test refuse toute annonce d’un moteur d’IA non suivi ou d’un nombre de moteurs différent du code.
+
+**Avant la mise en ligne** — revérifier les pages des concurrents et archiver des captures datées (section 9 de `docs/lancement-seo.md`) ; renseigner `BRAND_SAME_AS` dès que les profils existent ; jour J : Search Console et Bing Webmaster, envoi du sitemap, IndexNow.
