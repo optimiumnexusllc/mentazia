@@ -79,16 +79,20 @@ Elle rend la connexion à Stripe simple et vérifiable, sans jamais exposer de c
 
 #### Événements du webhook
 
-Déduits du module `@better-auth/stripe` 1.7 (son gestionnaire `/stripe/webhook` n’agit que sur ces quatre types ; un test le vérifie dans les sources installées) :
+L’endpoint est abonné à l’union de deux listes (22 types, `requiredWebhookEventTypes()` dans `packages/deployment/src/billing/webhook-events.ts`) :
 
-| Événement | Utilité |
-|---|---|
-| `checkout.session.completed` | active l’abonnement payé sur Stripe Checkout |
-| `customer.subscription.created` | enregistre un abonnement créé depuis le tableau de bord Stripe |
-| `customer.subscription.updated` | changements d’offre et de statut, quantité du module complémentaire, relances d’impayés |
-| `customer.subscription.deleted` | fin d’abonnement et e-mail de fin |
+- les quatre types sur lesquels agit le module `@better-auth/stripe` 1.7 (un test le vérifie dans ses sources installées) :
 
-Un autre module qui aurait besoin d’autres types (journal des paiements, par exemple) les ajoute dans `EXTRA_BILLING_EVENTS` (`packages/deployment/src/billing/webhook-events.ts`) ; la page les demandera alors sur l’endpoint.
+  | Événement | Utilité |
+  |---|---|
+  | `checkout.session.completed` | active l’abonnement payé sur Stripe Checkout |
+  | `customer.subscription.created` | enregistre un abonnement créé depuis le tableau de bord Stripe |
+  | `customer.subscription.updated` | changements d’offre et de statut, quantité du module complémentaire, relances d’impayés |
+  | `customer.subscription.deleted` | fin d’abonnement et e-mail de fin |
+
+- les types enregistrés par le suivi des paiements (`TRACKED_EVENT_TYPES` de `@workspace/lib/billing/extract` : factures payées ou en échec, litiges, remboursements, alertes de fraude, pauses d’abonnement…).
+
+Ajouter un type à `TRACKED_EVENT_TYPES` suffit : la page signalera l’événement manquant et « Réparer » l’ajoutera à l’endpoint. `stripe-setup` affiche la même liste.
 
 #### Priorité des secrets de signature
 
@@ -168,6 +172,6 @@ Le script lit le compte, synchronise les prix deux fois (la seconde ne doit rien
 
 - Le test de bout en bout réel n’a pas pu être exécuté ici (pas d’accès réseau à Stripe) : tout est testé avec un faux client Stripe et une vraie base ; `stripe:verify` est à lancer par le propriétaire.
 - La permission exacte qui permet à une clé restreinte de lire son propre compte (`GET /v1/account`) n’est pas listée dans la référence Stripe ; la page fonctionne sans.
-- Le « dernier événement reçu » est celui que ce webhook a vérifié. La liste des derniers événements du journal des paiements s’affichera quand ce module sera relié.
-- Le dédoublonnage des événements par identifiant (utile pendant la seconde où deux endpoints coexistent) relève du journal des événements Stripe, livré à part.
+- Le « dernier événement reçu » vient de deux sources : la dernière livraison vérifiée par ce webhook (avec le secret utilisé) et les derniers événements du journal des paiements (`lastBillingEvents`, `lastWebhookEventAt`).
+- Pendant la seconde où deux endpoints coexistent (création puis suppression de l’ancien), un événement peut arriver deux fois : le journal des paiements l’ignore grâce à son identifiant ; les traitements de better-auth sont déjà tolérants aux répétitions.
 - La synchronisation ne déplace jamais les abonnés existants vers un nouveau prix.
