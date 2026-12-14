@@ -1,3 +1,7 @@
+import { COMPARE_PAGES } from "../acquisition/comparisons";
+import { COUNTRIES } from "../acquisition/countries";
+import { compareCopy } from "../acquisition/heads";
+import { USE_CASES } from "../acquisition/use-cases";
 /**
  * Mentazia's own llms.txt and llms-full.txt (format: https://llmstxt.org): an
  * H1, a one-paragraph summary, the official facts, then H2 lists of links. The
@@ -11,7 +15,18 @@ import { markdownPath } from "@workspace/lib/edge/paths";
 import { CITIES, GLOSSARY, INDUSTRIES } from "../content";
 import { llmsFullTxt as siteFullText } from "../feeds";
 import { GUIDE_TITLE } from "../guide";
-import { absolute, industryPath, type Localized, locationPath, PAGES, type PageKey, termPath } from "../paths";
+import {
+	absolute,
+	comparePath,
+	countryPath,
+	industryPath,
+	type Localized,
+	locationPath,
+	PAGES,
+	type PageKey,
+	termPath,
+	useCasePath,
+} from "../paths";
 import { BOILERPLATE, type BrandSettings, factText, officialFacts, WHAT_IT_DOES } from "./facts";
 
 export const GOOGLE_AI_FEATURES_URL = "https://developers.google.com/search/docs/appearance/ai-features";
@@ -162,6 +177,21 @@ export function mentaziaLlmsTxt(settings: BrandSettings): string {
 		"",
 		pageLink("locations", "en"),
 		...CITIES.map((city) => mdLink(`GEO in ${city.name}, ${city.country.en}`, locationPath(city.slug).en)),
+		"",
+		"## Comparisons",
+		"",
+		pageLink("compare", "en"),
+		...COMPARE_PAGES.map((page) => mdLink(compareCopy(page).title.en, comparePath(page.slug).en)),
+		"",
+		"## Countries",
+		"",
+		pageLink("countries", "en"),
+		...COUNTRIES.map((country) => mdLink(`GEO in ${country.name.en}`, countryPath(country.slug).en)),
+		"",
+		"## Use cases",
+		"",
+		pageLink("useCases", "en"),
+		...USE_CASES.map((useCase) => mdLink(useCase.name.en, useCasePath(useCase.slug).en)),
 		"",
 		...(more.length ? ["## More pages", "", ...more.map((key) => pageLink(key, "en")), ""] : []),
 		"## En français",
