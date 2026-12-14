@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Test double for curl: answers from environment variables and fixture files, never the network.
+echo "curl $*" >>"${FAKE_LOG:-/dev/null}"
+out="" fmt="" head=0 url=""
+while (($#)); do
+	case "$1" in
+	-o) out="$2"; shift ;;
+	-w) fmt="$2"; shift ;;
+	-I | -sSI | -fsSI | -ksSI) head=1 ;;
+	--resolve | --max-time | -H | --retry | --proto | --data-binary) shift ;;
+	http*) url="$1" ;;
+	esac
+	shift
+done
+emit() { if [[ -n "$out" ]]; then printf '%s' "$1" >"$out"; else printf '%s' "$1"; fi; }
+for blocked in ${FAKE_UNREACHABLE:-}; do
+	if [[ "$url" == *"$blocked"* ]]; then
+		[[ -n "$fmt" ]] && printf '000'
+		exit 7
+	fi
+done
+case "$url" in
+*api.ipify.org* | *ifconfig.me*) emit "${FAKE_IP4-203.0.113.10}"; [[ -n "${FAKE_IP4-x}" ]] || exit 7 ;;
+*api64.ipify.org*) [[ -n "${FAKE_IP6:-}" ]] || exit 7; emit "$FAKE_IP6" ;;
+*api.github.com/repos/*/releases/latest) emit "{\"tag_name\": \"${FAKE_LATEST:-v1.0.0}\", \"name\": \"x\"}" ;;
+*/releases/download/*)
+	file="${FAKE_RELEASE_DIR:-/nonexistent}/${url##*/}"
+	[[ -f "$file" ]] || exit 22
+	if [[ -n "$out" ]]; then cp "$file" "$out"; else cat "$file"; fi
+	;;
+*/api/health) exit "${FAKE_PROBE_RC:-7}" ;;
+*get.docker.com*) emit "echo docker-installed" ;;
+*)
+	if ((head)); then
+		printf 'HTTP/2 200\r\ndate: %s\r\n\r\n' "${FAKE_REMOTE_DATE:-$(LC_ALL=C date -u '+%a, %d %b %Y %H:%M:%S GMT')}"
+	elif [[ -n "$fmt" ]]; then
+		[[ -n "$out" && "$out" != /dev/null ]] && : >"$out"
+		printf '200'
+	else
+		exit 7
+	fi
+	;;
+esac
+exit 0

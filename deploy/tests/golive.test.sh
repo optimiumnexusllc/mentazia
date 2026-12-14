@@ -31,7 +31,7 @@ ready_for_launch() {
 	echo 0 >"$FAKE_DIR/tools/smoke.code"
 	echo '= every catalog price is already in Stripe' >"$FAKE_DIR/tools/stripe-setup.out"
 	route https://api.resend.com/domains 200 '{"data":[{"id":"d0","name":"other.test","status":"pending"},{"id":"d1","name":"mail.example.test","status":"verified","region":"eu-west-1"}]}'
-	touch "$MONITOR_CRON_FILE"
+	echo "*/5 * * * * root x/deploy/mentazia.sh monitor run" >"$CRON_FILE"
 	route https://www.example.test/sitemap.xml 200 '<?xml version="1.0"?><urlset><url><loc>https://www.example.test/</loc></url><url><loc>https://www.example.test/geo</loc></url></urlset>'
 	route https://www.example.test/robots.txt 200 $'User-agent: *\nAllow: /\n\nUser-agent: GPTBot\nAllow: /\n'
 	route https://www.example.test/0123456789abcdef.txt 200 0123456789abcdef
@@ -43,26 +43,26 @@ ready_for_launch() {
 	GOLIVE_QUICK=0 GOLIVE_NO_EMAIL=0
 }
 
-status_of() { jq -r --arg id "$1" '.items[] | select(.id == $id) | .status' "$MENTAZIA_STATE_DIR/go-live-latest.json"; }
-action_of() { jq -r --arg id "$1" '.items[] | select(.id == $id) | .action' "$MENTAZIA_STATE_DIR/go-live-latest.json"; }
-count_of() { jq -r ".counts.$1" "$MENTAZIA_STATE_DIR/go-live-latest.json"; }
+status_of() { jq -r --arg id "$1" '.items[] | select(.id == $id) | .status' "$MONITOR_PUBLIC_DIR/go-live-latest.json"; }
+action_of() { jq -r --arg id "$1" '.items[] | select(.id == $id) | .action' "$MONITOR_PUBLIC_DIR/go-live-latest.json"; }
+count_of() { jq -r ".counts.$1" "$MONITOR_PUBLIC_DIR/go-live-latest.json"; }
 
 test_ready_server_has_nothing_left() {
 	ready_for_launch
 	local code=0 output
 	output="$(golive_run)" || code=$?
 	check equals "$code" 0
-	CHECK_MESSAGE="aucun bloquant : $(jq -c '[.items[] | select(.status != "ok") | .id]' "$MENTAZIA_STATE_DIR/go-live-latest.json")" check equals "$(count_of blocker)" 0
+	CHECK_MESSAGE="aucun bloquant : $(jq -c '[.items[] | select(.status != "ok") | .id]' "$MONITOR_PUBLIC_DIR/go-live-latest.json")" check equals "$(count_of blocker)" 0
 	check equals "$(count_of todo)" 0
 	check has "$output" "Tout est prêt"
-	check jq -e '.counts.ok > 25' "$MENTAZIA_STATE_DIR/go-live-latest.json"
+	check jq -e '.counts.ok > 25' "$MONITOR_PUBLIC_DIR/go-live-latest.json"
 	local report
-	report="$(ls "$MENTAZIA_STATE_DIR"/go-live-*.md)"
+	report="$(ls "$MONITOR_PUBLIC_DIR"/go-live-*.md)"
 	check test -f "$report"
 	check grep -q '^# Mise en service de Mentazia' "$report"
 	check grep -q '0 à faire, 0 bloquant' "$report"
 	CHECK_MESSAGE="rapport Markdown sans secret" check no_secret_in "$report"
-	CHECK_MESSAGE="rapport JSON sans secret" check no_secret_in "$MENTAZIA_STATE_DIR/go-live-latest.json"
+	CHECK_MESSAGE="rapport JSON sans secret" check no_secret_in "$MONITOR_PUBLIC_DIR/go-live-latest.json"
 	check equals "$(stat -c %a "$report")" 644
 	check grep -qF '"to":["ops@example.test"]' "$FAKE_DIR/curl.bodies.log"
 	check grep -qF 'https://api.indexnow.org/indexnow' "$FAKE_DIR/curl.log"
@@ -84,7 +84,7 @@ test_blockers_make_the_command_fail() {
 	check has "$(action_of admin)" "deploy/mentazia.sh admin"
 	check equals "$(status_of maintenance)" blocker
 	check has "$(action_of maintenance)" "maintenance off"
-	check grep -q '⛔ Bloquant | DNS app.example.test' "$(ls "$MENTAZIA_STATE_DIR"/go-live-*.md)"
+	check grep -q '⛔ Bloquant | DNS app.example.test' "$(ls "$MONITOR_PUBLIC_DIR"/go-live-*.md)"
 	check has "$(cat "$WORK/out.txt")" "traitez les points bloquants"
 }
 
@@ -140,7 +140,7 @@ test_stripe_live_reminders() {
 	check equals "$(status_of stripe.webhook)" blocker
 	check has "$(action_of stripe.webhook)" "Réparer"
 	check equals "$(status_of stripe.legacy-secret)" todo
-	CHECK_MESSAGE="secret de webhook absent du rapport" check lacks "$(cat "$MENTAZIA_STATE_DIR"/go-live-*.md)" whsec_old
+	CHECK_MESSAGE="secret de webhook absent du rapport" check lacks "$(cat "$MONITOR_PUBLIC_DIR"/go-live-*.md)" whsec_old
 }
 
 test_missing_stripe_key_blocks() {
@@ -159,7 +159,7 @@ test_mobile_money_states() {
 	: >"$FAKE_DIR/sql/mm"
 	golive_run >/dev/null || true
 	check equals "$(status_of mobile-money.pawapay)" todo
-	check jq -e '.items[] | select(.id == "mobile-money.pawapay") | .title | contains("facultatif")' "$MENTAZIA_STATE_DIR/go-live-latest.json"
+	check jq -e '.items[] | select(.id == "mobile-money.pawapay") | .title | contains("facultatif")' "$MONITOR_PUBLIC_DIR/go-live-latest.json"
 	echo 'pawapay|live|f|t|t' >"$FAKE_DIR/sql/mm"
 	golive_run >/dev/null || true
 	check has "$(action_of mobile-money.pawapay)" "LIVE pawapay"
@@ -187,7 +187,7 @@ test_email_checks() {
 test_backup_and_monitoring() {
 	ready_for_launch
 	unset -f backup_remote_configured backup_verify
-	rm "$MONITOR_CRON_FILE"
+	rm "$CRON_FILE"
 	route https://hc-ping.com/abc 404 "not found"
 	golive_run >/dev/null || true
 	check equals "$(status_of backup.remote)" blocker
@@ -225,7 +225,7 @@ test_rerun_keeps_reports_and_sends_indexnow_once() {
 	golive_run >/dev/null || true
 	sleep 1
 	golive_run >/dev/null || true
-	check equals "$(find "$MENTAZIA_STATE_DIR" -name 'go-live-*.md' | wc -l)" 2
+	check equals "$(find "$MONITOR_PUBLIC_DIR" -name 'go-live-*.md' | wc -l)" 2
 	check equals "$(grep -c 'https://api.indexnow.org/indexnow' "$FAKE_DIR/curl.log")" 1
 	check equals "$(status_of seo.indexnow)" ok
 }

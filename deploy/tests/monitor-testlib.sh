@@ -104,13 +104,14 @@ load_modules() {
 	CRON_FILE="$WORK/cron-mentazia"
 	NONINTERACTIVE=1
 	MENTAZIA_STATE_DIR="$WORK/state"
-	MONITOR_CRON_FILE="$WORK/cron-monitor"
+	MONITOR_PUBLIC_DIR="$WORK/state/public"
+	STATE_DIR="$WORK/state"
 	MONITOR_LOGROTATE_FILE="$WORK/logrotate-monitor"
 	MONITOR_LOG_FILE="$WORK/monitor.log"
 	MONITOR_PROC_DIR="$WORK/proc"
 	PATH="$TESTS_DIR/monitor-fakes:$PATH"
 	local module
-	for module in common env host app backup admin monitor golive; do
+	for module in common env host preflight app backup admin release monitor golive; do
 		# shellcheck source=/dev/null
 		. "$REPO_DIR/deploy/lib/$module.sh"
 	done

@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# Test double for docker / docker compose. Web containers, image labels and health live in
+# $FAKE_STATE; images whose label matches a glob of FAKE_BROKEN start unhealthy.
+echo "docker $*" >>"${FAKE_LOG:-/dev/null}"
+S="${FAKE_STATE:?FAKE_STATE not set}"
+mkdir -p "$S"
+touch "$S/web.list"
+
+label_of_new_web() {
+	local version
+	version="$(grep -E '^MENTAZIA_VERSION=' "$PROJECT/.env" 2>/dev/null | tail -n 1 | cut -d= -f2-)"
+	if [[ -n "$version" && "$version" != source ]]; then echo "rel-$version"; else cat "$S/img_mentazia-web_latest" 2>/dev/null || echo good0; fi
+}
+new_web() {
+	local n id label
+	n=$(($(cat "$S/counter" 2>/dev/null || echo 0) + 1))
+	echo "$n" >"$S/counter"
+	id="web$n"
+	label="$(label_of_new_web)"
+	echo "$label" >"$S/c_$id"
+	echo "$id" >>"$S/web.list"
+}
+health_of() {
+	local id="$1" label pattern
+	grep -qx "$id" "$S/web.list" || { echo missing; return; }
+	label="$(cat "$S/c_$id")"
+	for pattern in ${FAKE_BROKEN:-}; do
+		# shellcheck disable=SC2053
+		[[ "$label" == $pattern ]] && { echo unhealthy; return; }
+	done
+	echo healthy
+}
+remove_web() { grep -vx "$1" "$S/web.list" >"$S/web.tmp" || true; mv "$S/web.tmp" "$S/web.list"; }
+
+compose() {
+	local sub scale="" norecreate=0 services=() arg
+	while [[ "$1" == --* ]]; do
+		[[ "$1" == --project-directory ]] && PROJECT="$2"
+		shift 2
+	done
+	while [[ "${1:-}" == -f ]]; do shift 2; done
+	[[ "$1" == --profile ]] && shift 2
+	sub="$1"
+	shift
+	case "$sub" in
+	version) [[ "${1:-}" == --short ]] && echo "${FAKE_COMPOSE_VERSION:-2.29.0}" || echo "Docker Compose version v${FAKE_COMPOSE_VERSION:-2.29.0}" ;;
+	ps)
+		if [[ "${1:-}" != -q || "${2:-web}" == web ]]; then cat "$S/web.list"; fi
+		;;
+	build)
+		n=$(($(cat "$S/builds" 2>/dev/null || echo 0) + 1))
+		echo "$n" >"$S/builds"
+		for svc in web worker migrate; do echo "build$n" >"$S/img_mentazia-${svc}_latest"; done
+		;;
+	up)
+		while (($#)); do
+			case "$1" in
+			--scale) scale="${2#web=}"; shift ;;
+			--no-recreate) norecreate=1 ;;
+			-*) ;;
+			*) services+=("$1") ;;
+			esac
+			shift
+		done
+		if ((${#services[@]} == 0)) || [[ " ${services[*]} " == *" web "* ]]; then
+			if [[ -n "$scale" ]]; then
+				while (($(wc -l <"$S/web.list") < scale)); do new_web; done
+				while (($(wc -l <"$S/web.list") > scale)); do remove_web "$(tail -n 1 "$S/web.list")"; done
+			elif [[ ! -s "$S/web.list" ]]; then
+				new_web
+			elif ((!norecreate)) && ((${#services[@]})); then
+				: >"$S/web.list"
+				new_web
+			fi
+		fi
+		;;
+	run)
+		[[ " $* " == *" migrate "* ]] && exit "${FAKE_MIGRATE_RC:-0}"
+		[[ " $* " == *" tools "* ]] && { echo "ACCOUNT=created"; echo "DELIVERY=email"; }
+		;;
+	exec)
+		if [[ " $* " == *" pg_dump "* ]]; then echo DUMP
+		elif [[ " $* " == *" psql "* ]]; then cat >/dev/null; echo "${FAKE_PSQL_OUT:-0}"
+		fi
+		;;
+	*) ;;
+	esac
+	exit 0
+}
+
+case "$1" in
+--version) echo "Docker version ${FAKE_DOCKER_VERSION:-27.0.0}, build x" ;;
+version) echo "${FAKE_DOCKER_VERSION:-27.0.0}" ;;
+compose) shift; compose "$@" ;;
+inspect) health_of "${!#}" ;;
+stop | rm)
+	shift
+	for arg in "$@"; do [[ "$arg" == -* || "$arg" =~ ^[0-9]+$ ]] || remove_web "$arg"; done
+	;;
+logs) echo "fake log line" ;;
+image)
+	case "$2" in
+	inspect) [[ -f "$S/img_${3//[:\/]/_}" ]] || exit 1 ;;
+	tag) src="$S/img_${3//[:\/]/_}"; [[ -f "$src" ]] && cp "$src" "$S/img_${4//[:\/]/_}" ;;
+	esac
+	;;
+esac
+exit 0

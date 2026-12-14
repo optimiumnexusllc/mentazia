@@ -8,11 +8,11 @@
 #   notify_operator <sujet> <texte> [info|ok|fail]
 #                                      e-mail (Resend) + external ping; never fails its caller
 #
-# health_check also writes $MENTAZIA_STATE_DIR/state.json (no secret in it), which the web
-# container reads, mounted read-only, for /admin/instance.
+# health_check also writes $MONITOR_PUBLIC_DIR/state.json (no secret in it), which the web container reads
+# for /admin/instance: only that subdirectory is mounted, read-only; the rest of the state stays root-only.
 
-MENTAZIA_STATE_DIR="${MENTAZIA_STATE_DIR:-/var/lib/mentazia}"
-MONITOR_CRON_FILE="${MONITOR_CRON_FILE:-/etc/cron.d/mentazia-monitor}"
+MENTAZIA_STATE_DIR="${STATE_DIR:-${MENTAZIA_STATE_DIR:-/var/lib/mentazia}}"
+MONITOR_PUBLIC_DIR="${MONITOR_PUBLIC_DIR:-$MENTAZIA_STATE_DIR/public}"
 MONITOR_LOGROTATE_FILE="${MONITOR_LOGROTATE_FILE:-/etc/logrotate.d/mentazia-monitor}"
 MONITOR_LOG_FILE="${MONITOR_LOG_FILE:-/var/log/mentazia-monitor.log}"
 MONITOR_PROC_DIR="${MONITOR_PROC_DIR:-/proc}"
@@ -487,16 +487,21 @@ monitor_print() {
 	esac
 }
 
-# Writes state.json atomically (the web container reads it through a read-only mount of the directory).
+# The directory the web container reads (its own read-only mount, so it never sees the root-only state).
+monitor_public_dir() {
+	mkdir -p "$MONITOR_PUBLIC_DIR" 2>/dev/null || return 1
+	chmod 755 "$MONITOR_PUBLIC_DIR" 2>/dev/null || true
+	[[ -w "$MONITOR_PUBLIC_DIR" ]]
+}
+
+# Writes state.json atomically: a reader never sees half a file (the mount is of the directory, not the file).
 monitor_write_state() {
 	local tmp
-	mkdir -p "$MENTAZIA_STATE_DIR" 2>/dev/null || return 0
-	[[ -w "$MENTAZIA_STATE_DIR" ]] || return 0
-	chmod 755 "$MENTAZIA_STATE_DIR" 2>/dev/null || true
-	tmp="$(mktemp "$MENTAZIA_STATE_DIR/.state.XXXXXX")" || return 0
+	monitor_public_dir || return 0
+	tmp="$(mktemp "$MONITOR_PUBLIC_DIR/.state.XXXXXX")" || return 0
 	monitor_json >"$tmp"
 	chmod 644 "$tmp"
-	mv -f "$tmp" "$MENTAZIA_STATE_DIR/state.json"
+	mv -f "$tmp" "$MONITOR_PUBLIC_DIR/state.json"
 }
 
 health_check() {
@@ -592,6 +597,15 @@ notify_operator() {
 }
 
 # ── Supervision continue ─────────────────────────────────────────────────────
+monitor_scheduled() { grep -qs ' monitor run' "$CRON_FILE"; }
+
+# The line install_cron (host.sh) adds to the instance's cron file, unless the operator turned monitoring off.
+monitor_cron_line() {
+	[[ -f "$MENTAZIA_STATE_DIR/monitor.disabled" ]] && return 0
+	printf '*/5 * * * * root flock -n /run/mentazia-monitor.lock "%s/deploy/mentazia.sh" monitor run >> "%s" 2>&1\n' \
+		"$APP_DIR" "$MONITOR_LOG_FILE"
+}
+
 monitor_state_file() { printf '%s/monitor.state' "$MENTAZIA_STATE_DIR"; }
 
 # The alerting memory: what was last reported, what is waiting for confirmation, and the last ping.
@@ -619,7 +633,7 @@ monitor_state_save() {
 
 monitor_state_json() {
 	local cron=false ping=false
-	[[ -f "$MONITOR_CRON_FILE" ]] && cron=true
+	monitor_scheduled && cron=true
 	[[ -n "$(get_env MONITOR_PING_URL)" ]] && ping=true
 	printf '{"scheduled":%s,"pingConfigured":%s,"lastPingAt":%s,"lastPingCode":%s,"alertingSince":%s,"notifiedAt":%s}' \
 		"$cron" "$ping" "$(json_str_or_null "$(iso_from_epoch "${MON[ping_at]:-}")")" "$(json_num_or_null "${MON[ping_code]:-}")" \
@@ -735,14 +749,9 @@ monitor_install() {
 	ensure_secret MONITOR_HEALTH_TOKEN hex
 	chmod 600 "$ENV_FILE"
 	mkdir -p "$MENTAZIA_STATE_DIR"
-	chmod 755 "$MENTAZIA_STATE_DIR"
-	cat >"$MONITOR_CRON_FILE" <<EOF
-# Mentazia : supervision toutes les 5 minutes (alerte par e-mail au changement d'état, ping externe).
-SHELL=/bin/bash
-PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-*/5 * * * * root flock -n /run/mentazia-monitor.lock "$APP_DIR/deploy/mentazia.sh" monitor run >> "$MONITOR_LOG_FILE" 2>&1
-EOF
-	chmod 644 "$MONITOR_CRON_FILE"
+	rm -f "$MENTAZIA_STATE_DIR/monitor.disabled"
+	monitor_public_dir || true
+	install_cron >/dev/null
 	cat >"$MONITOR_LOGROTATE_FILE" <<EOF
 $MONITOR_LOG_FILE {
 	weekly
@@ -752,7 +761,7 @@ $MONITOR_LOG_FILE {
 	notifempty
 }
 EOF
-	ok "Supervision programmée ($MONITOR_CRON_FILE), journal : $MONITOR_LOG_FILE"
+	ok "Supervision programmée toutes les 5 minutes ($CRON_FILE), journal : $MONITOR_LOG_FILE"
 	[[ -n "$(get_env MONITOR_PING_URL)" ]] || warn "Pas d'URL de ping : personne ne sera prévenu si le serveur entier s'arrête (voir docs/exploitation/supervision.md)."
 	echo "  Le détail complet de /api/health pour la supervision sera actif au prochain « restart » ou « update »."
 	echo "  Testez l'envoi : sudo $APP_DIR/deploy/mentazia.sh monitor test"
@@ -779,9 +788,9 @@ monitor_test() {
 }
 
 monitor_status() {
-	local file="$MENTAZIA_STATE_DIR/state.json"
+	local file="$MONITOR_PUBLIC_DIR/state.json"
 	monitor_state_load
-	if [[ -f "$MONITOR_CRON_FILE" ]]; then ok "Supervision programmée toutes les 5 minutes"; else warn "Supervision non programmée : sudo ./deploy/mentazia.sh monitor install"; fi
+	if monitor_scheduled; then ok "Supervision programmée toutes les 5 minutes"; else warn "Supervision non programmée : sudo ./deploy/mentazia.sh monitor install"; fi
 	[[ -f "$file" ]] && echo "  Dernier passage : $(sed -n 's/.*"generatedAt":"\([^"]*\)".*/\1/p' "$file")"
 	if [[ -n "${MON[confirmed]}" ]]; then
 		warn "Alerte en cours depuis $(iso_from_epoch "${MON[confirmed_since]}") : ${MON[confirmed]}"
@@ -794,7 +803,9 @@ monitor_status() {
 
 monitor_remove() {
 	require_root
-	rm -f "$MONITOR_CRON_FILE" "$MONITOR_LOGROTATE_FILE"
+	mkdir -p "$MENTAZIA_STATE_DIR"
+	touch "$MENTAZIA_STATE_DIR/monitor.disabled"
+	install_cron >/dev/null
 	ok "Supervision désactivée (l'état reste dans $MENTAZIA_STATE_DIR)"
 }
 

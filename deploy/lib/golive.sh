@@ -3,6 +3,7 @@
 # Go-live assistant: checks every launch step, says what is done, what is left (with the exact command
 # or screen) and what blocks, then writes a Markdown report. Read-only apart from the operator test
 # e-mail, the external ping and the first IndexNow submission; safe to run again at will.
+# Reports go to $MONITOR_PUBLIC_DIR (shown on /admin/instance).
 # Part of deploy/mentazia.sh — sourced, never run directly. Uses monitor.sh.
 
 golive_manual_file() { printf '%s/go-live-confirmed' "$MENTAZIA_STATE_DIR"; }
@@ -361,7 +362,7 @@ gl_check_backup() {
 
 gl_check_monitoring() {
 	local code
-	if [[ -f "$MONITOR_CRON_FILE" ]]; then
+	if monitor_scheduled; then
 		gl_add monitor.cron ok "Supervision toutes les 5 minutes" "programmée"
 	else
 		gl_add monitor.cron blocker "Supervision toutes les 5 minutes" "non programmée : personne n'est prévenu d'une panne" "$(gl_mentazia monitor install)"
@@ -567,14 +568,13 @@ golive_write_report() {
 	local generated stamp report
 	generated="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 	stamp="$(date -u +%Y-%m-%d-%H%M%S)"
-	mkdir -p "$MENTAZIA_STATE_DIR"
-	chmod 755 "$MENTAZIA_STATE_DIR"
-	report="$MENTAZIA_STATE_DIR/go-live-$stamp.md"
+	monitor_public_dir || die "Impossible d'écrire dans $MONITOR_PUBLIC_DIR"
+	report="$MONITOR_PUBLIC_DIR/go-live-$stamp.md"
 	golive_markdown "$generated" >"$report"
-	golive_json "$generated" "$(basename "$report")" >"$MENTAZIA_STATE_DIR/.go-live-latest.json"
-	mv -f "$MENTAZIA_STATE_DIR/.go-live-latest.json" "$MENTAZIA_STATE_DIR/go-live-latest.json"
-	chmod 644 "$report" "$MENTAZIA_STATE_DIR/go-live-latest.json"
-	find "$MENTAZIA_STATE_DIR" -maxdepth 1 -name 'go-live-*.md' -printf '%T@ %p\n' | sort -rn |
+	golive_json "$generated" "$(basename "$report")" >"$MONITOR_PUBLIC_DIR/.go-live-latest.json"
+	mv -f "$MONITOR_PUBLIC_DIR/.go-live-latest.json" "$MONITOR_PUBLIC_DIR/go-live-latest.json"
+	chmod 644 "$report" "$MONITOR_PUBLIC_DIR/go-live-latest.json"
+	find "$MONITOR_PUBLIC_DIR" -maxdepth 1 -name 'go-live-*.md' -printf '%T@ %p\n' | sort -rn |
 		tail -n +"$((GOLIVE_KEEP_REPORTS + 1))" | cut -d' ' -f2- | xargs -r rm -f
 	printf '%s' "$report"
 }

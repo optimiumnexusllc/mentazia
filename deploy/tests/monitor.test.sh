@@ -6,20 +6,20 @@ set -uo pipefail
 # shellcheck source=deploy/tests/monitor-testlib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/monitor-testlib.sh"
 
-state_json() { cat "$MENTAZIA_STATE_DIR/state.json"; }
-check_status() { jq -r --arg id "$1" '.checks[] | select(.id == $id) | .status' "$MENTAZIA_STATE_DIR/state.json"; }
+state_json() { cat "$MONITOR_PUBLIC_DIR/state.json"; }
+check_status() { jq -r --arg id "$1" '.checks[] | select(.id == $id) | .status' "$MONITOR_PUBLIC_DIR/state.json"; }
 
 test_healthy_server_passes() {
 	local code=0 output
 	output="$(health_check)" || code=$?
 	check equals "$code" 0
 	check has "$output" "Tout va bien"
-	check jq -e '.status == "ok" and (.checks | length) > 15' "$MENTAZIA_STATE_DIR/state.json"
-	check jq -e '.certificates | length == 3 and all(.daysLeft >= 59)' "$MENTAZIA_STATE_DIR/state.json"
-	check jq -e '.migrations.applied == 2 and .migrations.pending == 0' "$MENTAZIA_STATE_DIR/state.json"
-	check jq -e '.backup.lastOkAt != null and .disks[0].usedPercent == 45' "$MENTAZIA_STATE_DIR/state.json"
-	check equals "$(stat -c %a "$MENTAZIA_STATE_DIR/state.json")" 644
-	CHECK_MESSAGE="state.json sans secret" check no_secret_in "$MENTAZIA_STATE_DIR/state.json"
+	check jq -e '.status == "ok" and (.checks | length) > 15' "$MONITOR_PUBLIC_DIR/state.json"
+	check jq -e '.certificates | length == 3 and all(.daysLeft >= 59)' "$MONITOR_PUBLIC_DIR/state.json"
+	check jq -e '.migrations.applied == 2 and .migrations.pending == 0' "$MONITOR_PUBLIC_DIR/state.json"
+	check jq -e '.backup.lastOkAt != null and .disks[0].usedPercent == 45' "$MONITOR_PUBLIC_DIR/state.json"
+	check equals "$(stat -c %a "$MONITOR_PUBLIC_DIR/state.json")" 644
+	CHECK_MESSAGE="state.json sans secret" check no_secret_in "$MONITOR_PUBLIC_DIR/state.json"
 }
 
 test_json_output_is_valid() {
@@ -48,7 +48,7 @@ test_certificate_close_to_expiry() {
 	check equals "$(check_status tls.app.example.test)" fail
 	check equals "$(check_status tls.www.example.test)" warn
 	check equals "$(check_status tls.example.test)" fail
-	check jq -e '.certificates[] | select(.host == "www.example.test") | .daysLeft == 14 or .daysLeft == 15' "$MENTAZIA_STATE_DIR/state.json"
+	check jq -e '.certificates[] | select(.host == "www.example.test") | .daysLeft == 14 or .daysLeft == 15' "$MONITOR_PUBLIC_DIR/state.json"
 }
 
 test_full_disk_and_inodes() {
@@ -79,7 +79,7 @@ test_pending_migrations_and_idle_worker() {
 	echo 7200 >"$FAKE_DIR/sql/worker_idle"
 	health_check >/dev/null || true
 	check equals "$(check_status migrations)" fail
-	check jq -e '.migrations.pending == 1' "$MENTAZIA_STATE_DIR/state.json"
+	check jq -e '.migrations.pending == 1' "$MONITOR_PUBLIC_DIR/state.json"
 	check equals "$(check_status worker)" fail
 	echo "exited|none|1|0|2026-12-01T09:59:00Z" >"$FAKE_DIR/containers/migrate"
 	echo 1700000001000 >"$FAKE_DIR/sql/migrations_last"
@@ -100,7 +100,7 @@ test_missing_keys_and_maintenance() {
 	echo on >"$FAKE_DIR/sql/maintenance"
 	health_check >/dev/null || true
 	check equals "$(check_status config.keys)" fail
-	check jq -e '.checks[] | select(.id == "config.keys") | .detail | contains("CLORO_API_KEY") and contains("TYPESAFE_API_KEY")' "$MENTAZIA_STATE_DIR/state.json"
+	check jq -e '.checks[] | select(.id == "config.keys") | .detail | contains("CLORO_API_KEY") and contains("TYPESAFE_API_KEY")' "$MONITOR_PUBLIC_DIR/state.json"
 	check equals "$(check_status maintenance)" warn
 }
 
@@ -133,8 +133,8 @@ test_release_contract_is_used() {
 	release_current() { echo v1.2.0; }
 	release_target() { echo v1.3.0; }
 	health_check >/dev/null || true
-	check jq -e '.version.current == "v1.2.0" and .version.available == "v1.3.0"' "$MENTAZIA_STATE_DIR/state.json"
-	check jq -e '.checks[] | select(.id == "version") | .detail | contains("sudo ./deploy/mentazia.sh update")' "$MENTAZIA_STATE_DIR/state.json"
+	check jq -e '.version.current == "v1.2.0" and .version.available == "v1.3.0"' "$MONITOR_PUBLIC_DIR/state.json"
+	check jq -e '.checks[] | select(.id == "version") | .detail | contains("sudo ./deploy/mentazia.sh update")' "$MONITOR_PUBLIC_DIR/state.json"
 }
 
 test_one_alert_per_state_change() {
@@ -149,14 +149,14 @@ test_one_alert_per_state_change() {
 	monitor_run >/dev/null
 	CHECK_MESSAGE="pas de nouvelle alerte tant que rien ne change" check equals "$(resend_calls)" 1
 	check has "$(cat "$FAKE_DIR/curl.bodies.log")" "[ÉCHEC] Service web"
-	check jq -e '.monitor.alertingSince != null' "$MENTAZIA_STATE_DIR/state.json"
+	check jq -e '.monitor.alertingSince != null' "$MONITOR_PUBLIC_DIR/state.json"
 	healthy_server
 	monitor_run >/dev/null
 	monitor_run >/dev/null
 	CHECK_MESSAGE="une alerte de retour à la normale" check equals "$(resend_calls)" 2
 	check has "$(cat "$FAKE_DIR/curl.bodies.log")" "Retour à la normale"
 	check has "$(cat "$FAKE_DIR/curl.bodies.log")" "[RÉSOLU] Service web"
-	check jq -e '.monitor.alertingSince == null' "$MENTAZIA_STATE_DIR/state.json"
+	check jq -e '.monitor.alertingSince == null' "$MONITOR_PUBLIC_DIR/state.json"
 }
 
 test_blip_does_not_alert() {
@@ -184,7 +184,7 @@ test_reminder_while_still_failing() {
 test_external_ping_success_and_failure() {
 	monitor_run >/dev/null
 	check grep -q '^>>> https://hc-ping.com/abc$' "$FAKE_DIR/curl.bodies.log"
-	check jq -e '.monitor.lastPingCode == 200 and .monitor.pingConfigured' "$MENTAZIA_STATE_DIR/state.json"
+	check jq -e '.monitor.lastPingCode == 200 and .monitor.pingConfigured' "$MONITOR_PUBLIC_DIR/state.json"
 	rm "$FAKE_DIR/containers/web"
 	: >"$FAKE_DIR/curl.bodies.log"
 	monitor_run >/dev/null
@@ -232,13 +232,18 @@ test_recipients_fall_back_to_admins() {
 
 test_install_schedules_every_five_minutes() {
 	monitor_install >/dev/null
-	check grep -qE '^\*/5 \* \* \* \* root flock -n .*mentazia.sh" monitor run' "$MONITOR_CRON_FILE"
+	check grep -qE '^\*/5 \* \* \* \* root flock -n .*mentazia.sh" monitor run' "$CRON_FILE"
 	check grep -qE '^MONITOR_HEALTH_TOKEN=[0-9a-f]{64}$' "$ENV_FILE"
 	check equals "$(stat -c %a "$ENV_FILE")" 600
 	local token
 	token="$(grep '^MONITOR_HEALTH_TOKEN=' "$ENV_FILE")"
 	monitor_install >/dev/null
 	CHECK_MESSAGE="relancer l'installation garde le même jeton" check equals "$(grep '^MONITOR_HEALTH_TOKEN=' "$ENV_FILE")" "$token"
+	monitor_remove >/dev/null
+	CHECK_MESSAGE="« monitor remove » retire la ligne" check lacks "$(cat "$CRON_FILE")" "monitor run"
+	check grep -q 'mentazia.sh backup' "$CRON_FILE"
+	monitor_install >/dev/null
+	check grep -q ' monitor run' "$CRON_FILE"
 }
 
 echo "monitor.sh"

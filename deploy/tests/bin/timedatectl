@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+echo "timedatectl $*" >>"${FAKE_LOG:-/dev/null}"
+[[ "$1" == show ]] && echo "${FAKE_NTP:-yes}"
+exit 0
