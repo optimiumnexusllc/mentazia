@@ -137,12 +137,12 @@ function noticeContent(notice: DueNotice, orgName: string): EmailContent {
 }
 
 /**
- * A reminder is pointless once a card subscription has taken over, and "back on
- * the free plan" is only true when the organization really is.
+ * A reminder is pointless once a card subscription has taken over, and "your
+ * paid period has ended" is only true when no paid plan has taken over.
  */
 async function noticeStillTrue(notice: DueNotice): Promise<boolean> {
 	const state = await getOrgBillingState(notice.organizationId, { mode: "cloud" });
-	if (notice.kind === "ended") return state.entitlements.planKey === "free";
+	if (notice.kind === "ended") return state.entitlements.planKey === null || state.entitlements.planKey === "free";
 	return (
 		state.prepaid?.periodEnd.getTime() === notice.periodEnd.getTime() && state.entitlements.planKey === notice.plan
 	);

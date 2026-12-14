@@ -3,6 +3,10 @@
  * are written and opened only to call the provider; what leaves this module for
  * a browser is the hint. Any change of credentials or mode switches the provider
  * off until a new connection test passes.
+ *
+ * Only a live account is offered to customers: in test mode payments confirm by
+ * themselves, so a test account is offered only to the organizations listed for
+ * it, and a payment made in test mode grants a plan only to them.
  */
 
 import { randomBytes } from "node:crypto";
@@ -22,6 +26,8 @@ import { buildProvider, checkCredentials } from "./providers";
 import type { FetchLike, MobileMoneyProvider, ProviderMode } from "./types";
 
 const WEBHOOK_TOKEN_BYTES = 24;
+const MAX_TEST_ORGANIZATIONS = 20;
+const MAX_ORGANIZATION_ID = 200;
 
 export function newWebhookToken(): string {
 	return `mzw_${randomBytes(WEBHOOK_TOKEN_BYTES).toString("base64url")}`;
@@ -35,6 +41,7 @@ export interface ProviderConfigView {
 	credentialHint: string | null;
 	countries: string[];
 	supportedCountries: string[];
+	testOrganizationIds: string[];
 	webhookToken: string | null;
 	testedAt: string | null;
 	testOk: boolean;
@@ -53,6 +60,7 @@ function view(provider: MobileMoneyProviderId, row: ProviderRow | undefined): Pr
 		credentialHint: row?.credentialHint ?? null,
 		countries: row?.countries ?? [],
 		supportedCountries: Object.keys(PROVIDER_COUNTRIES[provider]),
+		testOrganizationIds: row?.testOrganizationIds ?? [],
 		webhookToken: row?.webhookToken ?? null,
 		testedAt: row?.testedAt?.toISOString() ?? null,
 		testOk: row?.testOk ?? false,
@@ -79,7 +87,47 @@ async function providerRow(provider: MobileMoneyProviderId): Promise<ProviderRow
 export type SaveConfigResult = { ok: true; config: ProviderConfigView } | { ok: false; error: string };
 
 function auditView(row: ProviderRow | undefined) {
-	return row ? { mode: row.mode, enabled: row.enabled, hint: row.credentialHint, countries: row.countries } : null;
+	return row
+		? {
+				mode: row.mode,
+				enabled: row.enabled,
+				hint: row.credentialHint,
+				countries: row.countries,
+				testOrganizationIds: row.testOrganizationIds,
+			}
+		: null;
+}
+
+/**
+ * The mode a save ends with: a Flutterwave key says whether it is a test or a
+ * live key, whatever the form says; CinetPay keys do not, so the administrator's
+ * choice stands. Used to ask for the "LIVE" confirmation before saving.
+ */
+export function modeAfterSave(
+	provider: MobileMoneyProviderId,
+	credentials: Record<string, unknown> | null | undefined,
+	requested: ProviderMode,
+	storedMode: string | null,
+): ProviderMode {
+	if (credentials) {
+		const checked = checkCredentials(provider, credentials);
+		if (checked.ok && checked.mode) return checked.mode;
+		return requested;
+	}
+	if (provider === "flutterwave" && storedMode) return storedMode === "live" ? "live" : "test";
+	return requested;
+}
+
+function cleanOrganizationIds(ids: string[] | undefined, fallback: string[]): string[] {
+	if (!ids) return fallback;
+	const cleaned = ids.map((id) => id.trim()).filter((id) => id.length > 0 && id.length <= MAX_ORGANIZATION_ID);
+	return [...new Set(cleaned)].slice(0, MAX_TEST_ORGANIZATIONS);
+}
+
+export async function storedProviderMode(provider: MobileMoneyProviderId): Promise<ProviderMode | null> {
+	const row = await providerRow(provider);
+	if (!row) return null;
+	return row.mode === "live" ? "live" : "test";
 }
 
 /** Credentials are optional on an update: left out, the stored ones are kept (and stay hidden). */
@@ -88,6 +136,8 @@ export async function saveProviderConfig(input: {
 	credentials?: Record<string, unknown> | null;
 	countries: string[];
 	mode: ProviderMode;
+	/** Organizations allowed to pay through the provider in test mode; left out, the stored list is kept. */
+	testOrganizationIds?: string[];
 	actor: string;
 }): Promise<SaveConfigResult> {
 	const before = await providerRow(input.provider);
@@ -97,25 +147,21 @@ export async function saveProviderConfig(input: {
 	);
 	let sealed = before?.sealedCredentials ?? null;
 	let hint = before?.credentialHint ?? null;
-	let mode = input.mode;
 	if (input.credentials) {
 		const checked = checkCredentials(input.provider, input.credentials);
 		if (!checked.ok) return { ok: false, error: checked.error };
 		sealed = sealSecret(JSON.stringify(checked.credentials));
 		hint = checked.hint;
-		mode = checked.mode ?? input.mode;
 	}
 	if (!sealed || !hint) return { ok: false, error: "credentials_required" };
-	if (!input.credentials && before && before.mode !== mode && input.provider === "flutterwave") {
-		// A Flutterwave key is either a test or a live key: the mode follows the key.
-		mode = before.mode === "live" ? "live" : "test";
-	}
+	const mode = modeAfterSave(input.provider, input.credentials, input.mode, before?.mode ?? null);
 	const retest = Boolean(input.credentials) || before?.mode !== mode;
 	const values = {
 		mode,
 		sealedCredentials: sealed,
 		credentialHint: hint,
 		countries,
+		testOrganizationIds: cleanOrganizationIds(input.testOrganizationIds, before?.testOrganizationIds ?? []),
 		updatedBy: input.actor,
 		...(retest ? { enabled: false, testOk: false, testedAt: null, testMessage: null } : {}),
 	};
@@ -176,10 +222,14 @@ export async function setProviderEnabled(
 	provider: MobileMoneyProviderId,
 	enabled: boolean,
 	actor: string,
-): Promise<{ ok: true; config: ProviderConfigView } | { ok: false; error: "not_tested" | "not_configured" }> {
+): Promise<
+	{ ok: true; config: ProviderConfigView } | { ok: false; error: "not_tested" | "not_configured" | "test_mode" }
+> {
 	const before = await providerRow(provider);
 	if (!before) return { ok: false, error: "not_configured" };
 	if (enabled && !before.testOk) return { ok: false, error: "not_tested" };
+	// A test account confirms payments by itself: customers would get paid plans for nothing.
+	if (enabled && before.mode !== "live") return { ok: false, error: "test_mode" };
 	const [row] = await db
 		.update(mobileMoneyProviders)
 		.set({ enabled, updatedBy: actor })
@@ -189,7 +239,7 @@ export async function setProviderEnabled(
 		kind: enabled ? "config_enabled" : "config_disabled",
 		actor,
 		provider,
-		detail: { mode: row.mode, countries: row.countries },
+		detail: { mode: row.mode, countries: row.countries, before: { enabled: before.enabled }, after: { enabled } },
 	});
 	return { ok: true, config: view(provider, row) };
 }
@@ -205,21 +255,37 @@ export async function rotateWebhookToken(provider: MobileMoneyProviderId, actor:
 	return view(provider, row);
 }
 
-/** Enabled, tested providers that collect in `country`, in the order the console lists them. */
-export async function providersForCountry(country: string): Promise<MobileMoneyProviderId[]> {
-	const rows = await db.select().from(mobileMoneyProviders).where(eq(mobileMoneyProviders.enabled, true));
+/**
+ * Whether customers of `organizationId` may pay through this provider: a live,
+ * enabled, tested account; or, in test mode, a tested account that lists the
+ * organization among its test organizations.
+ */
+export function providerServes(row: ProviderRow, organizationId: string | null | undefined): boolean {
+	if (!row.testOk) return false;
+	if (row.mode === "live") return row.enabled;
+	return Boolean(organizationId && row.testOrganizationIds.includes(organizationId));
+}
+
+/** Providers that collect in `country` for this organization, in the order the console lists them. */
+export async function providersForCountry(
+	country: string,
+	organizationId?: string | null,
+): Promise<MobileMoneyProviderId[]> {
+	const rows = await db.select().from(mobileMoneyProviders);
 	const code = country.toUpperCase();
 	return MOBILE_MONEY_PROVIDERS.filter((id) => {
 		const row = rows.find((candidate) => candidate.provider === id);
-		return row?.testOk === true && row.countries.includes(code);
+		return row !== undefined && providerServes(row, organizationId) && row.countries.includes(code);
 	});
 }
 
-/** Every country an enabled provider collects in, with the providers for each. */
-export async function coveredCountries(): Promise<Record<string, MobileMoneyProviderId[]>> {
-	const rows = await db.select().from(mobileMoneyProviders).where(eq(mobileMoneyProviders.enabled, true));
+/** Every country a provider collects in for this organization (live providers only without one). */
+export async function coveredCountries(
+	organizationId?: string | null,
+): Promise<Record<string, MobileMoneyProviderId[]>> {
+	const rows = await db.select().from(mobileMoneyProviders);
 	const pairs = rows
-		.filter((row) => row.testOk && isMobileMoneyProviderId(row.provider))
+		.filter((row) => isMobileMoneyProviderId(row.provider) && providerServes(row, organizationId))
 		.flatMap((row) => row.countries.map((country) => [country, row.provider as MobileMoneyProviderId] as const));
 	const countries = [...new Set(pairs.map(([country]) => country))];
 	return Object.fromEntries(

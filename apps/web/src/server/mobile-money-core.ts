@@ -23,6 +23,8 @@ import { getOrgBillingState } from "@workspace/lib/entitlements";
 import { coveredCountries, type PaymentRow, stripeRule } from "@workspace/lib/mobile-money";
 import { and, desc, eq } from "drizzle-orm";
 
+export { shouldAskProvider } from "./mobile-money-poll";
+
 const RECENT_PAYMENTS = 10;
 
 export interface CountryOption {
@@ -83,8 +85,9 @@ export function paymentView(row: PaymentRow): PaymentView {
 	};
 }
 
-export async function countryOptions(): Promise<CountryOption[]> {
-	const covered = await coveredCountries();
+/** The countries this organization can pay from: live providers, and test ones that list it. */
+export async function countryOptions(organizationId?: string | null): Promise<CountryOption[]> {
+	const covered = await coveredCountries(organizationId);
 	return Object.entries(covered)
 		.flatMap(([code, providers]) => {
 			const currency = mobileMoneyCurrency(code);
@@ -125,7 +128,7 @@ export async function mobileMoneyOptions(
 	now = new Date(),
 ): Promise<MobileMoneyOptions> {
 	const [countries, state, payments] = await Promise.all([
-		countryOptions(),
+		countryOptions(organizationId),
 		getOrgBillingState(organizationId, { mode: "cloud", now }),
 		db
 			.select()

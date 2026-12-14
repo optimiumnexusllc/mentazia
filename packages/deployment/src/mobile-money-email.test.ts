@@ -44,4 +44,37 @@ describe("mobile money e-mails", () => {
 		expect(["3 jours", "3 days"].some((phrase) => email.text.includes(phrase))).toBe(true);
 		expect(prepaidEndedEmail({ orgName: "Acme", url }).html).toContain(url);
 	});
+
+	it("states the end of a period in UTC, as it is computed", () => {
+		const periodEnd = new Date("2027-01-31T23:30:00Z");
+		const reminder = prepaidReminderEmail({ orgName: "Acme", plan: "pro", periodEnd, daysLeft: 1, url: "https://x" });
+		expect(reminder.text).toMatch(/31 (janvier|January) 2027 (à|at) 23:30 UTC/);
+		const receipt = prepaidReceiptEmail({
+			orgName: "Acme",
+			plan: "pro",
+			months: 1,
+			amount: AMOUNT,
+			currency: "XOF",
+			provider: "flutterwave",
+			reference: "MZM0",
+			paymentMethod: null,
+			payerPhoneMasked: null,
+			paidAt: new Date("2026-12-31T23:30:00Z"),
+			periodEnd,
+			url: "https://x",
+		});
+		expect(receipt.text).toContain("23:30 UTC");
+	});
+
+	it("does not promise the free plan when a paid period ends", () => {
+		const ended = prepaidEndedEmail({ orgName: "Acme", url: "https://x" });
+		const reminder = prepaidReminderEmail({
+			orgName: "Acme",
+			plan: "pro",
+			periodEnd: new Date(),
+			daysLeft: WEEK,
+			url: "https://x",
+		});
+		expect(`${ended.text} ${reminder.text}`).not.toMatch(/gratuite|free plan/);
+	});
 });

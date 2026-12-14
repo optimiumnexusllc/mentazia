@@ -111,8 +111,8 @@ function Blockers({ page }: { page: MobileMoneyPage }) {
 					</AlertTitle>
 					<AlertDescription>
 						{tl(
-							`Votre période payée s’est terminée le ${formatDay(prepaid.periodEnd)}. Le suivi continue jusqu’au ${formatDay(prepaid.graceEndsAt)} ; renouvelez avant pour ne pas repasser à l’offre gratuite.`,
-							`Your paid period ended on ${formatDay(prepaid.periodEnd)}. Tracking goes on until ${formatDay(prepaid.graceEndsAt)}; renew before then to stay off the free plan.`,
+							`Votre période payée s’est terminée le ${formatDay(prepaid.periodEnd)}. Le suivi continue jusqu’au ${formatDay(prepaid.graceEndsAt)} ; renouvelez avant pour que le suivi ne s’arrête pas.`,
+							`Your paid period ended on ${formatDay(prepaid.periodEnd)}. Tracking goes on until ${formatDay(prepaid.graceEndsAt)}; renew before then to keep tracking on.`,
 						)}
 					</AlertDescription>
 				</Alert>

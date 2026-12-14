@@ -379,6 +379,13 @@
       "when": 1797238936018,
       "tag": "0053_billing_catalog_prices",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1797238969646,
+      "tag": "0054_mobile_money_fixes",
+      "breakpoints": true
     }
   ]
 }

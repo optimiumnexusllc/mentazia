@@ -36,6 +36,14 @@ function providerLabel(provider: string): string {
 }
 
 const ACTIVATABLE = new Set(["pending", "failed", "expired", "review"]);
+/** refund_unknown: the last request went unanswered; a new attempt first asks the provider what it has. */
+const REFUNDABLE_BY_API = new Set(["succeeded", "refund_unknown", "refund_failed"]);
+
+function refundAction(payment: Payment): "refund" | "record" | null {
+	if (payment.purpose !== "subscription") return null;
+	if (payment.refundApi) return REFUNDABLE_BY_API.has(payment.status) ? "refund" : null;
+	return payment.status === "succeeded" ? "record" : null;
+}
 
 export function PaymentsTable({ payments, onChange }: { payments: Payment[]; onChange: () => void }) {
 	const [action, setAction] = useState<Action>(null);
@@ -132,13 +140,13 @@ export function PaymentsTable({ payments, onChange }: { payments: Payment[]; onC
 												{tl("Activer manuellement", "Activate Manually")}
 											</Button>
 										)}
-										{payment.status === "succeeded" && payment.purpose === "subscription" && (
+										{refundAction(payment) && (
 											<Button
 												size="sm"
 												variant="ghost"
-												onClick={() => setAction({ kind: payment.refundApi ? "refund" : "record", payment })}
+												onClick={() => setAction({ kind: refundAction(payment) ?? "record", payment })}
 											>
-												{payment.refundApi
+												{refundAction(payment) === "refund"
 													? tl("Rembourser", "Refund")
 													: tl("Enregistrer un remboursement", "Record a Refund")}
 											</Button>
@@ -198,17 +206,39 @@ function ActionDialogs({ action, onClose, onDone }: { action: Action; onClose: (
 	const [reason, setReason] = useState("");
 	const [refundReference, setRefundReference] = useState("");
 	const [revoke, setRevoke] = useState(true);
+	const [revokeUntil, setRevokeUntil] = useState("");
 	const payment = action?.payment;
 	if (!payment) return null;
 	const live = payment.mode === "live";
+	const until = revoke && revokeUntil ? revokeUntil : null;
 	const revokeBox = (
-		<label className="flex items-center gap-2 text-sm">
-			<input type="checkbox" checked={revoke} onChange={(event) => setRevoke(event.target.checked)} />
-			{tl(
-				`Retirer les ${payment.months ?? 0} mois accordés par ce paiement`,
-				`Take back the ${payment.months ?? 0} months this payment granted`,
+		<div className="space-y-2">
+			<label className="flex items-center gap-2 text-sm">
+				<input type="checkbox" checked={revoke} onChange={(event) => setRevoke(event.target.checked)} />
+				{tl(
+					"Retirer ce que ce paiement a accordé (sa valeur, convertie à l’offre en cours)",
+					"Take back what this payment granted (its value, converted to the current plan)",
+				)}
+			</label>
+			{revoke && (
+				<div className="space-y-1">
+					<Label htmlFor={`${id}-until`}>{tl("Ou fin de période à appliquer", "Or Period End to Apply")}</Label>
+					<Input
+						id={`${id}-until`}
+						type="date"
+						className="w-44"
+						value={revokeUntil}
+						onChange={(event) => setRevokeUntil(event.target.value)}
+					/>
+					<p className="text-xs text-muted-foreground">
+						{tl(
+							"Facultatif ; obligatoire pour un ancien paiement quand l’offre a changé depuis. Jamais plus tard que la fin actuelle ni avant aujourd’hui.",
+							"Optional; required for an older payment when the plan has changed since. Never later than the current end nor before today.",
+						)}
+					</p>
+				</div>
 			)}
-		</label>
+		</div>
 	);
 
 	return (
@@ -240,15 +270,17 @@ function ActionDialogs({ action, onClose, onDone }: { action: Action; onClose: (
 				open={action.kind === "refund"}
 				title={tl("Rembourser par l’API", "Refund Through the API")}
 				description={tl(
-					`Rembourse ${payment.amount} ${payment.currency} sur le portefeuille du client par l’API ${providerLabel(payment.provider)}. Les remboursements mobile money prennent quelques jours.`,
-					`Refunds ${payment.amount} ${payment.currency} to the customer’s wallet through the ${providerLabel(payment.provider)} API. Mobile money refunds take a few days.`,
+					`Rembourse ${payment.amount} ${payment.currency} sur le portefeuille du client par l’API ${providerLabel(payment.provider)}. Les remboursements mobile money prennent quelques jours. Si une demande précédente est restée sans réponse, Mentazia demande d’abord au prestataire si elle a abouti.`,
+					`Refunds ${payment.amount} ${payment.currency} to the customer’s wallet through the ${providerLabel(payment.provider)} API. Mobile money refunds take a few days. If an earlier request went unanswered, Mentazia first asks the provider whether it went through.`,
 				)}
 				subject={payment.reference}
 				live={live}
 				destructive
 				actionLabel={tl("Rembourser", "Refund")}
 				onConfirm={async (confirmText) => {
-					await refundMobileMoneyPaymentFn({ data: { paymentId: payment.id, revoke, confirmText } });
+					await refundMobileMoneyPaymentFn({
+						data: { paymentId: payment.id, revoke, revokeUntil: until, confirmText },
+					});
 					onDone();
 				}}
 				onClose={onClose}
@@ -267,7 +299,7 @@ function ActionDialogs({ action, onClose, onDone }: { action: Action; onClose: (
 				actionLabel={tl("Enregistrer", "Record")}
 				onConfirm={async (confirmText) => {
 					await recordMobileMoneyRefundFn({
-						data: { paymentId: payment.id, reference: refundReference, revoke, confirmText },
+						data: { paymentId: payment.id, reference: refundReference, revoke, revokeUntil: until, confirmText },
 					});
 					onDone();
 				}}

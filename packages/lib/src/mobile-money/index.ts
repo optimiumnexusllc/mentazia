@@ -6,5 +6,6 @@ export * from "./journal";
 export * from "./maintenance";
 export * from "./payments";
 export * from "./providers";
+export * from "./refunds";
 export * from "./types";
 export * from "./webhook";

@@ -222,8 +222,8 @@ function PayFooter({
 			</Button>
 			<p className="max-w-2xl text-sm text-muted-foreground">
 				{tl(
-					`Vous allez sur la page sécurisée de ${provider} pour choisir votre portefeuille et confirmer sur votre téléphone. Mentazia ne voit jamais votre code secret. L’offre s’active dès que le prestataire nous confirme le paiement, en général en moins d’une minute. Sans renouvellement, le suivi continue ${PREPAID_GRACE_DAYS} jours après la fin, puis l’organisation repasse à l’offre gratuite.`,
-					`You go to ${provider}’s secure page to pick your wallet and confirm on your phone. Mentazia never sees your PIN. The plan starts as soon as the provider confirms the payment to us, usually within a minute. Without a renewal, tracking goes on for ${PREPAID_GRACE_DAYS} days after the end, then the organization returns to the free plan.`,
+					`Vous allez sur la page sécurisée de ${provider} pour choisir votre portefeuille et confirmer sur votre téléphone. Mentazia ne voit jamais votre code secret. L’offre s’active dès que le prestataire nous confirme le paiement, en général en moins d’une minute. Sans renouvellement, le suivi continue ${PREPAID_GRACE_DAYS} jours après la fin, puis s’arrête (vos données restent consultables).`,
+					`You go to ${provider}’s secure page to pick your wallet and confirm on your phone. Mentazia never sees your PIN. The plan starts as soon as the provider confirms the payment to us, usually within a minute. Without a renewal, tracking goes on for ${PREPAID_GRACE_DAYS} days after the end, then stops (your data stays readable).`,
 				)}
 			</p>
 		</div>

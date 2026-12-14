@@ -129,7 +129,8 @@ export function createCinetPay(credentials: CinetPayCredentials, fetchImpl: Fetc
 			reference,
 			amount: wholeAmount(field(data, "amount")),
 			currency: text(field(data, "currency")),
-			providerTransactionId: text(field(data, "operator_id")),
+			// An empty operator id is no id: kept as "", it would collide with every other empty one.
+			providerTransactionId: text(field(data, "operator_id"))?.trim() || null,
 			paymentMethod: text(field(data, "payment_method")),
 			phone: null,
 			message: shortMessage(field(body, "message"), code),

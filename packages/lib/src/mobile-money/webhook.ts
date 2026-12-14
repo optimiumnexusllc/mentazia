@@ -71,7 +71,11 @@ export async function receiveWebhook(input: {
 		paymentId: payment.id,
 		organizationId: payment.organizationId,
 	});
-	const outcome = await confirmPayment(payment.id, { actor: "webhook", fetchImpl: input.fetchImpl });
+	const outcome = await confirmPayment(payment.id, {
+		actor: "webhook",
+		fetchImpl: input.fetchImpl,
+		transactionId: check.transactionId,
+	});
 	return settle(provider, check.digest, check.reference, outcome);
 }
 
@@ -81,8 +85,9 @@ async function settle(
 	reference: string,
 	outcome: ConfirmOutcome | null,
 ): Promise<WebhookOutcome> {
-	// A delivery the provider could not be asked about is not recorded, so its retry is processed again.
-	if (outcome?.state !== "error") {
+	// A delivery that settled nothing (provider not reachable, payment still pending there) is not
+	// recorded, so the provider's retry is processed again instead of being ignored as a replay.
+	if (outcome && outcome.state !== "error" && outcome.state !== "pending") {
 		await db.insert(mobileMoneyWebhookReceipts).values({ provider, digest, reference }).onConflictDoNothing();
 	}
 	return {

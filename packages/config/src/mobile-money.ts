@@ -111,12 +111,20 @@ export function prepaidOffers(currency: MobileMoneyCurrency): PrepaidOffer[] {
 
 /** Calendar months in UTC; the 31st plus one month lands on the last day of a shorter month. */
 export function addMonths(date: Date, months: number): Date {
+	return addMonthsAnchored(date, months, date.getUTCDate());
+}
+
+/**
+ * Calendar months landing on `anchorDay`, or on the last day of a shorter month:
+ * a period bought on the 31st ends on the 28th of February, then on the 31st of
+ * March, rather than drifting to the 28th for good.
+ */
+export function addMonthsAnchored(date: Date, months: number, anchorDay: number): Date {
 	const result = new Date(date.getTime());
-	const day = result.getUTCDate();
 	result.setUTCDate(1);
 	result.setUTCMonth(result.getUTCMonth() + months);
 	const lastDay = new Date(Date.UTC(result.getUTCFullYear(), result.getUTCMonth() + 1, 0)).getUTCDate();
-	result.setUTCDate(Math.min(day, lastDay));
+	result.setUTCDate(Math.min(anchorDay, lastDay));
 	return result;
 }
 
@@ -141,12 +149,40 @@ export interface PrepaidPeriod {
 	plan: PaidPlanKey;
 	periodStart: Date;
 	periodEnd: Date;
+	/** The day of the month renewals land on; null for periods stored before it was kept. */
+	anchorDay?: number | null;
+}
+
+export interface ExtendedPeriod extends PrepaidPeriod {
+	anchorDay: number;
+	/** What this purchase added, in time on its own plan: what a refund takes back. */
+	grantedMs: number;
+}
+
+function anchorOf(period: PrepaidPeriod): number {
+	return period.anchorDay ?? period.periodEnd.getUTCDate();
+}
+
+/** A stretch of time on one plan, expressed on another at the two plans' monthly prices. */
+export function convertDuration(ms: number, from: PaidPlanKey, to: PaidPlanKey): number {
+	if (from === to) return ms;
+	const fromMonthly = planPrice(from, "xof").monthly;
+	const toMonthly = planPrice(to, "xof").monthly;
+	return toMonthly > 0 ? Math.floor((ms * fromMonthly) / toMonthly) : 0;
+}
+
+function freshPeriod(plan: PaidPlanKey, months: PrepaidMonths, startMs: number, anchorDay: number): ExtendedPeriod {
+	const periodStart = new Date(startMs);
+	const periodEnd = addMonthsAnchored(periodStart, months, anchorDay);
+	return { plan, periodStart, periodEnd, anchorDay, grantedMs: periodEnd.getTime() - startMs };
 }
 
 /**
- * The period after a purchase. A renewal of the same plan adds months to the
- * end of the running period; a change of plan starts now, and the days left are
- * converted at the two plans' monthly prices so nothing paid is lost. A card
+ * The period after a purchase. A renewal of the same plan adds months to the end
+ * of the running period, on the same day of the month; a change of plan starts
+ * now, and the days left are converted at the two plans' monthly prices so
+ * nothing paid is lost and nothing is gained. During the grace days a purchase
+ * starts at the end of the old period: those days were used, not given. A card
  * subscription set to end pushes the start back to its end, never overlapping.
  */
 export function extendPrepaid(input: {
@@ -155,28 +191,28 @@ export function extendPrepaid(input: {
 	months: PrepaidMonths;
 	now: Date;
 	notBefore?: Date | null;
-}): PrepaidPeriod {
-	const base = new Date(Math.max(input.now.getTime(), input.notBefore?.getTime() ?? 0));
-	const current = input.current;
-	if (!current || current.periodEnd.getTime() <= base.getTime()) {
-		return { plan: input.plan, periodStart: base, periodEnd: addMonths(base, input.months) };
+}): ExtendedPeriod {
+	const { current, plan, months } = input;
+	const now = input.now.getTime();
+	const endMs = current?.periodEnd.getTime() ?? null;
+	const inGrace =
+		current !== null &&
+		endMs !== null &&
+		endMs <= now &&
+		derivePrepaidStanding(current.periodEnd, input.now) === "grace";
+	const base = Math.max(inGrace && endMs !== null ? endMs : now, input.notBefore?.getTime() ?? 0);
+	if (!current || endMs === null || endMs <= base) {
+		const continues = current?.plan === plan && endMs === base;
+		return freshPeriod(plan, months, base, continues && current ? anchorOf(current) : new Date(base).getUTCDate());
 	}
-	if (current.plan === input.plan) {
-		return {
-			plan: input.plan,
-			periodStart: current.periodStart,
-			periodEnd: addMonths(current.periodEnd, input.months),
-		};
+	if (current.plan === plan) {
+		const anchorDay = anchorOf(current);
+		const periodEnd = addMonthsAnchored(current.periodEnd, months, anchorDay);
+		return { plan, periodStart: current.periodStart, periodEnd, anchorDay, grantedMs: periodEnd.getTime() - endMs };
 	}
-	const remainingMs = current.periodEnd.getTime() - base.getTime();
-	const oldMonthly = planPrice(current.plan, "xof").monthly;
-	const newMonthly = planPrice(input.plan, "xof").monthly;
-	const creditMs = Math.floor((remainingMs * oldMonthly) / newMonthly);
-	return {
-		plan: input.plan,
-		periodStart: base,
-		periodEnd: addMonths(new Date(base.getTime() + creditMs), input.months),
-	};
+	const startMs = base + convertDuration(endMs - base, current.plan, plan);
+	const converted = freshPeriod(plan, months, startMs, new Date(startMs).getUTCDate());
+	return { ...converted, periodStart: new Date(base) };
 }
 
 /** "•••• 45": enough for a customer to recognise their number on a receipt, not enough to call it. */
