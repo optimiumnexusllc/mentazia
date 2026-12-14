@@ -21,6 +21,7 @@ const SEE_OTHER = 303;
 const FORBIDDEN = 403;
 const UNSUPPORTED = 415;
 const TOO_LARGE = 413;
+const BAD_REQUEST = 400;
 const CHUNK = 4096;
 const UNPROCESSABLE = 422;
 const OK = 200;
@@ -325,5 +326,28 @@ describe("public tool forms", () => {
 		// Behind the proxy the server sees http; the browser's origin is https.
 		expect(await status({ "x-forwarded-proto": "https" }, "http://www.mentazia.com/audit")).toBe(SEE_OTHER);
 		expect(await status({}, "http://www.mentazia.com/audit")).toBe(FORBIDDEN);
+	});
+
+	it("answer 400, not 500, when the body cannot be read", async () => {
+		const broken = new ReadableStream<Uint8Array>({
+			pull(controller) {
+				controller.error(new Error("connection reset"));
+			},
+		});
+		const request = new Request(`${SITE}/audit`, {
+			method: "POST",
+			body: broken,
+			duplex: "half",
+			headers: { "content-type": "application/x-www-form-urlencoded", origin: SITE },
+		} as RequestInit);
+		expect(
+			(
+				await handleToolPost(
+					request,
+					auditLike(async () => ({})),
+					OPTIONS,
+				)
+			).status,
+		).toBe(BAD_REQUEST);
 	});
 });

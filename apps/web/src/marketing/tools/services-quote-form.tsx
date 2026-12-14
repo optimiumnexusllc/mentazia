@@ -10,6 +10,7 @@ import type { PublicToolView } from "@/server/public-tools-fn";
 import { l } from "../layout";
 import { PAGES } from "../paths";
 import { CaptchaField } from "./captcha-field";
+import { ExpiredNotice } from "./expired-notice";
 import { fieldValue } from "./form-error";
 
 const DEFAULT_OFFER = "growth";
@@ -199,6 +200,7 @@ export function ServicesQuoteForm({
 				<input id="q-hp" name="hp" tabIndex={-1} autoComplete="off" />
 			</div>
 			<CaptchaField siteKey={captchaSiteKey} />
+			{outcome?.expired && <ExpiredNotice quote />}
 			{error && (
 				<p id="q-error" role="alert" tabIndex={-1} className="text-sm text-destructive">
 					{error.message}

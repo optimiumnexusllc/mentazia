@@ -14,6 +14,8 @@ export interface PublicToolView<R> {
 	values: Record<string, string | string[]>;
 	error?: FormError;
 	result?: R;
+	/** The page was opened with a token that is no longer (or never was) kept. */
+	expired?: boolean;
 }
 
 /** The page's response headers (a route's `headers`): set whenever it shows a visitor's outcome. */
@@ -27,7 +29,7 @@ const input = z.object({ token: z.string().max(TOKEN_MAX).optional() });
 async function view<R>(kind: "audit" | "ai-check" | "quote", token?: string): Promise<PublicToolView<R> | null> {
 	const { postedOutcome, readOutcome } = await import("./public-tools");
 	const outcome = postedOutcome(kind) ?? readOutcome(kind, token);
-	if (!outcome) return null;
+	if (!outcome) return token ? { values: {}, expired: true } : null;
 	return { values: outcome.values, error: outcome.error, result: outcome.result as R | undefined };
 }
 

@@ -17,6 +17,7 @@ import { l, MarketingShell } from "@/marketing/layout";
 import { APP_URL, PAGES } from "@/marketing/paths";
 import type { PublicToolView } from "@/server/public-tools-fn";
 import { CaptchaField } from "./captcha-field";
+import { ExpiredNotice } from "./expired-notice";
 import { fieldValue } from "./form-error";
 
 /**
@@ -160,6 +161,7 @@ export function AiCheckPage({
 									)}
 								</p>
 							)}
+							{outcome?.expired && <ExpiredNotice className="mt-3" />}
 							{error && (
 								<p id="check-error" role="alert" tabIndex={-1} className="mt-3 text-sm text-destructive">
 									{error.message}

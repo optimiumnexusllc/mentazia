@@ -18,6 +18,7 @@ import { APP_URL, PAGES } from "@/marketing/paths";
 import type { PublicToolView } from "@/server/public-tools-fn";
 import { AUDIT_FAQ } from "./audit-faq";
 import { CaptchaField } from "./captcha-field";
+import { ExpiredNotice } from "./expired-notice";
 import { fieldValue } from "./form-error";
 
 /**
@@ -109,6 +110,7 @@ export function PublicAuditPage({
 									"We’ll send you your report and a few GEO tips. Unsubscribe in one click.",
 								)}
 							</p>
+							{outcome?.expired && <ExpiredNotice className="mt-3" />}
 							{error && (
 								<p id="audit-error" role="alert" tabIndex={-1} className="mt-3 text-sm text-destructive">
 									{error.message}

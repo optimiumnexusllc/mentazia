@@ -138,22 +138,12 @@ function cleanInterests(interests: readonly string[]): string[] {
 	return [...new Set(interests.filter(isDeliverableKind))];
 }
 
-/**
- * A quote asked on the public site, before any account exists. `confirmToContact`: whether the
- * address typed in the form gets an acknowledgement (the caller caps how many are sent).
- */
-export async function createSiteRequest(
+async function notifySiteRequest(
+	row: GeoServiceRequest,
 	input: NewRequest,
-	{ confirmToContact = true }: { confirmToContact?: boolean } = {},
-): Promise<{ id: string }> {
-	const offer = serviceOffer(input.offer);
-	if (!offer) throw new ServiceError("offer");
-	const [row] = await db
-		.insert(geoServiceRequests)
-		.values({ ...input, interests: cleanInterests(input.interests), offer: offer.id, source: "site" })
-		.returning();
-	if (!row) throw new ServiceError("insert");
-	await logEvent({ requestId: row.id, side: "system", kind: "status", body: "new" });
+	offer: NonNullable<ReturnType<typeof serviceOffer>>,
+	confirmToContact: boolean,
+): Promise<void> {
 	await Promise.all([
 		deliver(
 			await teamAddresses(),
@@ -175,6 +165,30 @@ export async function createSiteRequest(
 			}),
 		),
 	]);
+}
+
+/**
+ * A quote asked on the public site, before any account exists. `confirmToContact`: whether the
+ * address typed in the form gets an acknowledgement (the caller caps how many are sent).
+ */
+export async function createSiteRequest(
+	input: NewRequest,
+	{ confirmToContact = true }: { confirmToContact?: boolean } = {},
+): Promise<{ id: string }> {
+	const offer = serviceOffer(input.offer);
+	if (!offer) throw new ServiceError("offer");
+	const [row] = await db
+		.insert(geoServiceRequests)
+		.values({ ...input, interests: cleanInterests(input.interests), offer: offer.id, source: "site" })
+		.returning();
+	if (!row) throw new ServiceError("insert");
+	// The request is recorded: what follows (history, e-mails) must not make the visitor send it again.
+	try {
+		await logEvent({ requestId: row.id, side: "system", kind: "status", body: "new" });
+		await notifySiteRequest(row, input, offer, confirmToContact);
+	} catch (error) {
+		console.error("[geo-services] request recorded, notification failed", error);
+	}
 	return { id: row.id };
 }
 
