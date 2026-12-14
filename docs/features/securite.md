@@ -55,7 +55,11 @@ Corrections applicatives de l’audit OWASP Top 10:2025 du 14 décembre 2026 (A0
 2. Dans `.env` : `BETTER_AUTH_SECRET_PREVIOUS=<ancien>` (à la suite des précédents s’il y en a, le plus ancien en dernier), puis `BETTER_AUTH_SECRET=<nouveau>`.
 3. Redémarrer `web` et `worker`. Tout le monde est déconnecté (les cookies de session étaient signés par l’ancien secret) ; tout ce qui est stocké reste lisible.
 4. Rechiffrer : `pnpm -C packages/lib run security reseal` (conteneur `tools`). La commande indique, colonne par colonne, ce qui a été rechiffré et ce qui est illisible (valeur scellée par un secret absent de la liste : elle n’est jamais écrasée).
-5. Quand elle répond « Tout est chiffré avec le secret actuel », retirer `BETTER_AUTH_SECRET_PREVIOUS` et redémarrer.
+5. Quand elle répond « Tout est chiffré avec le secret actuel » (code de sortie 0), retirer `BETTER_AUTH_SECRET_PREVIOUS` (ou le laisser vide) et redémarrer. Ne jamais le retirer tant que `reseal` signale une valeur illisible : elle ne s’ouvrirait plus.
+
+`sudo ./deploy/mentazia.sh rotate-secret` enchaîne ces étapes (sauvegarde, étapes 2 à 4, puis vide `BETTER_AUTH_SECRET_PREVIOUS` et redémarre seulement si `reseal` sort avec 0).
+
+better-auth fonctionne toujours avec des secrets versionnés, rotation en cours ou non : chaque valeur qu’il chiffre (secret TOTP, codes de secours, clé privée de signature des jetons MCP, stockée sous forme de chaîne JSON) porte la version du secret qui l’a chiffrée (`$ba$<version>$…`). Retirer `BETTER_AUTH_SECRET_PREVIOUS` après le `reseal` ne change donc pas le format de lecture : ce qui a été rechiffré reste lisible avec le seul secret actuel. Les valeurs sans version, écrites avant cette mise à jour, restent lisibles avec le secret qui les a chiffrées (le secret actuel hors rotation, le plus ancien de `BETTER_AUTH_SECRET_PREVIOUS` pendant une rotation) jusqu’à ce que `reseal` les rechiffre.
 
 Les nouvelles valeurs `secret-box` (format `v2`) portent l’identifiant de la clé et sont liées à leur colonne (données authentifiées additionnelles `table.colonne`) : copiée dans une autre colonne, une valeur ne s’ouvre plus. Les anciennes (`v1`) restent lisibles jusqu’au `reseal`. Les liens de désabonnement signés par l’ancien secret restent valables tant qu’il figure dans `BETTER_AUTH_SECRET_PREVIOUS`, puis cessent de fonctionner (les e-mails suivants portent de nouveaux liens).
 
