@@ -389,6 +389,8 @@ cmd_install() {
 	target="$(target_version "$version")"
 	prepare_version "$target"
 	activate_version "$target"
+	# Supervision before the first start, so the web container already gets MONITOR_HEALTH_TOKEN.
+	has_fn monitor_install && monitor_install
 	step "Démarrage"
 	compose up -d postgres
 	ensure_db_roles
@@ -434,6 +436,7 @@ apply_env_defaults() {
 		set_env PUBLIC_SITE_URL "https://www.$(get_env DOMAIN)"
 		ok "Site vitrine activé sur https://www.$(get_env DOMAIN)"
 	fi
+	[[ -n "$(get_env MONITOR_HEALTH_TOKEN)" ]] || ensure_secret MONITOR_HEALTH_TOKEN hex
 	if [[ -z "$(get_env INDEXNOW_KEY)" ]]; then
 		ensure_secret INDEXNOW_KEY hex
 		ok "Clé IndexNow créée pour le site vitrine"

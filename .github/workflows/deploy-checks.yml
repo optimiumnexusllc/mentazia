@@ -63,7 +63,7 @@ jobs:
       - name: shellcheck
         run: |
           shellcheck --version
-          find deploy .github/scripts -type f \( -name '*.sh' -o -path 'deploy/tests/*doubles/*' -o -path 'deploy/tests/*fakes/*' \) -print0 |
+          find deploy .github/scripts -type f \( -name '*.sh' -o -path 'deploy/tests/*doubles/*' -o -path 'deploy/tests/*fakes/*' -o -path 'deploy/tests/bin*/*' \) -print0 |
             xargs -0 shellcheck -x deploy/mentazia.sh
 
       # The tests of the database roles start pg-boss, from the worker's dependencies.
@@ -98,6 +98,15 @@ jobs:
             echo "::endgroup::"
           done
           exit "$status"
+
+      - name: Installer and lifecycle tests (deploy/tests/run.sh)
+        run: bash deploy/tests/run.sh
+
+      - name: Bash syntax
+        run: |
+          for f in deploy/mentazia.sh deploy/get.sh deploy/lib/*.sh deploy/tests/*.sh; do
+            bash -n "$f"
+          done
 
   dockerfile:
     name: Dockerfile

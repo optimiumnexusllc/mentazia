@@ -311,6 +311,7 @@ configure_env() {
 
 	ensure_secret POSTGRES_PASSWORD hex
 	ensure_secret POSTGRES_APP_PASSWORD hex
+	ensure_secret MONITOR_HEALTH_TOKEN hex
 	ensure_secret BETTER_AUTH_SECRET hex
 	ensure_secret ELMO_ENCRYPTION_KEY base64
 	ensure_secret INDEXNOW_KEY hex
