@@ -11,6 +11,7 @@ import {
 	getAnalyzeBrandStatus,
 } from "@/lib/analyze-brand-job";
 import { requireBrandWrite } from "@/lib/auth/helpers";
+import { nameText, urlText } from "@/lib/input-limits";
 import { aiMarketSchema, saveWizardOnboarding, wizardOnboardingInputSchema } from "@/server/onboarding-core";
 
 /**
@@ -21,8 +22,8 @@ export const startAnalyzeBrandFn = createServerFn({ method: "POST" })
 	.validator(
 		z.object({
 			brandId: z.string().min(1),
-			website: z.string().min(1),
-			brandName: z.string().optional(),
+			website: urlText().min(1),
+			brandName: nameText().optional(),
 			market: aiMarketSchema.optional(),
 		}),
 	)
