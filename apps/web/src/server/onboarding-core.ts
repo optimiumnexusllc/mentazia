@@ -3,6 +3,7 @@
 
 import { slugify } from "@workspace/lib/app-urls";
 import { dedupeAliases, dedupeDomains } from "@workspace/lib/citations/domain-categories";
+import { MAX_COMPETITORS, MAX_NAME_CHARS, MAX_PROMPTS } from "@workspace/lib/constants";
 import { db } from "@workspace/lib/db/db";
 import type { DbConnection } from "@workspace/lib/db/db-connection";
 import { ensureOrganization } from "@workspace/lib/db/provisioning";
@@ -24,6 +25,7 @@ import {
 import { computeSystemTags, sanitizeUserTags } from "@workspace/lib/tag-utils";
 import { count, desc, eq, type SQL } from "drizzle-orm";
 import { z } from "zod";
+import { boundedList, domainText, nameText, promptTags, promptText, urlText } from "@/lib/input-limits";
 import { createMultiplePromptJobSchedulers } from "@/lib/job-scheduler";
 
 export class BrandConflictError extends Error {
@@ -41,14 +43,14 @@ export class BrandNotFoundError extends Error {
 }
 
 const competitorInputSchema = z.object({
-	name: z.string().min(1),
-	domains: z.array(z.string()).optional().default([]),
-	aliases: z.array(z.string()).optional().default([]),
+	name: nameText().min(1),
+	domains: boundedList(domainText()).optional().default([]),
+	aliases: boundedList(nameText()).optional().default([]),
 });
 
 const promptInputSchema = z.object({
-	value: z.string().min(1),
-	tags: z.array(z.string()).optional().default([]),
+	value: promptText(),
+	tags: promptTags().optional().default([]),
 	enabled: z.boolean().optional().default(true),
 });
 
@@ -75,12 +77,12 @@ type PromptInput = z.infer<typeof promptInputSchema>;
 
 export const createBrandInputSchema = z
 	.object({
-		id: z.string().min(1),
-		name: z.string().min(1),
-		domains: z.array(z.string()).min(1),
-		aliases: z.array(z.string()).optional(),
-		competitors: z.array(competitorInputSchema).optional(),
-		prompts: z.array(promptInputSchema).optional(),
+		id: z.string().min(1).max(MAX_NAME_CHARS),
+		name: nameText().min(1),
+		domains: boundedList(domainText()).min(1),
+		aliases: boundedList(nameText()).optional(),
+		competitors: z.array(competitorInputSchema).max(MAX_COMPETITORS).optional(),
+		prompts: z.array(promptInputSchema).max(MAX_PROMPTS).optional(),
 		/** Omitted, an admin key provisions a new organization — the only way to
 		 * create one over the API. */
 		organizationId: z.string().min(1).optional(),
@@ -91,9 +93,9 @@ export const createBrandInputSchema = z
 
 export const updateBrandBodySchema = z
 	.object({
-		brandName: z.string().min(1).optional(),
-		domains: z.array(z.string()).min(1).optional(),
-		aliases: z.array(z.string()).optional(),
+		brandName: nameText().min(1).optional(),
+		domains: boundedList(domainText()).min(1).optional(),
+		aliases: boundedList(nameText()).optional(),
 		enabled: z.boolean().optional(),
 		/** Null goes back to the market deduced from the website. */
 		aiCountry: aiCountrySchema.nullable().optional(),
@@ -103,12 +105,12 @@ export const updateBrandBodySchema = z
 
 export const wizardOnboardingInputSchema = z.object({
 	brandId: z.string().min(1),
-	brandName: z.string().min(1).optional(),
-	website: z.string().min(1).optional(),
-	additionalDomains: z.array(z.string()).optional(),
-	aliases: z.array(z.string()).optional(),
-	competitors: z.array(competitorInputSchema).optional(),
-	prompts: z.array(promptInputSchema).optional(),
+	brandName: nameText().min(1).optional(),
+	website: urlText().min(1).optional(),
+	additionalDomains: boundedList(domainText()).optional(),
+	aliases: boundedList(nameText()).optional(),
+	competitors: z.array(competitorInputSchema).max(MAX_COMPETITORS).optional(),
+	prompts: z.array(promptInputSchema).max(MAX_PROMPTS).optional(),
 	market: aiMarketSchema.optional(),
 });
 

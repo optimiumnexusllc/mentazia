@@ -1,10 +1,10 @@
 import * as Sentry from "@sentry/node";
 import type { Entitlements } from "@workspace/config/entitlements";
 import { parseScrapeTargets } from "@workspace/config/scrape-targets";
-import { getDefaultDelayHours } from "@workspace/lib/constants";
+import { getDefaultDelayHours, MAX_PROMPT_CHARS } from "@workspace/lib/constants";
 import { db } from "@workspace/lib/db/db";
 import { type Brand, brands, promptRuns, prompts, usageEvents } from "@workspace/lib/db/schema";
-import { getOrgEntitlements } from "@workspace/lib/entitlements";
+import { brandsOverLimit, getOrgEntitlements, orgBrandsForLimit } from "@workspace/lib/entitlements";
 import { runPromptConversations } from "@workspace/lib/lab";
 import { type AiLocale, resolveAiLocale } from "@workspace/lib/markets";
 import { getProvider, type ModelConfig, type Provider, runLocaleColumns } from "@workspace/lib/providers";
@@ -95,13 +95,22 @@ async function resolvePlanForPrompt(
 	const { prompt, brand } = context;
 	const entitlements = await getOrgEntitlements(brand.organizationId);
 
+	const orgBrands = entitlements.unlimited ? [] : await orgBrandsForLimit(brand.organizationId);
+	const overLimit = brandsOverLimit(orgBrands, entitlements);
 	const orgPrompts = entitlements.unlimited
 		? []
-		: await db
-				.select({ id: prompts.id, createdAt: prompts.createdAt, premiumModels: prompts.premiumModels })
-				.from(prompts)
-				.innerJoin(brands, eq(prompts.brandId, brands.id))
-				.where(and(eq(brands.organizationId, brand.organizationId), eq(prompts.enabled, true)));
+		: (
+				await db
+					.select({
+						id: prompts.id,
+						brandId: prompts.brandId,
+						createdAt: prompts.createdAt,
+						premiumModels: prompts.premiumModels,
+					})
+					.from(prompts)
+					.innerJoin(brands, eq(prompts.brandId, brands.id))
+					.where(and(eq(brands.organizationId, brand.organizationId), eq(prompts.enabled, true)))
+			).filter((row) => !overLimit.has(row.brandId));
 
 	const plans = resolveBrandPromptRunPlans({
 		scrapeTargets,
@@ -110,6 +119,7 @@ async function resolvePlanForPrompt(
 		orgPrompts,
 		brand: { enabledModels: brand.enabledModels, delayOverrideHours: brand.delayOverrideHours },
 		prompts: [{ id: prompt.id, premiumModels: prompt.premiumModels }],
+		overBrandLimit: overLimit.has(brand.id),
 	});
 	const plan = plans.get(prompt.id) ?? { targets: [], rescheduleHours: null };
 	return { plan, entitlements };
@@ -133,8 +143,9 @@ async function getLastRunsByTargetKey(promptId: string, maxIntervalHours: number
 }
 
 /**
- * Runaway protection: how many provider attempts the org has recorded in the
- * last 24h, compared against its plan-derived ceiling before spending more.
+ * Runaway protection: how many provider calls the org has recorded in the
+ * last 24h (a conversation books one per turn), compared against its
+ * plan-derived ceiling before spending more.
  *
  * Counts usage_events rather than prompt_runs because a retry storm writes no prompt_runs
  * rows but burns spend — counting attempts is the stronger meaning for a
@@ -143,7 +154,7 @@ async function getLastRunsByTargetKey(promptId: string, maxIntervalHours: number
  */
 async function isOrgOverDailyCeiling(organizationId: string, ceiling: number): Promise<boolean> {
 	const [row] = await db
-		.select({ value: sql<number>`COUNT(*)` })
+		.select({ value: sql<number>`COALESCE(SUM(${usageEvents.units}), 0)` })
 		.from(usageEvents)
 		.where(
 			and(eq(usageEvents.organizationId, organizationId), gt(usageEvents.createdAt, sql`now() - interval '24 hours'`)),
@@ -330,6 +341,19 @@ function reportCeilingHit(organizationId: string, ceiling: number): void {
 	});
 }
 
+/**
+ * Stored before prompts had a length limit, or written around it: every engine
+ * would be billed for the whole text, so it waits, unsent, until someone shortens it.
+ */
+function reportOverlongPrompt(promptId: string, length: number): void {
+	console.warn(`Prompt ${promptId} is ${length} characters, over ${MAX_PROMPT_CHARS}; not sending it`);
+	Sentry.withScope((scope) => {
+		scope.setLevel("warning");
+		scope.setFingerprint(["overlong-prompt", promptId]);
+		Sentry.captureMessage(`Prompt ${promptId} is over ${MAX_PROMPT_CHARS} characters and was not sent`, "warning");
+	});
+}
+
 /** Personas and follow-ups, on the direct APIs only; their failure never touches the cycle's runs. */
 async function runConversations(promptId: string, targets: TargetPlan[], locale: AiLocale): Promise<void> {
 	try {
@@ -405,6 +429,11 @@ async function processPrompt(
 		return;
 	}
 	const organizationId = context.brand.organizationId;
+	if (context.prompt.value.length > MAX_PROMPT_CHARS) {
+		reportOverlongPrompt(promptId, context.prompt.value.length);
+		await scheduleNextRun(promptId, getDefaultDelayHours(), consecutiveFailures);
+		return;
+	}
 
 	const state = await gatherCycleState(context, scrapeConfigs);
 	const action = await decidePromptCycle(state, new Date(), async (ceiling) => {

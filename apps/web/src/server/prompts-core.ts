@@ -4,6 +4,7 @@
  */
 
 import { selectPremiumModels } from "@workspace/config/plans";
+import { MAX_PROMPT_CHARS } from "@workspace/lib/constants";
 import { db } from "@workspace/lib/db/db";
 import type { DbConnection } from "@workspace/lib/db/db-connection";
 import { citations, promptRuns, prompts } from "@workspace/lib/db/schema";
@@ -12,6 +13,7 @@ import { lockBrandRollups, markPromptRunsDirty } from "@workspace/lib/rollups";
 import { computeSystemTags, sanitizeUserTags } from "@workspace/lib/tag-utils";
 import { and, arrayOverlaps, count, desc, eq, ilike, type SQL } from "drizzle-orm";
 import { z } from "zod";
+import { promptTags, promptText } from "@/lib/input-limits";
 import { createPromptJobScheduler, removePromptJobScheduler } from "@/lib/job-scheduler";
 
 export const MAX_PROMPT_BATCH = 100;
@@ -26,13 +28,11 @@ export class PromptNotFoundError extends Error {
 /** Published to the model by MCP in `tools/list`. */
 const brandIdSchema = z.string().trim().min(1, "brandId is required");
 
-const promptValueSchema = z
-	.string()
-	.trim()
-	.min(1, "value must be a non-empty string")
-	.describe("The question to ask, as a person would type it.");
+const promptValueSchema = promptText().describe(
+	`The question to ask, as a person would type it (at most ${MAX_PROMPT_CHARS} characters).`,
+);
 
-const promptTagsSchema = z.array(z.string()).describe("Free-form labels used for filtering analytics.");
+const promptTagsSchema = promptTags().describe("Free-form labels used for filtering analytics.");
 
 export const bulkPromptInputSchema = z.object({
 	brandId: brandIdSchema,

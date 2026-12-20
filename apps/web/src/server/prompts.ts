@@ -3,7 +3,13 @@ import { extractDomain } from "@workspace/lib/citations/domain-categories";
 import { rollUpCitationDomains, rollUpCitationUrls, tallyCitations } from "@workspace/lib/citations/rollup";
 import { db } from "@workspace/lib/db/db";
 import { brands, competitors, prompts, SYSTEM_TAGS } from "@workspace/lib/db/schema";
-import { assertAllowed, assertPromptSaveAllowed, decidePromptCap, promptSaveDelta } from "@workspace/lib/entitlements";
+import {
+	assertAllowed,
+	assertPromptSaveAllowed,
+	decidePromptCap,
+	promptSaveDelta,
+	withQuotaLock,
+} from "@workspace/lib/entitlements";
 import { bucketStart, markPromptRunsDirty } from "@workspace/lib/rollups";
 import { computeSystemTags, effectiveTags } from "@workspace/lib/tag-utils";
 import { and, desc, eq, sql } from "drizzle-orm";
@@ -12,6 +18,7 @@ import { z } from "zod";
 import { requireAuthSession, requireBrandAccess, requireBrandSession, requireBrandWrite } from "@/lib/auth/helpers";
 import { expeditePromptRuns } from "@/lib/expedite-prompts";
 import { buildGoogleModule } from "@/lib/google-module";
+import { promptTags, promptText } from "@/lib/input-limits";
 import { createMultiplePromptJobSchedulers } from "@/lib/job-scheduler";
 import { customRangeEnd, lookbackSchema } from "@/lib/lookback";
 import {
@@ -417,9 +424,9 @@ export const updatePromptsFn = createServerFn({ method: "POST" })
 			prompts: z.array(
 				z.object({
 					id: z.string().optional(),
-					value: z.string(),
+					value: promptText(),
 					enabled: z.boolean().optional().default(true),
-					tags: z.array(z.string()).optional(),
+					tags: promptTags().optional(),
 					/**
 					 * Premium models to track this prompt on, grounded — one of the org's
 					 * premium slots each.
@@ -437,18 +444,24 @@ export const updatePromptsFn = createServerFn({ method: "POST" })
 		});
 		if (!brand) throw new Error("Brand not found");
 
-		const existingRows = await db
-			.select({ id: prompts.id, value: prompts.value, enabled: prompts.enabled, premiumModels: prompts.premiumModels })
-			.from(prompts)
-			.where(eq(prompts.brandId, data.brandId));
-		const existingIds = new Set(existingRows.map((p) => p.id));
-		const existingById = new Map(existingRows.map((p) => [p.id, p]));
+		// Read, checked and written under the organization's quota lock, so two saves
+		// at once can't both take the plan's last free prompts.
+		const { saved, existingIds, existingById } = await withQuotaLock(brand.organizationId, async (tx) => {
+			const existingRows = await tx
+				.select({
+					id: prompts.id,
+					value: prompts.value,
+					enabled: prompts.enabled,
+					premiumModels: prompts.premiumModels,
+				})
+				.from(prompts)
+				.where(eq(prompts.brandId, data.brandId));
+			const existingById = new Map(existingRows.map((p) => [p.id, p]));
 
-		const { updates, inserts } = planPromptSave(data.prompts, existingRows);
-		assertAllowed(decidePromptCap(existingRows.length, inserts.length));
-		await assertPromptSaveAllowed(brand.organizationId, promptSaveDelta({ updates, inserts }));
+			const { updates, inserts } = planPromptSave(data.prompts, existingRows);
+			assertAllowed(decidePromptCap(existingRows.length, inserts.length));
+			await assertPromptSaveAllowed(brand.organizationId, promptSaveDelta({ updates, inserts }), tx);
 
-		const saved = await db.transaction(async (tx) => {
 			for (const { id, prompt, after } of updates) {
 				await tx
 					.update(prompts)
@@ -481,9 +494,8 @@ export const updatePromptsFn = createServerFn({ method: "POST" })
 				);
 			}
 
-			return tx.query.prompts.findMany({
-				where: eq(prompts.brandId, data.brandId),
-			});
+			const saved = await tx.select().from(prompts).where(eq(prompts.brandId, data.brandId));
+			return { saved, existingIds: new Set(existingRows.map((p) => p.id)), existingById };
 		});
 
 		const newPromptIds = saved.filter((p) => !existingIds.has(p.id)).map((p) => p.id);

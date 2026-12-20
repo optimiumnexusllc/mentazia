@@ -22,6 +22,7 @@ import {
 	assertCanCreateBrand,
 	assertCompetitorCap,
 	assertEnabledModelsAllowed,
+	brandOverPlanLimit,
 	decideCompetitorCap,
 	getOrgEntitlements,
 	withQuotaLock,
@@ -40,6 +41,7 @@ import {
 } from "@/lib/auth/helpers";
 import { normalizeBrandUpdate } from "@/lib/brand-settings";
 import { validateWebsiteUrl } from "@/lib/brand-website";
+import { boundedList, domainText, nameText, urlText } from "@/lib/input-limits";
 import type { TrackedTarget } from "@/lib/model-filter";
 import { INVALID_SLUG, TAKEN_SLUG } from "@/lib/slug-errors";
 
@@ -144,12 +146,13 @@ async function getBrandDetailFromDb(
 			db.select({ premiumModels: prompts.premiumModels }).from(prompts).where(eq(prompts.brandId, brandId)),
 			entitlements ?? getOrgEntitlements(brand.organizationId),
 		]);
+		const overBrandLimit = await brandOverPlanLimit(brand.id, resolved);
 
 		return {
 			...brand,
 			promptCount: brandPrompts.length,
 			trackedTargets: computeTrackedTargets(brand, brandPrompts, resolved),
-			trackingState: brandTrackingState(brand, resolved),
+			trackingState: brandTrackingState({ ...brand, overBrandLimit }, resolved),
 		};
 	} catch (error) {
 		console.error("Error fetching brand:", error);
@@ -174,8 +177,8 @@ export const createBrandFn = createServerFn({ method: "POST" })
 	.validator(
 		z.object({
 			brandId: z.string(),
-			brandName: z.string(),
-			website: z.string(),
+			brandName: nameText(),
+			website: urlText(),
 			/** Platform picks from the onboarding wizard; omitted → plan defaults. */
 			enabledModels: z.array(z.string().min(1)).max(50).optional(),
 		}),
@@ -236,8 +239,8 @@ export const createBrandFn = createServerFn({ method: "POST" })
 export const createBrandInOrgFn = createServerFn({ method: "POST" })
 	.validator(
 		z.object({
-			brandName: z.string().min(1).max(100),
-			website: z.string().min(1),
+			brandName: nameText().min(1),
+			website: urlText().min(1),
 			organizationId: z.string(),
 			/** Platform picks from the creation wizard; omitted → plan defaults. */
 			enabledModels: z.array(z.string().min(1)).max(50).optional(),
@@ -269,8 +272,11 @@ export const createBrandInOrgFn = createServerFn({ method: "POST" })
 		const defaultDomains = getDefaultBrandDomains();
 		const enabledModels = await resolveCreateEnabledModels(orgId, data.enabledModels);
 
+		// Checked again under the organization's quota lock, so two creations at once
+		// can't both take the plan's last brand.
 		return claimNewBrandSlug(() =>
-			db.transaction(async (tx) => {
+			withQuotaLock(orgId, async (tx) => {
+				await assertCanCreateBrand(orgId, tx);
 				const brandId = await findUnusedBrandId(baseSlug, tx);
 				const slug = await findUnusedBrandSlug(orgId, baseSlug, tx);
 
@@ -294,11 +300,11 @@ export const updateBrandFn = createServerFn({ method: "POST" })
 	.validator(
 		z.object({
 			brandId: z.string(),
-			name: z.string().optional(),
-			website: z.string().optional(),
+			name: nameText().optional(),
+			website: urlText().optional(),
 			slug: z.string().trim().toLowerCase().max(MAX_SLUG_LENGTH).optional(),
-			additionalDomains: z.array(z.string()).optional(),
-			aliases: z.array(z.string()).optional(),
+			additionalDomains: boundedList(domainText()).optional(),
+			aliases: boundedList(nameText()).optional(),
 		}),
 	)
 	.handler(async ({ data }) => {
@@ -359,9 +365,9 @@ export const updateCompetitors = createServerFn({ method: "POST" })
 			brandId: z.string(),
 			competitors: z.array(
 				z.object({
-					name: z.string(),
-					domains: z.array(z.string()).min(1),
-					aliases: z.array(z.string()).optional().default([]),
+					name: nameText(),
+					domains: boundedList(domainText()).min(1),
+					aliases: boundedList(nameText()).optional().default([]),
 				}),
 			),
 		}),
