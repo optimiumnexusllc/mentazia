@@ -70,6 +70,24 @@ export const ENV_REGISTRY: EnvVarSpec[] = [
 		description: "Days the security log is kept (default 365, at least 30).",
 	},
 	{
+		name: "RETENTION_WEBHOOK_DAYS",
+		scope: "server",
+		requiredBy: "optional",
+		description: "Days finished organization webhook deliveries and their events are kept (default 90, at least 30).",
+	},
+	{
+		name: "RETENTION_USAGE_EVENTS_DAYS",
+		scope: "server",
+		requiredBy: "optional",
+		description: "Days metered AI calls (usage_events) are kept (default 400, at least 100).",
+	},
+	{
+		name: "RETENTION_LOG_DAYS",
+		scope: "server",
+		requiredBy: "optional",
+		description: "Days connector, apply and client report delivery logs are kept (default 365, at least 90).",
+	},
+	{
 		name: "AUTH0_DOMAIN",
 		scope: "server",
 		requiredBy: ["whitelabel"],

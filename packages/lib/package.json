@@ -136,6 +136,7 @@
 		"./ai-check": "./src/ai-check/index.ts",
 		"./badge/qr": "./src/badge/qr.ts",
 		"./maintenance": "./src/maintenance/index.ts",
+		"./retention": "./src/retention.ts",
 		"./maintenance/state": "./src/maintenance/state.ts",
 		"./maintenance/page": "./src/maintenance/page.ts",
 		"./maintenance/store": "./src/maintenance/store.ts",
