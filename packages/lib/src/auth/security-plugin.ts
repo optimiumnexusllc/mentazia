@@ -342,7 +342,7 @@ const AFTER_HANDLERS: Record<string, AfterHandler> = {
 	"/admin/remove-user": userRemoved,
 	"/admin/set-user-password": targetedAdminEvent("admin.user_password_set"),
 	"/admin/revoke-user-sessions": targetedAdminEvent("admin.sessions_revoked"),
-	"/organization/create-invitation": invitationCreated,
+	"/organization/invite-member": invitationCreated,
 	"/organization/cancel-invitation": invitationCancelled,
 	"/organization/accept-invitation": invitationAccepted,
 	"/organization/remove-member": memberEvent(
