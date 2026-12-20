@@ -131,9 +131,15 @@ async function postFunctions(): Promise<{ name: string; fn: RecordedFn }[]> {
 		.sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** Some functions report a refusal as a value ({ ok: false, refusal }) so their form can explain it. */
+function refusalIn(result: unknown): string | null {
+	const refusal = (result as { ok?: unknown; refusal?: unknown } | null)?.refusal;
+	return (result as { ok?: unknown } | null)?.ok === false && typeof refusal === "string" ? refusal : null;
+}
+
 async function outcomeOf(fn: RecordedFn): Promise<string> {
 	return fn({ data: payload() }).then(
-		() => "accepted",
+		(result: unknown) => refusalIn(result) ?? "accepted",
 		(error: unknown) => (error instanceof Error ? error.message : String(error)),
 	);
 }
