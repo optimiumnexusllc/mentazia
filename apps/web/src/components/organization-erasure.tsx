@@ -19,7 +19,7 @@ import { Label } from "@workspace/ui/components/label";
 import { useState } from "react";
 import type { ErasureOutcome, ErasureRefusal } from "@/server/organization-erasure-core";
 
-export function erasureRefusalMessage(refusal: ErasureRefusal): string {
+function erasureRefusalMessage(refusal: ErasureRefusal): string {
 	const messages: Record<ErasureRefusal, string> = {
 		"not-found": tl("Cette organisation n’existe plus.", "This organization no longer exists."),
 		forbidden: tl(

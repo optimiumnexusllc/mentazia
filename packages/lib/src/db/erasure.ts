@@ -30,7 +30,7 @@ const ENDED_SUBSCRIPTION_STATUSES = ["canceled", "incomplete_expired"];
 
 export class OrganizationNotFoundError extends Error {}
 
-export type ErasureBlock = "payment-pending" | "stripe-unavailable";
+type ErasureBlock = "payment-pending" | "stripe-unavailable";
 
 export class ErasureBlockedError extends Error {
 	constructor(readonly reason: ErasureBlock) {
