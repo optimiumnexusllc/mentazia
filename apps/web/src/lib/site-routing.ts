@@ -36,7 +36,6 @@ const SITE_ASSET_EXACT = new Set([
 	"/brand-facts.json",
 	"/favicon.ico",
 	"/api/health",
-	"/api/og",
 	"/api/manifest",
 	"/api/site-icon",
 ]);
