@@ -65,14 +65,15 @@ MENTAZIA_IMAGE_REPO=ghcr.io/evil
 POSTGRES_APP_PASSWORD=chosen
 MONITOR_HEALTH_TOKEN=chosen
 BETTER_AUTH_SECRET_PREVIOUS=chosen
+ELMO_ENCRYPTION_KEY_OLD=chosen
 MENTAZIA_APP_ENV_FILE=.env
 MENTAZIA_RELEASE_REPO=owner/mentazia
 A
 out="$(configure "$SANDBOX/answers.env")"
 assert_rc $? 0 && assert_contains "$out" "Ignoré dans le fichier de réponses" &&
 	assert_file_contains "$APP/.env" "MENTAZIA_RELEASE_REPO=owner/mentazia" &&
-	! grep -qE '^(CADDY_IMAGE|POSTGRES_IMAGE|MENTAZIA_WEB_DIGEST|MENTAZIA_IMAGE_REPO|MONITOR_HEALTH_TOKEN|BETTER_AUTH_SECRET_PREVIOUS|MENTAZIA_APP_ENV_FILE)=.' "$APP/.env" &&
-	! grep -qE '^(MENTAZIA_VERSION=9|POSTGRES_APP_PASSWORD=chosen)' "$APP/.env" && pass
+	{ ! grep -E '^(CADDY_IMAGE|POSTGRES_IMAGE|MENTAZIA_WEB_DIGEST|MENTAZIA_IMAGE_REPO|BETTER_AUTH_SECRET_PREVIOUS|ELMO_ENCRYPTION_KEY_OLD|MENTAZIA_APP_ENV_FILE)=.|^(MENTAZIA_VERSION=9|POSTGRES_APP_PASSWORD=chosen|MONITOR_HEALTH_TOKEN=chosen)' "$APP/.env" ||
+		{ fail "clé interne reprise du fichier de réponses" && false; }; } && pass
 
 test_case "clé au mauvais format refusée sans afficher la valeur"
 answers
