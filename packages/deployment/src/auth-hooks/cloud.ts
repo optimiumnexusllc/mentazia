@@ -1,3 +1,4 @@
+import { tl } from "@workspace/i18n";
 import type { CreateAuthOptions } from "@workspace/lib/auth/server";
 import { provisionUmbrellaOrg } from "@workspace/lib/db/provisioning";
 import type { BetterAuthPlugin } from "better-auth";
@@ -24,6 +25,13 @@ function evaluateSignupAllowed(email: string, allowlist: readonly string[]): "al
 
 	const allowed = entries.some((entry) => (entry.startsWith("@") ? entry === domain : entry === address));
 	return allowed ? "allow" : "deny";
+}
+
+/** In the language the visitor signed up in: it shows in the sidebar, invitations and payment pages. */
+export function defaultOrganizationName(userName: string | null | undefined): string {
+	const name = userName?.trim();
+	if (!name) return tl("Mon organisation", "My organization");
+	return tl(`Organisation de ${name}`, `${name}'s organization`);
 }
 
 function getSignupAllowlist(): string[] {
@@ -89,11 +97,15 @@ export function getCloudAuthOptions(): CreateAuthOptions {
 						// Every prompt run costs provider money, so throwaway signups are refused.
 						if (isDisposableEmail(user.email)) {
 							throw new APIError("BAD_REQUEST", {
+								code: "DISPOSABLE_EMAIL",
 								message: "Disposable email addresses are not supported. Please use your work or personal email.",
 							});
 						}
+						// Not FORBIDDEN: better-auth answers a 403 here with a fake success, so the
+						// visitor would wait for a verification email that never leaves.
 						if (evaluateSignupAllowed(user.email, getSignupAllowlist()) === "deny") {
-							throw new APIError("FORBIDDEN", {
+							throw new APIError("BAD_REQUEST", {
+								code: "SIGNUP_INVITE_ONLY",
 								message: "Sign-ups are invite-only right now.",
 							});
 						}
@@ -101,7 +113,7 @@ export function getCloudAuthOptions(): CreateAuthOptions {
 					after: async (user) => {
 						await provisionUmbrellaOrg({
 							userId: user.id,
-							name: user.name?.trim() ? `${user.name.trim()}'s organization` : "My organization",
+							name: defaultOrganizationName(user.name),
 						});
 					},
 				},
