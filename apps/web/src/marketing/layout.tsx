@@ -1,5 +1,5 @@
 import { IconArrowRight, IconMenu2 } from "@tabler/icons-react";
-import { useRouteContext } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 import { BRAND } from "@workspace/config/brand";
 import { isElmoHosted, legalPagePath } from "@workspace/config/legal";
 import type { ClientConfig } from "@workspace/config/types";
@@ -154,10 +154,12 @@ function FooterColumn({
  * hidden until hydration, so a page sent without React shows no button that would do nothing.
  */
 function CookiePreferencesButton() {
-	const context = useRouteContext({ strict: false }) as { clientConfig?: ClientConfig };
+	// Read from the root match without requiring a router, so the shell also renders on its own.
+	const router = useRouter({ warn: false }) as { state?: { matches: Array<{ context?: unknown }> } } | null;
+	const context = router?.state?.matches[0]?.context as { clientConfig?: ClientConfig } | undefined;
 	const [hydrated, setHydrated] = useState(false);
 	useEffect(() => setHydrated(true), []);
-	if (!isElmoHosted(context.clientConfig?.mode)) return null;
+	if (!isElmoHosted(context?.clientConfig?.mode)) return null;
 	return (
 		<li>
 			<button

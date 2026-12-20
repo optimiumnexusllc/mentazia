@@ -1,4 +1,4 @@
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { createFileRoute, notFound } from "@tanstack/react-router";
 import { BRAND } from "@workspace/config/brand";
 import { LEGAL_DOCUMENTS, legalPagePath } from "@workspace/config/legal";
 import { getLocale, LOCALE_LABELS, LOCALES, tl } from "@workspace/i18n";
@@ -27,9 +27,9 @@ function LegalPage() {
 	return (
 		<div className="min-h-screen bg-background">
 			<header className="mx-auto flex max-w-3xl items-center justify-between px-6 py-5">
-				<Link to="/" aria-label="Mentazia">
+				<a href="/" aria-label="Mentazia">
 					<Logo />
-				</Link>
+				</a>
 				<nav aria-label={tl("Langue", "Language")} className="flex items-center gap-1 text-xs text-muted-foreground">
 					{LOCALES.map((other, index) => (
 						<span key={other} className="inline-flex items-center gap-1">
