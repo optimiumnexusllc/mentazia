@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/node";
 import { type RevenueReportResult, runDueRevenueReports } from "@workspace/deployment/revenue-report";
 import { type RevenueNightlyResult, runRevenueNightly } from "@workspace/lib/revenue/nightly";
 import type { Job } from "pg-boss";
@@ -24,7 +25,7 @@ export async function revenueNightlyJob(_jobs: Job<RevenueJobData>[]): Promise<R
 export async function revenueReportsJob(
 	_jobs: Job<RevenueJobData>[],
 ): Promise<RevenueReportResult & { brands: number }> {
-	const result = await runDueRevenueReports();
+	const result = await runDueRevenueReports({ onError: (error) => Sentry.captureException(error) });
 	if (result.brands > 0) {
 		console.log(
 			`[revenue-reports] ${result.brands} brands: ${result.sent} sent, ${result.skipped} skipped, ${result.failed} failed`,

@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/node";
 import { type ClientReportsRunResult, runDueClientReports } from "@workspace/deployment/client-reports";
 import type { Job } from "pg-boss";
 
@@ -14,7 +15,7 @@ export function clientReportsEnabled(env: Record<string, string | undefined> = p
 }
 
 export async function clientReportsJob(_jobs: Job<ClientReportsData>[]): Promise<ClientReportsRunResult> {
-	const result = await runDueClientReports();
+	const result = await runDueClientReports({ onError: (error) => Sentry.captureException(error) });
 	if (result.schedules > 0) {
 		console.log(
 			`[client-reports] ${result.schedules} schedules: ${result.sent} sent, ${result.skipped} skipped, ${result.failed} failed`,
