@@ -4,16 +4,14 @@
  * Generated via:  pnpm run generate:auth-schema
  *
  * The generator emits tables, columns, and relations implied by the plugins
- * in the auth config (the _cli-helper.ts wrapper). Indexes created by the
- * generator are included here; additional indexes added by hand in
- * migrations (e.g. subscription index in 0012) are NOT represented in this
- * file — drizzle-kit snapshots don't see them and would try to drop them on
- * `drizzle-kit push`. They are maintained by their migration files instead.
+ * in the auth config (the _cli-helper.ts wrapper). Indexes the generator can't
+ * know about (the unique membership, the subscription reference) are added by
+ * scripts/patch-auth-indexes.mjs, so drizzle-kit keeps them.
  *
  * DO NOT EDIT BY HAND. If you add a better-auth plugin that introduces new
  * tables or columns, re-run the generation script and commit the diff. If the
- * new table needs indexes beyond what the generator emits, add them in a new
- * migration — not in this file.
+ * new table needs indexes beyond what the generator emits, add them to
+ * scripts/patch-auth-indexes.mjs — not to this file.
  *
  * One column deserves a warning the generator can't carry: `apikey.metadata` is
  * writable by anyone with a session, by plugin design. Never store anything
@@ -140,6 +138,7 @@ export const member = pgTable(
     createdAt: timestamp("created_at").notNull(),
   },
   (table) => [
+    uniqueIndex("member_organization_id_user_id_uidx").on(table.organizationId, table.userId),
     index("member_organizationId_idx").on(table.organizationId),
     index("member_userId_idx").on(table.userId),
   ],
@@ -433,25 +432,29 @@ export const twoFactor = pgTable(
   ],
 );
 
-export const subscription = pgTable("subscription", {
-  id: text("id").primaryKey(),
-  plan: text("plan").notNull(),
-  referenceId: text("reference_id").notNull(),
-  stripeCustomerId: text("stripe_customer_id"),
-  stripeSubscriptionId: text("stripe_subscription_id"),
-  status: text("status").default("incomplete").notNull(),
-  periodStart: timestamp("period_start"),
-  periodEnd: timestamp("period_end"),
-  trialStart: timestamp("trial_start"),
-  trialEnd: timestamp("trial_end"),
-  cancelAtPeriodEnd: boolean("cancel_at_period_end").default(false),
-  cancelAt: timestamp("cancel_at"),
-  canceledAt: timestamp("canceled_at"),
-  endedAt: timestamp("ended_at"),
-  seats: integer("seats"),
-  billingInterval: text("billing_interval"),
-  stripeScheduleId: text("stripe_schedule_id"),
-});
+export const subscription = pgTable(
+  "subscription",
+  {
+    id: text("id").primaryKey(),
+    plan: text("plan").notNull(),
+    referenceId: text("reference_id").notNull(),
+    stripeCustomerId: text("stripe_customer_id"),
+    stripeSubscriptionId: text("stripe_subscription_id"),
+    status: text("status").default("incomplete").notNull(),
+    periodStart: timestamp("period_start"),
+    periodEnd: timestamp("period_end"),
+    trialStart: timestamp("trial_start"),
+    trialEnd: timestamp("trial_end"),
+    cancelAtPeriodEnd: boolean("cancel_at_period_end").default(false),
+    cancelAt: timestamp("cancel_at"),
+    canceledAt: timestamp("canceled_at"),
+    endedAt: timestamp("ended_at"),
+    seats: integer("seats"),
+    billingInterval: text("billing_interval"),
+    stripeScheduleId: text("stripe_schedule_id"),
+  },
+  (table) => [index("subscription_reference_id_idx").on(table.referenceId)],
+);
 
 export const rateLimit = pgTable("rate_limit", {
   id: text("id").primaryKey(),
