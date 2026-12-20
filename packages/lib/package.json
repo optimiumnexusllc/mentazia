@@ -73,6 +73,7 @@
 		"./db/heap-walk": "./src/db/heap-walk.ts",
 		"./db/background-migrations": "./src/db/background-migrations.ts",
 		"./db/auth-sync": "./src/db/auth-sync.ts",
+		"./db/erasure": "./src/db/erasure.ts",
 		"./db/provisioning": "./src/db/provisioning.ts",
 		"./db/unique-names": "./src/db/unique-names.ts",
 		"./auth/server": "./src/auth/server.ts",

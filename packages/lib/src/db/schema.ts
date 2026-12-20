@@ -62,7 +62,7 @@ export const brands = pgTable(
 			.notNull(),
 	},
 	(table) => ({
-		organizationIdIdx: index("brands_organization_id_idx").on(table.organizationId),
+		// Also serves lookups by organization alone, so no separate index on it.
 		// Postgres treats nulls as distinct here, which is what lets every
 		// un-slugged brand in an organization coexist. NULLS NOT DISTINCT would
 		// allow only one.
@@ -90,7 +90,6 @@ export const prompts = pgTable(
 			.notNull(),
 	},
 	(table) => ({
-		brandIdIdx: index("prompts_brand_id_idx").on(table.brandId),
 		brandIdEnabledIdx: index("prompts_brand_id_enabled_idx").on(table.brandId, table.enabled),
 	}),
 ).enableRLS();
@@ -151,7 +150,10 @@ export const promptRuns = pgTable(
 	},
 	(table) => ({
 		promptIdCreatedAtIdx: index("prompt_runs_prompt_id_created_at_idx").on(table.promptId, table.createdAt),
-		createdAtIdx: index("prompt_runs_created_at_idx").on(table.createdAt),
+		brandIdCreatedAtIdx: index("prompt_runs_brand_id_created_at_idx").on(table.brandId, table.createdAt),
+		// Migration 0003 built it with INCLUDE (brand_id), which Drizzle can't express;
+		// declared here so push and generate know it exists.
+		adminIdx: index("idx_prompt_runs_admin").on(table.createdAt),
 	}),
 ).enableRLS();
 

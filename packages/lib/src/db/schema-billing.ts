@@ -69,6 +69,7 @@ export const billingEvents = pgTable(
 		index("billing_events_org_idx").on(table.organizationId, table.stripeCreatedAt),
 		index("billing_events_object_idx").on(table.objectId),
 		index("billing_events_received_idx").on(table.receivedAt),
+		index("billing_events_subscription_idx").on(table.stripeSubscriptionId),
 	],
 ).enableRLS();
 

@@ -9,7 +9,8 @@ import { getDeployment } from "@workspace/deployment";
 import { FixedWindowLimiter, hashAccessToken } from "@workspace/lib/agency";
 import { slugify } from "@workspace/lib/app-urls";
 import { db } from "@workspace/lib/db/db";
-import { brands, competitors, promptRuns, prompts } from "@workspace/lib/db/schema";
+import { deleteBrands } from "@workspace/lib/db/erasure";
+import { promptRuns, prompts } from "@workspace/lib/db/schema";
 import { type ProspectAudit, prospectAudits, prospectRuns } from "@workspace/lib/db/schema-portfolio";
 import { findUnusedBrandId } from "@workspace/lib/db/unique-names";
 import { assertCanCreateBrand, withQuotaLock } from "@workspace/lib/entitlements";
@@ -24,6 +25,7 @@ import {
 } from "@workspace/lib/portfolio/prospects";
 import { and, eq, isNull } from "drizzle-orm";
 import { getBoss } from "@/lib/boss-client";
+import { removePromptJobScheduler } from "@/lib/job-scheduler";
 import { BrandConflictError, createBrand } from "@/server/onboarding-core";
 import { type SharedBranding, sharedBranding } from "@/server/sharing";
 
@@ -83,22 +85,23 @@ async function claimForConversion(prospectId: string): Promise<boolean> {
 	return claimed.length > 0;
 }
 
-/** Nothing has read the new brand yet, so it holds only what the conversion wrote; some of it doesn't cascade. */
+/** The worker may already have run the new brand's prompts, so its schedules stop and its answers go too. */
 async function removeNewBrand(brandId: string): Promise<void> {
-	await db.transaction(async (tx) => {
-		await tx.delete(promptRuns).where(eq(promptRuns.brandId, brandId));
-		await tx.delete(prompts).where(eq(prompts.brandId, brandId));
-		await tx.delete(competitors).where(eq(competitors.brandId, brandId));
-		await tx.delete(brands).where(eq(brands.id, brandId));
-	});
+	const created = await db.select({ id: prompts.id }).from(prompts).where(eq(prompts.brandId, brandId));
+	await Promise.all(created.map((prompt) => removePromptJobScheduler(prompt.id)));
+	await db.transaction((tx) => deleteBrands(tx, [brandId]));
 }
 
+/** The audit is handed back even when the brand can't be removed, so it never stays stuck converting. */
 async function releaseConversion(prospectId: string, brandId: string | null): Promise<void> {
-	if (brandId) await removeNewBrand(brandId);
-	await db
-		.update(prospectAudits)
-		.set({ status: "completed" })
-		.where(and(eq(prospectAudits.id, prospectId), eq(prospectAudits.status, "converting")));
+	try {
+		if (brandId) await removeNewBrand(brandId);
+	} finally {
+		await db
+			.update(prospectAudits)
+			.set({ status: "completed" })
+			.where(and(eq(prospectAudits.id, prospectId), eq(prospectAudits.status, "converting")));
+	}
 }
 
 async function copyAnswers(prospect: ProspectAudit, brandId: string): Promise<string[]> {

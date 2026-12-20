@@ -5,6 +5,7 @@ import {
 	index,
 	integer,
 	jsonb,
+	numeric,
 	pgTable,
 	primaryKey,
 	real,
@@ -197,7 +198,7 @@ export const demandBudget = pgTable(
 			.references(() => brands.id, { onDelete: "cascade" }),
 		/** "YYYY-MM" (UTC). */
 		month: text("month").notNull(),
-		reservedUsd: real("reserved_usd").notNull().default(0),
+		reservedUsd: numeric("reserved_usd", { precision: 12, scale: 6, mode: "number" }).notNull().default(0),
 		calls: integer("calls").notNull().default(0),
 	},
 	(table) => [primaryKey({ columns: [table.brandId, table.month] })],

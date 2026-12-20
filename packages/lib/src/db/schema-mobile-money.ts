@@ -91,7 +91,8 @@ export const mobileMoneyPayments = pgTable(
 	{
 		id: uuid("id").defaultRandom().primaryKey().notNull(),
 		reference: text("reference").notNull().unique(),
-		organizationId: text("organization_id").references(() => organization.id, { onDelete: "cascade" }),
+		/** Set to null when the organization is erased: the payment itself is an accounting record and stays. */
+		organizationId: text("organization_id").references(() => organization.id, { onDelete: "set null" }),
 		createdByUserId: text("created_by_user_id"),
 		purpose: text("purpose").notNull().default("subscription"),
 		provider: text("provider").notNull(),

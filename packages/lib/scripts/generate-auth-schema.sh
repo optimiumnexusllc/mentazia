@@ -78,6 +78,7 @@ fi
 # `subscription.referenceId` is the same column name on a table the Stripe plugin
 # points wherever it is configured to, and must stay unconstrained.
 node "$SCRIPT_DIR/patch-apikey-fk.mjs" "$TMP_OUTPUT"
+node "$SCRIPT_DIR/patch-auth-indexes.mjs" "$TMP_OUTPUT"
 
 # Prepend our header and write to the real output file
 {
@@ -88,16 +89,14 @@ cat <<'HEADER'
  * Generated via:  pnpm run generate:auth-schema
  *
  * The generator emits tables, columns, and relations implied by the plugins
- * in the auth config (the _cli-helper.ts wrapper). Indexes created by the
- * generator are included here; additional indexes added by hand in
- * migrations (e.g. subscription index in 0012) are NOT represented in this
- * file — drizzle-kit snapshots don't see them and would try to drop them on
- * `drizzle-kit push`. They are maintained by their migration files instead.
+ * in the auth config (the _cli-helper.ts wrapper). Indexes the generator can't
+ * know about (the unique membership, the subscription reference) are added by
+ * scripts/patch-auth-indexes.mjs, so drizzle-kit keeps them.
  *
  * DO NOT EDIT BY HAND. If you add a better-auth plugin that introduces new
  * tables or columns, re-run the generation script and commit the diff. If the
- * new table needs indexes beyond what the generator emits, add them in a new
- * migration — not in this file.
+ * new table needs indexes beyond what the generator emits, add them to
+ * scripts/patch-auth-indexes.mjs — not to this file.
  *
  * One column deserves a warning the generator can't carry: `apikey.metadata` is
  * writable by anyone with a session, by plugin design. Never store anything

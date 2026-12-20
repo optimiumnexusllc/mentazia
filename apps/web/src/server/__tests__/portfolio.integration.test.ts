@@ -1,6 +1,16 @@
 import { createHmac, randomUUID } from "node:crypto";
 import { db } from "@workspace/lib/db/db";
-import { brands, member, organization, promptRuns, prompts, rollupPromptRuns, user } from "@workspace/lib/db/schema";
+import {
+	brandOpportunities,
+	brands,
+	citations,
+	member,
+	organization,
+	promptRuns,
+	prompts,
+	rollupPromptRuns,
+	user,
+} from "@workspace/lib/db/schema";
 import { accuracyErrors } from "@workspace/lib/db/schema-facts";
 import {
 	prospectAudits,
@@ -147,6 +157,8 @@ afterAll(async () => {
 		.where(inArray(brands.organizationId, [ORG_A, ORG_B]));
 	const ids = [...new Set([...all, ...converted.map((row) => row.id)])];
 	await db.delete(rollupPromptRuns).where(inArray(rollupPromptRuns.brandId, ids));
+	await db.delete(citations).where(inArray(citations.brandId, ids));
+	await db.delete(brandOpportunities).where(inArray(brandOpportunities.brandId, ids));
 	await db.delete(promptRuns).where(inArray(promptRuns.brandId, ids));
 	await db.delete(prompts).where(inArray(prompts.brandId, ids));
 	await db.delete(webhookEndpoints).where(inArray(webhookEndpoints.organizationId, [ORG_A, ORG_B]));
@@ -371,6 +383,45 @@ describe("pitch audits", () => {
 		gate.breakAfter = true;
 		await expect(convertProspectToBrand(ORG_A, prospectId)).rejects.toThrow(/copy failed/);
 		gate.breakAfter = false;
+		const stray = await db
+			.select({ id: brands.id })
+			.from(brands)
+			.where(and(eq(brands.organizationId, ORG_A), eq(brands.name, "Gamma")));
+		expect(stray).toEqual([]);
+		expect((await prospects.getProspect(ORG_A, prospectId)).status).toBe("completed");
+	});
+
+	it("undoes a conversion even after the worker has already cited and analyzed the new brand", async () => {
+		const realInsert = db.insert.bind(db);
+		// The worker runs a prompt as soon as the brand exists; then copying the audit's answers fails.
+		const spy = vi.spyOn(db, "insert").mockImplementation(((table: Parameters<typeof db.insert>[0]) => {
+			if (table !== promptRuns) return realInsert(table);
+			return {
+				values: (rows: (typeof promptRuns.$inferInsert)[]) => ({
+					returning: async () => {
+						const [first] = rows;
+						const [run] = await realInsert(promptRuns).values(first).returning();
+						await realInsert(citations).values({
+							promptRunId: run.id,
+							promptId: run.promptId,
+							brandId: run.brandId,
+							model: run.model,
+							url: "https://media.example/gamma",
+							domain: "media.example",
+							citationIndex: 0,
+							createdAt: run.createdAt,
+						});
+						await realInsert(brandOpportunities).values({ brandId: run.brandId, report: {} });
+						throw new Error("copy failed after the worker wrote");
+					},
+				}),
+			};
+		}) as unknown as typeof db.insert);
+		try {
+			await expect(convertProspectToBrand(ORG_A, prospectId)).rejects.toThrow(/after the worker wrote/);
+		} finally {
+			spy.mockRestore();
+		}
 		const stray = await db
 			.select({ id: brands.id })
 			.from(brands)

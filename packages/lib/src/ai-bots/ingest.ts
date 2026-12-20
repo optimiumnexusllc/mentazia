@@ -322,7 +322,6 @@ export async function purgeRawEvents(now = new Date(), days = RETENTION_DAYS): P
 	const cutoff = new Date(now.getTime() - days * DAY_MS);
 	const deleted = await db
 		.delete(aiTrafficEvents)
-		.where(sql`${aiTrafficEvents.receivedAt} < ${cutoff} or ${aiTrafficEvents.occurredAt} < ${cutoff}`)
-		.returning({ id: aiTrafficEvents.id });
-	return deleted.length;
+		.where(sql`${aiTrafficEvents.receivedAt} < ${cutoff} or ${aiTrafficEvents.occurredAt} < ${cutoff}`);
+	return deleted.rowCount ?? 0;
 }

@@ -5,7 +5,8 @@
  * Free: it reads the pages directly, no link index needed.
  */
 
-import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, not, sql } from "drizzle-orm";
+import { citationsOfBrand, hostOnDomains } from "../citations/brand-sql";
 import { db } from "../db/db";
 import { citations } from "../db/schema";
 import { decodeEntities } from "../site-audit/html";
@@ -93,7 +94,14 @@ async function mostCited(brandId: string, exclude: readonly string[], now: Date)
 			models: sql<string[]>`array_agg(distinct ${citations.model})`,
 		})
 		.from(citations)
-		.where(and(eq(citations.brandId, brandId), gte(citations.createdAt, since)))
+		.where(
+			and(
+				eq(citations.brandId, brandId),
+				citationsOfBrand(brandId),
+				gte(citations.createdAt, since),
+				not(hostOnDomains(citations.domain, exclude)),
+			),
+		)
 		.groupBy(citations.url, citations.domain)
 		.orderBy(desc(sql`count(*)`))
 		.limit(MAX_PAGES * 3);

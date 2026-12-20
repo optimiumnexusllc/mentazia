@@ -43,6 +43,7 @@ export const SECURITY_ACTIONS = [
 	"org.member_left",
 	"org.member_role_changed",
 	"org.client_brands_changed",
+	"org.erased",
 	"secrets.resealed",
 ] as const;
 
@@ -99,23 +100,27 @@ export function scrubDetails(details: Record<string, unknown> | null | undefined
 	return Object.keys(out).length > 0 ? out : null;
 }
 
+export function securityEventRow(input: SecurityEventInput): typeof securityEvents.$inferInsert {
+	return {
+		action: input.action,
+		outcome: input.outcome ?? "success",
+		actorUserId: input.actorUserId ?? null,
+		actorEmail: clip(input.actorEmail?.toLowerCase()),
+		impersonatorUserId: input.impersonatorUserId ?? null,
+		organizationId: input.organizationId ?? null,
+		targetType: clip(input.targetType),
+		targetId: clip(input.targetId),
+		targetLabel: clip(input.targetLabel),
+		ipAddress: clip(input.ipAddress),
+		userAgent: clip(input.userAgent),
+		details: scrubDetails(input.details),
+	};
+}
+
 /** Never throws: a failed audit write must not fail the action it describes. */
 export async function recordSecurityEvent(input: SecurityEventInput): Promise<void> {
 	try {
-		await db.insert(securityEvents).values({
-			action: input.action,
-			outcome: input.outcome ?? "success",
-			actorUserId: input.actorUserId ?? null,
-			actorEmail: clip(input.actorEmail?.toLowerCase()),
-			impersonatorUserId: input.impersonatorUserId ?? null,
-			organizationId: input.organizationId ?? null,
-			targetType: clip(input.targetType),
-			targetId: clip(input.targetId),
-			targetLabel: clip(input.targetLabel),
-			ipAddress: clip(input.ipAddress),
-			userAgent: clip(input.userAgent),
-			details: scrubDetails(input.details),
-		});
+		await db.insert(securityEvents).values(securityEventRow(input));
 	} catch (error) {
 		console.error("[security-audit] could not record", input.action, error instanceof Error ? error.message : error);
 	}

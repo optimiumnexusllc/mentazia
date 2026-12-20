@@ -149,6 +149,8 @@ export const accuracyErrorOccurrences = pgTable(
 	(table) => [
 		primaryKey({ columns: [table.errorId, table.runId] }),
 		index("accuracy_error_occurrences_error_idx").on(table.errorId, table.seenAt),
+		// Deleting a run cascades here by run_id.
+		index("accuracy_error_occurrences_run_idx").on(table.runId),
 	],
 ).enableRLS();
 
