@@ -226,9 +226,19 @@ function IdeaRow({ brandId, idea, onChanged }: { brandId: string; idea: Idea; on
 	};
 	const dismiss = async () => {
 		setBusy(true);
-		await dismissPromptIdeaFn({ data: { brandId, ideaId: idea.id } }).catch(() => undefined);
-		await onChanged();
-		setBusy(false);
+		setNotice(null);
+		try {
+			await dismissPromptIdeaFn({ data: { brandId, ideaId: idea.id } });
+			await onChanged();
+		} catch (err) {
+			setNotice({
+				ok: false,
+				text:
+					err instanceof Error ? err.message : tl("Impossible d’écarter cette idée.", "Couldn’t dismiss this idea."),
+			});
+		} finally {
+			setBusy(false);
+		}
 	};
 	return (
 		<TableRow>

@@ -250,7 +250,12 @@ export function EdgeInstallCard({ brandId, overview }: { brandId: string; overvi
 	const choose = async (next: EdgePlatform) => {
 		setPlatform(next);
 		if (overview.site && overview.canManage) {
-			await updateEdgeSettingsFn({ data: { brandId, platform: next } }).catch(() => undefined);
+			setMessage(null);
+			try {
+				await updateEdgeSettingsFn({ data: { brandId, platform: next } });
+			} catch (failure) {
+				setMessage(errorText(failure));
+			}
 			refresh();
 		}
 	};

@@ -421,7 +421,7 @@ function WebhookSection({
 			<p className="text-sm font-medium">{tl("Adresse des webhooks", "Webhook URL")}</p>
 			<div className="flex items-center gap-2">
 				<code className="min-w-0 flex-1 truncate rounded bg-muted px-2 py-1 text-xs">{webhookUrl}</code>
-				<CopyButton value={webhookUrl} label={tl("Copier l’adresse", "Copy URL")} />
+				<CopyButton value={webhookUrl} label={tl("l’adresse", "the URL")} />
 				<Button size="sm" variant="ghost" onClick={() => setConfirming(true)}>
 					{tl("Changer l’adresse", "Rotate URL")}
 				</Button>
