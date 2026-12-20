@@ -63,6 +63,8 @@ describe("a public page rendered with a CSP nonce", () => {
 		expect(html).not.toContain("$_TSR");
 		expect(html).not.toContain(STATIC_META.name);
 		expect(html).toContain('type="application/ld+json"');
+		// Cached for everyone: the request's nonce must not make each copy unique.
+		expect(html).not.toContain(NONCE);
 		expect(response.headers.get("cache-control")).toBe("public, max-age=300, stale-while-revalidate=600");
 		expect(response.headers.get("content-security-policy")).toBe(SITE.staticPolicy);
 	});

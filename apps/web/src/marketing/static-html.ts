@@ -38,6 +38,12 @@ const HAS_SRC = /\ssrc="/;
 // An ES module script: matches ' type="module" async=""', not ' type="text/javascript"'.
 // https://regex101.com/?flavor=javascript&regex=type%3D%22module%22&flags=&testString=%20type%3D%22module%22%20async%3D%22%22%0A%20type%3D%22text%2Fjavascript%22
 const MODULE_TYPE = /type="module"/;
+// The per-request CSP nonce TanStack puts on head tags: matches ' nonce="Q2xhdWRl=="', not ' data-nonce="x"'.
+// https://regex101.com/?flavor=javascript&regex=%5Csnonce%3D%22%5B%5E%22%5D%2A%22&flags=g&testString=%3Cmeta%20charSet%3D%22utf-8%22%20nonce%3D%22Q2xhdWRl%3D%3D%22%2F%3E%0A%3Cmeta%20data-nonce%3D%22x%22%2F%3E
+const NONCE_ATTRIBUTE = /\snonce="[^"]*"/g;
+// The meta tag TanStack adds to hand the nonce to client code: matches '<meta property="csp-nonce" content="Q2xh"/>', not '<meta property="og:title" content="x"/>'.
+// https://regex101.com/?flavor=javascript&regex=%3Cmeta%5Cb%5B%5E%3E%5D%2A%5Cbproperty%3D%22csp-nonce%22%5B%5E%3E%5D%2A%3E&flags=g&testString=%3Cmeta%20property%3D%22csp-nonce%22%20content%3D%22Q2xh%22%2F%3E%0A%3Cmeta%20property%3D%22og%3Atitle%22%20content%3D%22x%22%2F%3E
+const NONCE_META = /<meta\b[^>]*\bproperty="csp-nonce"[^>]*>/g;
 const OK = 200;
 // Short: after a deploy, a page kept longer could name stylesheets the new build no longer has.
 const STATIC_CACHE = "public, max-age=300, stale-while-revalidate=600";
@@ -54,7 +60,10 @@ export function stripHydration(html: string): string | null {
 	return html
 		.replace(STATIC_MARKER, "")
 		.replace(MODULE_PRELOAD, "")
-		.replace(SCRIPT, (tag, attributes: string) => (keepsScript(attributes) ? tag : ""));
+		.replace(SCRIPT, (tag, attributes: string) => (keepsScript(attributes) ? tag : ""))
+		// The static page runs under the hash policy and is cached for every visitor: a nonce would make each copy unique.
+		.replace(NONCE_META, "")
+		.replace(NONCE_ATTRIBUTE, "");
 }
 
 /** The site's own script, once, before </body>. */
