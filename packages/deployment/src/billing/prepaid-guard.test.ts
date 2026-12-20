@@ -16,7 +16,10 @@ describe("card actions while a prepaid period is paid for", () => {
 
 	it("still refuses a new card checkout and allows the rest to admins", async () => {
 		expect(
-			await authorizeBillingAction({ userId: "u1", referenceId: "org1", action: "upgrade-subscription" }, deps(PREPAID_END)),
+			await authorizeBillingAction(
+				{ userId: "u1", referenceId: "org1", action: "upgrade-subscription" },
+				deps(PREPAID_END),
+			),
 		).toBe(false);
 		expect(
 			await authorizeBillingAction({ userId: "u1", referenceId: "org1", action: "billing-portal" }, deps(PREPAID_END)),
@@ -30,13 +33,14 @@ describe("card actions while a prepaid period is paid for", () => {
 		expect(
 			await flagRestoredCardOverPrepaid("org1", event, restored, { prepaidRunning: async () => PREPAID_END, record }),
 		).toBe(true);
-		expect(record).toHaveBeenCalledWith(
-			expect.objectContaining({ kind: "stripe_conflict", organizationId: "org1" }),
-		);
+		expect(record).toHaveBeenCalledWith(expect.objectContaining({ kind: "stripe_conflict", organizationId: "org1" }));
 
 		const noPrepaid = vi.fn(async () => undefined);
 		expect(
-			await flagRestoredCardOverPrepaid("org1", event, restored, { prepaidRunning: async () => null, record: noPrepaid }),
+			await flagRestoredCardOverPrepaid("org1", event, restored, {
+				prepaidRunning: async () => null,
+				record: noPrepaid,
+			}),
 		).toBe(false);
 		const stillCancelling = { id: "sub_1", cancel_at_period_end: true };
 		expect(

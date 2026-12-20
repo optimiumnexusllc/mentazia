@@ -218,7 +218,12 @@ export class FakeStripe {
 						this.record("billingPortal.configurations.list", params);
 						const portal = this.portal;
 						const data = portal
-							? [{ id: portal.id, features: { subscription_update: { proration_behavior: portal.proration_behavior } } }]
+							? [
+									{
+										id: portal.id,
+										features: { subscription_update: { proration_behavior: portal.proration_behavior } },
+									},
+								]
 							: [];
 						return { object: "list", data, has_more: false };
 					},

@@ -2,6 +2,7 @@ import { getCredential } from "../../secrets";
 import { type Citation, normalizeCitationTitle } from "../../text-extraction";
 import { API_PROVIDER_MAX_OUTPUT_TOKENS, configuredWhen, reportedWebQueries, warnIfOutputCapped } from "../config";
 import { type AiLocale, INSTRUCTED, type Localization, localeInstruction, NATIVE } from "../localization";
+import { answerSignal } from "../timeouts";
 import type {
 	ConversationInput,
 	ConversationResult,
@@ -14,7 +15,6 @@ import type {
 } from "../types";
 import { jsonSchemaResponseFormat, parseSchemaJson } from "./ai-sdk";
 import { converseTurns } from "./conversation";
-import { answerSignal } from "../timeouts";
 
 const OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
 const OPENROUTER_API_URL = `${OPENROUTER_BASE_URL}/chat/completions`;

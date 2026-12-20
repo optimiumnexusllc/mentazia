@@ -143,7 +143,8 @@ function ActivationPending({ failed, onRetry }: { failed: boolean; onRetry: () =
 			</Alert>
 			<Button onClick={onRetry}>Vérifier à nouveau</Button>
 			<p className="text-sm text-muted-foreground">
-				Le problème persiste ? Contactez-nous en indiquant l’adresse e-mail de votre compte, sans payer une seconde fois.
+				Le problème persiste ? Contactez-nous en indiquant l’adresse e-mail de votre compte, sans payer une seconde
+				fois.
 			</p>
 		</div>
 	);

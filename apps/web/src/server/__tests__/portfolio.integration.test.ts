@@ -157,12 +157,15 @@ afterAll(async () => {
 	await db.delete(user).where(inArray(user.id, [ADMIN, CLIENT, OUTSIDER]));
 });
 
-
 /** Makes every insert into `table` fail while `run` runs, as a database failure would. */
 async function withFailingInserts(table: "webhook_events" | "webhook_deliveries", run: () => Promise<unknown>) {
 	await db.execute(sql`create or replace function fail_test_insert() returns trigger language plpgsql as $$
 		begin raise exception 'insert failed'; end; $$`);
-	await db.execute(sql.raw(`create trigger fail_test_insert before insert on ${table} for each row execute function fail_test_insert()`));
+	await db.execute(
+		sql.raw(
+			`create trigger fail_test_insert before insert on ${table} for each row execute function fail_test_insert()`,
+		),
+	);
 	try {
 		await run();
 	} finally {

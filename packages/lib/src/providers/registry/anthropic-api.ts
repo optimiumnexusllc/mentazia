@@ -10,6 +10,7 @@ import {
 	warnIfOutputCapped,
 } from "../config";
 import { INSTRUCTED, type Localization, localeInstruction, NATIVE } from "../localization";
+import { answerSignal, PROVIDER_ANSWER_TIMEOUT_MS } from "../timeouts";
 import type {
 	ConversationInput,
 	ConversationResult,
@@ -22,7 +23,6 @@ import type {
 import { structuredResearch } from "./ai-sdk";
 import { type ChatMessage, converseTurns, urlSources } from "./conversation";
 import { nonEmptyStrings, sanitizeForJson, sleep } from "./scrape-shared";
-import { answerSignal, PROVIDER_ANSWER_TIMEOUT_MS } from "../timeouts";
 
 const DEFAULT_RESEARCH_MODEL = "claude-sonnet-5-5";
 

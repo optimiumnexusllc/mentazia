@@ -5,10 +5,10 @@ import { extractCitationsFromBrightdata } from "../../text-extraction";
 import { configuredWhen, reportedWebQueries } from "../config";
 import { BRIGHTDATA_COUNTRIES } from "../country-lists";
 import { type AiLocale, googleLanguage, type Localization, NATIVE, unlocalized } from "../localization";
+import { answerSignal, taskSignal } from "../timeouts";
 import type { ModelConfig, Provider, ProviderOptions, ScrapeResult } from "../types";
 import { pollTask, type TaskState } from "./poll-task";
 import { type Attempt, hasWebSearchToggle, nonEmptyStrings, retryTransient } from "./scrape-shared";
-import { answerSignal, taskSignal } from "../timeouts";
 
 const AI_OVERVIEW_MODEL = "google-ai-overview";
 

@@ -9,10 +9,10 @@ import {
 	supportedCountries,
 	unlocalized,
 } from "../localization";
+import { taskSignal } from "../timeouts";
 import type { ModelConfig, Provider, ProviderOptions, ScrapeResult } from "../types";
 import { pollTask, type TaskState } from "./poll-task";
 import { failureDetails, isTransientStatus, queriesFromKeys, responseError } from "./scrape-shared";
-import { taskSignal } from "../timeouts";
 
 // Google AI Overview rides on the Google Search task, so it sends a `query`
 // rather than a `prompt`.

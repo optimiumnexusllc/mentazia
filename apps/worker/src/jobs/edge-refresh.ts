@@ -16,9 +16,7 @@ export async function edgeRefreshJob(jobs: Job<EdgeRefreshData>[]): Promise<void
 	await jobs.reduce(async (previous, job) => {
 		await previous;
 		const deps = { onError: (error: unknown) => Sentry.captureException(error) };
-		const result = job.data.brandId
-			? await refreshEdgeBrand(job.data.brandId, deps)
-			: await refreshAllEdgeSites(deps);
+		const result = job.data.brandId ? await refreshEdgeBrand(job.data.brandId, deps) : await refreshAllEdgeSites(deps);
 		console.log(
 			`[edge-refresh] ${result.pages} pages read, ${result.changed} new versions to review, ${result.failed} failed`,
 		);

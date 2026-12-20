@@ -267,7 +267,11 @@ export const refreshAllEdgePagesFn = createServerFn({ method: "POST" })
 		await requireBrandAdmin(data.brandId);
 		takeManualSlot(`edge-refresh-all:${data.brandId}`, REFRESH_ALL_GAP_MS);
 		const boss = await getBoss();
-		await boss.send(EDGE_REFRESH_QUEUE, { brandId: data.brandId, source: "manual" }, edgeRefreshSendOptions(data.brandId));
+		await boss.send(
+			EDGE_REFRESH_QUEUE,
+			{ brandId: data.brandId, source: "manual" },
+			edgeRefreshSendOptions(data.brandId),
+		);
 		return { queued: true };
 	});
 

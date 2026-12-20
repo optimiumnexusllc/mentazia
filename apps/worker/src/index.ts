@@ -52,8 +52,8 @@ import { SECURITY_MAINTENANCE_CRON, SECURITY_MAINTENANCE_QUEUE } from "./jobs/se
 import { VERIFY_FACTS_QUEUE, VERIFY_FACTS_QUEUE_OPTIONS } from "./jobs/verify-facts";
 import { weeklyDigestEnabled } from "./jobs/weekly-digest";
 import { configureMentionAnalyzer, mentionAnalyzer } from "./mention-judge";
-import { initializePipeline } from "./rollups-startup";
 import { createOrUpdateQueue } from "./queues";
+import { initializePipeline } from "./rollups-startup";
 import { shutdownTelemetry } from "./telemetry";
 
 /** Schedules a job the instance can switch off, and removes its schedule when it is off. */
@@ -196,15 +196,31 @@ async function main() {
 		expireInSeconds: 60 * 10,
 	});
 	// A pass that dies is redone by the next one: rows are written only for answers read.
-	await createOrUpdateQueue(boss, DERIVE_SHOPPING_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 30 });
+	await createOrUpdateQueue(boss, DERIVE_SHOPPING_QUEUE, {
+		policy: "stately",
+		retryLimit: 0,
+		expireInSeconds: 60 * 30,
+	});
 	// A failed brand keeps yesterday's feed and is retried the next night.
-	await createOrUpdateQueue(boss, AGENT_FEEDS_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 60 * 2 });
+	await createOrUpdateQueue(boss, AGENT_FEEDS_QUEUE, {
+		policy: "stately",
+		retryLimit: 0,
+		expireInSeconds: 60 * 60 * 2,
+	});
 	// A page that fails keeps its served version and is read again the next night.
 	await createOrUpdateQueue(boss, EDGE_REFRESH_QUEUE, { retryLimit: 0, expireInSeconds: 60 * 60 * 2 });
 	// Reminders are marked once sent, so a rerun never repeats one.
-	await createOrUpdateQueue(boss, SECURITY_MAINTENANCE_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 10 });
+	await createOrUpdateQueue(boss, SECURITY_MAINTENANCE_QUEUE, {
+		policy: "stately",
+		retryLimit: 0,
+		expireInSeconds: 60 * 10,
+	});
 	await createOrUpdateQueue(boss, BAROMETER_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 60 * 3 });
-	await createOrUpdateQueue(boss, INTEGRATION_CHECKS_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 10 });
+	await createOrUpdateQueue(boss, INTEGRATION_CHECKS_QUEUE, {
+		policy: "stately",
+		retryLimit: 0,
+		expireInSeconds: 60 * 10,
+	});
 	await createOrUpdateQueue(boss, BILLING_WATCH_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 5 });
 	// The next pass, ten minutes later, redoes whatever this one missed; claims keep e-mails from repeating.
 	await createOrUpdateQueue(boss, MOBILE_MONEY_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 9 });

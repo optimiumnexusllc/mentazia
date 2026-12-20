@@ -18,8 +18,8 @@ import { appendBillingAudit } from "@workspace/lib/billing/config-store";
 import { pool } from "@workspace/lib/db/db";
 import Stripe from "stripe";
 import { countSubscribers, executeCatalogSync, readCatalogState, type SyncAction } from "../src/billing/catalog-sync";
-import type { PortalState } from "../src/billing/portal-config";
 import { LIVE_CONFIRMATION } from "../src/billing/config-guard";
+import type { PortalState } from "../src/billing/portal-config";
 import { type StripeKeyInfo, stripeKeyInfo } from "../src/billing/stripe-key";
 import { requiredWebhookEventTypes, WEBHOOK_PATH } from "../src/billing/webhook-events";
 

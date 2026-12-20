@@ -215,7 +215,9 @@ describe("disputes and links", () => {
 
 describe("first invoice of a checkout", () => {
 	it("charges the period's lines, in the subscription's own currency, after every discount", () => {
-		expect(firstInvoiceAmount({ lines: [line(149_000, "month"), line(3000, "month", 2)], discounts: [] })).toBe(155_000);
+		expect(firstInvoiceAmount({ lines: [line(149_000, "month"), line(3000, "month", 2)], discounts: [] })).toBe(
+			155_000,
+		);
 		expect(
 			firstInvoiceAmount({
 				lines: [line(29_000, "year")],

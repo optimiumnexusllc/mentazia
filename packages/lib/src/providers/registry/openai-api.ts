@@ -12,6 +12,7 @@ import {
 	warnIfOutputCapped,
 } from "../config";
 import { INSTRUCTED, type Localization, localeInstruction, NATIVE } from "../localization";
+import { answerSignal } from "../timeouts";
 import type {
 	ConversationInput,
 	ConversationResult,
@@ -24,7 +25,6 @@ import type {
 import { structuredResearch } from "./ai-sdk";
 import { type ChatMessage, converseTurns, urlSources } from "./conversation";
 import { nonEmptyStrings } from "./scrape-shared";
-import { answerSignal } from "../timeouts";
 
 const DEFAULT_RESEARCH_MODEL = "gpt-6-luna";
 

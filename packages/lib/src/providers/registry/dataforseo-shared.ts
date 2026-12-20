@@ -1,8 +1,8 @@
 import * as client from "dataforseo-client";
 import { getCredential } from "../../secrets";
 import { configuredWhen } from "../config";
-import { type Attempt, nonEmptyStrings } from "./scrape-shared";
 import { answerSignal } from "../timeouts";
+import { type Attempt, nonEmptyStrings } from "./scrape-shared";
 
 /**
  * Shared plumbing for the DataForSEO provider, which spans three products on

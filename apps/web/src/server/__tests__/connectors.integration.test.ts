@@ -598,7 +598,10 @@ describe("Shopify OAuth", () => {
 		// While the provider is being asked, the row stays writable.
 		await db.transaction(async (tx) => {
 			await tx.execute(sql`set local lock_timeout = '2s'`);
-			await tx.update(brandConnectors).set({ settings: sql`${brandConnectors.settings}` }).where(where);
+			await tx
+				.update(brandConnectors)
+				.set({ settings: sql`${brandConnectors.settings}` })
+				.where(where);
 		});
 		release();
 		await Promise.all([first, second]);

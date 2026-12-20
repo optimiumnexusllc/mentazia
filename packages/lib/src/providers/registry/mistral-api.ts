@@ -1,6 +1,7 @@
 import { getCredential } from "../../secrets";
 import { API_PROVIDER_MAX_OUTPUT_TOKENS, configuredWhen, warnIfOutputCapped } from "../config";
 import { INSTRUCTED, localeInstruction } from "../localization";
+import { answerSignal } from "../timeouts";
 import type {
 	ConversationInput,
 	ConversationResult,
@@ -12,7 +13,6 @@ import type {
 } from "../types";
 import { jsonSchemaResponseFormat, parseSchemaJson } from "./ai-sdk";
 import { converseTurns } from "./conversation";
-import { answerSignal } from "../timeouts";
 
 const MISTRAL_BASE_URL = "https://api.mistral.ai";
 const DEFAULT_MODEL = "mistral-medium-latest";

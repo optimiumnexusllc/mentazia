@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { stripePlanLookupKey } from "@workspace/config/plans";
+import type { ReconcileDeps } from "@workspace/deployment/billing/reconcile";
 import { db } from "@workspace/lib/db/db";
 import { brandKeywords, organizationSettings, subscription } from "@workspace/lib/db/schema";
 import { clientReportDeliveries, clientReportSchedules } from "@workspace/lib/db/schema-agency";
 import { eq, inArray } from "drizzle-orm";
 import { PgBoss } from "pg-boss";
-import type Stripe from "stripe";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../../../../packages/lib/src/search-engines/ranks-sync", () => ({
@@ -49,7 +49,7 @@ afterAll(async () => {
 	vi.unstubAllEnvs();
 });
 
-function stripeSubscription(id: string, status: string, periodEnd: Date): Stripe.Subscription {
+function stripeSubscription(id: string, status: string, periodEnd: Date): unknown {
 	return {
 		id,
 		status,
@@ -64,11 +64,15 @@ function stripeSubscription(id: string, status: string, periodEnd: Date): Stripe
 					quantity: 1,
 					current_period_start: unix(new Date(periodEnd.getTime() - 30 * DAY)),
 					current_period_end: unix(periodEnd),
-					price: { id: `price_${RUN}`, lookup_key: stripePlanLookupKey("pro", "monthly"), recurring: { interval: "month" } },
+					price: {
+						id: `price_${RUN}`,
+						lookup_key: stripePlanLookupKey("pro", "monthly"),
+						recurring: { interval: "month" },
+					},
 				},
 			],
 		},
-	} as unknown as Stripe.Subscription;
+	};
 }
 
 describe("stale subscriptions (PA-02)", () => {
@@ -78,13 +82,27 @@ describe("stale subscriptions (PA-02)", () => {
 		const pastEnd = new Date(NOW.getTime() - 2 * DAY);
 		await db.insert(subscription).values([
 			// A late "updated" delivery rewrote an ended subscription as active.
-			{ id: `s_${ended}`, plan: "pro", referenceId: ended, stripeSubscriptionId: `sub_end_${RUN}`, status: "active", periodEnd: pastEnd },
+			{
+				id: `s_${ended}`,
+				plan: "pro",
+				referenceId: ended,
+				stripeSubscriptionId: `sub_end_${RUN}`,
+				status: "active",
+				periodEnd: pastEnd,
+			},
 			// The renewal webhook was lost.
-			{ id: `s_${renewed}`, plan: "pro", referenceId: renewed, stripeSubscriptionId: `sub_ren_${RUN}`, status: "active", periodEnd: pastEnd },
+			{
+				id: `s_${renewed}`,
+				plan: "pro",
+				referenceId: renewed,
+				stripeSubscriptionId: `sub_ren_${RUN}`,
+				status: "active",
+				periodEnd: pastEnd,
+			},
 		]);
 		await db.insert(organizationSettings).values({ organizationId: ended, premiumAddonQuantity: 5 });
 		const nextEnd = new Date(NOW.getTime() + 28 * DAY);
-		const live: Record<string, Stripe.Subscription> = {
+		const live: Record<string, unknown> = {
 			[`sub_end_${RUN}`]: stripeSubscription(`sub_end_${RUN}`, "canceled", pastEnd),
 			[`sub_ren_${RUN}`]: stripeSubscription(`sub_ren_${RUN}`, "active", nextEnd),
 		};
@@ -93,17 +111,23 @@ describe("stale subscriptions (PA-02)", () => {
 			if (!found) throw new Error("No such subscription");
 			return found;
 		});
-		const stripe = { subscriptions: { retrieve } } as unknown as { subscriptions: Pick<Stripe["subscriptions"], "retrieve"> };
+		const stripe = { subscriptions: { retrieve } } as unknown as NonNullable<ReconcileDeps["stripe"]>;
 		vi.spyOn(console, "error").mockImplementation(() => undefined);
 		vi.spyOn(console, "warn").mockImplementation(() => undefined);
 
 		await reconcileStaleSubscriptions({ stripe, now: NOW });
-		const rows = await db.select().from(subscription).where(inArray(subscription.referenceId, [ended, renewed]));
+		const rows = await db
+			.select()
+			.from(subscription)
+			.where(inArray(subscription.referenceId, [ended, renewed]));
 		const byOrg = new Map(rows.map((row) => [row.referenceId, row]));
 		expect(byOrg.get(ended)?.status).toBe("canceled");
 		expect(byOrg.get(renewed)?.status).toBe("active");
 		expect(byOrg.get(renewed)?.periodEnd?.getTime()).toBe(unix(nextEnd) * 1000);
-		const [settings] = await db.select().from(organizationSettings).where(eq(organizationSettings.organizationId, ended));
+		const [settings] = await db
+			.select()
+			.from(organizationSettings)
+			.where(eq(organizationSettings.organizationId, ended));
 		expect(settings?.premiumAddonQuantity).toBe(0);
 
 		const callsBefore = retrieve.mock.calls.filter(([id]) => String(id).endsWith(RUN)).length;
@@ -174,7 +198,11 @@ describe("scheduled client reports (WK-06)", () => {
 });
 
 describe("manual refresh dedupe (WK-10)", () => {
-	const boss = new PgBoss({ connectionString: process.env.DATABASE_URL, schema: "pgboss_dedupe_test", supervise: false });
+	const boss = new PgBoss({
+		connectionString: process.env.DATABASE_URL,
+		schema: "pgboss_dedupe_test",
+		supervise: false,
+	});
 
 	beforeAll(async () => {
 		await boss.start();

@@ -4,6 +4,7 @@ import { type Citation, extractCitationsFromOxylabs } from "../../text-extractio
 import { configuredWhen, reportedWebQueries } from "../config";
 import { OXYLABS_AI_MODE_UNAVAILABLE, OXYLABS_COUNTRY_NAMES } from "../country-lists";
 import { type AiLocale, type Localization, NATIVE, unlocalized } from "../localization";
+import { taskSignal } from "../timeouts";
 import type { ModelConfig, Provider, ProviderOptions, ScrapeResult } from "../types";
 import { pollTask, type TaskState } from "./poll-task";
 import {
@@ -16,7 +17,6 @@ import {
 	searchesWeb,
 	sleep,
 } from "./scrape-shared";
-import { taskSignal } from "../timeouts";
 
 // Oxylabs Web Scraper API sources for AI surfaces.
 // ChatGPT uses `prompt`; the Google surfaces use `query` and

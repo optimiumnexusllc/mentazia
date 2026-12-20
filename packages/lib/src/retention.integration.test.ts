@@ -68,8 +68,8 @@ describe("purgeExpiredData", () => {
 			{ id: `rl-new-${RUN}`, key: `new-${RUN}`, count: 1, lastRequest: NOW.getTime() },
 		]);
 		await db.insert(connectorEvents).values([
-			{ brandId: ORG, platform: "wordpress", action: "sync", outcome: "ok", createdAt: ago(366) },
-			{ brandId: ORG, platform: "wordpress", action: "sync", outcome: "ok", createdAt: ago(10) },
+			{ brandId: ORG, platform: "ghost", action: "sync", outcome: "ok", createdAt: ago(366) },
+			{ brandId: ORG, platform: "ghost", action: "sync", outcome: "ok", createdAt: ago(10) },
 		]);
 		await db.insert(demandApiCache).values([
 			{ key: `old-${RUN}`, payload: {}, fetchedAt: ago(29) },
@@ -79,7 +79,10 @@ describe("purgeExpiredData", () => {
 		const counts = await purgeExpiredData(NOW, retentionPolicy({}));
 		expect(counts.webhookEvents).toBeGreaterThanOrEqual(1);
 
-		const events = await db.select({ id: webhookEvents.id }).from(webhookEvents).where(eq(webhookEvents.organizationId, ORG));
+		const events = await db
+			.select({ id: webhookEvents.id })
+			.from(webhookEvents)
+			.where(eq(webhookEvents.organizationId, ORG));
 		expect(events.map((row) => row.id).sort()).toEqual([oldPending, recent].sort());
 		expect(events.map((row) => row.id)).not.toContain(oldDone);
 		const deliveries = await db.select().from(webhookDeliveries).where(eq(webhookDeliveries.endpointId, endpointId));
@@ -89,9 +92,12 @@ describe("purgeExpiredData", () => {
 			`s-new-${RUN}`,
 		]);
 		expect(
-			(await db.select().from(rateLimit).where(inArray(rateLimit.key, [`old-${RUN}`, `new-${RUN}`]))).map(
-				(row) => row.key,
-			),
+			(
+				await db
+					.select()
+					.from(rateLimit)
+					.where(inArray(rateLimit.key, [`old-${RUN}`, `new-${RUN}`]))
+			).map((row) => row.key),
 		).toEqual([`new-${RUN}`]);
 		expect(await db.select().from(connectorEvents).where(eq(connectorEvents.brandId, ORG))).toHaveLength(1);
 		expect(

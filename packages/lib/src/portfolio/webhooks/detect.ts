@@ -301,7 +301,10 @@ async function record(organizationId: string, events: readonly DetectedEvent[], 
 			.onConflictDoNothing({ target: [webhookEvents.organizationId, webhookEvents.dedupeKey] })
 			.returning({ id: webhookEvents.id, type: webhookEvents.type, brandId: webhookEvents.brandId });
 		if (inserted.length === 0) return 0;
-		const endpoints = await tx.select().from(webhookEndpoints).where(eq(webhookEndpoints.organizationId, organizationId));
+		const endpoints = await tx
+			.select()
+			.from(webhookEndpoints)
+			.where(eq(webhookEndpoints.organizationId, organizationId));
 		const deliveries = inserted.flatMap((event) =>
 			endpoints
 				.filter((endpoint) => shouldReceive(endpoint, event))

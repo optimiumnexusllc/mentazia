@@ -25,10 +25,20 @@ const { AddonPaymentError, setPremiumAddonQuantity } = await import("./addon");
 function fakeStripe(addonQuantity: number | null, failWith?: Error) {
 	const calls: { method: string; params: Record<string, unknown> }[] = [];
 	const items = [
-		{ id: "si_base", quantity: 1, price: { id: "price_base", lookup_key: stripePlanLookupKey("pro", "monthly"), recurring: { interval: "month" } } },
+		{
+			id: "si_base",
+			quantity: 1,
+			price: { id: "price_base", lookup_key: stripePlanLookupKey("pro", "monthly"), recurring: { interval: "month" } },
+		},
 		...(addonQuantity === null
 			? []
-			: [{ id: "si_addon", quantity: addonQuantity, price: { id: "price_addon", lookup_key: PREMIUM_ADDON_LOOKUP_KEYS.monthly } }]),
+			: [
+					{
+						id: "si_addon",
+						quantity: addonQuantity,
+						price: { id: "price_addon", lookup_key: PREMIUM_ADDON_LOOKUP_KEYS.monthly },
+					},
+				]),
 	];
 	const record = async (method: string, params: Record<string, unknown>) => {
 		calls.push({ method, params });
@@ -74,7 +84,10 @@ describe("premium add-on payment", () => {
 		const { calls, stripe } = fakeStripe(null);
 		await setPremiumAddonQuantity(input(10), stripe);
 		expect(calls[0]?.method).toBe("create");
-		expect(calls[0]?.params).toMatchObject({ proration_behavior: "always_invoice", payment_behavior: "error_if_incomplete" });
+		expect(calls[0]?.params).toMatchObject({
+			proration_behavior: "always_invoice",
+			payment_behavior: "error_if_incomplete",
+		});
 	});
 
 	it("credits a cut on the next invoice", async () => {

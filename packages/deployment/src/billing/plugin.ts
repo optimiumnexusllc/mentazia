@@ -122,7 +122,9 @@ export async function flagRestoredCardOverPrepaid(
 			prepaidPeriodEnd: prepaidEnd.toISOString(),
 		},
 	});
-	console.warn(`[billing] ${organizationId} undid its card cancellation while a prepaid period runs until ${prepaidEnd.toISOString()}`);
+	console.warn(
+		`[billing] ${organizationId} undid its card cancellation while a prepaid period runs until ${prepaidEnd.toISOString()}`,
+	);
 	return true;
 }
 

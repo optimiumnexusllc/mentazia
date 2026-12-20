@@ -80,6 +80,9 @@ declare global {
 			readonly BETTER_AUTH_SECRET_PREVIOUS?: string;
 			readonly ADMIN_TWO_FACTOR?: string;
 			readonly SECURITY_EVENTS_RETENTION_DAYS?: string;
+			readonly RETENTION_WEBHOOK_DAYS?: string;
+			readonly RETENTION_USAGE_EVENTS_DAYS?: string;
+			readonly RETENTION_LOG_DAYS?: string;
 			readonly DEFAULT_BRAND_DOMAINS?: string;
 			readonly CLOUD_SIGNUP_ALLOWLIST?: string;
 			readonly ENVIRONMENT?: string;

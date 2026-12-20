@@ -53,7 +53,8 @@ function rowUpdate(live: Stripe.Subscription, known: ReadonlyMap<string, string>
 }
 
 function changed(row: Row, update: ReturnType<typeof rowUpdate>): boolean {
-	const same = (a: Date | null | undefined, b: Date | null | undefined) => (a?.getTime() ?? null) === (b?.getTime() ?? null);
+	const same = (a: Date | null | undefined, b: Date | null | undefined) =>
+		(a?.getTime() ?? null) === (b?.getTime() ?? null);
 	return (
 		row.status !== update.status ||
 		(update.plan !== undefined && row.plan !== update.plan) ||
