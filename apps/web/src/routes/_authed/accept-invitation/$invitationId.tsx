@@ -7,12 +7,13 @@
  * (case-insensitively) and rejects expired or already-handled invitations.
  */
 
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { tl } from "@workspace/i18n";
 import { Alert, AlertDescription } from "@workspace/ui/components/alert";
-import { Button, buttonVariants } from "@workspace/ui/components/button";
+import { Button } from "@workspace/ui/components/button";
 import { useState } from "react";
 import FullPageCard from "@/components/full-page-card";
+import { SwitchAccountButton } from "@/components/switch-account-button";
 import { WriteErrorMessage } from "@/components/write-error-message";
 import { useOrganizationsChanged } from "@/hooks/use-organizations";
 import { buildTitle, getAppName } from "@/lib/route-head";
@@ -62,9 +63,7 @@ function AcceptInvitationPage() {
 					<p className="text-sm text-muted-foreground text-center">
 						Vérifiez que vous êtes connecté avec l’adresse e-mail qui a reçu cette invitation.
 					</p>
-					<Link to="/auth/logout" className={buttonVariants({ variant: "outline", className: "w-full" })}>
-						Changer de compte
-					</Link>
+					<SwitchAccountButton returnTo={`/accept-invitation/${invitationId}`} />
 				</div>
 			</FullPageCard>
 		);

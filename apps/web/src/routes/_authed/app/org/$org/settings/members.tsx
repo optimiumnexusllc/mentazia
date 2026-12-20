@@ -1,5 +1,5 @@
 import { createFileRoute, notFound, useRouter } from "@tanstack/react-router";
-import { tl } from "@workspace/i18n";
+import { intlLocale, tl } from "@workspace/i18n";
 import { Alert, AlertDescription } from "@workspace/ui/components/alert";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
@@ -8,6 +8,7 @@ import { Label } from "@workspace/ui/components/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@workspace/ui/components/select";
 import { useState } from "react";
 import { BrandChecklist } from "@/components/portfolio/brand-checklist";
+import { ConfirmRemoveButton } from "@/components/team/confirm-remove-button";
 import { WriteErrorMessage } from "@/components/write-error-message";
 import { trackEvent } from "@/lib/posthog";
 import { pageHead } from "@/lib/route-head";
@@ -127,55 +128,66 @@ function TeamSettingsPage() {
 				</Alert>
 			)}
 
-			<form onSubmit={handleInvite} className="flex flex-wrap items-end gap-3">
-				<div className="flex flex-col gap-2">
-					<Label htmlFor="invite-email">E-mail</Label>
-					<Input
-						id="invite-email"
-						type="email"
-						placeholder="collegue@exemple.com"
-						value={inviteEmail}
-						onChange={(e) => setInviteEmail(e.target.value)}
-						required
-						autoComplete="off"
-						data-lpignore="true"
-						data-1p-ignore
-						data-bwignore
-						className="w-64"
-					/>
-				</div>
-				<div className="flex flex-col gap-2">
-					<Label htmlFor="invite-role">Rôle</Label>
-					<Select
-						items={{ member: roleLabel("member"), admin: "Admin", client: roleLabel("client") }}
-						value={inviteRole}
-						onValueChange={(value) => setInviteRole(value as InviteRole)}
-					>
-						<SelectTrigger id="invite-role" className="w-56">
-							<SelectValue />
-						</SelectTrigger>
-						<SelectContent>
-							<SelectItem value="member">{roleLabel("member")}</SelectItem>
-							<SelectItem value="admin">Admin</SelectItem>
-							<SelectItem value="client">{roleLabel("client")}</SelectItem>
-						</SelectContent>
-					</Select>
-				</div>
-				<Button type="submit" disabled={inviting || (inviteRole === "client" && inviteBrands.length === 0)}>
-					{inviting ? "Invitation…" : "Inviter"}
-				</Button>
-				{inviteRole === "client" && (
-					<div className="basis-full space-y-2 rounded-md border p-3">
-						<p className="text-sm text-muted-foreground">
-							{tl(
-								"Un client voit seulement les marques cochées, en lecture seule : pas de réglages, pas de modification, pas d’autre marque.",
-								"A client sees only the checked brands, read-only: no settings, no changes, no other brand.",
-							)}
-						</p>
-						<BrandChecklist brands={brands} value={inviteBrands} onChange={setInviteBrands} />
+			{!canManage && (
+				<p className="text-sm text-muted-foreground">
+					{tl(
+						"Seuls les administrateurs de l’organisation peuvent inviter ou retirer des membres.",
+						"Only organization admins can invite or remove members.",
+					)}
+				</p>
+			)}
+
+			{canManage && (
+				<form onSubmit={handleInvite} className="flex flex-wrap items-end gap-3">
+					<div className="flex flex-col gap-2">
+						<Label htmlFor="invite-email">E-mail</Label>
+						<Input
+							id="invite-email"
+							type="email"
+							placeholder="collegue@exemple.com"
+							value={inviteEmail}
+							onChange={(e) => setInviteEmail(e.target.value)}
+							required
+							autoComplete="off"
+							data-lpignore="true"
+							data-1p-ignore
+							data-bwignore
+							className="w-64"
+						/>
 					</div>
-				)}
-			</form>
+					<div className="flex flex-col gap-2">
+						<Label htmlFor="invite-role">Rôle</Label>
+						<Select
+							items={{ member: roleLabel("member"), admin: "Admin", client: roleLabel("client") }}
+							value={inviteRole}
+							onValueChange={(value) => setInviteRole(value as InviteRole)}
+						>
+							<SelectTrigger id="invite-role" className="w-56">
+								<SelectValue />
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value="member">{roleLabel("member")}</SelectItem>
+								<SelectItem value="admin">Admin</SelectItem>
+								<SelectItem value="client">{roleLabel("client")}</SelectItem>
+							</SelectContent>
+						</Select>
+					</div>
+					<Button type="submit" disabled={inviting || (inviteRole === "client" && inviteBrands.length === 0)}>
+						{inviting ? "Invitation…" : "Inviter"}
+					</Button>
+					{inviteRole === "client" && (
+						<div className="basis-full space-y-2 rounded-md border p-3">
+							<p className="text-sm text-muted-foreground">
+								{tl(
+									"Un client voit seulement les marques cochées, en lecture seule : pas de réglages, pas de modification, pas d’autre marque.",
+									"A client sees only the checked brands, read-only: no settings, no changes, no other brand.",
+								)}
+							</p>
+							<BrandChecklist brands={brands} value={inviteBrands} onChange={setInviteBrands} />
+						</div>
+					)}
+				</form>
+			)}
 
 			<div className="space-y-3">
 				<h2 className="text-lg font-semibold">Membres</h2>
@@ -226,10 +238,8 @@ function TeamSettingsPage() {
 										{tl("Marques", "Brands")}
 									</Button>
 								)}
-								{m.userId !== currentUserId && (
-									<Button type="button" variant="outline" size="sm" onClick={() => handleRemove(m.id)}>
-										Retirer
-									</Button>
+								{canManage && m.userId !== currentUserId && (
+									<ConfirmRemoveButton who={m.name || m.email} onConfirm={() => handleRemove(m.id)} />
 								)}
 							</div>
 						</div>
@@ -245,7 +255,10 @@ function TeamSettingsPage() {
 							<div key={inv.id} className="flex items-center justify-between gap-3 p-3">
 								<div className="min-w-0">
 									<p className="truncate font-medium">{inv.email}</p>
-									<p className="text-sm text-muted-foreground">Expire {new Date(inv.expiresAt).toLocaleDateString()}</p>
+									<p className="text-sm text-muted-foreground">
+										{tl("Expire le ", "Expires ")}
+										{new Date(inv.expiresAt).toLocaleDateString(intlLocale())}
+									</p>
 									{inv.role === "client" && (
 										<p className="text-sm text-muted-foreground">
 											{tl("Marques : ", "Brands: ")}
@@ -255,9 +268,11 @@ function TeamSettingsPage() {
 								</div>
 								<div className="flex shrink-0 items-center gap-3">
 									<Badge variant="secondary">{roleLabel(inv.role)}</Badge>
-									<Button type="button" variant="outline" size="sm" onClick={() => handleCancel(inv.id)}>
-										Annuler
-									</Button>
+									{canManage && (
+										<Button type="button" variant="outline" size="sm" onClick={() => handleCancel(inv.id)}>
+											{tl("Annuler", "Cancel")}
+										</Button>
+									)}
 								</div>
 							</div>
 						))}
