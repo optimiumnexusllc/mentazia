@@ -117,7 +117,14 @@ describe("maintenance gate", () => {
 	});
 
 	it("runs its local-time script under the app's nonce policy, allowed by hash", async () => {
-		const response = await maintenanceResponse({ request: req("/app"), settings: on, onSite: false, locale: "fr", isAdmin: visitor, now });
+		const response = await maintenanceResponse({
+			request: req("/app"),
+			settings: on,
+			onSite: false,
+			locale: "fr",
+			isAdmin: visitor,
+			now,
+		});
 		const html = (await response?.text()) ?? "";
 		const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1] ?? "");
 		expect(scripts).toHaveLength(1);

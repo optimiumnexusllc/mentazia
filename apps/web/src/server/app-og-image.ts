@@ -56,7 +56,11 @@ async function cardOptions(deployment: Deployment, locale: Locale, forceDefault:
 		title: translateTo(locale, DEFAULT_TAGLINE),
 		description: translateTo(locale, DEFAULT_DESCRIPTION),
 		accentColors: isDefault ? undefined : branding.chartColors.slice(0, 4),
-		iconDataUri: isDefault ? mentaziaIcon() : branding.icon ? await brandingIcon(branding.icon, branding.url) : undefined,
+		iconDataUri: isDefault
+			? mentaziaIcon()
+			: branding.icon
+				? await brandingIcon(branding.icon, branding.url)
+				: undefined,
 		url: branding.url,
 	};
 }

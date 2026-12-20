@@ -6,13 +6,13 @@ import { Button } from "@workspace/ui/components/button";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
 import { Textarea } from "@workspace/ui/components/textarea";
+import type { PublicQuoteResult } from "@/server/geo-services-public";
 import type { PublicToolView } from "@/server/public-tools-fn";
 import { l } from "../layout";
 import { PAGES } from "../paths";
 import { CaptchaField } from "./captcha-field";
 import { ExpiredNotice } from "./expired-notice";
 import { fieldValue } from "./form-error";
-import type { PublicQuoteResult } from "@/server/geo-services-public";
 
 const DEFAULT_OFFER = "growth";
 const DEFAULT_INTERESTS = ["page", "press", "listing"];

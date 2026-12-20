@@ -105,7 +105,8 @@ describe("the app's share image (/api/og)", () => {
 	it("draws each language once, in its own words", async () => {
 		const cache = new Map<string, Promise<Uint8Array>>();
 		const drawn: OgImageOptions[] = [];
-		for (const query of ["?lang=en", "?lang=en&title=a", "?lang=en&x=1", "", "?description=b"]) await draw(query, cache, drawn);
+		for (const query of ["?lang=en", "?lang=en&title=a", "?lang=en&x=1", "", "?description=b"])
+			await draw(query, cache, drawn);
 		expect(drawn).toHaveLength(2);
 		expect(drawn[0]?.title).toBe("Be the brand AI recommends.");
 		expect(drawn[1]?.title).toBe(BRAND.tagline);

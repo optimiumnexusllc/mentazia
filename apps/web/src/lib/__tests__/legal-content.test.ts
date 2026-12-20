@@ -63,14 +63,24 @@ describe("legal pages", () => {
 	it("give each language its own address, linked by hreflang, and keep negotiated answers apart in caches", () => {
 		const head = legalPageHead("privacy", "en");
 		expect(head.links).toContainEqual({ rel: "canonical", href: "https://app.mentazia.com/legal/privacy?lang=en" });
-		expect(head.links).toContainEqual({ rel: "alternate", hrefLang: "fr", href: "https://app.mentazia.com/legal/privacy" });
-		expect(head.links).toContainEqual({ rel: "alternate", hrefLang: "x-default", href: "https://app.mentazia.com/legal/privacy" });
+		expect(head.links).toContainEqual({
+			rel: "alternate",
+			hrefLang: "fr",
+			href: "https://app.mentazia.com/legal/privacy",
+		});
+		expect(head.links).toContainEqual({
+			rel: "alternate",
+			hrefLang: "x-default",
+			href: "https://app.mentazia.com/legal/privacy",
+		});
 		expect(legalPageHeaders("en")).toEqual({ "Content-Language": "en", Vary: "Accept-Language, Cookie" });
 		const request = (url: string, headers: Record<string, string> = {}) => new Request(url, { headers });
-		expect(requestLocale(request("https://app.mentazia.com/legal/privacy?lang=en", { cookie: "mentazia_locale=fr" }), false)).toBe(
-			"en",
-		);
-		expect(requestLocale(request("https://app.mentazia.com/legal/privacy?lang=fr", { "accept-language": "en" }), false)).toBe("fr");
+		expect(
+			requestLocale(request("https://app.mentazia.com/legal/privacy?lang=en", { cookie: "mentazia_locale=fr" }), false),
+		).toBe("en");
+		expect(
+			requestLocale(request("https://app.mentazia.com/legal/privacy?lang=fr", { "accept-language": "en" }), false),
+		).toBe("fr");
 		expect(requestLocale(request("https://app.mentazia.com/app?lang=en"), false)).toBe("fr");
 		const sitemap = appSitemap("https://app.mentazia.com");
 		expect(sitemap).toContain("<loc>https://app.mentazia.com/legal/terms</loc>");

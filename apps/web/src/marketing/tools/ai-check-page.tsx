@@ -18,8 +18,8 @@ import { APP_URL, PAGES } from "@/marketing/paths";
 import type { PublicToolView } from "@/server/public-tools-fn";
 import { CaptchaField } from "./captcha-field";
 import { ExpiredNotice } from "./expired-notice";
-import { LeadNotice } from "./lead-notice";
 import { fieldValue } from "./form-error";
+import { LeadNotice } from "./lead-notice";
 
 /**
  * The form posts to this page; the server asks the AIs and sends the visitor back here with the outcome

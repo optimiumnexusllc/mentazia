@@ -356,7 +356,11 @@ function legalNotice(operator: LegalOperator): LegalDocumentContent {
 		{
 			heading: s("Éditeur", "Publisher"),
 			paragraphs: p(
-				[`${COMPANY}, société à responsabilité limitée du Delaware, ${ADDRESS}.`, ...publisher.fr, `E-mail : ${EMAIL}.`],
+				[
+					`${COMPANY}, société à responsabilité limitée du Delaware, ${ADDRESS}.`,
+					...publisher.fr,
+					`E-mail : ${EMAIL}.`,
+				],
 				[`${COMPANY}, a Delaware limited liability company, ${ADDRESS}.`, ...publisher.en, `Email: ${EMAIL}.`],
 			),
 		},
@@ -378,9 +382,7 @@ function euRepresentativeSection(representative: string): LegalSection {
 	return {
 		heading: s("Représentant dans l’Union européenne", "Representative in the European Union"),
 		paragraphs: p(
-			[
-				`Pour les questions relatives à la protection des données (article 27 du RGPD) : ${representative}.`,
-			],
+			[`Pour les questions relatives à la protection des données (article 27 du RGPD) : ${representative}.`],
 			[`For data protection matters (GDPR Article 27): ${representative}.`],
 		),
 	};

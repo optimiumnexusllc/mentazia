@@ -19,8 +19,8 @@ import type { PublicToolView } from "@/server/public-tools-fn";
 import { AUDIT_FAQ } from "./audit-faq";
 import { CaptchaField } from "./captcha-field";
 import { ExpiredNotice } from "./expired-notice";
-import { LeadNotice } from "./lead-notice";
 import { fieldValue } from "./form-error";
+import { LeadNotice } from "./lead-notice";
 
 /**
  * The form posts to this page; the server runs the audit and sends the visitor back here with the outcome

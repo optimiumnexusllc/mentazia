@@ -7,6 +7,7 @@ import { CITIES, INDUSTRIES } from "../content";
 import { ENGINES_SHORT } from "../engines";
 import { CtaBand, l, MarketingShell, quote } from "../layout";
 import { countryPath, industryPath, type Localized, locationPath, PAGES } from "../paths";
+import { PAYMENT_METHODS } from "../payment-methods";
 import type { Source } from "./competitors";
 import {
 	AI_ESTIMATES_SOURCE,
@@ -19,7 +20,6 @@ import {
 } from "./countries";
 import { countryCopy } from "./heads";
 import { ExternalLink, formatNumber, Hero, PillLinks, Section, SourceList, sectionCrumbs } from "./ui";
-import { PAYMENT_METHODS } from "../payment-methods";
 
 const DATAREPORTAL_LABEL = "DataReportal, Digital 2026";
 

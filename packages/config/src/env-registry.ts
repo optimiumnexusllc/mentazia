@@ -532,13 +532,15 @@ export const ENV_REGISTRY: EnvVarSpec[] = [
 		name: "LEGAL_POSTAL_ADDRESS",
 		scope: "server",
 		requiredBy: "optional",
-		description: "The publisher's postal address for the legal notice, when it differs from the registered address. Shown only when set.",
+		description:
+			"The publisher's postal address for the legal notice, when it differs from the registered address. Shown only when set.",
 	},
 	{
 		name: "LEGAL_HOST_NAME",
 		scope: "server",
 		requiredBy: "optional",
-		description: "Name of the company hosting the server, for the legal notice and the subprocessors page. Shown only when set.",
+		description:
+			"Name of the company hosting the server, for the legal notice and the subprocessors page. Shown only when set.",
 	},
 	{
 		name: "LEGAL_HOST_ADDRESS",
@@ -556,7 +558,8 @@ export const ENV_REGISTRY: EnvVarSpec[] = [
 		name: "LEGAL_EU_REPRESENTATIVE",
 		scope: "server",
 		requiredBy: "optional",
-		description: "Name and contact of the GDPR Article 27 representative in the EU, shown in the legal notice and the privacy policy when set.",
+		description:
+			"Name and contact of the GDPR Article 27 representative in the EU, shown in the legal notice and the privacy policy when set.",
 	},
 	{
 		name: "TURNSTILE_SECRET_KEY",

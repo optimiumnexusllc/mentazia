@@ -160,7 +160,12 @@ function CookiePreferencesButton() {
 	if (!isElmoHosted(context.clientConfig?.mode)) return null;
 	return (
 		<li>
-			<button type="button" hidden={!hydrated} onClick={openCookiePreferences} className="cursor-pointer hover:text-foreground">
+			<button
+				type="button"
+				hidden={!hydrated}
+				onClick={openCookiePreferences}
+				className="cursor-pointer hover:text-foreground"
+			>
 				{l({ fr: "Préférences cookies", en: "Cookie Preferences" })}
 			</button>
 		</li>

@@ -7,8 +7,8 @@
 import type { Faq } from "../content";
 import { ENGINE_COUNT, enginesBeyond, PICKS_PER_BRAND } from "../engines";
 import type { Localized } from "../paths";
-import type { CriterionId } from "./mentazia";
 import { MOBILE_MONEY_OFFER } from "../payment-methods";
+import type { CriterionId } from "./mentazia";
 
 /**
  * The day the comparison was last reviewed as a whole. Each source also keeps

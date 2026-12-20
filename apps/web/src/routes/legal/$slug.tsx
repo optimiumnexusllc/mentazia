@@ -41,7 +41,9 @@ function LegalPage() {
 								title={LOCALE_LABELS[other]}
 								aria-current={other === locale ? "page" : undefined}
 								className={
-									other === locale ? "px-1 font-semibold uppercase text-foreground" : "px-1 uppercase hover:text-foreground"
+									other === locale
+										? "px-1 font-semibold uppercase text-foreground"
+										: "px-1 uppercase hover:text-foreground"
 								}
 							>
 								{other}
