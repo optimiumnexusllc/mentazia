@@ -9,7 +9,7 @@ import {
 	webhookEvents,
 	webhookPromptStates,
 } from "@workspace/lib/db/schema-portfolio";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const request = vi.hoisted(() => ({ method: "GET" }));
@@ -156,6 +156,20 @@ afterAll(async () => {
 	await db.delete(organization).where(inArray(organization.id, [ORG_A, ORG_B]));
 	await db.delete(user).where(inArray(user.id, [ADMIN, CLIENT, OUTSIDER]));
 });
+
+
+/** Makes every insert into `table` fail while `run` runs, as a database failure would. */
+async function withFailingInserts(table: "webhook_events" | "webhook_deliveries", run: () => Promise<unknown>) {
+	await db.execute(sql`create or replace function fail_test_insert() returns trigger language plpgsql as $$
+		begin raise exception 'insert failed'; end; $$`);
+	await db.execute(sql.raw(`create trigger fail_test_insert before insert on ${table} for each row execute function fail_test_insert()`));
+	try {
+		await run();
+	} finally {
+		await db.execute(sql.raw(`drop trigger fail_test_insert on ${table}`));
+		await db.execute(sql`drop function fail_test_insert()`);
+	}
+}
 
 describe("brand access and the client role", () => {
 	it("opens a client's brands read-only and nothing else", async () => {
@@ -462,6 +476,34 @@ describe("organization webhooks", () => {
 		expect(v1).toBe(createHmac("sha256", secret).update(`${t}.${delivery?.body}`).digest("hex"));
 	});
 
+	it("never stores an event without its deliveries, so a failed scan is redone", async () => {
+		await db.insert(accuracyErrors).values({
+			brandId: A1,
+			fingerprint: `fp-tx-${tag}`,
+			factLabel: "Phone",
+			category: "contact",
+			expected: "1",
+			stated: "2",
+			firstSeenAt: new Date(NOW.getTime() + 3_000),
+			lastSeenAt: new Date(NOW.getTime() + 3_000),
+		});
+		const at = new Date(NOW.getTime() + 4_000);
+		await withFailingInserts("webhook_deliveries", () =>
+			expect(webhooks.scanOrganization(ORG_A, at)).rejects.toThrow(/Failed query/),
+		);
+		expect(await webhooks.scanOrganization(ORG_A, new Date(at.getTime() + 1_000))).toBeGreaterThanOrEqual(1);
+		const queued = await db
+			.select()
+			.from(webhookDeliveries)
+			.where(and(eq(webhookDeliveries.endpointId, endpointId), eq(webhookDeliveries.status, "pending")));
+		expect(queued.length).toBeGreaterThanOrEqual(1);
+		await webhooks.deliverDue({
+			checkUrl: async () => undefined,
+			send: async () => ({ status: 200, headers: new Headers(), body: "" }),
+			now: () => new Date(at.getTime() + 5_000),
+		});
+	});
+
 	it("retries with growing delays and switches a dead endpoint off", async () => {
 		const failing = {
 			checkUrl: async () => undefined,
@@ -624,13 +666,9 @@ describe("organization webhooks", () => {
 		expect((await states()).map((row) => row.mentioned)).toEqual([true]);
 		await db.update(webhookPromptStates).set({ mentioned: false }).where(eq(webhookPromptStates.brandId, A1));
 		const day = new Date(NOW.getTime() + 2 * 86_400_000);
-		const insert = db.insert.bind(db);
-		const broken = vi.spyOn(db, "insert").mockImplementation(((table: unknown) => {
-			if (table === webhookEvents) throw new Error("database unavailable");
-			return insert(table as never);
-		}) as typeof db.insert);
-		await expect(webhooks.scanOrganization(ORG_A, day)).rejects.toThrow(/unavailable/);
-		broken.mockRestore();
+		await withFailingInserts("webhook_events", () =>
+			expect(webhooks.scanOrganization(ORG_A, day)).rejects.toThrow(/Failed query/),
+		);
 		expect((await states()).map((row) => row.mentioned)).toEqual([false]);
 		await webhooks.scanOrganization(ORG_A, new Date(day.getTime() + 60_000));
 		const won = await db

@@ -288,23 +288,28 @@ async function savePromptStates(presence: readonly PromptPresence[], now: Date):
 		});
 }
 
-/** Stores new events and queues one delivery per subscribed endpoint; returns how many events were new. */
+/**
+ * Stores new events and queues one delivery per subscribed endpoint; returns how many events were new. One
+ * transaction, so an event is never stored without its deliveries: a failure leaves both for the next scan.
+ */
 async function record(organizationId: string, events: readonly DetectedEvent[], now: Date): Promise<number> {
 	if (events.length === 0) return 0;
-	const inserted = await db
-		.insert(webhookEvents)
-		.values(events.map((event) => ({ organizationId, ...event, createdAt: now })))
-		.onConflictDoNothing({ target: [webhookEvents.organizationId, webhookEvents.dedupeKey] })
-		.returning({ id: webhookEvents.id, type: webhookEvents.type, brandId: webhookEvents.brandId });
-	if (inserted.length === 0) return 0;
-	const endpoints = await db.select().from(webhookEndpoints).where(eq(webhookEndpoints.organizationId, organizationId));
-	const deliveries = inserted.flatMap((event) =>
-		endpoints
-			.filter((endpoint) => shouldReceive(endpoint, event))
-			.map((endpoint) => ({ endpointId: endpoint.id, eventId: event.id, eventType: event.type, nextAttemptAt: now })),
-	);
-	if (deliveries.length > 0) await db.insert(webhookDeliveries).values(deliveries).onConflictDoNothing();
-	return inserted.length;
+	return db.transaction(async (tx) => {
+		const inserted = await tx
+			.insert(webhookEvents)
+			.values(events.map((event) => ({ organizationId, ...event, createdAt: now })))
+			.onConflictDoNothing({ target: [webhookEvents.organizationId, webhookEvents.dedupeKey] })
+			.returning({ id: webhookEvents.id, type: webhookEvents.type, brandId: webhookEvents.brandId });
+		if (inserted.length === 0) return 0;
+		const endpoints = await tx.select().from(webhookEndpoints).where(eq(webhookEndpoints.organizationId, organizationId));
+		const deliveries = inserted.flatMap((event) =>
+			endpoints
+				.filter((endpoint) => shouldReceive(endpoint, event))
+				.map((endpoint) => ({ endpointId: endpoint.id, eventId: event.id, eventType: event.type, nextAttemptAt: now })),
+		);
+		if (deliveries.length > 0) await tx.insert(webhookDeliveries).values(deliveries).onConflictDoNothing();
+		return inserted.length;
+	});
 }
 
 /** The database's clock, which stamped most of the rows read: an app server's may run ahead or behind. */
