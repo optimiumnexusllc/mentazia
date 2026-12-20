@@ -205,6 +205,14 @@ describe("forms", () => {
 });
 
 describe("conversion copy", () => {
+	it("offers mobile money as the self-service payment it is, not as a request by e-mail", async () => {
+		const fr = visibleText(await render("fr", () => <PricingPage />));
+		expect(fr).toContain("Orange Money, Wave, MTN MoMo ou Moov");
+		expect(fr).not.toMatch(/mobile money sur demande|paiement par mobile money \?/);
+		const en = visibleText(await render("en", () => <PricingPage />));
+		expect(en).toContain("paid from your account where it is offered");
+	});
+
 	it("says what, for whom and how much before the first section", async () => {
 		const fr = visibleText(await render("fr", () => <HomePage />));
 		const hero = fr.slice(0, fr.indexOf("Le nouveau bouche-à-oreille"));

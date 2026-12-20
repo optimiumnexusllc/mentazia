@@ -8,6 +8,7 @@ import type { Faq } from "../content";
 import { ENGINE_COUNT, enginesBeyond, PICKS_PER_BRAND } from "../engines";
 import type { Localized } from "../paths";
 import type { CriterionId } from "./mentazia";
+import { MOBILE_MONEY_OFFER } from "../payment-methods";
 
 /**
  * The day the comparison was last reviewed as a whole. Each source also keeps
@@ -76,8 +77,8 @@ const NOT_STATED: Localized = {
 
 const SHARED_EDGE = {
 	cfa: {
-		fr: "Prix fixes en francs CFA (BCEAO et BEAC), en euros et en dollars, avec virement ou mobile money sur demande.",
-		en: "Fixed prices in CFA francs (BCEAO and BEAC), euros and dollars, with bank transfer or mobile money on request.",
+		fr: `Prix fixes en francs CFA (BCEAO et BEAC), en euros et en dollars ; ${MOBILE_MONEY_OFFER.fr}.`,
+		en: `Fixed prices in CFA francs (BCEAO and BEAC), euros and dollars; ${MOBILE_MONEY_OFFER.en}.`,
 	},
 	french: {
 		fr: "Interface, rapports et e-mails en français d’abord, pensés pour l’Afrique francophone et l’Europe.",
