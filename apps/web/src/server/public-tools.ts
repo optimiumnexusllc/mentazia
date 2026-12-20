@@ -107,6 +107,8 @@ export class OutcomeStore {
 	}
 }
 
+// In this process only: during a deploy's switchover (two web containers) or after a restart, a
+// result's link can land where it is not kept and shows "expired"; the visitor runs the tool again.
 const OUTCOMES = new OutcomeStore();
 
 /** The outcome a token stands for, if it is still kept and belongs to this tool. */
