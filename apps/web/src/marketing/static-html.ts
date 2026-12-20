@@ -57,13 +57,15 @@ function keepsScript(attributes: string): boolean {
 /** The page without the React runtime, or null when the page did not ask for it. */
 export function stripHydration(html: string): string | null {
 	if (!STATIC_MARKER.test(html)) return null;
-	return html
-		.replace(STATIC_MARKER, "")
-		.replace(MODULE_PRELOAD, "")
-		.replace(SCRIPT, (tag, attributes: string) => (keepsScript(attributes) ? tag : ""))
-		// The static page runs under the hash policy and is cached for every visitor: a nonce would make each copy unique.
-		.replace(NONCE_META, "")
-		.replace(NONCE_ATTRIBUTE, "");
+	return (
+		html
+			.replace(STATIC_MARKER, "")
+			.replace(MODULE_PRELOAD, "")
+			.replace(SCRIPT, (tag, attributes: string) => (keepsScript(attributes) ? tag : ""))
+			// The static page runs under the hash policy and is cached for every visitor: a nonce would make each copy unique.
+			.replace(NONCE_META, "")
+			.replace(NONCE_ATTRIBUTE, "")
+	);
 }
 
 /** The site's own script, once, before </body>. */
