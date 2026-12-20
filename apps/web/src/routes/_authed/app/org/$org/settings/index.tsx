@@ -1,14 +1,19 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { isOrgAdminRole } from "@workspace/config/roles";
+import { tl } from "@workspace/i18n";
 import { normalizeSlug, ORG_URL_PREFIX } from "@workspace/lib/app-urls";
 import { Button } from "@workspace/ui/components/button";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
 import { useState } from "react";
+import { EraseOrganizationDialog } from "@/components/organization-erasure";
 import { SlugField } from "@/components/slug-field";
 import { WriteErrorMessage } from "@/components/write-error-message";
+import { useDeploymentFeatures } from "@/hooks/use-deployment-features";
 import { useOrganization, useOrganizationsChanged } from "@/hooks/use-organizations";
 import { pageHead } from "@/lib/route-head";
 import { useWriteErrorMessage } from "@/lib/write-errors";
+import { eraseOwnOrganizationFn } from "@/server/organization-erasure-fn";
 import { updateOrganizationFn } from "@/server/organizations";
 
 export const Route = createFileRoute("/_authed/app/org/$org/settings/")({
@@ -90,6 +95,40 @@ function OrganizationSettingsPage() {
 					{saving ? "Enregistrement…" : "Enregistrer"}
 				</Button>
 			</form>
+
+			<DeleteOrganizationSection />
 		</div>
+	);
+}
+
+function DeleteOrganizationSection() {
+	const organization = useOrganization();
+	const features = useDeploymentFeatures();
+	const organizationsChanged = useOrganizationsChanged();
+	const navigate = useNavigate();
+	const [open, setOpen] = useState(false);
+	if (!features?.canCreateOrganizations || !isOrgAdminRole(organization.role)) return null;
+
+	return (
+		<section className="space-y-3 rounded-md border border-destructive/40 p-4">
+			<h2 className="text-lg font-semibold">{tl("Supprimer l’organisation", "Delete the Organization")}</h2>
+			<p className="text-sm text-muted-foreground">
+				{tl(
+					"Efface définitivement l’organisation et toutes ses données. Les pièces de facturation sont conservées pendant la durée légale.",
+					"Permanently erases the organization and all its data. Billing records are kept for the legally required period.",
+				)}
+			</p>
+			<Button type="button" variant="destructive" onClick={() => setOpen(true)}>
+				{tl("Supprimer l’organisation…", "Delete the Organization…")}
+			</Button>
+			<EraseOrganizationDialog
+				open={open}
+				onOpenChange={setOpen}
+				organizationName={organization.name}
+				askPassword
+				erase={(proof) => eraseOwnOrganizationFn({ data: { organizationId: organization.id, ...proof } })}
+				onErased={() => organizationsChanged(() => navigate({ to: "/app", replace: true }))}
+			/>
+		</section>
 	);
 }

@@ -188,6 +188,9 @@ export function createAuth(options?: CreateAuthOptions) {
 				membershipLimit: MAX_ORG_MEMBERS,
 				invitationLimit: MAX_PENDING_INVITATIONS,
 				...options?.organizationOptions,
+				// The plugin's delete fails on brands, or cascades away payments that must be kept;
+				// eraseOrganization (db/erasure.ts) is the way an organization goes.
+				disableOrganizationDeletion: true,
 			}),
 			clientRoleGuard(),
 			// `permissions` is server-only to the plugin, so scopes cannot be set

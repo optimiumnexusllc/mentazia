@@ -48,6 +48,15 @@ Corrections applicatives de l’audit OWASP Top 10:2025 du 14 décembre 2026 (A0
 - Jamais de secret : les détails dont le nom évoque un mot de passe, un jeton, une clé ou un code sont supprimés avant écriture.
 - Rétention : purge quotidienne par la tâche `security-maintenance` ; à la demande : `pnpm -C packages/lib run security purge-events`.
 
+### Effacement d’une organisation (droit à l’effacement)
+
+- **Par le client** : Paramètres de l’organisation › « Supprimer l’organisation », pour ses administrateurs (le créateur en est un), sur le cloud seulement. Il tape le nom exact de l’organisation et son mot de passe (sans mot de passe, connexion Google : une connexion de moins de 10 minutes). Refusé pendant une usurpation.
+- **Par l’opérateur** (demande reçue par e-mail, toute instance) : **Admin › Maintenance › Effacer une organisation**, recherche par identifiant ou slug, puis nom à retaper.
+- L’ancienne route better-auth `POST /api/auth/organization/delete` est fermée (404) : elle échouait dès qu’une marque existait et, sans marque, effaçait les paiements Mobile Money.
+- Ce qui se passe, dans cet ordre : refus si un paiement Mobile Money est encore `pending` ; résiliation immédiate des abonnements Stripe non terminés (refus si l’instance n’a pas de clé Stripe alors qu’un abonnement est actif) ; arrêt des tâches planifiées des prompts ; puis, en **une seule transaction**, suppression des marques et de tout ce qui en dépend (prompts, réponses, citations, analyses, rapports, contenus…), des réglages, des événements d’usage, du fournisseur SSO, de l’organisation, de ses membres, invitations et clés d’API, et inscription `org.erased` au journal de sécurité (auteur, nom de l’organisation, nombres supprimés, abonnements résiliés).
+- **Conservé** (pièces de facturation) : les paiements Mobile Money (rattachement à l’organisation remis à vide), leur journal, les événements Stripe (`billing_events`), les lignes `subscription` et, chez Stripe, le client et ses factures. Les comptes utilisateurs ne sont pas supprimés : un membre peut appartenir à d’autres organisations ; la suppression d’un compte reste une action séparée.
+- **Sauvegardes** : la politique de confidentialité promet une suppression « sous 90 jours après la fermeture (sauvegardes incluses) ». Avec la rétention par défaut (12 sauvegardes mensuelles, voir `docs/exploitation/sauvegardes.md`), une organisation effacée reste jusqu’à un an dans les sauvegardes : réduire la rétention mensuelle à 3 mois ou adapter le texte de la politique avant la mise en ligne.
+
 ### Rotation de `BETTER_AUTH_SECRET`
 
 `BETTER_AUTH_SECRET` signe les sessions, chiffre les secrets des clients (`secret-box` : clés Bing, identifiants WordPress, secrets de webhooks…) et les secrets propres à better-auth (second facteur, clés de signature des jetons MCP). Procédure sans perte :

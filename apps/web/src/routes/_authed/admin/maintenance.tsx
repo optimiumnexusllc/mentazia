@@ -19,6 +19,7 @@ import { Switch } from "@workspace/ui/components/switch";
 import { Textarea } from "@workspace/ui/components/textarea";
 import { cn } from "@workspace/ui/lib/utils";
 import { useEffect, useState } from "react";
+import { OrganizationErasureCard } from "@/components/admin/organization-erasure-card";
 import { fromLocalInput, toLocalInput } from "@/lib/datetime-local";
 import { pageHead } from "@/lib/route-head";
 import {
@@ -92,6 +93,7 @@ function AdminMaintenance() {
 			) : (
 				<MaintenanceForm view={data} />
 			)}
+			<OrganizationErasureCard />
 		</div>
 	);
 }
