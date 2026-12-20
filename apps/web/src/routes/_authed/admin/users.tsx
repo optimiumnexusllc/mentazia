@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
+import { intlLocale } from "@workspace/i18n";
 import { authClient } from "@workspace/lib/auth/client";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
@@ -146,7 +147,7 @@ function UserRow({ user, isViewer, onImpersonate }: { user: AdminUser; isViewer:
 					{user.banned && <Badge variant="destructive">Banni</Badge>}
 				</div>
 			</TableCell>
-			<TableCell className="text-sm">{new Date(user.createdAt).toLocaleDateString()}</TableCell>
+			<TableCell className="text-sm">{new Date(user.createdAt).toLocaleDateString(intlLocale())}</TableCell>
 			<TableCell className="text-right">
 				{isViewer ? (
 					<span className="text-sm text-muted-foreground">Vous</span>

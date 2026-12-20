@@ -1,4 +1,5 @@
 import { IconChevronDown, IconExternalLink, IconInfoCircle } from "@tabler/icons-react";
+import { tl } from "@workspace/i18n";
 import { Badge } from "@workspace/ui/components/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@workspace/ui/components/card";
 import { Separator } from "@workspace/ui/components/separator";
@@ -69,9 +70,10 @@ export function RedditCard({ subreddits }: { subreddits: Subreddit[] }) {
 											target="_blank"
 											rel="noopener noreferrer"
 											onClick={(e) => e.stopPropagation()}
+											aria-label={tl(`Ouvrir ${sub.name} sur Reddit`, `Open ${sub.name} on Reddit`)}
 											className="text-muted-foreground hover:text-foreground transition-colors"
 										>
-											<IconExternalLink className="h-3.5 w-3.5" />
+											<IconExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
 										</a>
 									</div>
 								</div>

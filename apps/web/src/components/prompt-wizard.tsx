@@ -20,6 +20,7 @@ import { AlertCircle, Play, Rocket } from "lucide-react";
 import { memo, useCallback, useMemo, useState } from "react";
 import { type AiMarket, AiMarketFields, aiMarketKeys } from "@/components/ai-market/ai-market";
 import { type CompetitorEntry, CompetitorsEditor, newCompetitorEntry } from "@/components/competitors-editor";
+import { PromptBudgetNotice, precheckWithinBudget, promptBudgetOf } from "@/components/prompt-budget-notice";
 import { type EditablePrompt, newPromptEntry, PromptsListEditor } from "@/components/prompts-list-editor";
 import { WriteErrorMessage } from "@/components/write-error-message";
 import { brandKeys, useBrand } from "@/hooks/use-brands";
@@ -30,6 +31,7 @@ import { promptsSummaryKeys } from "@/hooks/use-prompts-summary";
 import { trackEvent } from "@/lib/posthog";
 import { useWriteErrorMessage } from "@/lib/write-errors";
 import { getAiMarketFn } from "@/server/ai-market-fn";
+import { getBillingStateFn } from "@/server/billing";
 import {
 	cancelAnalyzeBrandFn,
 	getAnalyzeBrandStatusFn,
@@ -150,6 +152,14 @@ export default function PromptWizard({ onComplete }: PromptWizardProps) {
 	});
 
 	const brandId = brand?.id;
+	const organizationId = brand?.organizationId;
+	const { data: billing } = useQuery({
+		queryKey: ["wizard-prompt-budget", organizationId],
+		queryFn: () => getBillingStateFn({ data: { organizationId: organizationId ?? "" } }),
+		enabled: Boolean(organizationId),
+		staleTime: 30_000,
+	});
+	const budget = promptBudgetOf(billing);
 	const [chosenMarket, setMarket] = useState<AiMarket | null>(null);
 	const deduced = brand ? resolveAiLocale(brand) : null;
 	const market: AiMarket | null =
@@ -183,8 +193,9 @@ export default function PromptWizard({ onComplete }: PromptWizardProps) {
 						expanded: false,
 					}),
 				),
-				prompts: suggestion.suggestedPrompts.map((p) =>
-					newPromptEntry({ value: p.prompt, tags: p.tags, enabled: true }),
+				prompts: precheckWithinBudget(
+					suggestion.suggestedPrompts.map((p) => newPromptEntry({ value: p.prompt, tags: p.tags, enabled: true })),
+					budget,
 				),
 			});
 			setReviewing(true);
@@ -225,8 +236,8 @@ export default function PromptWizard({ onComplete }: PromptWizardProps) {
 
 	const previewCounts = useMemo(() => {
 		const enabled = data.prompts.filter((p) => p.enabled && p.value.trim().length > 0).length;
-		return { totalNew: enabled };
-	}, [data.prompts]);
+		return { totalNew: enabled, overBudget: budget !== null && enabled > budget.remaining };
+	}, [data.prompts, budget]);
 
 	const handleSubmit = useCallback(async () => {
 		if (!brand?.id) return;
@@ -265,7 +276,8 @@ export default function PromptWizard({ onComplete }: PromptWizardProps) {
 			});
 
 			// Deployments without an onboardingRedirectUrlTemplate (e.g. local mode) skip the full reload, so caches fetched while !onboarded must be busted explicitly.
-			queryClient.invalidateQueries({ queryKey: brandKeys.all });
+			// Awaited: the dashboard keeps the wizard up until the brand it reads says onboarded.
+			await queryClient.invalidateQueries({ queryKey: brandKeys.all });
 			queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
 			queryClient.invalidateQueries({ queryKey: citationKeys.all });
 			queryClient.invalidateQueries({ queryKey: promptsSummaryKeys.all });
@@ -299,7 +311,7 @@ export default function PromptWizard({ onComplete }: PromptWizardProps) {
 				<div className="flex items-center gap-2">
 					<Button
 						onClick={handleAnalyze}
-						disabled={analysis.running}
+						disabled={analysis.running || !brand?.website}
 						className="flex items-center gap-2 cursor-pointer"
 					>
 						{analysis.running ? (
@@ -394,6 +406,7 @@ export default function PromptWizard({ onComplete }: PromptWizardProps) {
 						ajoutez les vôtres en bas.
 					</p>
 				</div>
+				{budget && <PromptBudgetNotice budget={budget} selected={previewCounts.totalNew} />}
 				<PromptsListEditor prompts={data.prompts} onChange={updatePrompts} showSystemTags={false} />
 			</div>
 
@@ -408,7 +421,7 @@ export default function PromptWizard({ onComplete }: PromptWizardProps) {
 
 			<Button
 				onClick={handleSubmit}
-				disabled={isSaving || previewCounts.totalNew === 0}
+				disabled={isSaving || previewCounts.totalNew === 0 || previewCounts.overBudget}
 				className="flex items-center gap-2 cursor-pointer"
 			>
 				{isSaving ? (

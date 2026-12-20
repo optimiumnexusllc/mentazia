@@ -114,7 +114,7 @@ function ResponsesPage() {
 								search={{ tab: "responses" }}
 								className="font-medium hover:underline"
 							>
-								{match.promptValue || "(untitled prompt)"}
+								{match.promptValue || tl("(prompt sans titre)", "(untitled prompt)")}
 							</BrandPromptLink>
 						}
 						brandName={brand?.name}

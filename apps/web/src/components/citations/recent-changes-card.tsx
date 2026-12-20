@@ -70,7 +70,10 @@ function describeChange(change: Change): { id: string; label: string; url: strin
 				id: change.domain,
 				label: change.domain,
 				url: `https://${change.domain}`,
-				description: `${change.previousCount} citation${plural(change.previousCount)} last period, none now`,
+				description: tl(
+					`${change.previousCount} citation${plural(change.previousCount)} sur la période précédente, aucune aujourd’hui`,
+					`${change.previousCount} citation${plural(change.previousCount)} last period, none now`,
+				),
 			};
 	}
 }
@@ -113,12 +116,19 @@ export function RecentChangesCard({ whatsChanged, days }: { whatsChanged: WhatsC
 					<Tooltip>
 						<TooltipTrigger render={<IconInfoCircle className="h-3.5 w-3.5 text-muted-foreground cursor-help" />} />
 						<TooltipContent className="max-w-xs text-sm font-normal">
-							Compare cette période de {formatPeriodLabel(days)} avec la période de {formatPeriodLabel(days)}{" "}
-							précédente. Affiche les pages et domaines apparus ou disparus.
+							{tl(
+								`Compare ${formatPeriodLabel(days)} à la période précédente de même durée. Affiche les pages et domaines apparus ou disparus.`,
+								`Compares ${formatPeriodLabel(days)} with the period of the same length before. Shows pages and domains that appeared or disappeared.`,
+							)}
 						</TooltipContent>
 					</Tooltip>
 				</CardTitle>
-				<CardDescription>Évolution des citations IA sur les derniers {formatPeriodLabel(days)}</CardDescription>
+				<CardDescription>
+					{tl(
+						`Évolution des citations IA sur ${formatPeriodLabel(days)}`,
+						`How AI citations changed over ${formatPeriodLabel(days)}`,
+					)}
+				</CardDescription>
 			</CardHeader>
 			<Separator />
 			<CardContent className="flex-1">

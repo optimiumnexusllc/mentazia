@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import { isClientRole, isOrgAdminRole } from "@workspace/config/roles";
 import { getDeployment } from "@workspace/deployment";
+import { tl } from "@workspace/i18n";
 import { db } from "@workspace/lib/db/db";
 import { brands, invitation, member, organization, user } from "@workspace/lib/db/schema";
 import {
@@ -13,6 +14,7 @@ import {
 import { recordSecurityEvent } from "@workspace/lib/security/audit";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
+import { withTranslatedAuthErrors } from "@/lib/auth/error-messages";
 import { requireAuthSession, requireOrganization } from "@/lib/auth/helpers";
 import { auth } from "@/lib/auth/server";
 
@@ -104,14 +106,22 @@ export const inviteTeamMemberFn = createServerFn({ method: "POST" })
 		const org = await requireOrganization(session.user.id, data.organizationId);
 		const client = isClientRole(data.role);
 		if (client && (!data.brandIds || data.brandIds.length === 0)) {
-			throw new Error("Choose at least one brand for a client");
+			throw new Error(tl("Choisissez au moins une marque pour un client.", "Choose at least one brand for a client."));
 		}
-		if (!isOrgAdminRole(org.role)) throw new Error("Only organization admins can invite");
+		if (!isOrgAdminRole(org.role)) {
+			throw new Error(
+				tl("Seuls les administrateurs de l’organisation peuvent inviter.", "Only organization admins can invite."),
+			);
+		}
 
-		const created = await auth.api.createInvitation({
-			body: { email: data.email, role: data.role, organizationId: org.id },
-			headers: getRequestHeaders(),
-		});
+		const created = await withTranslatedAuthErrors(
+			() =>
+				auth.api.createInvitation({
+					body: { email: data.email, role: data.role, organizationId: org.id },
+					headers: getRequestHeaders(),
+				}),
+			() => tl("Impossible d’envoyer l’invitation.", "Couldn’t send the invitation."),
+		);
 		if (client && data.brandIds) {
 			try {
 				await setInvitationBrandScopes(org.id, created.id, data.brandIds);
@@ -136,12 +146,16 @@ export const cancelInvitationFn = createServerFn({ method: "POST" })
 			.from(invitation)
 			.where(and(eq(invitation.id, data.invitationId), eq(invitation.organizationId, org.id)))
 			.limit(1);
-		if (!row) throw new Error("Not found: no such invitation in this organization");
+		if (!row) throw new Error(tl("Cette invitation est introuvable.", "This invitation was not found."));
 
-		await auth.api.cancelInvitation({
-			body: { invitationId: data.invitationId },
-			headers: getRequestHeaders(),
-		});
+		await withTranslatedAuthErrors(
+			() =>
+				auth.api.cancelInvitation({
+					body: { invitationId: data.invitationId },
+					headers: getRequestHeaders(),
+				}),
+			() => tl("Impossible d’annuler l’invitation.", "Couldn’t cancel the invitation."),
+		);
 
 		return { success: true };
 	});
@@ -159,13 +173,19 @@ export const removeTeamMemberFn = createServerFn({ method: "POST" })
 			.where(and(eq(member.id, data.memberId), eq(member.organizationId, org.id)))
 			.limit(1);
 		if (row?.userId === session.user.id) {
-			throw new Error("You cannot remove yourself from the team");
+			throw new Error(
+				tl("Vous ne pouvez pas vous retirer vous-même de l’équipe.", "You cannot remove yourself from the team."),
+			);
 		}
 
-		await auth.api.removeMember({
-			body: { memberIdOrEmail: data.memberId, organizationId: org.id },
-			headers: getRequestHeaders(),
-		});
+		await withTranslatedAuthErrors(
+			() =>
+				auth.api.removeMember({
+					body: { memberIdOrEmail: data.memberId, organizationId: org.id },
+					headers: getRequestHeaders(),
+				}),
+			() => tl("Impossible de retirer ce membre.", "Couldn’t remove this member."),
+		);
 
 		return { success: true };
 	});
@@ -176,10 +196,14 @@ export const getInvitationFn = createServerFn({ method: "GET" })
 		requireTeamInvites();
 		await requireAuthSession();
 
-		return auth.api.getInvitation({
-			query: { id: data.invitationId },
-			headers: getRequestHeaders(),
-		});
+		return withTranslatedAuthErrors(
+			() =>
+				auth.api.getInvitation({
+					query: { id: data.invitationId },
+					headers: getRequestHeaders(),
+				}),
+			() => tl("Cette invitation n’a pas pu être chargée.", "This invitation couldn’t be loaded."),
+		);
 	});
 
 export const acceptInvitationFn = createServerFn({ method: "POST" })
@@ -188,10 +212,14 @@ export const acceptInvitationFn = createServerFn({ method: "POST" })
 		requireTeamInvites();
 
 		const session = await requireAuthSession();
-		const result = await auth.api.acceptInvitation({
-			body: { invitationId: data.invitationId },
-			headers: getRequestHeaders(),
-		});
+		const result = await withTranslatedAuthErrors(
+			() =>
+				auth.api.acceptInvitation({
+					body: { invitationId: data.invitationId },
+					headers: getRequestHeaders(),
+				}),
+			() => tl("Impossible d’accepter l’invitation.", "Couldn’t accept the invitation."),
+		);
 		await applyInvitationBrandScopes(data.invitationId, result.invitation.organizationId, session.user.id);
 
 		const [org] = await db
@@ -199,7 +227,14 @@ export const acceptInvitationFn = createServerFn({ method: "POST" })
 			.from(organization)
 			.where(eq(organization.id, result.invitation.organizationId))
 			.limit(1);
-		if (!org) throw new Error("The organization for this invitation no longer exists");
+		if (!org) {
+			throw new Error(
+				tl(
+					"L’organisation de cette invitation n’existe plus.",
+					"The organization for this invitation no longer exists.",
+				),
+			);
+		}
 		return { orgSlug: org.slug };
 	});
 
@@ -216,13 +251,21 @@ export const updateClientBrandsFn = createServerFn({ method: "POST" })
 		requireTeamInvites();
 		const session = await requireAuthSession();
 		const org = await requireOrganization(session.user.id, data.organizationId);
-		if (!isOrgAdminRole(org.role)) throw new Error("Only organization admins can change a client's brands");
+		if (!isOrgAdminRole(org.role)) {
+			throw new Error(
+				tl(
+					"Seuls les administrateurs de l’organisation peuvent changer les marques d’un client.",
+					"Only organization admins can change a client’s brands.",
+				),
+			);
+		}
 		const [row] = await db
 			.select({ id: member.id, role: member.role })
 			.from(member)
 			.where(and(eq(member.id, data.memberId), eq(member.organizationId, org.id)))
 			.limit(1);
-		if (!row || !isClientRole(row.role)) throw new Error("Not found: no such client in this organization");
+		if (!row || !isClientRole(row.role))
+			throw new Error(tl("Ce client est introuvable.", "This client was not found."));
 		const brandIds = await setMemberBrandScopes(org.id, row.id, data.brandIds);
 		await recordSecurityEvent({
 			action: "org.client_brands_changed",

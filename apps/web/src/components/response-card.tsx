@@ -1,3 +1,4 @@
+import { intlLocale, tl } from "@workspace/i18n";
 import type { MentionAssessment, RunMentionAssessments } from "@workspace/lib/mentions";
 import { Badge } from "@workspace/ui/components/badge";
 import { Card, CardContent, CardHeader } from "@workspace/ui/components/card";
@@ -25,7 +26,7 @@ export interface ResponseCardRun {
 	rawOutput: unknown;
 }
 
-const formatDate = (value: Date | string) => new Date(value).toLocaleString(undefined, { timeZoneName: "short" });
+const formatDate = (value: Date | string) => new Date(value).toLocaleString(intlLocale(), { timeZoneName: "short" });
 
 const formatRawOutput = (rawOutput: unknown) =>
 	typeof rawOutput === "string" ? rawOutput : JSON.stringify(rawOutput, null, 2);
@@ -152,15 +153,25 @@ function mentionedCompanies(run: ResponseCardRun, text: string, brandName?: stri
 	];
 }
 
-const ordinal = (n: number) => {
+const englishOrdinal = (n: number) => {
 	const suffix = ["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? "th";
 	return `${n}${suffix}`;
 };
 
 function badgeTip(company: MentionedCompany): string {
 	const parts: string[] = [];
-	if (company.record?.position) parts.push(`Named ${ordinal(company.record.position)} among the tracked companies.`);
-	if (company.passage) parts.push("Cliquez pour surligner le passage concerné.");
+	const position = company.record?.position;
+	if (position) {
+		parts.push(
+			tl(
+				`Cité en ${position === 1 ? "1er" : `${position}e`} parmi les entreprises suivies.`,
+				`Named ${englishOrdinal(position)} among the tracked companies.`,
+			),
+		);
+	}
+	if (company.passage) {
+		parts.push(tl("Cliquez pour surligner le passage concerné.", "Click to mark the passage this rests on."));
+	}
 	return parts.join(" ");
 }
 

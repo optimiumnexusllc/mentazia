@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { getLocale, readLocaleCookie, resolveLocale, setServerLocaleResolver } from "./locale";
+import { getLocale, intlLocale, readLocaleCookie, resolveLocale, setServerLocaleResolver } from "./locale";
 import { localizeProps } from "./localize-props";
 import { t, tl, translateTo } from "./translate";
 
@@ -73,5 +73,21 @@ describe("localizeProps", () => {
 		setServerLocaleResolver(() => "en");
 		const props = { children: "Paramètres" };
 		expect(localizeProps("code", props)).toBe(props);
+	});
+});
+
+describe("intlLocale", () => {
+	it("formats dates day-first in both languages", () => {
+		const date = new Date(Date.UTC(2026, 2, 4));
+		const options = { timeZone: "UTC" } as const;
+		expect(date.toLocaleDateString(intlLocale("fr"), options)).toBe("04/03/2026");
+		expect(date.toLocaleDateString(intlLocale("en"), options)).toBe("04/03/2026");
+	});
+
+	it("follows the request's language", () => {
+		setServerLocaleResolver(() => "en");
+		expect(intlLocale()).toBe("en-GB");
+		setServerLocaleResolver(() => "fr");
+		expect(intlLocale()).toBe("fr-FR");
 	});
 });

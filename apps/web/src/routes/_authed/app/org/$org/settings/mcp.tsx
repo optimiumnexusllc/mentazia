@@ -3,8 +3,10 @@
  * actually registered, whether writes are served at all — so a whitelabel or
  * air-gapped instance never has to send anybody to elmohq.com to connect.
  */
+
 import { createFileRoute } from "@tanstack/react-router";
 import { DEFAULT_APP_NAME, MCP_PATH } from "@workspace/config/constants";
+import { tl } from "@workspace/i18n";
 import { Alert, AlertDescription, AlertTitle } from "@workspace/ui/components/alert";
 import { Badge } from "@workspace/ui/components/badge";
 import { Card } from "@workspace/ui/components/card";
@@ -180,15 +182,21 @@ function McpSettingsPage() {
 					<AlertTitle>Lecture seule sauf accord explicite</AlertTitle>
 					<AlertDescription>
 						<p>
-							Une connexion OAuth ne fait que lire, sauf si vous cochez « Autoriser aussi les modifications » sur
-							l’écran d’autorisation. Un client connecté avant l’arrivée de cette case est passé en lecture seule : ses
-							outils d’écriture ne sont plus proposés, sans message d’erreur.
+							{tl(
+								"Une connexion OAuth ne fait que lire, sauf si vous cochez « Autoriser aussi les modifications » sur l’écran d’autorisation. Un client connecté avant l’arrivée de cette case est passé en lecture seule : ses outils d’écriture ne sont plus proposés, sans message d’erreur.",
+								"An OAuth connection only reads, unless you tick “Also Allow Changes” on the authorization screen. A client connected before that box existed now reads only: its write tools are no longer offered, with no error message.",
+							)}
 						</p>
 						<p>
-							Pour lui rendre l’écriture, retirez le serveur du client (par exemple{" "}
-							<InlineCode>claude mcp remove {id}</InlineCode>), ajoutez-le de nouveau avec la commande ci-dessous, puis
-							cochez la case en vous connectant. Le retirer compte : le client s’enregistre alors de nouveau, et seul un
-							nouvel enregistrement peut demander l’écriture.
+							{tl(
+								"Pour lui rendre l’écriture, retirez le serveur du client (par exemple ",
+								"To give it write access again, remove the server from the client (for example ",
+							)}
+							<InlineCode>claude mcp remove {id}</InlineCode>
+							{tl(
+								"), ajoutez-le de nouveau avec la commande ci-dessous, puis cochez la case en vous connectant. Le retirer compte : le client s’enregistre alors de nouveau, et seul un nouvel enregistrement peut demander l’écriture.",
+								"), add it again with the command below, then tick the box as you connect. Removing it matters: the client then registers again, and only a new registration can ask for write access.",
+							)}
 						</p>
 					</AlertDescription>
 				</Alert>

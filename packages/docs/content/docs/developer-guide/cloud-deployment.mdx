@@ -21,7 +21,7 @@ On top of the shared variables (`DATABASE_URL`, `BETTER_AUTH_SECRET`, `SCRAPE_TA
 | `STRIPE_WEBHOOK_SECRET` | Signing secret for the billing webhook |
 | `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | Transactional email |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in |
-| `CLOUD_SIGNUP_ALLOWLIST` | Signup gate — empty denies everyone, `*` opens signup |
+| `CLOUD_SIGNUP_ALLOWLIST` | Signup gate — empty denies everyone, `*` opens signup. A refused address is told sign-ups are invite-only; no account is created and no email is sent |
 
 Strongly recommended:
 

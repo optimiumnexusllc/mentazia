@@ -1,3 +1,4 @@
+import { tl } from "@workspace/i18n";
 import { Checkbox } from "@workspace/ui/components/checkbox";
 import { Input } from "@workspace/ui/components/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components/popover";
@@ -88,7 +89,9 @@ export function PromptsFilterDropdown({
 									}`}
 								>
 									<Checkbox checked={checked} className="pointer-events-none mt-0.5" />
-									<span className="flex-1 line-clamp-2">{prompt.value || "(untitled prompt)"}</span>
+									<span className="flex-1 line-clamp-2">
+										{prompt.value || tl("(prompt sans titre)", "(untitled prompt)")}
+									</span>
 								</button>
 							);
 						})}

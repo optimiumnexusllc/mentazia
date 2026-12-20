@@ -1,28 +1,52 @@
-import { IconCheck, IconCopy } from "@tabler/icons-react";
+import { IconCheck, IconCopy, IconX } from "@tabler/icons-react";
+import { tl } from "@workspace/i18n";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@workspace/ui/components/input-group";
 import { cn } from "@workspace/ui/lib/utils";
 import { useEffect, useState } from "react";
 
+type CopyOutcome = "copied" | "failed";
+
+const OUTCOME_SHOWN_MS = 2_000;
+
+/** The clipboard is missing outside secure contexts and can refuse, so "copied" is only said once it is true. */
+export async function copyText(
+	value: string,
+	clipboard: Pick<Clipboard, "writeText"> | undefined = globalThis.navigator?.clipboard,
+): Promise<CopyOutcome> {
+	try {
+		if (!clipboard) return "failed";
+		await clipboard.writeText(value);
+		return "copied";
+	} catch {
+		return "failed";
+	}
+}
+
+export function copyButtonLabel(outcome: CopyOutcome | null, label?: string): string {
+	if (outcome === "copied") return tl("Copié", "Copied");
+	if (outcome === "failed") return tl("Copie impossible, sélectionnez le texte", "Couldn’t copy, select the text");
+	return label ? tl(`Copier ${label}`, `Copy ${label}`) : tl("Copier", "Copy");
+}
+
 export function CopyButton({ value, label, className }: { value: string; label?: string; className?: string }) {
-	const [copied, setCopied] = useState(false);
+	const [outcome, setOutcome] = useState<CopyOutcome | null>(null);
 
 	useEffect(() => {
-		if (!copied) return;
-		const timer = setTimeout(() => setCopied(false), 2_000);
+		if (!outcome) return;
+		const timer = setTimeout(() => setOutcome(null), OUTCOME_SHOWN_MS);
 		return () => clearTimeout(timer);
-	}, [copied]);
+	}, [outcome]);
 
+	const text = copyButtonLabel(outcome, label);
 	return (
 		<InputGroupButton
 			size="icon-xs"
 			className={className}
-			aria-label={copied ? "Copié" : label ? `Copy ${label}` : "Copier"}
-			onClick={() => {
-				navigator.clipboard.writeText(value);
-				setCopied(true);
-			}}
+			aria-label={text}
+			title={text}
+			onClick={async () => setOutcome(await copyText(value))}
 		>
-			{copied ? <IconCheck /> : <IconCopy />}
+			{outcome === "copied" ? <IconCheck /> : outcome === "failed" ? <IconX /> : <IconCopy />}
 		</InputGroupButton>
 	);
 }
@@ -38,7 +62,7 @@ export function CopyField({ value, label, className }: { value: string; label: s
 				onFocus={(event) => event.currentTarget.select()}
 			/>
 			<InputGroupAddon align="inline-end">
-				<CopyButton value={value} label={label} />
+				<CopyButton value={value} label={label.toLocaleLowerCase()} />
 			</InputGroupAddon>
 		</InputGroup>
 	);

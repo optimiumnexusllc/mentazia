@@ -1,5 +1,6 @@
 import { IconInfoCircle } from "@tabler/icons-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { intlLocale } from "@workspace/i18n";
 import { Badge } from "@workspace/ui/components/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@workspace/ui/components/card";
 import { Separator } from "@workspace/ui/components/separator";
@@ -147,7 +148,7 @@ function PromptHeader({
 							<span className="text-muted-foreground">
 								Prochaine analyse :{" "}
 								<span className="text-foreground tabular-nums">
-									{new Date(promptMeta.nextRunAt).toLocaleString(undefined, {
+									{new Date(promptMeta.nextRunAt).toLocaleString(intlLocale(), {
 										month: "short",
 										day: "numeric",
 										hour: "numeric",

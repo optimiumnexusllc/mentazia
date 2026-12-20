@@ -24,6 +24,7 @@ import FullPageCard from "@/components/full-page-card";
 import { LegalConsentNotice } from "@/components/legal-consent-notice";
 import { CAPTCHA_FAILED_MESSAGE, CaptchaError, isCaptchaRejection, useTurnstile } from "@/hooks/use-turnstile";
 import { type AttributionParams, attributionParams } from "@/lib/attribution";
+import { authErrorMessage } from "@/lib/auth/error-messages";
 import { safeReturnTo } from "@/lib/return-to";
 import { buildTitle, getAppName } from "@/lib/route-head";
 
@@ -102,7 +103,7 @@ export function RegisterForm({
 				setError(
 					isCaptchaRejection(result.error)
 						? CAPTCHA_FAILED_MESSAGE
-						: (result.error.message ?? "L’inscription a échoué"),
+						: authErrorMessage(result.error, "L’inscription a échoué"),
 				);
 				setLoading(false);
 				return;
@@ -130,7 +131,10 @@ export function RegisterForm({
 			title={isCloud ? "Commencez à suivre votre visibilité IA" : "Créez votre compte administrateur"}
 			subtitle={
 				isCloud
-					? `Offres à partir de ${CLOUD_ENTRY_PRICE_USD} $/mois. Sans engagement.`
+					? tl(
+							`Offres à partir de ${CLOUD_ENTRY_PRICE_USD} $/mois. Sans engagement.`,
+							`Plans from $${CLOUD_ENTRY_PRICE_USD}/month. No commitment.`,
+						)
 					: "C’est le compte propriétaire de votre plateforme."
 			}
 			pitch={<SalesPanel variant={isCloud ? "cloud" : "self-hosted"} source={source} />}
@@ -224,11 +228,13 @@ export function RegisterForm({
 function CheckYourEmail({ email, returnTo }: { email: string; returnTo?: string }) {
 	const [resending, setResending] = useState(false);
 	const [resendError, setResendError] = useState<string | null>(null);
+	const [resent, setResent] = useState(false);
 	const turnstile = useTurnstile();
 
 	async function handleResend() {
 		setResending(true);
 		setResendError(null);
+		setResent(false);
 		try {
 			const result = await authClient.sendVerificationEmail({
 				email,
@@ -237,7 +243,8 @@ function CheckYourEmail({ email, returnTo }: { email: string; returnTo?: string 
 			});
 			if (isCaptchaRejection(result.error)) setResendError(CAPTCHA_FAILED_MESSAGE);
 			else if (result.error)
-				setResendError(result.error.message ?? "Impossible de renvoyer l’e-mail. Veuillez réessayer.");
+				setResendError(authErrorMessage(result.error, "Impossible de renvoyer l’e-mail. Veuillez réessayer."));
+			else setResent(true);
 		} catch (err) {
 			setResendError(err instanceof CaptchaError ? err.message : "Une erreur est survenue. Veuillez réessayer.");
 		} finally {
@@ -259,11 +266,23 @@ function CheckYourEmail({ email, returnTo }: { email: string; returnTo?: string 
 						<AlertDescription>{resendError}</AlertDescription>
 					</Alert>
 				)}
+				{resent && <ResentNotice email={email} />}
 				{turnstile.widget}
 				<Button type="button" variant="outline" className="w-full" onClick={handleResend} disabled={resending}>
 					{resending ? "Envoi…" : "Renvoyer l’e-mail de vérification"}
 				</Button>
 			</div>
 		</FullPageCard>
+	);
+}
+
+export function ResentNotice({ email }: { email: string }) {
+	return (
+		<p role="status" className="text-sm text-center text-emerald-700">
+			{tl(
+				`E-mail renvoyé à ${email}. Pensez à regarder dans vos indésirables.`,
+				`Email sent again to ${email}. Check your spam folder too.`,
+			)}
+		</p>
 	);
 }

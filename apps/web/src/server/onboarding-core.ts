@@ -140,6 +140,7 @@ export interface UpdateBrandInput {
 	enabled?: boolean;
 	aiCountry?: string | null;
 	aiLanguage?: string | null;
+	conn?: DbConnection;
 }
 
 export type WizardOnboardingInput = z.infer<typeof wizardOnboardingInputSchema>;
@@ -421,7 +422,8 @@ export async function createBrand(input: CreateBrandInput): Promise<BrandResult>
 }
 
 export async function updateBrand(input: UpdateBrandInput): Promise<BrandResult> {
-	const existing = await db.query.brands.findFirst({ where: eq(brands.id, input.brandId) });
+	const conn = input.conn ?? db;
+	const existing = await conn.query.brands.findFirst({ where: eq(brands.id, input.brandId) });
 	if (!existing) throw new BrandNotFoundError(input.brandId);
 
 	const formattedWebsite = input.website ? validateAndFormatWebsite(input.website) : null;
@@ -443,34 +445,38 @@ export async function updateBrand(input: UpdateBrandInput): Promise<BrandResult>
 	if (input.aiLanguage !== undefined) patch.aiLanguage = input.aiLanguage;
 	checkLanguageOffered(existing, input, formattedWebsite ?? existing.website);
 
-	await db.update(brands).set(patch).where(eq(brands.id, input.brandId));
-	const refreshed = await db.query.brands.findFirst({ where: eq(brands.id, input.brandId) });
+	await conn.update(brands).set(patch).where(eq(brands.id, input.brandId));
+	const refreshed = await conn.query.brands.findFirst({ where: eq(brands.id, input.brandId) });
 	return buildBrandResult(refreshed!);
 }
 
 export async function saveWizardOnboarding(input: WizardOnboardingInput): Promise<BrandResult> {
-	await updateBrand({
-		brandId: input.brandId,
-		brandName: input.brandName,
-		website: input.website,
-		additionalDomains: input.additionalDomains,
-		aliases: input.aliases,
-		aiCountry: input.market?.country,
-		aiLanguage: input.market?.language,
+	const owner = await db.query.brands.findFirst({
+		where: eq(brands.id, input.brandId),
+		columns: { organizationId: true },
 	});
+	if (!owner) throw new BrandNotFoundError(input.brandId);
 
-	await db.update(brands).set({ onboarded: true, updatedAt: new Date() }).where(eq(brands.id, input.brandId));
+	// One transaction under the quota lock: a refused prompt or competitor count must
+	// leave the brand untouched and still onboarding, and two racing saves must not
+	// both spend the same last slot.
+	const wizardPromptIds = await withQuotaLock(owner.organizationId, async (tx) => {
+		const updated = await updateBrand({
+			brandId: input.brandId,
+			brandName: input.brandName,
+			website: input.website,
+			additionalDomains: input.additionalDomains,
+			aliases: input.aliases,
+			aiCountry: input.market?.country,
+			aiLanguage: input.market?.language,
+			conn: tx,
+		});
+		const existing = await tx.query.brands.findFirst({ where: eq(brands.id, input.brandId) });
+		if (!existing) throw new BrandNotFoundError(input.brandId);
 
-	const existing = await db.query.brands.findFirst({ where: eq(brands.id, input.brandId) });
-	if (!existing) throw new BrandNotFoundError(input.brandId);
-	const websiteHost = new URL(existing.website).hostname.replace(/^www\./, "");
-
-	// Both inserts check a usage count first, so they run under one lock: two
-	// saves racing each other must not both spend the same last slot.
-	const wizardPromptIds = await withQuotaLock(existing.organizationId, async (tx) => {
 		await insertCompetitors({
 			brandId: input.brandId,
-			websiteHost,
+			websiteHost: new URL(existing.website).hostname.replace(/^www\./, ""),
 			source: (input.competitors ?? []).map((c) => ({
 				name: c.name,
 				domains: c.domains ?? [],
@@ -479,9 +485,9 @@ export async function saveWizardOnboarding(input: WizardOnboardingInput): Promis
 			conn: tx,
 		});
 
-		return insertPrompts({
+		const promptIds = await insertPrompts({
 			brandId: input.brandId,
-			brandName: existing.name,
+			brandName: updated.name,
 			website: existing.website,
 			source: (input.prompts ?? []).map((p) => ({
 				value: p.value,
@@ -492,6 +498,9 @@ export async function saveWizardOnboarding(input: WizardOnboardingInput): Promis
 			conn: tx,
 			organizationId: existing.organizationId,
 		});
+
+		await tx.update(brands).set({ onboarded: true, updatedAt: new Date() }).where(eq(brands.id, input.brandId));
+		return promptIds;
 	});
 	await createMultiplePromptJobSchedulers(wizardPromptIds);
 

@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { tl } from "@workspace/i18n";
+import { intlLocale, tl } from "@workspace/i18n";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card";
@@ -422,7 +422,9 @@ export function AlertsTab({ brandId }: { brandId: string }) {
 							<tbody>
 								{settings.events.map((event) => (
 									<tr key={event.id} className="border-t align-top">
-										<td className="py-1.5 pr-3 whitespace-nowrap">{new Date(event.createdAt).toLocaleString()}</td>
+										<td className="py-1.5 pr-3 whitespace-nowrap">
+											{new Date(event.createdAt).toLocaleString(intlLocale())}
+										</td>
 										<td className="py-1.5 pr-3">{STATUS_LABEL[event.status]?.() ?? event.status}</td>
 										<td className="py-1.5 pr-3">
 											{settings.channels.find((c) => c.id === event.channelId)?.label ?? "–"}

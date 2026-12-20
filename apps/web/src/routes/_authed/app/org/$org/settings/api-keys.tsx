@@ -5,7 +5,7 @@
  */
 import { IconAlertTriangle, IconCircleCheck, IconKey, IconPlus, IconX } from "@tabler/icons-react";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
-import { tl } from "@workspace/i18n";
+import { intlLocale, tl } from "@workspace/i18n";
 import { orgLinkParams } from "@workspace/lib/app-urls";
 import { Alert, AlertDescription, AlertTitle } from "@workspace/ui/components/alert";
 import { Badge } from "@workspace/ui/components/badge";
@@ -73,7 +73,7 @@ const ACCESS_LABELS: Record<ApiKeyAccess, string> = {
 
 function formatDate(value: string | null, empty = "—"): string {
 	return value
-		? new Date(value).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })
+		? new Date(value).toLocaleDateString(intlLocale(), { year: "numeric", month: "short", day: "numeric" })
 		: empty;
 }
 

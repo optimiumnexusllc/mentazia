@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { tl } from "@workspace/i18n";
+import { intlLocale, tl } from "@workspace/i18n";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card";
@@ -159,7 +159,7 @@ export function CommunitiesTab({ brandId }: { brandId: string }) {
 				<SourceList snapshot={data} />
 				{data ? (
 					<p className="text-xs text-muted-foreground">
-						{tl("Dernière analyse :", "Last analysis:")} {new Date(data.checkedAt).toLocaleString()}
+						{tl("Dernière analyse :", "Last analysis:")} {new Date(data.checkedAt).toLocaleString(intlLocale())}
 					</p>
 				) : null}
 			</CardContent>

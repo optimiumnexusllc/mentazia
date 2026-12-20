@@ -18,6 +18,7 @@ import { useState } from "react";
 import { CopyField } from "@/components/copy-button";
 import { TotpQr } from "@/components/security/totp-qr";
 import { TwoFactorCodeForm } from "@/components/security/two-factor-code-form";
+import { authErrorMessage } from "@/lib/auth/error-messages";
 import { pageHead } from "@/lib/route-head";
 import { viewerQuery } from "@/lib/viewer/queries";
 import { type AccountSecurity, getAccountSecurityFn } from "@/server/security-fn";
@@ -208,7 +209,9 @@ function EnableTwoFactor({ hasPassword }: { hasPassword: boolean }) {
 		setLoading(false);
 		const data = result.data as Partial<Enrollment> | null;
 		if (result.error || !data?.totpURI || !data.backupCodes) {
-			setError(result.error?.message ?? tl("Impossible de commencer l’activation.", "Couldn’t start the setup."));
+			setError(
+				authErrorMessage(result.error, tl("Impossible de commencer l’activation.", "Couldn’t start the setup.")),
+			);
 			return;
 		}
 		setEnrollment({ totpURI: data.totpURI, backupCodes: data.backupCodes });
@@ -295,7 +298,7 @@ function ManageConfirmedTwoFactor({ security }: { security: AccountSecurity }) {
 		const result = await authClient.twoFactor.generateBackupCodes(passwordBody as { password: string });
 		setLoading(false);
 		if (result.error || !result.data) {
-			setError(result.error?.message ?? tl("Impossible de générer les codes.", "Couldn’t generate the codes."));
+			setError(authErrorMessage(result.error, tl("Impossible de générer les codes.", "Couldn’t generate the codes.")));
 			return;
 		}
 		setCodes(result.data.backupCodes);
@@ -307,7 +310,7 @@ function ManageConfirmedTwoFactor({ security }: { security: AccountSecurity }) {
 		const result = await authClient.twoFactor.disable(passwordBody as { password: string });
 		setLoading(false);
 		if (result.error) {
-			setError(result.error.message ?? tl("Impossible de désactiver.", "Couldn’t turn it off."));
+			setError(authErrorMessage(result.error, tl("Impossible de désactiver.", "Couldn’t turn it off.")));
 			return;
 		}
 		await refresh();

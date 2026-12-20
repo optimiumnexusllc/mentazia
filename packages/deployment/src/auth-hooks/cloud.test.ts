@@ -1,8 +1,9 @@
+import { runWithLocale } from "@workspace/i18n/server";
 import { betterAuth } from "better-auth";
 import { memoryAdapter } from "better-auth/adapters/memory";
 import { organization } from "better-auth/plugins";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getCloudAuthOptions } from "./cloud";
+import { defaultOrganizationName, getCloudAuthOptions } from "./cloud";
 
 function makeUser(email: string) {
 	return {
@@ -302,5 +303,38 @@ describe("remembering the cloud login method", () => {
 		});
 		expect(emailLogin.status).toBe(200);
 		expect(cookieHeader(emailLogin)).toContain(`${methodCookie}=email`);
+	});
+});
+
+describe("an invite-only sign-up refused through better-auth", () => {
+	it("tells the visitor it was refused instead of faking a verification email", async () => {
+		vi.stubEnv("CLOUD_SIGNUP_ALLOWLIST", "@partner.example");
+		const options = getCloudAuthOptions();
+		const users: Record<string, unknown>[] = [];
+		const auth = betterAuth({
+			baseURL: "https://app.example.com",
+			secret: "test-secret-for-invite-only-sign-ups",
+			database: memoryAdapter({ user: users, account: [], session: [], verification: [] }),
+			emailAndPassword: { enabled: true, requireEmailVerification: options.requireEmailVerification },
+			databaseHooks: options.databaseHooks,
+			plugins: [organization()],
+		});
+
+		const response = await auth.api.signUpEmail({
+			body: { email: "visitor@elsewhere.example", password: "long-enough-password", name: "Visitor" },
+			asResponse: true,
+		});
+
+		expect(response.status).toBe(400);
+		expect(((await response.json()) as { code?: string }).code).toBe("SIGNUP_INVITE_ONLY");
+		expect(users).toHaveLength(0);
+	});
+});
+
+describe("a new customer's first organization", () => {
+	it("is named in the language they signed up in", () => {
+		expect(runWithLocale("fr", () => defaultOrganizationName(" Awa "))).toBe("Organisation de Awa");
+		expect(runWithLocale("en", () => defaultOrganizationName("Awa"))).toBe("Awa's organization");
+		expect(runWithLocale("fr", () => defaultOrganizationName(""))).toBe("Mon organisation");
 	});
 });

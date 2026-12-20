@@ -16,6 +16,7 @@ import { useState } from "react";
 import { z } from "zod";
 import { AuthSplitLayout } from "@/components/auth/auth-split-layout";
 import { SalesFooterLinks, SalesPanel } from "@/components/auth/sales-panel";
+import { authErrorMessage } from "@/lib/auth/error-messages";
 import { buildTitle, getAppName } from "@/lib/route-head";
 
 export const Route = createFileRoute("/auth/reset-password")({
@@ -77,7 +78,7 @@ export function ResetPasswordForm({
 		try {
 			const result = await authClient.resetPassword({ newPassword, token: token as string });
 			if (result.error) {
-				setError(result.error.message ?? "Impossible de réinitialiser le mot de passe");
+				setError(authErrorMessage(result.error, "Impossible de réinitialiser le mot de passe"));
 				setLoading(false);
 				return;
 			}

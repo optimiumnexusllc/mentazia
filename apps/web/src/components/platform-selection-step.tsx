@@ -61,7 +61,12 @@ export function PlatformSelectionStep({
 
 			{!locked && (
 				<p className="text-xs text-muted-foreground">
-					{selected.size === 0 ? "Choisissez au moins une plateforme." : `${selected.size} of ${limit} selected`}
+					{selected.size === 0
+						? "Choisissez au moins une plateforme."
+						: tl(
+								`${selected.size} sur ${limit} sélectionnée${selected.size > 1 ? "s" : ""}`,
+								`${selected.size} of ${limit} selected`,
+							)}
 				</p>
 			)}
 
