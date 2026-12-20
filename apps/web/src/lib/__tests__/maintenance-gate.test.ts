@@ -1,6 +1,8 @@
+import { createHash } from "node:crypto";
 import { MAINTENANCE_OFF } from "@workspace/lib/maintenance/state";
 import { describe, expect, it } from "vitest";
-import { maintenanceResponse } from "../maintenance-gate";
+import { contentSecurityPolicy } from "../content-security-policy";
+import { MAINTENANCE_SCRIPT_HASH, maintenanceResponse } from "../maintenance-gate";
 
 const UNAVAILABLE = 503;
 const now = new Date("2026-12-02T10:00:00Z");
@@ -112,5 +114,17 @@ describe("maintenance gate", () => {
 			now,
 		});
 		expect(response?.status).toBe(UNAVAILABLE);
+	});
+
+	it("runs its local-time script under the app's nonce policy, allowed by hash", async () => {
+		const response = await maintenanceResponse({ request: req("/app"), settings: on, onSite: false, locale: "fr", isAdmin: visitor, now });
+		const html = (await response?.text()) ?? "";
+		const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1] ?? "");
+		expect(scripts).toHaveLength(1);
+		const hash = `'sha256-${createHash("sha256")
+			.update(scripts[0] ?? "")
+			.digest("base64")}'`;
+		expect(hash).toBe(MAINTENANCE_SCRIPT_HASH);
+		expect(contentSecurityPolicy("abc", [MAINTENANCE_SCRIPT_HASH])).toContain(hash);
 	});
 });

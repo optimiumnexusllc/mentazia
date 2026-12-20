@@ -4,9 +4,11 @@
  * Visitors get the maintenance page (status 503); API clients get JSON.
  */
 
+import { createHash } from "node:crypto";
 import type { Locale } from "@workspace/i18n";
 import { pageOfMarkdownPath } from "@workspace/lib/edge";
 import {
+	MAINTENANCE_SCRIPT,
 	type MaintenanceSettings,
 	maintenanceBlocks,
 	maintenanceMessage,
@@ -15,6 +17,9 @@ import {
 } from "@workspace/lib/maintenance";
 import { isMarketingPath } from "@/marketing/paths";
 import { isSiteAsset } from "./site-routing";
+
+/** The maintenance page's inline script, allowed by hash: the page carries no nonce. */
+export const MAINTENANCE_SCRIPT_HASH = `'sha256-${createHash("sha256").update(MAINTENANCE_SCRIPT).digest("base64")}'`;
 
 export interface GateInput {
 	request: Request;
