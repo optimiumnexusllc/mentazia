@@ -164,9 +164,16 @@ describe("forms", () => {
 	});
 
 	it("show a sent quote in place of the form", async () => {
-		const html = await render("en", () => <GeoServicesPage outcome={{ values: {}, result: { ok: true } }} />);
+		const html = await render("en", () => <GeoServicesPage outcome={{ values: {}, result: { ok: true, confirmed: true } }} />);
 		expect(html).toContain("Request sent");
+		expect(html).toContain("A confirmation email is on its way.");
 		expect(html).not.toContain('action="/en/geo-services"');
+	});
+
+	it("announce a confirmation e-mail only when one really went", async () => {
+		const html = await render("fr", () => <GeoServicesPage outcome={{ values: {}, result: { ok: true, confirmed: false } }} />);
+		expect(html).toContain("Demande envoyée");
+		expect(html).not.toContain("e-mail de confirmation");
 	});
 
 	it("say so when a result's link has expired, and offer the form again", async () => {

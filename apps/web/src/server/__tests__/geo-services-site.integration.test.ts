@@ -22,7 +22,7 @@ afterAll(async () => {
 describe("a quote from the public site", () => {
 	it("counts as sent once recorded, even when telling people about it fails", async () => {
 		const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
-		const { id } = await createSiteRequest({
+		const { id, confirmed } = await createSiteRequest({
 			offer: "growth",
 			contactName: "Awa",
 			contactEmail: EMAIL,
@@ -36,6 +36,7 @@ describe("a quote from the public site", () => {
 		});
 		const [row] = await db.select().from(geoServiceRequests).where(eq(geoServiceRequests.id, id));
 		expect(row?.contactEmail).toBe(EMAIL);
+		expect(confirmed).toBe(false);
 		expect(logged).toHaveBeenCalled();
 		logged.mockRestore();
 	});

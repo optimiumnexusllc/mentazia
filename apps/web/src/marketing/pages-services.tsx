@@ -45,6 +45,7 @@ import {
 } from "./services-content";
 import { PublicOfferCards } from "./services-offers";
 import { ServicesQuoteForm } from "./tools/services-quote-form";
+import type { PublicQuoteResult } from "@/server/geo-services-public";
 
 const home = () => ({ name: l({ fr: "Accueil", en: "Home" }), href: l(PAGES.home) });
 
@@ -260,7 +261,7 @@ export function GeoServicesPage({
 	outcome = null,
 	captchaSiteKey = null,
 }: {
-	outcome?: PublicToolView<{ ok: true }> | null;
+	outcome?: PublicToolView<PublicQuoteResult> | null;
 	captchaSiteKey?: string | null;
 }) {
 	return (

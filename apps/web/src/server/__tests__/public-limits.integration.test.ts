@@ -187,8 +187,9 @@ describe("public quote limits", () => {
 	});
 
 	it("send at most the daily number of confirmations to addresses typed in the form", async () => {
-		await submitPublicQuote(quote(`one@${LEAD_DOMAIN}`), "192.0.2.30", { confirmationsPerDay: 1 });
-		await submitPublicQuote(quote(`two@${LEAD_DOMAIN}`), "192.0.2.31", { confirmationsPerDay: 1 });
+		const first = await submitPublicQuote(quote(`one@${LEAD_DOMAIN}`), "192.0.2.30", { confirmationsPerDay: 1 });
+		const second = await submitPublicQuote(quote(`two@${LEAD_DOMAIN}`), "192.0.2.31", { confirmationsPerDay: 1 });
+		expect([first.confirmed, second.confirmed]).toEqual([true, false]);
 		expect(sent.filter((to) => to.endsWith(LEAD_DOMAIN))).toEqual([`one@${LEAD_DOMAIN}`]);
 		const recorded = await db
 			.select({ email: geoServiceRequests.contactEmail })
