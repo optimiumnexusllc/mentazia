@@ -180,6 +180,18 @@ describe("forms", () => {
 		expect(quote).not.toContain("Demande envoyée");
 	});
 
+	it("promise no e-mail the free tools never send, and link to how the address is used", async () => {
+		for (const html of [
+			await render("fr", () => <PublicAuditPage />),
+			await render("fr", () => <AiCheckPage />),
+			await render("en", () => <PublicAuditPage />),
+			await render("en", () => <AiCheckPage />),
+		]) {
+			expect(html).not.toMatch(/enverrons|désinscription|we’ll send|unsubscribe/i);
+			expect(html).toContain('/legal/privacy"');
+		}
+	});
+
 	it("say when the live check is unavailable and do not offer to run it", async () => {
 		const html = await render("fr", () => <AiCheckPage available={false} />);
 		expect(html).toContain("momentanément indisponible");

@@ -4,7 +4,7 @@
  * track whether AI assistants actually recommend them. Each run is saved as a lead.
  */
 
-import { IconArrowRight, IconLock, IconRobot, IconSparkles } from "@tabler/icons-react";
+import { IconArrowRight, IconRobot, IconSparkles } from "@tabler/icons-react";
 import { tl } from "@workspace/i18n";
 import type { SiteAuditResult } from "@workspace/lib/site-audit";
 import { Button, buttonVariants } from "@workspace/ui/components/button";
@@ -19,6 +19,7 @@ import type { PublicToolView } from "@/server/public-tools-fn";
 import { AUDIT_FAQ } from "./audit-faq";
 import { CaptchaField } from "./captcha-field";
 import { ExpiredNotice } from "./expired-notice";
+import { LeadNotice } from "./lead-notice";
 import { fieldValue } from "./form-error";
 
 /**
@@ -103,13 +104,7 @@ export function PublicAuditPage({
 									data-pending-status={tl("Audit en cours, 30 secondes environ.", "Audit running, about 30 seconds.")}
 								/>
 							</form>
-							<p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
-								<IconLock className="size-3.5 shrink-0" aria-hidden />
-								{tl(
-									"Nous vous enverrons votre rapport et quelques conseils GEO. Désinscription en un clic.",
-									"We’ll send you your report and a few GEO tips. Unsubscribe in one click.",
-								)}
-							</p>
+							<LeadNotice />
 							{outcome?.expired && <ExpiredNotice className="mt-3" />}
 							{error && (
 								<p id="audit-error" role="alert" tabIndex={-1} className="mt-3 text-sm text-destructive">
