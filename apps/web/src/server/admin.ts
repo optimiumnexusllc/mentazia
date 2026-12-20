@@ -14,7 +14,12 @@ import {
 	rollupPromptRuns,
 	user,
 } from "@workspace/lib/db/schema";
-import { assertCadenceAllowed, getBrandOrganizationId, getOrgEntitlementsMap } from "@workspace/lib/entitlements";
+import {
+	assertCadenceAllowed,
+	brandsOverLimit,
+	getBrandOrganizationId,
+	getOrgEntitlementsMap,
+} from "@workspace/lib/entitlements";
 import { analyzeBrand } from "@workspace/lib/onboarding";
 import type { ModelConfig } from "@workspace/lib/providers";
 import {
@@ -641,6 +646,16 @@ interface TargetRunStatus {
 	overdueByMs: number | null;
 }
 
+/** Enabled brands past their organization's brand count, as the worker stops them. */
+function brandsOverLimitAcross(allBrands: Brand[], entitlementsByOrg: Map<string, Entitlements>): Set<string> {
+	const over = new Set<string>();
+	for (const [orgId, entitlements] of entitlementsByOrg) {
+		const orgBrands = allBrands.filter((brand) => brand.organizationId === orgId);
+		for (const id of brandsOverLimit(orgBrands, entitlements)) over.add(id);
+	}
+	return over;
+}
+
 /**
  * Every prompt's run plan, resolved the way the worker resolves it: pool
  * positions across the whole org, run plans per brand. A brand whose
@@ -661,6 +676,8 @@ function resolveRunPlansForBrands(input: {
 		enabledByOrg.set(brand.organizationId, [...(enabledByOrg.get(brand.organizationId) ?? []), ...enabled]);
 	}
 
+	const overLimit = brandsOverLimitAcross(input.brands, input.entitlementsByOrg);
+
 	const plans = new Map<string, PromptRunPlan>();
 	for (const brand of input.brands) {
 		const brandPrompts = input.promptsByBrand[brand.id] ?? [];
@@ -671,9 +688,10 @@ function resolveRunPlansForBrands(input: {
 				scrapeTargets: input.scrapeTargets,
 				defaultDelayHours: input.defaultDelayHours,
 				entitlements,
-				orgPrompts: enabledByOrg.get(brand.organizationId) ?? [],
+				orgPrompts: (enabledByOrg.get(brand.organizationId) ?? []).filter((prompt) => !overLimit.has(prompt.brandId)),
 				brand: { enabledModels: brand.enabledModels, delayOverrideHours: brand.delayOverrideHours },
 				prompts: brandPrompts,
+				overBrandLimit: overLimit.has(brand.id),
 			})) {
 				plans.set(promptId, plan);
 			}

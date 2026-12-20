@@ -8,7 +8,7 @@ import { eq, sql } from "drizzle-orm";
 import { db } from "../db/db";
 import { brands } from "../db/schema";
 import { type BrandEdgeSite, brandEdgeSites, type EdgePlatform } from "../db/schema-edge";
-import { getOrgEntitlements } from "../entitlements";
+import { brandOverPlanLimit, getOrgEntitlements } from "../entitlements";
 import { EDGE_FEATURES, type EdgeFeatures, isEdgePlatform } from "./interceptors";
 
 export type EdgeState = "not-set-up" | "waiting" | "installed" | "paused" | "plan-required";
@@ -37,7 +37,10 @@ export async function edgeAllowed(brandId: string, now = Date.now()): Promise<bo
 	const entitlements = await getOrgEntitlements(brand.organizationId);
 	const allowed =
 		entitlements.unlimited ||
-		(entitlements.trackingActive && entitlements.planKey !== null && entitlements.planKey !== "free");
+		(entitlements.trackingActive &&
+			entitlements.planKey !== null &&
+			entitlements.planKey !== "free" &&
+			!(await brandOverPlanLimit(brandId, entitlements)));
 	planCache.set(brandId, { allowed, at: now });
 	return allowed;
 }

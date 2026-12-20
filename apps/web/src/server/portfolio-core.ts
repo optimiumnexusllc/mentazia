@@ -12,7 +12,7 @@ import { db } from "@workspace/lib/db/db";
 import { brands, competitors, promptRuns, prompts } from "@workspace/lib/db/schema";
 import { type ProspectAudit, prospectAudits, prospectRuns } from "@workspace/lib/db/schema-portfolio";
 import { findUnusedBrandId } from "@workspace/lib/db/unique-names";
-import { assertCanCreateBrand } from "@workspace/lib/entitlements";
+import { assertCanCreateBrand, withQuotaLock } from "@workspace/lib/entitlements";
 import {
 	createProspect,
 	getProspect,
@@ -174,18 +174,28 @@ export async function convertProspectToBrand(
 	let copied: string[];
 	try {
 		brandId = await findUnusedBrandId(slugify(prospect.name, "brand"));
-		await createBrand({
-			id: brandId,
-			name: prospect.name,
-			website: prospect.website,
-			organizationId,
-			competitors: prospect.competitors.map((competitor) => ({
-				name: competitor.name,
-				domains: [competitor.domain],
-				aliases: [],
-			})),
-			prompts: prospect.prompts.map((value) => ({ value, tags: [], enabled: true })),
-			...(prospect.country && prospect.language ? { aiCountry: prospect.country, aiLanguage: prospect.language } : {}),
+		const newId = brandId;
+		// Checked again under the organization's quota lock, so a conversion and a
+		// creation at once can't both take the plan's last brand.
+		await withQuotaLock(organizationId, async (tx, afterCommit) => {
+			await assertCanCreateBrand(organizationId, tx);
+			await createBrand({
+				id: newId,
+				name: prospect.name,
+				website: prospect.website,
+				organizationId,
+				competitors: prospect.competitors.map((competitor) => ({
+					name: competitor.name,
+					domains: [competitor.domain],
+					aliases: [],
+				})),
+				prompts: prospect.prompts.map((value) => ({ value, tags: [], enabled: true })),
+				...(prospect.country && prospect.language
+					? { aiCountry: prospect.country, aiLanguage: prospect.language }
+					: {}),
+				conn: tx,
+				afterCommit,
+			});
 		});
 		copied = await copyAnswers(prospect, brandId);
 		await db

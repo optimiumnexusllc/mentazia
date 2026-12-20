@@ -1,10 +1,12 @@
 import type { Entitlements } from "@workspace/config/entitlements";
 
-export type BrandTrackingState = "tracked" | "onboarding" | "disabled" | "paused" | "unentitled";
+export type BrandTrackingState = "tracked" | "onboarding" | "disabled" | "paused" | "over-limit" | "unentitled";
 
 export interface BrandTrackingInputs {
 	enabled: boolean;
 	onboarded: boolean;
+	/** Past the plan's brand count after a downgrade (see brandsWithinLimit). */
+	overBrandLimit?: boolean;
 }
 
 // Billing outranks the brand's own switches: calling an unentitled brand "disabled"
@@ -13,6 +15,7 @@ export function brandTrackingState(brand: BrandTrackingInputs, entitlements: Ent
 	if (entitlements.standing === "none") return "unentitled";
 	if (!entitlements.trackingActive) return "paused";
 	if (!brand.enabled) return "disabled";
+	if (brand.overBrandLimit) return "over-limit";
 	if (!brand.onboarded) return "onboarding";
 	return "tracked";
 }

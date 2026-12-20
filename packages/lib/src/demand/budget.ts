@@ -10,7 +10,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { db } from "../db/db";
 import { brands } from "../db/schema";
 import { brandDemandState, demandApiCache, demandBudget } from "../db/schema-demand";
-import { getOrgEntitlements } from "../entitlements";
+import { brandOverPlanLimit, getOrgEntitlements } from "../entitlements";
 import { definitelyNotBilled } from "../search-engines/dataforseo";
 
 const MONTH_CHARS = 7;
@@ -41,6 +41,7 @@ export async function monthlyBudget(brandId: string): Promise<number> {
 	const entitlements = await getOrgEntitlements(brand.organizationId);
 	if (entitlements.unlimited) return selfHostedLimit();
 	if (!entitlements.trackingActive || entitlements.planKey === null) return 0;
+	if (await brandOverPlanLimit(brandId, entitlements)) return 0;
 	return DEMAND_BUDGET_USD_PER_MONTH[entitlements.planKey === "custom" ? "business" : entitlements.planKey];
 }
 

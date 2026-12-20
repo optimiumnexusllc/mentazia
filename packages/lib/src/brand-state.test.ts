@@ -33,6 +33,12 @@ describe("what a brand is doing right now", () => {
 	it("is paused when billing stopped tracking", () => {
 		expect(brandTrackingState(RUNNING, PAUSED)).toBe("paused");
 	});
+	it("stops a brand past the plan's brand count, unless it is disabled anyway", () => {
+		expect(brandTrackingState({ ...RUNNING, overBrandLimit: true }, ACTIVE)).toBe("over-limit");
+		expect(brandTrackingState({ enabled: false, onboarded: true, overBrandLimit: true }, ACTIVE)).toBe("disabled");
+		expect(hasBrandData("over-limit")).toBe(true);
+		expect(needsPlan("over-limit")).toBe(false);
+	});
 
 	it("is unentitled with no subscription", () => {
 		expect(brandTrackingState(RUNNING, NO_PLAN_ENTITLEMENTS)).toBe("unentitled");
