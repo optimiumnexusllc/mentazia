@@ -169,11 +169,21 @@ gl_check_smoke() {
 	esac
 }
 
+# Without the full check (--quick, or the tools container could not run it), what .env alone shows.
+gl_security_unchecked() {
+	if open_signup_without_turnstile; then
+		gl_add security blocker "Réglages de sécurité" "inscription ouverte à tous (CLOUD_SIGNUP_ALLOWLIST=*) sans Turnstile ; $1" \
+			"renseignez Turnstile ou limitez CLOUD_SIGNUP_ALLOWLIST ($(gl_mentazia config)), puis $(gl_mentazia security check)"
+	else
+		gl_add security todo "Réglages de sécurité" "$1" "$(gl_mentazia security check)"
+	fi
+}
+
 # packages/lib/scripts/security.ts check: SSO, Turnstile with open signup, admin 2FA, ADMIN_API_KEYS…
 gl_check_security() {
 	local code=0 out
 	if ((GOLIVE_QUICK)); then
-		gl_add security todo "Réglages de sécurité" "non vérifié (--quick)" "$(gl_mentazia security check)"
+		gl_security_unchecked "non vérifié (--quick)"
 		return 0
 	fi
 	out="$(security_tool check 2>&1)" || code=$?
@@ -185,7 +195,7 @@ gl_check_security() {
 		gl_add security ok "Réglages de sécurité" "$detail" "$(gl_mentazia security check)"
 		;;
 	1) gl_add security blocker "Réglages de sécurité" "$(grep '^\[blocking\]' <<<"$out" | sed 's/^\[blocking\] //' | paste -sd ';' - | cut -c1-300)" "$(gl_mentazia config), puis $(gl_mentazia security check)" ;;
-	*) gl_add security todo "Réglages de sécurité" "la vérification n'a pas pu tourner (code $code)" "$(gl_mentazia security check)" ;;
+	*) gl_security_unchecked "la vérification n'a pas pu tourner (code $code)" ;;
 	esac
 }
 

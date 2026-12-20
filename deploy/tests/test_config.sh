@@ -75,6 +75,21 @@ assert_rc $? 0 && assert_contains "$out" "Ignoré dans le fichier de réponses" 
 	{ ! grep -E '^(CADDY_IMAGE|POSTGRES_IMAGE|MENTAZIA_WEB_DIGEST|MENTAZIA_IMAGE_REPO|BETTER_AUTH_SECRET_PREVIOUS|ELMO_ENCRYPTION_KEY_OLD|MENTAZIA_APP_ENV_FILE)=.|^(MENTAZIA_VERSION=9|POSTGRES_APP_PASSWORD=chosen|MONITOR_HEALTH_TOKEN=chosen)' "$APP/.env" ||
 		{ fail "clé interne reprise du fichier de réponses" && false; }; } && pass
 
+test_case "test IA public : plafond prudent proposé à l'installation, choix du fichier respecté"
+answers
+out="$(configure "$SANDBOX/answers.env")"
+assert_rc $? 0 && assert_eq "$(grep '^AI_CHECK_DAILY_LIMIT=' "$APP/.env")" "AI_CHECK_DAILY_LIMIT=20" "plafond" && assert_not_contains "$out" "Inscription ouverte" && pass
+
+test_case "inscription ouverte à tous sans Turnstile signalée ; plafond du test IA au mauvais format refusé"
+answers
+printf 'CLOUD_SIGNUP_ALLOWLIST=*\nAI_CHECK_DAILY_LIMIT=0\n' >>"$SANDBOX/answers.env"
+out="$(configure "$SANDBOX/answers.env")"
+rc=$?
+printf 'AI_CHECK_DAILY_LIMIT=beaucoup\n' >>"$SANDBOX/answers.env"
+out2="$(configure "$SANDBOX/answers.env")"
+assert_rc "$rc" 0 && assert_contains "$out" "Inscription ouverte à tous" &&
+	assert_eq "$(grep '^AI_CHECK_DAILY_LIMIT=' "$APP/.env")" "AI_CHECK_DAILY_LIMIT=0" "plafond choisi" && assert_contains "$out2" "AI_CHECK_DAILY_LIMIT : attendu" && pass
+
 test_case "clé au mauvais format refusée sans afficher la valeur"
 answers
 sed -i 's/^STRIPE_SECRET_KEY=.*/STRIPE_SECRET_KEY=pk_live_wrongwrongwrong123/' "$SANDBOX/answers.env"
