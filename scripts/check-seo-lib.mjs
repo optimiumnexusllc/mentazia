@@ -80,6 +80,9 @@ export function parsePage(html) {
 			.filter(Boolean),
 		jsonLd,
 		hasModuleScript: /<script\b[^>]*type="module"/i.test(html),
+		hasModulePreload: /<link\b[^>]*\brel="modulepreload"/i.test(html),
+		// The server removes this marker when it strips React (apps/web/src/marketing/static-html.ts): left in, it was not recognized.
+		staticMarkerKept: /<meta\b[^>]*\bname="mentazia:static"/i.test(head),
 		interactive: needsScript(body),
 		text: stripTags(visibleBody),
 	};
@@ -211,6 +214,14 @@ export function checkPage(url, page, { staticDelivery = true } = {}) {
 		}
 	}
 	if (!page.alternates.some((alternate) => alternate.href === url)) errors.push("aucun hreflang ne désigne la page elle-même");
+	if (staticDelivery && page.staticMarkerKept) {
+		errors.push(
+			"page déclarée statique servie avec React et le code de l’app : le serveur n’a pas reconnu son marqueur mentazia:static (static-html.ts)",
+		);
+	}
+	if (staticDelivery && page.hasModulePreload && !page.hasModuleScript) {
+		errors.push("page servie sans React qui précharge encore des modules de l’app (modulepreload)");
+	}
 	if (staticDelivery && page.interactive && !page.hasModuleScript) {
 		errors.push(
 			"formulaire ou bouton qui ne marche pas sans React sur une page servie sans JavaScript : formulaire method=\"post\", contrôle du script du site (site-script.js) ou interactive: true dans son head",

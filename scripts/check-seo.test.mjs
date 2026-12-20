@@ -74,6 +74,21 @@ test("a form on a page served without JavaScript is caught", () => {
 	assert.match(errorsOf(page({ body: '<button type="button">Copier</button>' })).join(), /interactive: true/);
 });
 
+test("a page declared static but served with the app's scripts is caught", () => {
+	const unrecognized = page({
+		extraHead: '<meta name="mentazia:static" content="1" nonce="abc"/><link rel="modulepreload" href="/assets/billing.js"/>',
+		body: '<script type="module" src="/assets/main.js"></script>',
+	});
+	assert.match(errorsOf(unrecognized).join(), /mentazia:static/);
+	assert.deepEqual(errorsOf(unrecognized, undefined, { staticDelivery: false }), []);
+	assert.match(errorsOf(page({ extraHead: '<link rel="modulepreload" href="/assets/a.js"/>' })).join(), /modulepreload/);
+	const interactive = page({
+		extraHead: '<link rel="modulepreload" href="/assets/a.js"/>',
+		body: '<script type="module" src="/assets/main.js"></script>',
+	});
+	assert.deepEqual(errorsOf(interactive), []);
+});
+
 test("forms that post by themselves and the site script's controls need no React", () => {
 	const native = '<form method="post" action="/audit"><input name="url"><button type="submit">Go</button></form>';
 	assert.deepEqual(errorsOf(page({ body: native })), []);
