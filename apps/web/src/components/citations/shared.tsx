@@ -1,3 +1,4 @@
+import { tl } from "@workspace/i18n";
 import {
 	CATEGORY_CONFIG,
 	CITATION_CATEGORIES,
@@ -23,14 +24,18 @@ export const formatUrlForDisplay = (url: string) => {
 	return displayUrl;
 };
 
+const ENGLISH_PERIODS: Record<number, string> = {
+	7: "week",
+	14: "2 weeks",
+	30: "month",
+	60: "2 months",
+	90: "3 months",
+};
+
+/** The period as it slots into a sentence: "les 30 derniers jours", "the last month". */
 export function formatPeriodLabel(days: number): string {
-	if (days === 1) return "24 hours";
-	if (days === 7) return "week";
-	if (days === 14) return "2 weeks";
-	if (days === 30) return "month";
-	if (days === 60) return "2 months";
-	if (days === 90) return "3 months";
-	return `${days} days`;
+	if (days === 1) return tl("les dernières 24 heures", "the last 24 hours");
+	return tl(`les ${days} derniers jours`, `the last ${ENGLISH_PERIODS[days] ?? `${days} days`}`);
 }
 
 export const extractFilenameFromUrl = (url: string) => {

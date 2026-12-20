@@ -3,6 +3,7 @@
  */
 
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { intlLocale, tl } from "@workspace/i18n";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@workspace/ui/components/card";
@@ -425,7 +426,7 @@ function JobDetailsDialog({ job, onRetrySuccess }: { job: RecentJob; onRetrySucc
 						</div>
 						<div>
 							<p className="text-muted-foreground">Terminée le</p>
-							<p>{job.finishedOn ? new Date(job.finishedOn).toLocaleString() : "Inconnu"}</p>
+							<p>{job.finishedOn ? new Date(job.finishedOn).toLocaleString(intlLocale()) : "Inconnu"}</p>
 						</div>
 					</div>
 					{isFailed && job.failedReason && (
@@ -467,11 +468,22 @@ function BrandRow({
 			<TableRow className={`cursor-pointer hover:bg-muted/50 ${hasOverdue ? "bg-amber-50/50" : ""}`} onClick={onToggle}>
 				<TableCell>
 					<div className="flex items-center gap-2">
-						{isExpanded ? (
-							<ChevronDown className="h-4 w-4 text-muted-foreground" />
-						) : (
-							<ChevronRight className="h-4 w-4 text-muted-foreground" />
-						)}
+						<button
+							type="button"
+							aria-expanded={isExpanded}
+							aria-label={tl(`Détails de ${brand.brandName}`, `${brand.brandName} details`)}
+							onClick={(e) => {
+								e.stopPropagation();
+								onToggle();
+							}}
+							className="rounded-sm text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
+						>
+							{isExpanded ? (
+								<ChevronDown className="h-4 w-4" aria-hidden="true" />
+							) : (
+								<ChevronRight className="h-4 w-4" aria-hidden="true" />
+							)}
+						</button>
 						<div>
 							<Link
 								to="/app/org/$org/brand/$brand"
