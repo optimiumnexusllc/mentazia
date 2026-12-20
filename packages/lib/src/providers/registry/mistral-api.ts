@@ -12,6 +12,7 @@ import type {
 } from "../types";
 import { jsonSchemaResponseFormat, parseSchemaJson } from "./ai-sdk";
 import { converseTurns } from "./conversation";
+import { answerSignal } from "../timeouts";
 
 const MISTRAL_BASE_URL = "https://api.mistral.ai";
 const DEFAULT_MODEL = "mistral-medium-latest";
@@ -21,6 +22,7 @@ const DEFAULT_RESEARCH_MODEL = "mistral-large-latest";
 async function mistralPost(path: string, body: object): Promise<any> {
 	const res = await fetch(`${MISTRAL_BASE_URL}${path}`, {
 		method: "POST",
+		signal: answerSignal(),
 		headers: {
 			Authorization: `Bearer ${getCredential("MISTRAL_API_KEY")}`,
 			"Content-Type": "application/json",

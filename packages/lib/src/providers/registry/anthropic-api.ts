@@ -22,6 +22,7 @@ import type {
 import { structuredResearch } from "./ai-sdk";
 import { type ChatMessage, converseTurns, urlSources } from "./conversation";
 import { nonEmptyStrings, sanitizeForJson, sleep } from "./scrape-shared";
+import { answerSignal, PROVIDER_ANSWER_TIMEOUT_MS } from "../timeouts";
 
 const DEFAULT_RESEARCH_MODEL = "claude-sonnet-5-5";
 
@@ -31,7 +32,7 @@ function getAnthropicLanguageModel(model: string) {
 }
 
 function getClient(): Anthropic {
-	return new Anthropic({ apiKey: getCredential("ANTHROPIC_API_KEY")! });
+	return new Anthropic({ apiKey: getCredential("ANTHROPIC_API_KEY")!, timeout: PROVIDER_ANSWER_TIMEOUT_MS });
 }
 
 async function runAnthropic(prompt: string, model: string, options?: ProviderOptions): Promise<ScrapeResult> {
@@ -111,6 +112,7 @@ async function anthropicTurn(model: string, messages: ChatMessage[], webSearch: 
 	const [first, ...rest] = messages;
 	const system = first?.role === "system" ? first.content : undefined;
 	const result = await generateText({
+		abortSignal: answerSignal(),
 		model: getAnthropicLanguageModel(model),
 		...(system ? { system } : {}),
 		messages: (system ? rest : messages).map((message) => ({

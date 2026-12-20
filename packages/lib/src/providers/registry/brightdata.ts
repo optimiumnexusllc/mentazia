@@ -8,6 +8,7 @@ import { type AiLocale, googleLanguage, type Localization, NATIVE, unlocalized }
 import type { ModelConfig, Provider, ProviderOptions, ScrapeResult } from "../types";
 import { pollTask, type TaskState } from "./poll-task";
 import { type Attempt, hasWebSearchToggle, nonEmptyStrings, retryTransient } from "./scrape-shared";
+import { answerSignal, taskSignal } from "../timeouts";
 
 const AI_OVERVIEW_MODEL = "google-ai-overview";
 
@@ -77,6 +78,7 @@ async function runGoogleAiOverview(prompt: string, requested: AiLocale | undefin
 async function attemptGoogleAiOverview(zone: string, url: string): Promise<Attempt<ScrapeResult>> {
 	const res = await fetch(BRIGHTDATA_REQUEST_URL, {
 		method: "POST",
+		signal: answerSignal(),
 		headers: {
 			Authorization: `Bearer ${getCredential("BRIGHTDATA_API_TOKEN")}`,
 			"Content-Type": "application/json",
@@ -254,6 +256,7 @@ async function triggerSnapshot({
 		`https://api.brightdata.com/datasets/v3/trigger?dataset_id=${datasetId}&notify=false&include_errors=true&format=json`,
 		{
 			method: "POST",
+			signal: taskSignal(),
 			headers: {
 				Authorization: `Bearer ${getCredential("BRIGHTDATA_API_TOKEN")}`,
 				"Content-Type": "application/json",
@@ -307,6 +310,7 @@ function pollUntilReady(snapshotId: string): Promise<string | undefined> {
 async function getSnapshotStatus(snapshotId: string): Promise<string | null> {
 	try {
 		const res = await fetch(`https://api.brightdata.com/datasets/v3/progress/${snapshotId}`, {
+			signal: taskSignal(),
 			headers: { Authorization: `Bearer ${getCredential("BRIGHTDATA_API_TOKEN")}` },
 		});
 		if (!res.ok) return null;

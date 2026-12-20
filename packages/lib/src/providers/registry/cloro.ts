@@ -12,6 +12,7 @@ import {
 import type { ModelConfig, Provider, ProviderOptions, ScrapeResult } from "../types";
 import { pollTask, type TaskState } from "./poll-task";
 import { failureDetails, isTransientStatus, queriesFromKeys, responseError } from "./scrape-shared";
+import { taskSignal } from "../timeouts";
 
 // Google AI Overview rides on the Google Search task, so it sends a `query`
 // rather than a `prompt`.
@@ -95,6 +96,7 @@ function requestHeaders(): Record<string, string> {
 async function submitTask(taskType: string, payload: Record<string, any>): Promise<CloroTask> {
 	const res = await fetch(CLORO_TASK_URL, {
 		method: "POST",
+		signal: taskSignal(),
 		headers: requestHeaders(),
 		body: JSON.stringify({ taskType, payload }),
 	});
@@ -110,7 +112,7 @@ async function submitTask(taskType: string, payload: Record<string, any>): Promi
 
 async function getTask(taskId: string): Promise<CloroTaskResponse | null> {
 	try {
-		const res = await fetch(`${CLORO_TASK_URL}/${taskId}`, { headers: requestHeaders() });
+		const res = await fetch(`${CLORO_TASK_URL}/${taskId}`, { headers: requestHeaders(), signal: taskSignal() });
 		if (res.status === 204 || isTransientStatus(res.status)) return null;
 		if (!res.ok) {
 			throw new Error(`Cloro task status request failed (${await responseError(res)})`);
@@ -155,7 +157,7 @@ function chatgptShopping(): boolean {
 }
 
 async function loadCountries(model: string): Promise<string[]> {
-	const res = await fetch(`${CLORO_COUNTRIES_URL}?model=${model}`, { headers: requestHeaders() });
+	const res = await fetch(`${CLORO_COUNTRIES_URL}?model=${model}`, { headers: requestHeaders(), signal: taskSignal() });
 	if (!res.ok) throw new Error(`Cloro countries request failed (${await responseError(res)})`);
 	const body = (await res.json()) as unknown;
 	return Array.isArray(body) ? body.filter((code): code is string => typeof code === "string") : [];

@@ -16,6 +16,7 @@ import {
 	searchesWeb,
 	sleep,
 } from "./scrape-shared";
+import { taskSignal } from "../timeouts";
 
 // Oxylabs Web Scraper API sources for AI surfaces.
 // ChatGPT uses `prompt`; the Google surfaces use `query` and
@@ -75,6 +76,7 @@ function requestHeaders(): Record<string, string> {
 async function submitJob(body: Record<string, any>): Promise<OxylabsJob> {
 	const res = await fetch(OXYLABS_JOBS_URL, {
 		method: "POST",
+		signal: taskSignal(),
 		headers: requestHeaders(),
 		body: JSON.stringify(body),
 	});
@@ -92,6 +94,7 @@ async function getJob(jobId: string): Promise<OxylabsJob | null> {
 	try {
 		const res = await fetch(`${OXYLABS_JOBS_URL}/${jobId}`, {
 			headers: requestHeaders(),
+			signal: taskSignal(),
 		});
 		if (res.status === 204 || isTransientStatus(res.status)) return null;
 		if (!res.ok) {
@@ -117,6 +120,7 @@ async function fetchResults(jobId: string, deadline: number): Promise<OxylabsPay
 		try {
 			const res = await fetch(`${OXYLABS_JOBS_URL}/${jobId}/results`, {
 				headers: requestHeaders(),
+				signal: taskSignal(),
 			});
 			if (res.ok) return (await res.json()) as OxylabsPayload;
 			if (res.status !== 204 && !isTransientStatus(res.status)) {

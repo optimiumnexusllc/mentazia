@@ -14,6 +14,7 @@ import type {
 } from "../types";
 import { jsonSchemaResponseFormat, parseSchemaJson } from "./ai-sdk";
 import { converseTurns } from "./conversation";
+import { answerSignal } from "../timeouts";
 
 const OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
 const OPENROUTER_API_URL = `${OPENROUTER_BASE_URL}/chat/completions`;
@@ -104,6 +105,7 @@ export const openrouter: Provider = {
 			async (messages) => {
 				const res = await fetch(OPENROUTER_API_URL, {
 					method: "POST",
+					signal: answerSignal(),
 					headers: openrouterHeaders(),
 					body: JSON.stringify({
 						model: modelSlug,
@@ -145,6 +147,7 @@ export const openrouter: Provider = {
 		}
 		const res = await fetch(OPENROUTER_API_URL, {
 			method: "POST",
+			signal: answerSignal(),
 			headers: openrouterHeaders(),
 			body: JSON.stringify(body),
 		});
@@ -197,6 +200,7 @@ export const openrouter: Provider = {
 		// that carry web search citations.
 		const res = await fetch(OPENROUTER_API_URL, {
 			method: "POST",
+			signal: answerSignal(),
 			headers: openrouterHeaders(),
 			body: JSON.stringify(body),
 		});
