@@ -49,7 +49,8 @@ app_env_filter() {
 		/^[[:space:]]*(#|$)/ { next }
 		{
 			line = $0
-			sub(/^[[:space:]]*export[[:space:]]+/, "", line)
+			sub(/^[[:space:]]+/, "", line)
+			sub(/^export[[:space:]]+/, "", line)
 			key = line
 			sub(/[[:space:]]*=.*/, "", key)
 			if (!(key in keep)) for (i = 1; i <= n; i++) if (index(key, prefixes[i]) == 1) next

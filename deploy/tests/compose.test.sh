@@ -95,7 +95,11 @@ RESEND_API_KEY=re_appvalue
 MONITOR_HEALTH_TOKEN=apphealthtoken
 MENTAZIA_LAUNCH_DATE=2026-01-15
 BETTER_AUTH_SECRET='a\$b'
+  BACKUP_S3_SECRET_ACCESS_KEY=indented-host-only
+  OPENROUTER_API_KEY=sk-or-indented
 "
+# Hand edits (nano, « mentazia.sh config ») can leave indented keys: they must be filtered the same way.
+SECRETS_ENV+=$'\texport RESTIC_REPOSITORY=s3:https://tabbed-host-only\n'
 printf '%s' "$SECRETS_ENV" >"$WORK/.env"
 # APP_DIR and ENV_FILE are read by common.sh.
 # shellcheck disable=SC2034
@@ -120,7 +124,7 @@ for name in ("web", "worker", "migrate", "tools"):
         if "hostonly" in str(value).lower() or "host-only" in str(value) or key.startswith(("BACKUP_", "MENTAZIA_REGISTRY", "MENTAZIA_GITHUB", "RESTIC_")):
             errors.append(f"{name}: {key} must stay on the host")
     if name != "migrate":
-        for key, value in {"RESEND_API_KEY": "re_appvalue", "MONITOR_HEALTH_TOKEN": "apphealthtoken", "MENTAZIA_LAUNCH_DATE": "2026-01-15", "BETTER_AUTH_SECRET": "a$b"}.items():
+        for key, value in {"RESEND_API_KEY": "re_appvalue", "MONITOR_HEALTH_TOKEN": "apphealthtoken", "MENTAZIA_LAUNCH_DATE": "2026-01-15", "BETTER_AUTH_SECRET": "a$b", "OPENROUTER_API_KEY": "sk-or-indented"}.items():
             # config escapes a literal "$" as "$$".
             if str(env.get(key)).replace("$$", "$") != value:
                 errors.append(f"{name}: {key} = {env.get(key)!r}, expected {value!r}")
