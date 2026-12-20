@@ -52,7 +52,7 @@ function ProspectsPage() {
 				? POLL_MS
 				: false,
 	});
-	const { prospects, quota, canDelete } = query.data;
+	const { prospects, quota, canDelete, canShare } = query.data;
 
 	async function create(value: ProspectFormValue): Promise<boolean> {
 		setError(null);
@@ -154,6 +154,7 @@ function ProspectsPage() {
 										organization={organization}
 										prospectId={row.id}
 										canDelete={canDelete}
+										canShare={canShare}
 										onChanged={() => query.refetch()}
 									/>
 								)}

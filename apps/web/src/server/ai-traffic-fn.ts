@@ -49,6 +49,7 @@ export interface AiTrafficSetup {
 	keyCreatedAt: string | null;
 	siteId: string;
 	lastEventAt: string | null;
+	/** Only an org admin gets the full address; other members see its host. */
 	webhookUrl: string | null;
 	ga4: {
 		serviceAccount: string | null;
@@ -105,6 +106,16 @@ async function advice(brandId: string, live: AiTrafficLive) {
 	};
 }
 
+/** Capture URLs (Zapier, Make, n8n) are their own secret: anyone holding one can post alerts into it. */
+function maskedWebhook(url: string | null): string | null {
+	if (!url) return null;
+	try {
+		return `${new URL(url).origin}/…`;
+	} catch {
+		return "…";
+	}
+}
+
 export const getAiTrafficFn = createServerFn({ method: "GET" })
 	.validator(
 		z.object({
@@ -131,7 +142,7 @@ export const getAiTrafficFn = createServerFn({ method: "GET" })
 				keyCreatedAt: iso(settings.keyCreatedAt),
 				siteId: settings.siteId,
 				lastEventAt: iso(settings.lastEventAt),
-				webhookUrl: settings.webhookUrl,
+				webhookUrl: canManage ? settings.webhookUrl : maskedWebhook(settings.webhookUrl),
 				ga4: {
 					serviceAccount: googleServiceAccount()?.clientEmail ?? null,
 					property: settings.ga4Property,
