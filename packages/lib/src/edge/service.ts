@@ -72,6 +72,16 @@ type Fetcher = (url: URL) => Promise<(Pick<FetchedPage, "status" | "headers" | "
 export interface EdgeDeps {
 	readonly fetchPage?: Fetcher;
 	readonly now?: () => Date;
+	/** Hears a refresh failure that is not a known page problem (the worker sends it to Sentry). */
+	readonly onError?: (error: unknown) => void;
+}
+
+/** A known page problem is already on the page's last error; anything else would be lost without a trace. */
+function refreshFailed(deps: EdgeDeps, scope: string, error: unknown): "failed" {
+	if (error instanceof EdgeError) return "failed";
+	console.error(`[edge-refresh] ${scope}:`, error);
+	deps.onError?.(error);
+	return "failed";
 }
 
 // ── The site and its token ────────────────────────────────────────────────
@@ -737,7 +747,9 @@ export async function refreshEdgeBrand(brandId: string, deps: EdgeDeps = {}): Pr
 	const ids = await edgePagesToRefresh(brandId);
 	const outcomes = await ids.reduce<Promise<(RefreshOutcome | "failed")[]>>(async (previous, id) => {
 		const done = await previous;
-		const outcome = await refreshEdgePage(brandId, id, deps).catch(() => "failed" as const);
+		const outcome = await refreshEdgePage(brandId, id, deps).catch((error: unknown) =>
+			refreshFailed(deps, `brand ${brandId} page ${id}`, error),
+		);
 		return [...done, outcome];
 	}, Promise.resolve([]));
 	return {
@@ -754,7 +766,10 @@ export async function refreshAllEdgeSites(deps: EdgeDeps = {}): Promise<RefreshS
 	await brandIds.reduce(async (previous, brandId) => {
 		await previous;
 		if (!(await edgeAllowed(brandId))) return;
-		const result = await refreshEdgeBrand(brandId, deps).catch(() => ({ pages: 0, changed: 0, failed: 1 }));
+		const result = await refreshEdgeBrand(brandId, deps).catch((error: unknown) => {
+			refreshFailed(deps, `brand ${brandId}`, error);
+			return { pages: 0, changed: 0, failed: 1 };
+		});
 		totals.pages += result.pages;
 		totals.changed += result.changed;
 		totals.failed += result.failed;

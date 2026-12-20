@@ -187,6 +187,18 @@ describe("AI version of a page", () => {
 		expect((await edge.edgePageDetail(brandId, page.id)).page.status).toBe("error");
 	});
 
+	it("reports a refresh failure that is not a known page problem", async () => {
+		const onError = vi.fn();
+		const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+		const broken = async () => ({ status: HTTP_OK, headers: undefined as unknown as Headers, body: "" });
+		const result = await edge.refreshEdgeBrand(brandId, { fetchPage: broken, onError });
+		expect(result.failed).toBe(result.pages);
+		expect(result.pages).toBeGreaterThan(0);
+		expect(onError).toHaveBeenCalledWith(expect.any(TypeError));
+		expect(logged).toHaveBeenCalled();
+		logged.mockRestore();
+	});
+
 	it("stops serving a removed page at once", async () => {
 		const id = await pageId(brandId, "/tarifs");
 		await edge.removeEdgePage(brandId, id, admin);
