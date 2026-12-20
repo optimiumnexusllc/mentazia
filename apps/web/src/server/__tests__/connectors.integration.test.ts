@@ -5,7 +5,7 @@ import { member, user } from "@workspace/lib/db/schema";
 import { applyEvents, brandHostedFiles } from "@workspace/lib/db/schema-apply";
 import { brandConnectors, connectorEvents, connectorOauthStates } from "@workspace/lib/db/schema-cms";
 import { geoKitAssets } from "@workspace/lib/db/schema-kit";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.stubEnv("BETTER_AUTH_SECRET", "integration-secret-for-sealing-0123456789");
@@ -576,6 +576,33 @@ describe("Shopify OAuth", () => {
 		]);
 		expect(shop.store.tokenCalls).toBe(1);
 		expect((await connectorRowOf(brandId))?.accessExpiresAt?.getTime()).toBeGreaterThan(Date.now());
+	});
+
+	it("refreshes outside any row lock, and a second process waits for the rotated pair", async () => {
+		const where = and(eq(brandConnectors.brandId, brandId), eq(brandConnectors.platform, "shopify"));
+		const seen: string[] = [];
+		let release: () => void = () => undefined;
+		const held = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		const first = connectors.refreshStored(connectors.shopifyConnector, brandId, async (latest) => {
+			seen.push(latest.credentials.accessToken ?? "");
+			await held;
+			return { credentials: { ...latest.credentials, accessToken: "rotated-1" }, accessExpiresAt: null };
+		});
+		const second = connectors.refreshStored(connectors.shopifyConnector, brandId, async (latest) => {
+			seen.push(latest.credentials.accessToken ?? "");
+			return latest;
+		});
+		await vi.waitFor(() => expect(seen).toHaveLength(1));
+		// While the provider is being asked, the row stays writable.
+		await db.transaction(async (tx) => {
+			await tx.execute(sql`set local lock_timeout = '2s'`);
+			await tx.update(brandConnectors).set({ settings: sql`${brandConnectors.settings}` }).where(where);
+		});
+		release();
+		await Promise.all([first, second]);
+		expect(seen).toEqual([seen[0], "rotated-1"]);
 	});
 
 	it("refuses another signed-in person, a forged signature and another shop", async () => {
