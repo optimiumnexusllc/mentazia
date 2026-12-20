@@ -9,6 +9,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { tl } from "@workspace/i18n";
 import { cleanAndValidateDomain, validateAdditionalDomain } from "@workspace/lib/citations/domain-categories";
+import { MAX_NAME_CHARS } from "@workspace/lib/constants";
 import { resolveAiLocale } from "@workspace/lib/markets";
 import { Button } from "@workspace/ui/components/button";
 import { Input } from "@workspace/ui/components/input";
@@ -334,6 +335,7 @@ export default function PromptWizard({ onComplete }: PromptWizardProps) {
 						<Input
 							value={data.brandName}
 							onChange={(e) => updateBrandName(e.target.value)}
+							maxLength={MAX_NAME_CHARS}
 							placeholder="Nom de la marque"
 						/>
 					</div>

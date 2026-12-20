@@ -29,5 +29,23 @@ export const MAX_PROMPTS = 100;
 
 export const PROMPT_SUGGESTION_RUNS_PER_DAY = 5;
 
+/** Each run reads the site and calls a model with web search; the wizard needs a few, a loop needs many. */
+export const ANALYZE_BRAND_RUNS_PER_DAY = 10;
+
+/**
+ * A tracked prompt is a question as a person types it. Every cycle sends it to
+ * every engine, so its length is what each call costs; 500 is also the most
+ * DataForSEO's LLM endpoints accept.
+ */
+export const MAX_PROMPT_CHARS = 500;
+export const MAX_TAG_CHARS = 50;
+export const MAX_TAGS_PER_PROMPT = 20;
+
+/** Bounds on what a member may store and every page and model prompt then reads back. */
+export const MAX_NAME_CHARS = 100;
+export const MAX_DOMAIN_CHARS = 253;
+export const MAX_URL_CHARS = 2048;
+export const MAX_LIST_ITEMS = 50;
+
 /** For a search that happened but whose query strings the provider withholds. Fan-out reads filter it out. */
 export const WEB_QUERIES_UNAVAILABLE = "unavailable";

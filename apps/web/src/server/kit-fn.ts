@@ -26,6 +26,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { canManageBrand } from "@/lib/auth/brand-admin";
 import { requireBrandAdmin, requireBrandSession, requireBrandWrite } from "@/lib/auth/helpers";
+import { MAX_KIT_PAYLOAD_CHARS } from "@/lib/input-limits";
 import { takeManualSlot } from "@/lib/manual-slot";
 import {
 	assetChangeNeedsAdmin,
@@ -194,7 +195,13 @@ async function requireAssetChange(brandId: string, id: string, payload?: unknown
 }
 
 export const editKitAssetFn = createServerFn({ method: "POST" })
-	.validator(assetInput.extend({ payload: z.record(z.string(), z.unknown()) }))
+	.validator(
+		assetInput.extend({
+			payload: z
+				.record(z.string(), z.unknown())
+				.refine((payload) => JSON.stringify(payload).length <= MAX_KIT_PAYLOAD_CHARS, "This content is too long"),
+		}),
+	)
 	.handler(async ({ data }) => {
 		await requireAssetChange(data.brandId, data.id, data.payload);
 		const problems = await editAsset(data.brandId, data.id, data.payload);

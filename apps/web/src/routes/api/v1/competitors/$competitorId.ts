@@ -16,15 +16,16 @@ import { z } from "zod";
 import { ApiError, createApiHandler, withMethodGuard } from "@/lib/api/handler";
 import { competitorSchema } from "@/lib/api/schemas/competitors";
 import { isBrandInScope } from "@/lib/api/scope";
+import { boundedList, domainText, nameText } from "@/lib/input-limits";
 import { toCompetitorSummary } from "@/server/competitors-core";
 
 const competitorParams = z.object({ competitorId: z.uuid("Invalid competitor ID format") });
 
 const updateCompetitorBody = z
 	.object({
-		name: z.string().trim().min(1, "name must be a non-empty string").optional(),
-		domains: z.array(z.string()).optional(),
-		aliases: z.array(z.string()).optional(),
+		name: nameText().trim().min(1, "name must be a non-empty string").optional(),
+		domains: boundedList(domainText()).optional(),
+		aliases: boundedList(nameText()).optional(),
 	})
 	.refine((body) => Object.keys(body).length > 0, "At least one of name, domains, or aliases must be provided");
 

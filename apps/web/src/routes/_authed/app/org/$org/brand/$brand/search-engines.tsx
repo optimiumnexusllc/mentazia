@@ -81,7 +81,7 @@ function SearchEnginesPage() {
 						<LinksTab brandId={brandId} />
 					</TabsContent>
 					<TabsContent value="connections" className="space-y-6">
-						<IndexNowCard brandId={brandId} view={data.indexnow} onChanged={refresh} />
+						<IndexNowCard brandId={brandId} view={data.indexnow} canManage={data.canManage} onChanged={refresh} />
 						<SiteVerificationCard brandId={brandId} onVerified={refresh} />
 						<GoogleCard brandId={brandId} view={data.google} canManage={data.canManage} onChanged={refresh} />
 						<BingCard brandId={brandId} view={data.bing} canManage={data.canManage} onChanged={refresh} />

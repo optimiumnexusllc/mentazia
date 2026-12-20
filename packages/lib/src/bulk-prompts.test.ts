@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { describeSkipped, parseBulkPrompts } from "./bulk-prompts";
-import { MAX_PROMPTS } from "./constants";
+import { MAX_PROMPT_CHARS, MAX_PROMPTS } from "./constants";
 
 describe("bulk-prompts", () => {
 	describe("parseBulkPrompts", () => {
@@ -75,6 +75,15 @@ describe("bulk-prompts", () => {
 			expect(skipped.overCapacity).toHaveLength(5);
 		});
 
+		it("should hold back a line longer than a prompt may be, without counting it against the limit", () => {
+			const long = "x".repeat(MAX_PROMPT_CHARS + 1);
+			const fits = "y".repeat(MAX_PROMPT_CHARS);
+			const { added, skipped } = parseBulkPrompts(`${long}\n${fits}`, { limit: 1 });
+			expect(added).toEqual([fits]);
+			expect(skipped.tooLong).toEqual([long]);
+			expect(skipped.overCapacity).toEqual([]);
+		});
+
 		it("should return nothing for empty input", () => {
 			const { added, skipped } = parseBulkPrompts("");
 			expect(added).toEqual([]);
@@ -84,42 +93,56 @@ describe("bulk-prompts", () => {
 
 	describe("describeSkipped", () => {
 		it("should say nothing when nothing was dropped", () => {
-			expect(describeSkipped({ blank: 0, duplicateOfExisting: [], duplicateInPaste: [], overCapacity: [] })).toBeNull();
+			expect(
+				describeSkipped({ blank: 0, duplicateOfExisting: [], duplicateInPaste: [], overCapacity: [], tooLong: [] }),
+			).toBeNull();
 		});
 
 		it("should report blank lines", () => {
-			expect(describeSkipped({ blank: 4, duplicateOfExisting: [], duplicateInPaste: [], overCapacity: [] })).toBe(
-				"Skipped 4 blank lines.",
-			);
+			expect(
+				describeSkipped({ blank: 4, duplicateOfExisting: [], duplicateInPaste: [], overCapacity: [], tooLong: [] }),
+			).toBe("Skipped 4 blank lines.");
 		});
 
 		it("should use the singular for one blank line", () => {
-			expect(describeSkipped({ blank: 1, duplicateOfExisting: [], duplicateInPaste: [], overCapacity: [] })).toBe(
-				"Skipped 1 blank line.",
-			);
+			expect(
+				describeSkipped({ blank: 1, duplicateOfExisting: [], duplicateInPaste: [], overCapacity: [], tooLong: [] }),
+			).toBe("Skipped 1 blank line.");
 		});
 
 		it("should count both kinds of duplicate together", () => {
-			expect(describeSkipped({ blank: 0, duplicateOfExisting: ["a"], duplicateInPaste: ["b"], overCapacity: [] })).toBe(
-				"Skipped 2 duplicates.",
-			);
+			expect(
+				describeSkipped({
+					blank: 0,
+					duplicateOfExisting: ["a"],
+					duplicateInPaste: ["b"],
+					overCapacity: [],
+					tooLong: [],
+				}),
+			).toBe("Skipped 2 duplicates.");
 		});
 
 		it("should use the singular for one duplicate", () => {
-			expect(describeSkipped({ blank: 0, duplicateOfExisting: ["a"], duplicateInPaste: [], overCapacity: [] })).toBe(
-				"Skipped 1 duplicate.",
-			);
+			expect(
+				describeSkipped({ blank: 0, duplicateOfExisting: ["a"], duplicateInPaste: [], overCapacity: [], tooLong: [] }),
+			).toBe("Skipped 1 duplicate.");
 		});
 
 		it("should name duplicates and blank lines together", () => {
-			expect(describeSkipped({ blank: 2, duplicateOfExisting: ["a"], duplicateInPaste: [], overCapacity: [] })).toBe(
-				"Skipped 1 duplicate and 2 blank lines.",
-			);
+			expect(
+				describeSkipped({ blank: 2, duplicateOfExisting: ["a"], duplicateInPaste: [], overCapacity: [], tooLong: [] }),
+			).toBe("Skipped 1 duplicate and 2 blank lines.");
 		});
 
 		it("should leave over-capacity lines out, since they block the paste instead", () => {
 			expect(
-				describeSkipped({ blank: 0, duplicateOfExisting: [], duplicateInPaste: [], overCapacity: ["b", "c"] }),
+				describeSkipped({
+					blank: 0,
+					duplicateOfExisting: [],
+					duplicateInPaste: [],
+					overCapacity: ["b", "c"],
+					tooLong: [],
+				}),
 			).toBeNull();
 		});
 	});

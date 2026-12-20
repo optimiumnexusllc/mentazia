@@ -24,15 +24,30 @@ function errorText(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
 }
 
+/** A public pitch link reaches outside Mentazia: org admins only. */
+function AdminOnlyShareNote({ canShare }: { canShare: boolean }) {
+	if (canShare) return null;
+	return (
+		<p className="text-sm text-muted-foreground">
+			{tl(
+				"Seul un administrateur de l’organisation peut créer ou désactiver le lien.",
+				"Only an organization admin can create or disable the link.",
+			)}
+		</p>
+	);
+}
+
 export function ProspectDetail({
 	organization,
 	prospectId,
 	canDelete,
+	canShare,
 	onChanged,
 }: {
 	organization: { id: string; slug: string };
 	prospectId: string;
 	canDelete: boolean;
+	canShare: boolean;
 	onChanged: () => Promise<unknown>;
 }) {
 	const navigate = useNavigate();
@@ -45,6 +60,7 @@ export function ProspectDetail({
 	const [link, setLink] = useState<{ url: string; expiresAt: string } | null>(null);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	const shareDisabled = busy || !canShare;
 
 	async function act(work: () => Promise<unknown>) {
 		setBusy(true);
@@ -153,6 +169,7 @@ export function ProspectDetail({
 						</p>
 					)}
 					{link && <CopyField value={link.url} label={tl("Lien du rapport", "Report link")} />}
+					<AdminOnlyShareNote canShare={canShare} />
 					<div className="flex flex-wrap items-end gap-2">
 						<div className="flex flex-col gap-2">
 							<Label htmlFor={`share-days-${prospectId}`}>{tl("Durée", "Duration")}</Label>
@@ -179,7 +196,7 @@ export function ProspectDetail({
 						</div>
 						<Button
 							type="button"
-							disabled={busy}
+							disabled={shareDisabled}
 							onClick={() =>
 								act(async () => setLink(await shareProspectFn({ data: { ...input, days: Number(days) } })))
 							}
@@ -192,7 +209,7 @@ export function ProspectDetail({
 							<Button
 								type="button"
 								variant="outline"
-								disabled={busy}
+								disabled={shareDisabled}
 								onClick={() =>
 									act(async () => {
 										await revokeProspectShareFn({ data: input });

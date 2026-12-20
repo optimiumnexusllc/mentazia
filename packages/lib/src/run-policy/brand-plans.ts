@@ -25,6 +25,12 @@ export interface ResolveBrandPromptRunPlansInput {
 	orgPrompts: { id: string; createdAt: Date; premiumModels: string[] }[];
 	brand: { enabledModels: string[] | null; delayOverrideHours: number | null };
 	prompts: { id: string; premiumModels: string[] }[];
+	/**
+	 * An enabled brand past the plan's brand count (see brandsWithinLimit): none
+	 * of its prompts run. Callers leave its prompts out of `orgPrompts` too, so
+	 * the brands that do run keep the whole pool.
+	 */
+	overBrandLimit?: boolean;
 }
 
 export function resolveBrandPromptRunPlans(input: ResolveBrandPromptRunPlansInput): Map<string, PromptRunPlan> {
@@ -47,7 +53,7 @@ export function resolveBrandPromptRunPlans(input: ResolveBrandPromptRunPlansInpu
 				prompt: { premiumModels: pools ? (pools.premiumByPrompt.get(prompt.id) ?? []) : prompt.premiumModels },
 				entitlements: input.entitlements,
 				defaultDelayHours: input.defaultDelayHours,
-				withinPromptPool: pools ? pools.withinPromptPool.has(prompt.id) : true,
+				withinPromptPool: !input.overBrandLimit && (pools ? pools.withinPromptPool.has(prompt.id) : true),
 			}),
 		);
 	}

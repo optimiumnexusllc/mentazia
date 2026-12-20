@@ -1,11 +1,13 @@
-import { createFileRoute, notFound, Outlet, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound, Outlet, redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
+import { tl } from "@workspace/i18n";
 import { brandSegment, canonicalBrandHref, resolveSegment } from "@workspace/lib/app-urls";
 import { type BrandTrackingState, brandTrackingState, needsPlan } from "@workspace/lib/brand-state";
 import { db } from "@workspace/lib/db/db";
 import type { Brand } from "@workspace/lib/db/schema";
 import { brands } from "@workspace/lib/db/schema";
-import { getOrgBillingState } from "@workspace/lib/entitlements";
+import { brandOverPlanLimit, getOrgBillingState } from "@workspace/lib/entitlements";
+import { Alert, AlertDescription, AlertTitle } from "@workspace/ui/components/alert";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -35,10 +37,11 @@ const getBrandData = createServerFn({ method: "GET" })
 		}
 
 		const { entitlements } = await getOrgBillingState(brand.organizationId);
+		const overBrandLimit = await brandOverPlanLimit(brand.id, entitlements);
 
 		return {
 			brand,
-			trackingState: brandTrackingState(brand, entitlements),
+			trackingState: brandTrackingState({ ...brand, overBrandLimit }, entitlements),
 			organizationId: brand.organizationId,
 		};
 	});
@@ -110,5 +113,31 @@ export const Route = createFileRoute("/_authed/app/org/$org/brand/$brand")({
 	},
 	staleTime: 5 * 60 * 1000,
 	pendingComponent: BrandLayoutSkeleton,
-	component: () => <Outlet />,
+	component: BrandLayout,
 });
+
+function BrandLayout() {
+	const { trackingState } = Route.useLoaderData();
+	const { org } = Route.useParams();
+	return (
+		<>
+			{trackingState === "over-limit" && (
+				<Alert variant="destructive">
+					<AlertTitle>{tl("Suivi en pause pour cette marque", "Tracking Paused for This Brand")}</AlertTitle>
+					<AlertDescription>
+						<p>
+							{tl(
+								"Votre offre comprend moins de marques que votre organisation n’en suit. Les marques actives les plus anciennes continuent d’être suivies ; celle-ci est en pause, ses données restent consultables. Désactivez une autre marque pour lui laisser sa place, ou passez à une offre plus grande.",
+								"Your plan includes fewer brands than your organization tracks. The oldest active brands keep being tracked; this one is paused, and its data stays available. Disable another brand to give it its place, or move to a larger plan.",
+							)}
+						</p>
+						<Link to="/app/org/$org/settings/billing" params={{ org }} className="underline underline-offset-4">
+							{tl("Voir les offres", "See Plans")}
+						</Link>
+					</AlertDescription>
+				</Alert>
+			)}
+			<Outlet />
+		</>
+	);
+}

@@ -7,6 +7,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getLocale, tl } from "@workspace/i18n";
 import { db } from "@workspace/lib/db/db";
 import { brandKeywords, brandSearchSettings, brandSearchSnapshots } from "@workspace/lib/db/schema";
+import { reserveBudget, settleBudget } from "@workspace/lib/demand";
 import { isLanguageFor, MARKET_LANGUAGES, type MarketLanguage, marketFor } from "@workspace/lib/markets";
 import { type CoverageCounts, dataForSeoConfigured, nightsToFullCoverage } from "@workspace/lib/search-engines";
 import type { BacklinksSnapshot } from "@workspace/lib/search-engines/backlinks-sync";
@@ -30,9 +31,11 @@ import {
 } from "@workspace/lib/search-engines/ranks";
 import {
 	checkRanks,
+	ENGINES,
 	type KeywordRow,
 	keywordCount,
 	keywordTable,
+	type RankCheckResult,
 	rankMarket,
 } from "@workspace/lib/search-engines/ranks-sync";
 import {
@@ -251,6 +254,32 @@ export const setRankMarketFn = createServerFn({ method: "POST" })
 		return { ok: true };
 	});
 
+/** A live SERP task with the AI Overview loaded, rounded up: what one keyword costs on one engine. */
+const RANK_TASK_USD = 0.004;
+
+/**
+ * New keywords are checked at once so the table isn't empty until next week —
+ * at most once an hour (the manual check's slot), and only within the brand's
+ * monthly DataForSEO budget, which is zero without an active plan. Otherwise
+ * they wait for the weekly pass.
+ */
+async function checkNewKeywords(brandId: string, keywordIds: string[]): Promise<RankCheckResult | null> {
+	if (keywordIds.length === 0 || !dataForSeoConfigured()) return null;
+	try {
+		takeManualSlot(`ranks:${brandId}`, 60 * MINUTE);
+	} catch {
+		return null;
+	}
+	const reserved = keywordIds.length * ENGINES.length * RANK_TASK_USD;
+	if (!(await reserveBudget(brandId, reserved))) return null;
+	const result = await checkRanks(brandId, { keywordIds }).catch(async (error: unknown) => {
+		await settleBudget(brandId, reserved, 0);
+		throw error;
+	});
+	await settleBudget(brandId, reserved, result.checked * RANK_TASK_USD);
+	return result;
+}
+
 export const addKeywordsFn = createServerFn({ method: "POST" })
 	.validator(
 		z.object({
@@ -280,11 +309,10 @@ export const addKeywordsFn = createServerFn({ method: "POST" })
 			.onConflictDoNothing()
 			.returning({ id: brandKeywords.id });
 		await save(data.brandId, {});
-		// New keywords are checked at once so the table isn't empty until next week.
-		const check =
-			added.length > 0 && dataForSeoConfigured()
-				? await checkRanks(data.brandId, { keywordIds: added.map((row) => row.id) })
-				: null;
+		const check = await checkNewKeywords(
+			data.brandId,
+			added.map((row) => row.id),
+		);
 		return { added: added.length, skipped: wanted.length - added.length, check };
 	});
 

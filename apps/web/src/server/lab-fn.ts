@@ -8,6 +8,7 @@ import { tl } from "@workspace/i18n";
 import { listDrafts } from "@workspace/lib/content";
 import { db } from "@workspace/lib/db/db";
 import { brands } from "@workspace/lib/db/schema";
+import { getBrandOrganizationId, getOrgEntitlements } from "@workspace/lib/entitlements";
 import type { LabResult } from "@workspace/lib/lab";
 import {
 	AlertChannelError,
@@ -34,6 +35,7 @@ import {
 	LabInputError,
 	LabQuotaError,
 	labAllowance,
+	labMonthlyLimit,
 	labTargets,
 	latestCommunities,
 	listLabTests,
@@ -287,6 +289,18 @@ export const savePromptConversationFn = createServerFn({ method: "POST" })
 	)
 	.handler(async ({ data }) => {
 		await requireBrandWrite(data.brandId);
+		const wantsConversations = data.personaIds.length > 0 || data.followUps.some((text) => text.trim());
+		if (
+			wantsConversations &&
+			labMonthlyLimit(await getOrgEntitlements(await getBrandOrganizationId(data.brandId))) === 0
+		) {
+			throw new Error(
+				tl(
+					"Les profils et les relances utilisent l’allocation du Lab, que votre offre n’inclut pas.",
+					"Personas and follow-ups use the Lab allowance, which your plan doesn't include.",
+				),
+			);
+		}
 		await savePromptConversation(data.brandId, data);
 		return { ok: true };
 	});

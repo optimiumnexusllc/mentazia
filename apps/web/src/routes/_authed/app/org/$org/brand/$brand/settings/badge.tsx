@@ -10,8 +10,13 @@ import { useEffect, useState } from "react";
 import { BadgeQrCard } from "@/components/badge/qr-card";
 import { useBrandId } from "@/hooks/use-brand-id";
 import { pageHead } from "@/lib/route-head";
-import type { BadgeSettings } from "@/server/badge";
-import { getBadgeSettingsFn, refreshBadgeFn, rotateBadgeTokenFn, setBadgeEnabledFn } from "@/server/badge-fn";
+import {
+	type BadgeSettingsView,
+	getBadgeSettingsFn,
+	refreshBadgeFn,
+	rotateBadgeTokenFn,
+	setBadgeEnabledFn,
+} from "@/server/badge-fn";
 
 export const Route = createFileRoute("/_authed/app/org/$org/brand/$brand/settings/badge")({
 	staticData: { crumb: "Badge GEO" },
@@ -51,11 +56,11 @@ type Busy = null | "toggle" | "refresh" | "rotate";
 
 function BadgeSettingsPage() {
 	const brandId = useBrandId();
-	const [settings, setSettings] = useState<BadgeSettings>(Route.useLoaderData());
+	const [settings, setSettings] = useState<BadgeSettingsView>(Route.useLoaderData());
 	const [busy, setBusy] = useState<Busy>(null);
 	const [error, setError] = useState<string | null>(null);
 
-	async function run(kind: "toggle" | "refresh" | "rotate", action: () => Promise<BadgeSettings>) {
+	async function run(kind: "toggle" | "refresh" | "rotate", action: () => Promise<BadgeSettingsView>) {
 		setBusy(kind);
 		setError(null);
 		try {
@@ -91,10 +96,18 @@ function BadgeSettingsPage() {
 						<Switch
 							id="badge-enabled"
 							checked={settings.enabled}
-							disabled={busy !== null}
+							disabled={busy !== null || !settings.canManage}
 							onCheckedChange={(enabled) => run("toggle", () => setBadgeEnabledFn({ data: { brandId, enabled } }))}
 						/>
 					</div>
+					{!settings.canManage && (
+						<p className="text-sm text-muted-foreground">
+							{tl(
+								"Seul un administrateur de l’organisation peut publier le badge ou changer son lien.",
+								"Only an organization admin can publish the badge or change its link.",
+							)}
+						</p>
+					)}
 					{busy === "toggle" && <p className="text-sm text-muted-foreground">Calcul du score en cours…</p>}
 					{error && <p className="text-sm text-destructive">{error}</p>}
 				</CardContent>
@@ -120,7 +133,7 @@ function BadgeEmbed({
 	onRefresh,
 	onRotate,
 }: {
-	settings: BadgeSettings;
+	settings: BadgeSettingsView;
 	busy: Busy;
 	onRefresh: () => void;
 	onRotate: () => void;
@@ -192,7 +205,7 @@ function BadgeEmbed({
 					<a href={pageUrl} target="_blank" rel="noreferrer" className="text-sm text-primary hover:underline">
 						Voir la page de vérification
 					</a>
-					<Button variant="ghost" size="sm" disabled={busy !== null} onClick={onRotate}>
+					<Button variant="ghost" size="sm" disabled={busy !== null || !settings.canManage} onClick={onRotate}>
 						Générer un nouveau lien (désactive l’ancien code)
 					</Button>
 				</div>

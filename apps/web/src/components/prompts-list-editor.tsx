@@ -10,7 +10,7 @@ import {
 } from "@workspace/config/plans";
 import { tl } from "@workspace/i18n";
 import { describeSkipped, parseBulkPrompts } from "@workspace/lib/bulk-prompts";
-import { MAX_PROMPTS } from "@workspace/lib/constants";
+import { MAX_PROMPT_CHARS, MAX_PROMPTS } from "@workspace/lib/constants";
 import { ModelIcon } from "@workspace/ui/brand/model-icon";
 import { Button } from "@workspace/ui/components/button";
 import { Checkbox } from "@workspace/ui/components/checkbox";
@@ -170,6 +170,28 @@ interface PromptsListEditorProps {
 	pendingRows?: number;
 }
 
+function tooLongError(lines: number): string {
+	const one = lines === 1;
+	return tl(
+		`${one ? "Une ligne dépasse" : `${lines} lignes dépassent`} ${MAX_PROMPT_CHARS} caractères. Raccourcissez-${one ? "la" : "les"} pour continuer.`,
+		`${one ? "One line is" : `${lines} lines are`} over ${MAX_PROMPT_CHARS} characters. Shorten ${one ? "it" : "them"} to continue.`,
+	);
+}
+
+function overCapacityError(lines: number): string {
+	const one = lines === 1;
+	return tl(
+		`Ce collage dépasse la limite de ${MAX_PROMPTS} prompts de ${lines}. Retirez ${one ? "une ligne" : "quelques lignes"} pour continuer.`,
+		`This paste is ${lines} prompt${one ? "" : "s"} over the ${MAX_PROMPTS} limit. Remove ${one ? "a line" : "some lines"} to continue.`,
+	);
+}
+
+function bulkPasteError(overCapacity: number, tooLong: number): string | null {
+	if (tooLong > 0) return tooLongError(tooLong);
+	if (overCapacity > 0) return overCapacityError(overCapacity);
+	return null;
+}
+
 function useBulkPaste(filledValues: string[], onAdd: (values: string[]) => void) {
 	const [bulkOpen, setBulkOpen] = useState(false);
 	const [bulkText, setBulkText] = useState("");
@@ -182,6 +204,7 @@ function useBulkPaste(filledValues: string[], onAdd: (values: string[]) => void)
 	// Over capacity blocks the whole paste rather than quietly taking the lines
 	// that fit, so nobody submits a list believing all of it landed.
 	const overCapacity = bulkPreview.skipped.overCapacity.length;
+	const tooLong = bulkPreview.skipped.tooLong.length;
 	const closeBulk = () => {
 		setBulkOpen(false);
 		setBulkText("");
@@ -194,16 +217,10 @@ function useBulkPaste(filledValues: string[], onAdd: (values: string[]) => void)
 		setBulkText,
 		bulkPreview,
 		bulkNotice: bulkText.trim().length > 0 ? describeSkipped(bulkPreview.skipped) : null,
-		bulkError:
-			overCapacity > 0
-				? tl(
-						`Ce collage dépasse la limite de ${MAX_PROMPTS} prompts de ${overCapacity}. Retirez ${overCapacity === 1 ? "une ligne" : "quelques lignes"} pour continuer.`,
-						`This paste is ${overCapacity} prompt${overCapacity === 1 ? "" : "s"} over the ${MAX_PROMPTS} limit. Remove ${overCapacity === 1 ? "a line" : "some lines"} to continue.`,
-					)
-				: null,
+		bulkError: bulkPasteError(overCapacity, tooLong),
 		closeBulk,
 		addBulk: () => {
-			if (bulkPreview.added.length === 0 || overCapacity > 0) return;
+			if (bulkPreview.added.length === 0 || overCapacity > 0 || tooLong > 0) return;
 			onAdd(bulkPreview.added);
 			closeBulk();
 		},
@@ -340,6 +357,7 @@ function PromptTextField({
 			<Input
 				value={prompt.value}
 				onChange={(e) => onValueChange(e.target.value)}
+				maxLength={MAX_PROMPT_CHARS}
 				placeholder="Saisissez le texte du prompt…"
 				className={cn("min-w-0", prompt.suggested && "pl-8", removable && "pr-8")}
 			/>

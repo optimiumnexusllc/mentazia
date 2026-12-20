@@ -9,6 +9,7 @@ import { createApiHandler, withMethodGuard } from "@/lib/api/handler";
 import { boundedCount, DEFAULT_LIMIT, offsetOf, page, paginationOf } from "@/lib/api/query";
 import { promptListSchema, promptSchema } from "@/lib/api/schemas/prompts";
 import { brandScopeCondition, requireBrandInScope } from "@/lib/api/scope";
+import { promptTags, promptText } from "@/lib/input-limits";
 import { createPrompts, listPrompts, toPromptSummary } from "@/server/prompts-core";
 
 const listPromptsQuery = z.object({
@@ -23,8 +24,8 @@ const listPromptsQuery = z.object({
 
 const createPromptBody = z.object({
 	brandId: z.string().trim().min(1, "brandId is required"),
-	value: z.string().trim().min(1, "value must be a non-empty string"),
-	tags: z.array(z.string()).optional(),
+	value: promptText(),
+	tags: promptTags().optional(),
 });
 
 export const Route = createFileRoute("/api/v1/prompts/")({

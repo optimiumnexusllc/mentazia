@@ -69,6 +69,13 @@ describe("resolveBrandPromptRunPlans", () => {
 		expect(plans.get("p3")?.rescheduleHours).toBeNull();
 	});
 
+	it("runs none of the prompts of a brand past the plan's brand count", () => {
+		const prompts = orgPrompts(2);
+		const plans = resolveBrandPromptRunPlans(input({ orgPrompts: [], prompts, overBrandLimit: true }));
+		expect([...plans.values()].map((plan) => plan.targets)).toEqual([[], []]);
+		expect(plans.get("p1")?.rescheduleHours).toBeNull();
+	});
+
 	it("fills the premium pool oldest-first across the org, not per brand", () => {
 		const prompts = orgPrompts(3, ["claude"]);
 		// One brand's prompts, but the pool is sized org-wide.

@@ -218,14 +218,21 @@ works.
 Three layers, all resolving through `getOrgEntitlements(orgId)`:
 
 1. **Write time** — brand count, the org-wide tracked-prompt pool, platform picks, and premium
-   assignments are checked in the web server functions and `/api/v1` before any insert.
+   assignments are checked in the web server functions and `/api/v1` before any insert, under a
+   per-organization advisory lock (`withQuotaLock`) so two requests can't both take the last slot.
 2. **Schedule time** — every `process-prompt` firing re-resolves the org's entitlements and runs
    only targets that are due at their plan cadence (standard platforms at the plan's samples/day,
    premium targets once daily), metered against actual `prompt_runs` history. Canceled or paused orgs stop
    running; `schedule-maintenance` revives tracking within minutes of reactivation. A per-org daily
-   run ceiling derived from plan limits caps runaway spend.
+   run ceiling derived from plan limits caps runaway spend; it counts provider calls (`units` in
+   `usage_events`, one per conversation turn). A stored prompt longer than `MAX_PROMPT_CHARS` (500)
+   is never sent: the worker reports it and checks again at the next cadence.
 3. **Downgrades** — nothing is deleted. Resources beyond the new limits simply stop running,
-   oldest-first wins, and the billing page shows the overage.
+   oldest-first wins, and the billing page shows the overage. For brands, the plan's number of
+   *enabled* brands keep running, oldest first (`brandsWithinLimit`); the others show "Tracking
+   paused for this brand", run no prompts, and get no per-brand allowance (demand budget, Edge).
+   Disabling a brand frees its place for the next one, so the customer chooses which brands run
+   without deleting any.
 
 Every provider call is recorded in `usage_events` with the org, brand, prompt, target, and a rough
 cost estimate (tune the per-provider numbers in `packages/lib/src/usage/cost.ts` against real

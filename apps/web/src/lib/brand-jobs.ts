@@ -7,6 +7,7 @@
  * client never has to round-trip an opaque id.
  */
 
+import { tl } from "@workspace/i18n";
 import type { JobWithMetadata } from "pg-boss";
 import { getBoss } from "@/lib/boss-client";
 
@@ -18,6 +19,21 @@ export type BrandJobStatus<T> =
 	| { status: "pending" }
 	| { status: "done"; output: T }
 	| { status: "failed"; error: string };
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Runs of the last 24 hours that count against a daily cap: cancelled ones did cost, failed ones are retried for free. */
+export function runsInLastDay(jobs: BrandJob[], now = Date.now()): { used: number; resetsAt: Date } {
+	const counted = jobs.filter((job) => job.state !== "failed" && job.createdOn.getTime() > now - DAY_MS);
+	return { used: counted.length, resetsAt: new Date((counted.at(-1)?.createdOn.getTime() ?? now) + DAY_MS) };
+}
+
+export function describeWait(until: Date, now = Date.now()): string {
+	const minutes = Math.max(1, Math.ceil((until.getTime() - now) / 60_000));
+	if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"}`;
+	const hours = Math.ceil(minutes / 60);
+	return tl(`${hours} heure${hours === 1 ? "" : "s"}`, `${hours} hour${hours === 1 ? "" : "s"}`);
+}
 
 /** Newest first. Bounded by the queue's retention, so a brand only ever has a handful. */
 export async function brandJobs(queue: string, brandId: string): Promise<BrandJob[]> {

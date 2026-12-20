@@ -164,6 +164,8 @@ export interface ProspectsView {
 	prospects: ProspectListItem[];
 	quota: ProspectQuota;
 	canDelete: boolean;
+	/** A public pitch link reaches outside Mentazia: org admins only. */
+	canShare: boolean;
 }
 
 export const getProspectsFn = createServerFn({ method: "GET" })
@@ -171,7 +173,7 @@ export const getProspectsFn = createServerFn({ method: "GET" })
 	.handler(async ({ data }): Promise<ProspectsView> => {
 		const { org, admin: isAdmin } = await staff(data.organizationId);
 		const [prospects, quota] = await Promise.all([listProspects(org.id), prospectQuota(org.id)]);
-		return { prospects, quota, canDelete: isAdmin };
+		return { prospects, quota, canDelete: isAdmin, canShare: isAdmin };
 	});
 
 export const createProspectFn = createServerFn({ method: "POST" })
@@ -222,7 +224,7 @@ export const getProspectFn = createServerFn({ method: "GET" })
 export const shareProspectFn = createServerFn({ method: "POST" })
 	.validator(prospectInput.extend({ days: z.number().int().min(1).max(MAX_SHARE_DAYS).default(DEFAULT_SHARE_DAYS) }))
 	.handler(async ({ data }): Promise<{ url: string; expiresAt: string }> => {
-		const { org } = await staff(data.organizationId);
+		const { org } = await admin(data.organizationId);
 		const { token, expiresAt } = await friendly(() => shareProspect(org.id, data.prospectId, data.days));
 		return { url: `${appUrl()}/pitch/${encodeURIComponent(token)}`, expiresAt };
 	});
@@ -230,7 +232,7 @@ export const shareProspectFn = createServerFn({ method: "POST" })
 export const revokeProspectShareFn = createServerFn({ method: "POST" })
 	.validator(prospectInput)
 	.handler(async ({ data }): Promise<{ ok: true }> => {
-		const { org } = await staff(data.organizationId);
+		const { org } = await admin(data.organizationId);
 		await friendly(() => revokeProspectShare(org.id, data.prospectId));
 		return { ok: true };
 	});
