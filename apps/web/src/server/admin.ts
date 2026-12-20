@@ -147,7 +147,7 @@ export const getAdminStatsFn = createServerFn({ method: "GET" }).handler(async (
 	const thirtyDaysAgo = new Date();
 	thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
-	const [allBrands, brandsOverTime, promptsOverTime, runsOverTimeData, brandRunStats, activeBrandsData] =
+	const [allBrands, brandsOverTime, promptsOverTime, runsOverTimeData, brandRunStats, activeBrandsData, promptStats] =
 		await Promise.all([
 			db.query.brands.findMany({ orderBy: desc(brands.createdAt) }),
 
@@ -187,48 +187,41 @@ export const getAdminStatsFn = createServerFn({ method: "GET" }).handler(async (
 			getAdminRunsOverTime(),
 			getAdminBrandRunStats(),
 			getAdminActiveBrandsOverTime(),
-		]);
-
-	const brandRunStatsMap = new Map(brandRunStats.map((stat) => [stat.brand_id, stat]));
-	const orgSlugs = await organizationSlugs(allBrands.map((brand) => brand.organizationId));
-
-	const brandStats = await Promise.all(
-		allBrands.map(async (brand) => {
-			const promptCounts = await db
+			db
 				.select({
+					brandId: prompts.brandId,
 					total: sql<number>`count(*)::int`,
-					active: sql<number>`count(*) filter (where enabled = true)::int`,
-				})
-				.from(prompts)
-				.where(eq(prompts.brandId, brand.id));
-
-			const recentPromptCounts = await db
-				.select({
+					active: sql<number>`count(*) filter (where ${prompts.enabled} = true)::int`,
 					added7Days: sql<number>`count(*) filter (where ${prompts.createdAt} >= ${sevenDaysAgo})::int`,
 					removed7Days: sql<number>`count(*) filter (where ${prompts.updatedAt} >= ${sevenDaysAgo} and ${prompts.enabled} = false)::int`,
 					added30Days: sql<number>`count(*) filter (where ${prompts.createdAt} >= ${thirtyDaysAgo})::int`,
 					removed30Days: sql<number>`count(*) filter (where ${prompts.updatedAt} >= ${thirtyDaysAgo} and ${prompts.enabled} = false)::int`,
 				})
 				.from(prompts)
-				.where(eq(prompts.brandId, brand.id));
+				.groupBy(prompts.brandId),
+		]);
 
-			const runStats = brandRunStatsMap.get(brand.id);
+	const brandRunStatsMap = new Map(brandRunStats.map((stat) => [stat.brand_id, stat]));
+	const orgSlugs = await organizationSlugs(allBrands.map((brand) => brand.organizationId));
 
-			return {
-				...brand,
-				organizationSlug: organizationSegment(orgSlugs, brand.organizationId),
-				totalPrompts: promptCounts[0]?.total || 0,
-				activePrompts: promptCounts[0]?.active || 0,
-				promptRuns7Days: runStats?.runs_7d || 0,
-				promptRuns30Days: runStats?.runs_30d || 0,
-				lastPromptRunAt: runStats?.last_run_at ? new Date(runStats.last_run_at) : null,
-				promptsAddedLast7Days: recentPromptCounts[0]?.added7Days || 0,
-				promptsRemovedLast7Days: recentPromptCounts[0]?.removed7Days || 0,
-				promptsAddedLast30Days: recentPromptCounts[0]?.added30Days || 0,
-				promptsRemovedLast30Days: recentPromptCounts[0]?.removed30Days || 0,
-			};
-		}),
-	);
+	const promptStatsMap = new Map(promptStats.map((stat) => [stat.brandId, stat]));
+	const brandStats = allBrands.map((brand) => {
+		const promptCounts = promptStatsMap.get(brand.id);
+		const runStats = brandRunStatsMap.get(brand.id);
+		return {
+			...brand,
+			organizationSlug: organizationSegment(orgSlugs, brand.organizationId),
+			totalPrompts: promptCounts?.total || 0,
+			activePrompts: promptCounts?.active || 0,
+			promptRuns7Days: runStats?.runs_7d || 0,
+			promptRuns30Days: runStats?.runs_30d || 0,
+			lastPromptRunAt: runStats?.last_run_at ? new Date(runStats.last_run_at) : null,
+			promptsAddedLast7Days: promptCounts?.added7Days || 0,
+			promptsRemovedLast7Days: promptCounts?.removed7Days || 0,
+			promptsAddedLast30Days: promptCounts?.added30Days || 0,
+			promptsRemovedLast30Days: promptCounts?.removed30Days || 0,
+		};
+	});
 
 	return {
 		brands: brandStats,

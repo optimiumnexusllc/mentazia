@@ -264,23 +264,30 @@ export async function errorDetail(
 		.from(accuracyErrors)
 		.where(and(eq(accuracyErrors.brandId, brandId), eq(accuracyErrors.id, errorId)));
 	if (!error) return null;
-	const rows = await conn
-		.select({
-			runId: accuracyErrorOccurrences.runId,
-			model: accuracyErrorOccurrences.model,
-			question: prompts.value,
-			excerpt: accuracyErrorOccurrences.excerpt,
-			sources: accuracyErrorOccurrences.sources,
-			seenAt: accuracyErrorOccurrences.seenAt,
-		})
-		.from(accuracyErrorOccurrences)
-		.innerJoin(promptRuns, eq(promptRuns.id, accuracyErrorOccurrences.runId))
-		.innerJoin(prompts, eq(prompts.id, promptRuns.promptId))
-		.where(eq(accuracyErrorOccurrences.errorId, errorId))
-		.orderBy(desc(accuracyErrorOccurrences.seenAt));
+	const [rows, cited] = await Promise.all([
+		conn
+			.select({
+				runId: accuracyErrorOccurrences.runId,
+				model: accuracyErrorOccurrences.model,
+				question: prompts.value,
+				excerpt: accuracyErrorOccurrences.excerpt,
+				sources: accuracyErrorOccurrences.sources,
+				seenAt: accuracyErrorOccurrences.seenAt,
+			})
+			.from(accuracyErrorOccurrences)
+			.innerJoin(promptRuns, eq(promptRuns.id, accuracyErrorOccurrences.runId))
+			.innerJoin(prompts, eq(prompts.id, promptRuns.promptId))
+			.where(eq(accuracyErrorOccurrences.errorId, errorId))
+			.orderBy(desc(accuracyErrorOccurrences.seenAt))
+			.limit(MAX_OCCURRENCES_SHOWN),
+		conn
+			.select({ sources: accuracyErrorOccurrences.sources })
+			.from(accuracyErrorOccurrences)
+			.where(eq(accuracyErrorOccurrences.errorId, errorId)),
+	]);
 	return {
-		error: errorView(error, probableSources(rows)),
-		occurrences: rows.slice(0, MAX_OCCURRENCES_SHOWN).map((row) => ({ ...row, seenAt: row.seenAt.toISOString() })),
+		error: errorView(error, probableSources(cited)),
+		occurrences: rows.map((row) => ({ ...row, seenAt: row.seenAt.toISOString() })),
 	};
 }
 
