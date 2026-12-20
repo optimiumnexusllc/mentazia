@@ -97,6 +97,12 @@ declare global {
 			readonly SHOPIFY_API_KEY?: string;
 			readonly SHOPIFY_API_SECRET?: string;
 			readonly RESEND_FROM_EMAIL?: string;
+			readonly LEGAL_PUBLICATION_DIRECTOR?: string;
+			readonly LEGAL_POSTAL_ADDRESS?: string;
+			readonly LEGAL_HOST_NAME?: string;
+			readonly LEGAL_HOST_ADDRESS?: string;
+			readonly LEGAL_HOST_PHONE?: string;
+			readonly LEGAL_EU_REPRESENTATIVE?: string;
 			readonly TURNSTILE_SECRET_KEY?: string;
 		}
 	}

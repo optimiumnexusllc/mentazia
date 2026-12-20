@@ -44,7 +44,7 @@ import { barometerHead, caseStudiesHead, methodologyHead } from "../proof-heads"
 import { canonicalMarketingPath, isAppPath } from "../routing";
 import { articleLd, jsonLdScript, marketingHead } from "../seo";
 import { HOW_FAQ, HOW_STEPS, SERVICE_PILLARS, SERVICE_PROCESS, SERVICES_FAQ } from "../services-content";
-import { STATIC_MARKER, STATIC_META, stripHydration, withSiteScript } from "../static-html";
+import { STATIC_META, stripHydration, withSiteScript } from "../static-html";
 import { atomFeed, rssFeed } from "../syndication";
 
 const hosts = hostsFromEnv({ PUBLIC_SITE_URL: "https://www.mentazia.com", APP_URL: "https://app.mentazia.com" });
@@ -531,14 +531,15 @@ describe("addresses and status codes", () => {
 });
 
 describe("delivery of content pages", () => {
-	const html = `<html><head>${STATIC_MARKER}<link rel="modulepreload" href="/assets/a.js"/><link rel="stylesheet" href="/a.css"/><script type="application/ld+json">{"a":1}</script><script defer src="/api/plausible/js/script" data-domain="x"></script></head><body><h1>T</h1><script>self.$_TSR={}</script><script type="module" async src="/assets/index.js"></script></body></html>`;
+	const staticTag = `<meta name="${STATIC_META.name}" content="${STATIC_META.content}" nonce="abc"/>`;
+	const html = `<html><head>${staticTag}<link rel="modulepreload" href="/assets/a.js"/><link rel="stylesheet" href="/a.css"/><script type="application/ld+json">{"a":1}</script><script defer src="/api/plausible/js/script" data-domain="x"></script></head><body><h1>T</h1><script>self.$_TSR={}</script><script type="module" async src="/assets/index.js"></script></body></html>`;
 
 	it("drops the app runtime and keeps structured data, analytics by URL and the language choice", () => {
 		const out = withSiteScript(stripHydration(html) ?? "");
 		expect(out).not.toContain("modulepreload");
 		expect(out).not.toContain('type="module"');
 		expect(out).not.toContain("$_TSR");
-		expect(out).not.toContain(STATIC_MARKER);
+		expect(out).not.toContain(STATIC_META.name);
 		expect(out).toContain('<script type="application/ld+json">{"a":1}</script>');
 		expect(out).toContain("/api/plausible/js/script");
 		expect(out).toContain('<link rel="stylesheet" href="/a.css"/>');
@@ -546,7 +547,7 @@ describe("delivery of content pages", () => {
 	});
 
 	it("leaves pages that keep JavaScript untouched", () => {
-		expect(stripHydration(html.replace(STATIC_MARKER, ""))).toBeNull();
+		expect(stripHydration(html.replace(staticTag, ""))).toBeNull();
 	});
 });
 

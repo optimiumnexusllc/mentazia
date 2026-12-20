@@ -1,4 +1,5 @@
 import type { Faq } from "./content";
+import { MOBILE_MONEY_OFFER } from "./payment-methods";
 
 export const PRICING_FAQ: Faq[] = [
 	{
@@ -25,8 +26,8 @@ export const PRICING_FAQ: Faq[] = [
 	{
 		q: { fr: "Quels moyens de paiement acceptez-vous ?", en: "Which payment methods do you accept?" },
 		a: {
-			fr: "Les cartes bancaires via Stripe. Pour un paiement par virement ou mobile money, contactez-nous.",
-			en: "Cards through Stripe. For bank transfer or mobile money, contact us.",
+			fr: `Carte bancaire via Stripe, et ${MOBILE_MONEY_OFFER.fr}. Pour un paiement par virement, contactez-nous.`,
+			en: `Card through Stripe, and ${MOBILE_MONEY_OFFER.en}. For bank transfer, contact us.`,
 		},
 	},
 ];

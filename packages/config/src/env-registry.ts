@@ -523,6 +523,45 @@ export const ENV_REGISTRY: EnvVarSpec[] = [
 			"Deployment ID of the published Mentazia Looker Studio connector (integrations/looker-studio). When set, the Looker Studio settings page links straight to it.",
 	},
 	{
+		name: "LEGAL_PUBLICATION_DIRECTOR",
+		scope: "server",
+		requiredBy: "optional",
+		description: "Publication director named in the legal notice (French LCEN). Shown only when set.",
+	},
+	{
+		name: "LEGAL_POSTAL_ADDRESS",
+		scope: "server",
+		requiredBy: "optional",
+		description:
+			"The publisher's postal address for the legal notice, when it differs from the registered address. Shown only when set.",
+	},
+	{
+		name: "LEGAL_HOST_NAME",
+		scope: "server",
+		requiredBy: "optional",
+		description:
+			"Name of the company hosting the server, for the legal notice and the subprocessors page. Shown only when set.",
+	},
+	{
+		name: "LEGAL_HOST_ADDRESS",
+		scope: "server",
+		requiredBy: "optional",
+		description: "Postal address of the hosting company, for the legal notice. Shown only when set.",
+	},
+	{
+		name: "LEGAL_HOST_PHONE",
+		scope: "server",
+		requiredBy: "optional",
+		description: "Phone number of the hosting company, for the legal notice. Shown only when set.",
+	},
+	{
+		name: "LEGAL_EU_REPRESENTATIVE",
+		scope: "server",
+		requiredBy: "optional",
+		description:
+			"Name and contact of the GDPR Article 27 representative in the EU, shown in the legal notice and the privacy policy when set.",
+	},
+	{
 		name: "TURNSTILE_SECRET_KEY",
 		scope: "server",
 		requiredBy: "optional",

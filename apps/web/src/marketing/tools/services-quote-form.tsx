@@ -6,6 +6,7 @@ import { Button } from "@workspace/ui/components/button";
 import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
 import { Textarea } from "@workspace/ui/components/textarea";
+import type { PublicQuoteResult } from "@/server/geo-services-public";
 import type { PublicToolView } from "@/server/public-tools-fn";
 import { l } from "../layout";
 import { PAGES } from "../paths";
@@ -24,7 +25,7 @@ export function ServicesQuoteForm({
 	outcome = null,
 	captchaSiteKey = null,
 }: {
-	outcome?: PublicToolView<{ ok: true }> | null;
+	outcome?: PublicToolView<PublicQuoteResult> | null;
 	captchaSiteKey?: string | null;
 }) {
 	const error = outcome?.error;
@@ -42,9 +43,11 @@ export function ServicesQuoteForm({
 				<h3 className="mt-3 text-xl font-bold">{l({ fr: "Demande envoyée", en: "Request sent" })}</h3>
 				<p className="mt-2 text-muted-foreground">
 					{l({
-						fr: "Merci ! Un expert Mentazia vous répond sous 1 jour ouvré avec un premier diagnostic. Un e-mail de confirmation vient de partir.",
-						en: "Thank you! A Mentazia expert will answer within 1 business day with a first diagnosis. A confirmation email is on its way.",
+						fr: "Merci ! Un expert Mentazia vous répond sous 1 jour ouvré avec un premier diagnostic.",
+						en: "Thank you! A Mentazia expert will answer within 1 business day with a first diagnosis.",
 					})}
+					{outcome.result.confirmed &&
+						` ${l({ fr: "Un e-mail de confirmation vient de partir.", en: "A confirmation email is on its way." })}`}
 				</p>
 				<a href={l(PAGES.aiCheck)} className="mt-4 inline-block font-medium text-primary underline underline-offset-4">
 					{l({ fr: "En attendant, faites le test IA gratuit", en: "Meanwhile, take the free AI check" })}

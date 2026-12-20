@@ -291,7 +291,7 @@ describe("public tool forms", () => {
 
 	it("keep no personal detail with a sent quote, only that it was sent", async () => {
 		const store = fresh();
-		const form = { ...QUOTE_FORM, captcha: false, run: async () => ({ ok: true as const }) };
+		const form = { ...QUOTE_FORM, captcha: false, run: async () => ({ ok: true as const, confirmed: true }) };
 		const response = await handleToolPost(
 			post({
 				offer: "growth",
@@ -305,7 +305,7 @@ describe("public tool forms", () => {
 			{ page: "/accompagnement-geo", resultAnchor: "devis", render: pageRenderer("quote").render, store },
 		);
 		const outcome = readOutcome("quote", tokenOf(response), store);
-		expect(outcome).toEqual({ kind: "quote", values: {}, result: { ok: true } });
+		expect(outcome).toEqual({ kind: "quote", values: {}, result: { ok: true, confirmed: true } });
 	});
 
 	it("refuse a post another site made, judged by its full origin, then Sec-Fetch-Site or Referer", async () => {

@@ -69,12 +69,8 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 		const description = t(
 			"Mesurez et améliorez la visibilité de votre marque dans ChatGPT, Gemini, Google AI et les autres IA.",
 		);
-		// Don't pass `title` to /api/og — the renderer already shows the brand
-		// (Elmo logo or whitelabel icon + name), so a "Brand - AI Search Optimization"
-		// title would render redundantly. Pages that override og:image can supply
-		// a page-specific title via the query param.
-		const ogImageParams = new URLSearchParams({ description });
-		const ogImagePath = `/api/og?${ogImageParams.toString()}`;
+		// The image draws the deployment's own tagline and description: the address names only the language.
+		const ogImagePath = getLocale() === "en" ? "/api/og?lang=en" : "/api/og";
 		const ogImage = appUrl ? `${appUrl}${ogImagePath}` : ogImagePath;
 		// og:logo is non-standard but used by some unfurlers (LinkedIn). Falls back
 		// to the absolute branding icon URL when available.

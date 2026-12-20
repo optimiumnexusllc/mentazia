@@ -14,7 +14,7 @@ import { AD_TAGS_CONFIGURED } from "@workspace/ui/lib/ad-tags";
 import { auth } from "./lib/auth/server";
 import { contentSecurityPolicy } from "./lib/content-security-policy";
 import { CSP_NONCE_STORE } from "./lib/csp-nonce";
-import { maintenanceResponse } from "./lib/maintenance-gate";
+import { MAINTENANCE_SCRIPT_HASH, maintenanceResponse } from "./lib/maintenance-gate";
 import { decideHost, hostsFromEnv, requestLocale } from "./lib/site-routing";
 import { markdownLocation, markdownRequestOf, markdownResponse, routingUrl } from "./marketing/brand/markdown";
 import { isOgPath, ogImageResponse, ogPageOf } from "./marketing/og-image";
@@ -58,6 +58,7 @@ const SECURITY_HEADERS: Record<string, string> = {
 };
 
 const CSP = "Content-Security-Policy";
+const INLINE_SCRIPT_HASHES = [SITE_SCRIPT_HASH, MAINTENANCE_SCRIPT_HASH];
 const STATIC_PAGE_POLICY = staticPagePolicy(SECURITY_HEADERS[CSP] ?? "");
 
 /** The policy hosted-route.ts gives files served from a customer token: nothing may run. */
@@ -74,8 +75,9 @@ function addSecurityHeaders(response: Response): Response {
 	const keepPolicy = own === STATIC_PAGE_POLICY || own === SANDBOXED_POLICY;
 	for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
 		if (key === CSP && keepPolicy) continue;
-		// Public pages that React hydrates get the site script appended after rendering, without the nonce.
-		response.headers.set(key, key === CSP ? contentSecurityPolicy(cspNonces.getStore(), [SITE_SCRIPT_HASH]) : value);
+		// Inline scripts added outside React carry no nonce: the site script appended to public pages,
+		// and the maintenance page's (also shown to admins as a preview, which inherits this policy).
+		response.headers.set(key, key === CSP ? contentSecurityPolicy(cspNonces.getStore(), INLINE_SCRIPT_HASHES) : value);
 	}
 	return response;
 }

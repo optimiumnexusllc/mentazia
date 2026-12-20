@@ -69,13 +69,21 @@ function appUrl(): string {
 	return getEnv("APP_URL", DEFAULT_APP_URL).replace(/\/+$/, "");
 }
 
-async function deliver(to: string | string[], content: EmailContent): Promise<void> {
+/** Sends to each address; whether every one of them went (false when there was none to send to). */
+async function deliver(to: string | string[], content: EmailContent): Promise<boolean> {
 	const list = (Array.isArray(to) ? to : [to]).filter(Boolean);
-	await Promise.all(
+	const sent = await Promise.all(
 		list.map((address) =>
-			sendEmail(address, content).catch((error) => console.error("[geo-services] e-mail not sent", error)),
+			sendEmail(address, content).then(
+				() => true,
+				(error) => {
+					console.error("[geo-services] e-mail not sent", error);
+					return false;
+				},
+			),
 		),
 	);
+	return sent.length > 0 && sent.every(Boolean);
 }
 
 /** Who hears about new requests and customer answers: GEO_SERVICES_EMAIL, else every administrator. */
@@ -143,8 +151,8 @@ async function notifySiteRequest(
 	input: NewRequest,
 	offer: NonNullable<ReturnType<typeof serviceOffer>>,
 	confirmToContact: boolean,
-): Promise<void> {
-	await Promise.all([
+): Promise<boolean> {
+	const [, confirmed] = await Promise.all([
 		deliver(
 			await teamAddresses(),
 			newServiceRequestEmail({
@@ -165,16 +173,18 @@ async function notifySiteRequest(
 			}),
 		),
 	]);
+	return confirmed;
 }
 
 /**
  * A quote asked on the public site, before any account exists. `confirmToContact`: whether the
- * address typed in the form gets an acknowledgement (the caller caps how many are sent).
+ * address typed in the form gets an acknowledgement (the caller caps how many are sent);
+ * `confirmed`: whether that acknowledgement actually went.
  */
 export async function createSiteRequest(
 	input: NewRequest,
 	{ confirmToContact = true }: { confirmToContact?: boolean } = {},
-): Promise<{ id: string }> {
+): Promise<{ id: string; confirmed: boolean }> {
 	const offer = serviceOffer(input.offer);
 	if (!offer) throw new ServiceError("offer");
 	const [row] = await db
@@ -183,13 +193,14 @@ export async function createSiteRequest(
 		.returning();
 	if (!row) throw new ServiceError("insert");
 	// The request is recorded: what follows (history, e-mails) must not make the visitor send it again.
+	let confirmed = false;
 	try {
 		await logEvent({ requestId: row.id, side: "system", kind: "status", body: "new" });
-		await notifySiteRequest(row, input, offer, confirmToContact);
+		confirmed = await notifySiteRequest(row, input, offer, confirmToContact);
 	} catch (error) {
 		console.error("[geo-services] request recorded, notification failed", error);
 	}
-	return { id: row.id };
+	return { id: row.id, confirmed };
 }
 
 /** A customer asks from a brand in the app; the organization comes from the brand. */

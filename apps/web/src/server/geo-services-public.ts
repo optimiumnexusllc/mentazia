@@ -24,6 +24,12 @@ const PER_VISITOR_PER_DAY = 5;
 /** Confirmations sent to whoever filled the form, across the deployment: the address is not verified. */
 const DEFAULT_CONFIRMATIONS_PER_DAY = 50;
 
+/** `confirmed`: an acknowledgement really went to the address typed in the form. */
+export interface PublicQuoteResult {
+	ok: true;
+	confirmed: boolean;
+}
+
 export interface PublicQuoteDeps {
 	confirmationsPerDay?: number;
 	create?: typeof createSiteRequest;
@@ -34,9 +40,9 @@ export async function submitPublicQuote(
 	quote: PublicQuote,
 	clientKey: string,
 	deps: PublicQuoteDeps = {},
-): Promise<{ ok: true }> {
+): Promise<PublicQuoteResult> {
 	const { hp, ...input } = quote;
-	if (hp) return { ok: true };
+	if (hp) return { ok: true, confirmed: false };
 	const allowed = await takeSlots([
 		{ key: `quote:ip:${addressGroup(clientKey)}`, max: PER_VISITOR_PER_DAY, windowMs: DAY_MS },
 		{ key: `quote:email:${emailLimitKey(input.contactEmail)}`, max: PER_VISITOR_PER_DAY, windowMs: DAY_MS },
@@ -52,11 +58,12 @@ export async function submitPublicQuote(
 		max: deps.confirmationsPerDay ?? limitFromEnv("QUOTE_CONFIRMATION_DAILY_LIMIT", DEFAULT_CONFIRMATIONS_PER_DAY),
 		windowMs: DAY_MS,
 	});
+	let confirmed = false;
 	try {
-		await (deps.create ?? createSiteRequest)(
+		({ confirmed } = await (deps.create ?? createSiteRequest)(
 			{ ...input, locale: getLocale() === "en" ? "en" : "fr" },
 			{ confirmToContact: confirm },
-		);
+		));
 	} catch (error) {
 		if (error instanceof ServiceError && error.message === "offer") {
 			throw new VisitorError(tl("Cette offre n’existe pas.", "This offer does not exist."));
@@ -70,5 +77,5 @@ export async function submitPublicQuote(
 			VisitorError.FAILED,
 		);
 	}
-	return { ok: true };
+	return { ok: true, confirmed };
 }

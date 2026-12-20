@@ -7,6 +7,7 @@ import { CITIES, INDUSTRIES } from "../content";
 import { ENGINES_SHORT } from "../engines";
 import { CtaBand, l, MarketingShell, quote } from "../layout";
 import { countryPath, industryPath, type Localized, locationPath, PAGES } from "../paths";
+import { PAYMENT_METHODS } from "../payment-methods";
 import type { Source } from "./competitors";
 import {
 	AI_ESTIMATES_SOURCE,
@@ -189,8 +190,8 @@ function WhatWeMeasure({ country }: { country: Country }) {
 				<li>{l(bing)}</li>
 				<li>
 					{l({
-						fr: `Prix : ${plansIn(country.code)} par mois. Paiement par carte via Stripe ; virement ou mobile money sur demande.`,
-						en: `Prices: ${plansIn(country.code)} a month. Card payment through Stripe; bank transfer or mobile money on request.`,
+						fr: `Prix : ${plansIn(country.code)} par mois. Paiement : ${PAYMENT_METHODS.fr}.`,
+						en: `Prices: ${plansIn(country.code)} a month. Payment: ${PAYMENT_METHODS.en}.`,
 					})}{" "}
 					<a href={l(PAGES.pricing)} className="text-primary underline underline-offset-2 hover:no-underline">
 						{l({ fr: "Voir tous les tarifs", en: "See all pricing" })}

@@ -164,9 +164,20 @@ describe("forms", () => {
 	});
 
 	it("show a sent quote in place of the form", async () => {
-		const html = await render("en", () => <GeoServicesPage outcome={{ values: {}, result: { ok: true } }} />);
+		const html = await render("en", () => (
+			<GeoServicesPage outcome={{ values: {}, result: { ok: true, confirmed: true } }} />
+		));
 		expect(html).toContain("Request sent");
+		expect(html).toContain("A confirmation email is on its way.");
 		expect(html).not.toContain('action="/en/geo-services"');
+	});
+
+	it("announce a confirmation e-mail only when one really went", async () => {
+		const html = await render("fr", () => (
+			<GeoServicesPage outcome={{ values: {}, result: { ok: true, confirmed: false } }} />
+		));
+		expect(html).toContain("Demande envoyée");
+		expect(html).not.toContain("e-mail de confirmation");
 	});
 
 	it("say so when a result's link has expired, and offer the form again", async () => {
@@ -178,6 +189,18 @@ describe("forms", () => {
 		const quote = await render("fr", () => <GeoServicesPage outcome={expired} />);
 		expect(quote).toContain("Une demande déjà envoyée reste bien enregistrée");
 		expect(quote).not.toContain("Demande envoyée");
+	});
+
+	it("promise no e-mail the free tools never send, and link to how the address is used", async () => {
+		for (const html of [
+			await render("fr", () => <PublicAuditPage />),
+			await render("fr", () => <AiCheckPage />),
+			await render("en", () => <PublicAuditPage />),
+			await render("en", () => <AiCheckPage />),
+		]) {
+			expect(html).not.toMatch(/enverrons|désinscription|we’ll send|unsubscribe/i);
+			expect(html).toContain('/legal/privacy"');
+		}
 	});
 
 	it("say when the live check is unavailable and do not offer to run it", async () => {
@@ -193,6 +216,14 @@ describe("forms", () => {
 });
 
 describe("conversion copy", () => {
+	it("offers mobile money as the self-service payment it is, not as a request by e-mail", async () => {
+		const fr = visibleText(await render("fr", () => <PricingPage />));
+		expect(fr).toContain("Orange Money, Wave, MTN MoMo ou Moov");
+		expect(fr).not.toMatch(/mobile money sur demande|paiement par mobile money \?/);
+		const en = visibleText(await render("en", () => <PricingPage />));
+		expect(en).toContain("paid from your account where it is offered");
+	});
+
 	it("says what, for whom and how much before the first section", async () => {
 		const fr = visibleText(await render("fr", () => <HomePage />));
 		const hero = fr.slice(0, fr.indexOf("Le nouveau bouche-à-oreille"));

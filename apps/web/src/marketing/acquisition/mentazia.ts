@@ -8,6 +8,7 @@ import { formatMoney, planPrice } from "@workspace/config/currency";
 import { PLAN_KEYS, PLANS } from "@workspace/config/plans";
 import { engineLabel, enginesSentence } from "../engines";
 import type { Localized } from "../paths";
+import { PAYMENT_METHODS } from "../payment-methods";
 
 const usd = (amount: number, locale: "fr" | "en") => (locale === "fr" ? `${amount} $` : `$${amount}`);
 
@@ -59,8 +60,8 @@ export function mentaziaColumn(): Record<CriterionId, Localized> {
 			en: "No enterprise SSO or SOC 2 report announced to date.",
 		},
 		currency: {
-			fr: "Dollars, euros et francs CFA (BCEAO et BEAC), à prix fixes ; carte bancaire via Stripe, virement ou mobile money sur demande.",
-			en: "US dollars, euros and CFA francs (BCEAO and BEAC), at fixed prices; card through Stripe, bank transfer or mobile money on request.",
+			fr: `Dollars, euros et francs CFA (BCEAO et BEAC), à prix fixes ; ${PAYMENT_METHODS.fr}.`,
+			en: `US dollars, euros and CFA francs (BCEAO and BEAC), at fixed prices; ${PAYMENT_METHODS.en}.`,
 		},
 	};
 }

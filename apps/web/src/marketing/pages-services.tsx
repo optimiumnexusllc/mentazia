@@ -24,6 +24,7 @@ import {
 } from "@tabler/icons-react";
 import { buttonVariants } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
+import type { PublicQuoteResult } from "@/server/geo-services-public";
 import type { PublicToolView } from "@/server/public-tools-fn";
 import { Breadcrumbs, CtaBand, l, MarketingShell } from "./layout";
 import { FaqList, SectionTitle } from "./pages-main";
@@ -260,7 +261,7 @@ export function GeoServicesPage({
 	outcome = null,
 	captchaSiteKey = null,
 }: {
-	outcome?: PublicToolView<{ ok: true }> | null;
+	outcome?: PublicToolView<PublicQuoteResult> | null;
 	captchaSiteKey?: string | null;
 }) {
 	return (

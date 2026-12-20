@@ -1,9 +1,13 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { BRAND } from "@workspace/config/brand";
 import { DEFAULT_APP_NAME } from "@workspace/config/constants";
+import type { Deployment } from "@workspace/config/types";
 import { renderOgPng } from "@workspace/og/rasterize";
 import { OG_HEIGHT, OG_WIDTH, type OgImageOptions, renderOgImage } from "@workspace/og/render";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { appOgImageResponse } from "@/server/app-og-image";
 
 const require = createRequire(import.meta.url);
 
@@ -31,8 +35,17 @@ const ONE_PIXEL_PNG =
 	"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 
 describe("Open Graph card", () => {
-	it("renders the default Elmo card without a title or description", async () => {
-		await expect(renderCard({ appName: DEFAULT_APP_NAME, url: "https://www.elmohq.com" })).resolves.toEqual({
+	it("shows Mentazia's name, tagline and colors on the default card, nothing of Elmo", () => {
+		const markup = renderToStaticMarkup(renderOgImage({ appName: BRAND.name, url: BRAND.appUrl }));
+		expect(markup).toContain(BRAND.name);
+		expect(markup).toContain(BRAND.tagline);
+		expect(markup).not.toMatch(/elmo/i);
+		expect(markup).not.toContain("AI Search Optimization");
+		expect(markup.toLowerCase()).toContain("rgba(67,56,202,1)");
+	});
+
+	it("renders the default card without a title or description", async () => {
+		await expect(renderCard({ appName: DEFAULT_APP_NAME, url: BRAND.appUrl })).resolves.toEqual({
 			width: OG_WIDTH,
 			height: OG_HEIGHT,
 		});
@@ -60,5 +73,42 @@ describe("Open Graph card", () => {
 			width: OG_WIDTH,
 			height: OG_HEIGHT,
 		});
+	});
+});
+
+describe("the app's share image (/api/og)", () => {
+	const deployment = {
+		branding: { name: BRAND.name, url: BRAND.appUrl, icon: "/icons/mentazia-icon.svg", chartColors: [] },
+	} as unknown as Deployment;
+	const draw = async (query: string, cache = new Map<string, Promise<Uint8Array>>(), drawn: OgImageOptions[] = []) => {
+		const response = await appOgImageResponse(
+			new URL(`https://app.mentazia.com/api/og${query}`),
+			async (options) => {
+				drawn.push(options);
+				return new Uint8Array(await renderOgPng(renderOgImage(options), { width: OG_WIDTH, height: OG_HEIGHT, fonts }));
+			},
+			deployment,
+			cache,
+		);
+		return { response, bytes: Buffer.from(await response.arrayBuffer()), drawn };
+	};
+
+	it("draws nothing the address says: the same image whatever title or description it carries", async () => {
+		const plain = await draw("");
+		const forged = await draw(`?title=${encodeURIComponent("Remboursement sur evil.example")}&description=Appelez`);
+		expect(forged.bytes.equals(plain.bytes)).toBe(true);
+		expect(forged.drawn[0]).toMatchObject({ title: BRAND.tagline, description: BRAND.description });
+		expect(forged.drawn[0]?.iconDataUri).toMatch(/^data:image\/png;base64,/);
+		expect(plain.response.headers.get("content-type")).toBe("image/png");
+	});
+
+	it("draws each language once, in its own words", async () => {
+		const cache = new Map<string, Promise<Uint8Array>>();
+		const drawn: OgImageOptions[] = [];
+		for (const query of ["?lang=en", "?lang=en&title=a", "?lang=en&x=1", "", "?description=b"])
+			await draw(query, cache, drawn);
+		expect(drawn).toHaveLength(2);
+		expect(drawn[0]?.title).toBe("Be the brand AI recommends.");
+		expect(drawn[1]?.title).toBe(BRAND.tagline);
 	});
 });
