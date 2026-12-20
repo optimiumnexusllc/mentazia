@@ -12,7 +12,7 @@ import { isOrgAdminRole } from "@workspace/config/roles";
 import { catalogPriceRole, type KnownCatalogPrices, knownCatalogPrices } from "@workspace/lib/billing/catalog-prices";
 import { db } from "@workspace/lib/db/db";
 import { member } from "@workspace/lib/db/schema";
-import { prepaidPeriodRunning } from "@workspace/lib/mobile-money";
+import { journal, prepaidPeriodRunning } from "@workspace/lib/mobile-money";
 import { and, eq } from "drizzle-orm";
 import { savePremiumAddonQuantity, syncPremiumAddonFromSubscription } from "./addon";
 import { checkoutCurrency } from "./checkout-currency";
@@ -77,6 +77,55 @@ export async function isOrgBillingAdmin(userId: string, organizationId: string):
 	return isOrgAdminRole(row?.role);
 }
 
+export interface AuthorizeDeps {
+	prepaidRunning: (organizationId: string) => Promise<unknown>;
+	isAdmin: (userId: string, organizationId: string) => Promise<boolean>;
+}
+
+/**
+ * A prepaid mobile money period already pays for the time it covers (and one scheduled after a cancelled card
+ * starts when the card ends), so neither a new card checkout nor undoing the card's cancellation may overlap it.
+ */
+const BLOCKED_BY_PREPAID: ReadonlySet<string> = new Set(["upgrade-subscription", "restore-subscription"]);
+
+export async function authorizeBillingAction(
+	input: { userId: string; referenceId: string; action: string },
+	deps: AuthorizeDeps = { prepaidRunning: prepaidPeriodRunning, isAdmin: isOrgBillingAdmin },
+): Promise<boolean> {
+	if (BLOCKED_BY_PREPAID.has(input.action) && (await deps.prepaidRunning(input.referenceId))) return false;
+	return deps.isAdmin(input.userId, input.referenceId);
+}
+
+/** The portal can also undo a cancellation; that cannot be refused there, so the operator is told. */
+export async function flagRestoredCardOverPrepaid(
+	organizationId: string,
+	event: { id: string; data: { previous_attributes?: { cancel_at_period_end?: boolean } } },
+	stripeSubscription: { id: string; cancel_at_period_end: boolean },
+	deps: { prepaidRunning: (organizationId: string) => Promise<Date | null>; record: typeof journal } = {
+		prepaidRunning: prepaidPeriodRunning,
+		record: journal,
+	},
+): Promise<boolean> {
+	if (event.data.previous_attributes?.cancel_at_period_end !== true || stripeSubscription.cancel_at_period_end) {
+		return false;
+	}
+	const prepaidEnd = await deps.prepaidRunning(organizationId);
+	if (!prepaidEnd) return false;
+	await deps.record({
+		kind: "stripe_conflict",
+		actor: "system",
+		organizationId,
+		detail: {
+			reason: "card-cancellation-undone",
+			stripeEventId: event.id,
+			stripeSubscriptionId: stripeSubscription.id,
+			prepaidPeriodEnd: prepaidEnd.toISOString(),
+		},
+	});
+	console.warn(`[billing] ${organizationId} undid its card cancellation while a prepaid period runs until ${prepaidEnd.toISOString()}`);
+	return true;
+}
+
 /**
  * Puts the promotion code field on Stripe Checkout; the codes live in the Stripe
  * dashboard. Only first checkout uses a Session, so an existing subscriber's
@@ -99,11 +148,8 @@ export function createStripeBillingPlugin() {
 			enabled: true,
 			plans: () => buildStripePlans(),
 			requireEmailVerification: true,
-			authorizeReference: async ({ user, referenceId, action }) => {
-				// A running mobile money period is already paid for: no card checkout on top of it.
-				if (action === "upgrade-subscription" && (await prepaidPeriodRunning(referenceId))) return false;
-				return isOrgBillingAdmin(user.id, referenceId);
-			},
+			authorizeReference: ({ user, referenceId, action }) =>
+				authorizeBillingAction({ userId: user.id, referenceId, action }),
 			getCheckoutSessionParams: async ({ plan }, request) => {
 				const currency = await checkoutCurrency(getStripeClient(), request?.headers.get("cookie"), plan);
 				return { params: currency ? { ...CHECKOUT_SESSION_PARAMS, currency } : CHECKOUT_SESSION_PARAMS };
@@ -113,6 +159,7 @@ export function createStripeBillingPlugin() {
 			onSubscriptionUpdate: async ({ event, subscription, stripeSubscription }) => {
 				await syncPremiumAddonFromSubscription(subscription.referenceId, stripeSubscription);
 				if (event.type === "customer.subscription.updated") {
+					await flagRestoredCardOverPrepaid(subscription.referenceId, event, stripeSubscription);
 					const notice = dunningNoticeForStatusChange(
 						event.data.previous_attributes?.status,
 						stripeSubscription.status,
