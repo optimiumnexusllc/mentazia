@@ -56,7 +56,6 @@ set -Eeuo pipefail
 	ENV_TEMPLATE="$APP_DIR/.env.mentazia.example"
 	COMPOSE_FILE="$APP_DIR/docker-compose.mentazia.yml"
 	BACKUP_DIR="${BACKUP_DIR:-$APP_DIR/backups}"
-	BACKUP_KEEP_DAYS="${BACKUP_KEEP_DAYS:-14}"
 	CRON_FILE="${MENTAZIA_CRON_FILE:-/etc/cron.d/mentazia}"
 	NONINTERACTIVE="${NONINTERACTIVE:-0}"
 }
