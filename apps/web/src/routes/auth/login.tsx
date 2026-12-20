@@ -35,6 +35,7 @@ import { LegalConsentNotice } from "@/components/legal-consent-notice";
 import { TwoFactorCodeForm } from "@/components/security/two-factor-code-form";
 import { CAPTCHA_FAILED_MESSAGE, CaptchaError, isCaptchaRejection, useTurnstile } from "@/hooks/use-turnstile";
 import { type AttributionParams, attributionParams } from "@/lib/attribution";
+import { authErrorMessage } from "@/lib/auth/error-messages";
 import { safeReturnTo } from "@/lib/return-to";
 import { buildTitle, getAppName } from "@/lib/route-head";
 import { viewerQuery } from "@/lib/viewer/queries";
@@ -133,7 +134,7 @@ export function SSOLogin({ destination = "/app" }: { destination?: string }) {
 			.then((result) => {
 				if (cancelled) return;
 				if (result.error) {
-					setError(result.error.message ?? "Impossible de lancer la connexion");
+					setError(authErrorMessage(result.error, "Impossible de lancer la connexion"));
 				}
 			})
 			.catch(() => {
@@ -163,7 +164,7 @@ export function DemoLogin({ destination = "/app" }: { destination?: string }) {
 			.then((result) => {
 				if (cancelled) return;
 				if (result.error) {
-					setError(result.error.message ?? "E-mail ou mot de passe incorrect");
+					setError(authErrorMessage(result.error, "E-mail ou mot de passe incorrect"));
 					return;
 				}
 				window.location.href = destination;
@@ -202,7 +203,7 @@ function signInErrorMessage(error: { code?: string; message?: string }, isCloud?
 		return "Vérifiez d’abord votre e-mail : nous venons de vous renvoyer un lien de vérification.";
 	}
 	if (isCaptchaRejection(error)) return CAPTCHA_FAILED_MESSAGE;
-	return error.message ?? "E-mail ou mot de passe incorrect";
+	return authErrorMessage(error, "E-mail ou mot de passe incorrect");
 }
 
 function LastUsedBadge() {

@@ -8,6 +8,7 @@ import { Input } from "@workspace/ui/components/input";
 import { Label } from "@workspace/ui/components/label";
 import { useState } from "react";
 import FullPageCard from "@/components/full-page-card";
+import { authErrorMessage } from "@/lib/auth/error-messages";
 import { buildTitle, getAppName } from "@/lib/route-head";
 
 export const Route = createFileRoute("/_authed/change-password")({
@@ -88,7 +89,7 @@ function ChangePasswordForm() {
 		try {
 			const result = await authClient.changePassword({ currentPassword, newPassword, revokeOtherSessions: true });
 			if (result.error) {
-				setError(result.error.message ?? "Impossible de changer le mot de passe");
+				setError(authErrorMessage(result.error, "Impossible de changer le mot de passe"));
 				setLoading(false);
 				return;
 			}
