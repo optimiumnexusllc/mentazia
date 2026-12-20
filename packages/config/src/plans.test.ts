@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
 	CLOUD_PLATFORMS,
@@ -15,6 +17,7 @@ import {
 	selectPremiumModels,
 	summarizeSubscriptionCost,
 } from "./plans";
+import { parseScrapeTargets } from "./scrape-targets";
 
 describe("cloud platform menu", () => {
 	it("says how every sellable platform is reached", () => {
@@ -258,5 +261,14 @@ describe("plan copy the surfaces share", () => {
 	it("names one pairing in the singular", () => {
 		expect(premiumPairings(1)).toBe("1 prompt/model pairing");
 		expect(premiumPairings(2)).toBe("2 prompt/model pairings");
+	});
+});
+
+describe("the production configuration template", () => {
+	it("configures a target for every engine the plans and the public site offer", () => {
+		const template = readFileSync(fileURLToPath(new URL("../../../.env.mentazia.example", import.meta.url)), "utf8");
+		const value = template.match(/^SCRAPE_TARGETS=(.*)$/m)?.[1];
+		const configured = new Set(parseScrapeTargets(value).map((target) => target.model));
+		expect(Object.keys(CLOUD_PLATFORMS).filter((model) => !configured.has(model))).toEqual([]);
 	});
 });
