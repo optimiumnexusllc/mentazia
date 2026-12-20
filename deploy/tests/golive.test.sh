@@ -278,6 +278,29 @@ test_security_settings_block_or_pass() {
 	check grep -q 'Turnstile absent' "$MONITOR_PUBLIC_DIR/go-live-latest.json"
 }
 
+# security check (tools container) is skipped by --quick and may fail to run: the .env alone still
+# shows sign-up open to everyone without Turnstile, which must keep blocking the launch.
+test_open_signup_without_turnstile_blocks_even_unchecked() {
+	ready_for_launch
+	printf 'DEPLOYMENT_MODE=cloud\nCLOUD_SIGNUP_ALLOWLIST=*\n' >>"$ENV_FILE"
+	local code=0
+	(cmd_go_live --quick --no-email) >/dev/null 2>&1 || code=$?
+	check equals "$code" 1
+	check equals "$(status_of security)" blocker
+	check grep -q 'CLOUD_SIGNUP_ALLOWLIST' "$MONITOR_PUBLIC_DIR/go-live-latest.json"
+	security_tool() { return 2; }
+	golive_run >/dev/null || true
+	check equals "$(status_of security)" blocker
+	printf 'TURNSTILE_SECRET_KEY=0x4AAAAsecretsecret\nVITE_TURNSTILE_SITE_KEY=0x4AAAAsitekeysite\n' >>"$ENV_FILE"
+	golive_run >/dev/null || true
+	check equals "$(status_of security)" todo
+	set_env TURNSTILE_SECRET_KEY ""
+	set_env CLOUD_SIGNUP_ALLOWLIST "@example.test"
+	GOLIVE_QUICK=1
+	golive_run >/dev/null || true
+	check equals "$(status_of security)" todo
+}
+
 echo "golive.sh"
 for test in $(declare -F | awk '{ print $3 }' | grep '^test_'); do
 	run_test "$test"

@@ -46,6 +46,9 @@ role_of() { pg -d "$DB" -c "SELECT coalesce(role, '-') FROM \"user\" WHERE email
 APP_ENV=(DATABASE_URL="postgres://postgres:$PGPASSWORD@localhost:5432/$DB" DEPLOYMENT_MODE=cloud APP_URL=https://app.example.test
 	BETTER_AUTH_SECRET=0123456789abcdef0123456789abcdef STRIPE_SECRET_KEY=sk_test_placeholder STRIPE_WEBHOOK_SECRET=whsec_placeholder
 	CLOUD_SIGNUP_ALLOWLIST=@example.test DISABLE_TELEMETRY=1)
+# The environment the tools image sets itself (docker/Dockerfile, « tools » stage), as in the container.
+while read -r var; do APP_ENV+=("$var"); done < <(awk '/^FROM .* AS tools/ { t = 1; next } /^FROM / { t = 0 }
+	t && /^ENV / { sub(/^ENV /, ""); print }' "$REPO_DIR/docker/Dockerfile")
 create_admin() {
 	(cd "$REPO_DIR" && env -i PATH="$ORIGINAL_PATH" HOME="$HOME" "${APP_ENV[@]}" \
 		pnpm --silent -C packages/deployment exec tsx scripts/create-admin.ts --email "$1" --delivery link 2>&1)
@@ -54,7 +57,7 @@ create_admin() {
 test_case "create-admin : compte créé administrateur s'il n'existe pas"
 out="$(create_admin new@example.test)"
 rc=$?
-assert_rc "$rc" 0 && assert_contains "$out" "ACCOUNT=created" && assert_eq "$(role_of new@example.test)" admin "rôle" && pass
+assert_rc "$rc" 0 && assert_contains "$out" "ACCOUNT=created" && assert_contains "$out" "RESET_URL=https://app.example.test/" && assert_eq "$(role_of new@example.test)" admin "rôle" && pass
 
 test_case "create-admin : compte existant non confirmé (pré-enregistré par un tiers) jamais promu"
 add_user squat squat@example.test false

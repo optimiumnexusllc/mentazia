@@ -6,6 +6,9 @@
  * bundle. Which chunk it lands in decides when it fires, so an unrelated
  * dependency change can move it onto every page.
  *
+ * Also fails when the public directory ships source maps: the server serves every
+ * file in it, so a "hidden" map still hands out the original sources.
+ *
  * Usage: node scripts/check-server-bundle.mjs <app-dir> [...]
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -106,6 +109,19 @@ function unresolved(bundleDir) {
   return problems;
 }
 
+const SOURCE_MAP = /\.map(\.(gz|br))?$/;
+
+function publicSourceMaps(dir) {
+  if (!isDirectory(dir)) return [];
+  const found = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) found.push(...publicSourceMaps(path));
+    else if (SOURCE_MAP.test(entry.name)) found.push(path);
+  }
+  return found;
+}
+
 const appDirs = process.argv.slice(2);
 if (appDirs.length === 0) {
   console.error("usage: check-server-bundle.mjs <app-dir> [...]");
@@ -119,6 +135,14 @@ for (const appDir of appDirs) {
     console.error(`${appDir}: no server bundle found — expected .output/server or .vercel/output/functions`);
     failed = true;
     continue;
+  }
+  for (const publicDir of [join(appDir, ".output", "public"), join(appDir, ".vercel", "output", "static")]) {
+    const maps = publicSourceMaps(publicDir);
+    if (maps.length === 0) continue;
+    failed = true;
+    console.error(`${publicDir}: public files include source maps, served to anyone who asks`);
+    for (const map of maps) console.error(`  ${relative(publicDir, map)}`);
+    console.error("  Build without SENTRY_AUTH_TOKEN, or let the Sentry plugin delete them after the upload.");
   }
   for (const bundle of bundles) {
     const problems = unresolved(bundle);

@@ -15,10 +15,13 @@ const tslibEsm = fileURLToPath(import.meta.resolve("tslib/tslib.es6.mjs"));
 // reports to Sentry with are fixed here at build time.
 const sentryEnvironment = process.env.ENVIRONMENT || "";
 const sentryTracesSampleRate = Number.parseFloat(process.env.SENTRY_TRACES_SAMPLE_RATE ?? "");
+// Nitro serves every file in .output/public, so browser source maps only exist long enough to be
+// uploaded to Sentry, then the plugin deletes them (compressed copies too).
+const uploadSourceMaps = Boolean(process.env.SENTRY_AUTH_TOKEN);
 
 export default defineConfig({
 	build: {
-		sourcemap: "hidden",
+		sourcemap: uploadSourceMaps ? "hidden" : false,
 	},
 	define: {
 		__APP_VERSION__: JSON.stringify(pkg.version),
@@ -63,6 +66,17 @@ export default defineConfig({
 		// Build-time instrumentation forces `pg` into the bundle, where its
 		// `require("pg-pool")` resolves to an ESM namespace instead of the Pool
 		// class, and any chunk that imports `pg` directly throws on load.
-		...sentryTanstackStart({ buildTimeInstrumentation: false }),
+		...sentryTanstackStart({
+			buildTimeInstrumentation: false,
+			sourcemaps: uploadSourceMaps
+				? {
+						filesToDeleteAfterUpload: [
+							"./.output/public/**/*.map",
+							"./.output/public/**/*.map.gz",
+							"./.output/public/**/*.map.br",
+						],
+					}
+				: { disable: true },
+		}),
 	],
 });

@@ -23,6 +23,8 @@ interface ImportMetaEnv {
 	readonly VITE_POSTHOG_KEY?: string;
 	readonly VITE_TURNSTILE_SITE_KEY?: string;
 	readonly VITE_SENTRY_DSN?: string;
+	readonly VITE_CRISP_WEBSITE_ID?: string;
+	readonly VITE_POSTHOG_HOST?: string;
 	// Set by Vite `define` from the server's ENVIRONMENT and SENTRY_TRACES_SAMPLE_RATE.
 	readonly VITE_SENTRY_ENVIRONMENT?: string;
 	readonly VITE_SENTRY_TRACES_SAMPLE_RATE?: number;
@@ -104,6 +106,39 @@ declare global {
 			readonly LEGAL_HOST_PHONE?: string;
 			readonly LEGAL_EU_REPRESENTATIVE?: string;
 			readonly TURNSTILE_SECRET_KEY?: string;
+			readonly APP_NAME?: string;
+			readonly APP_ICON?: string;
+			readonly APP_PARENT_NAME?: string;
+			readonly APP_PARENT_URL?: string;
+			readonly READ_ONLY?: string;
+			readonly PUBLIC_SITE_URL?: string;
+			readonly INDEXNOW_KEY?: string;
+			readonly OPERATOR_ALERT_EMAIL?: string;
+			readonly GEO_SERVICES_EMAIL?: string;
+			readonly GOOGLE_SERVICE_ACCOUNT_JSON?: string;
+			readonly PAGESPEED_API_KEY?: string;
+			readonly BING_WEBMASTER_API_KEY?: string;
+			readonly AI_CHECK_DAILY_LIMIT?: string;
+			readonly PUBLIC_AUDIT_HOURLY_LIMIT?: string;
+			readonly PUBLIC_AUDIT_DAILY_LIMIT?: string;
+			readonly QUOTE_CONFIRMATION_DAILY_LIMIT?: string;
+			readonly BAROMETER_ENABLED?: string;
+			readonly BAROMETER_TARGETS?: string;
+			readonly BAROMETER_MAX_CALLS_PER_MONTH?: string;
+			readonly WEEKLY_DIGEST?: string;
+			readonly CLIENT_REPORTS?: string;
+			readonly INTEGRATION_CHECKS_DISABLED?: string;
+			readonly BILLING_WATCH_DISABLED?: string;
+			readonly BILLING_FAILED_BURST_HOURS?: string;
+			readonly BILLING_FAILED_BURST_THRESHOLD?: string;
+			readonly MENTAZIA_LAUNCH_DATE?: string;
+			readonly PRESS_CONTACT_EMAIL?: string;
+			readonly BRAND_SAME_AS?: string;
+			readonly RUNS_PER_PROMPT?: string;
+			readonly DEFAULT_DELAY_HOURS?: string;
+			readonly BRIGHTDATA_SERP_ZONE?: string;
+			readonly DEPLOYMENT_ID?: string;
+			readonly SENTRY_RELEASE?: string;
 		}
 	}
 }

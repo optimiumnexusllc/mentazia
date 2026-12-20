@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { resolveCrispWebsiteId } from "../config";
+import { resolveCrispWebsiteId, resolvePosthogHost } from "../config";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -31,4 +31,29 @@ describe("resolveCrispWebsiteId", () => {
 
 		expect(resolveCrispWebsiteId()).toBeUndefined();
 	});
+});
+
+// Read when the server runs: the Docker images are built without the deployment's .env.
+describe("resolvePosthogHost", () => {
+	it("returns the configured PostHog region", () => {
+		vi.stubEnv("VITE_POSTHOG_HOST", "https://us.i.posthog.com");
+
+		expect(resolvePosthogHost()).toBe("https://us.i.posthog.com");
+	});
+
+	it("defaults to the EU region", () => {
+		vi.stubEnv("VITE_POSTHOG_HOST", "");
+
+		expect(resolvePosthogHost()).toBe("https://eu.i.posthog.com");
+	});
+
+	// The Content-Security-Policy only lets the browser reach *.posthog.com.
+	it.each(["http://us.i.posthog.com", "https://analytics.example.com", "https://posthog.com.example.com"])(
+		"ignores %s, which the browser could not reach",
+		(host) => {
+			vi.stubEnv("VITE_POSTHOG_HOST", host);
+
+			expect(resolvePosthogHost()).toBe("https://eu.i.posthog.com");
+		},
+	);
 });

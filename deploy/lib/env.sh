@@ -38,6 +38,9 @@ ENV_FIELDS_turnstile=(
 	"TURNSTILE_SECRET_KEY|turnstile|1|Clé secrète Cloudflare Turnstile (0x…)"
 	"VITE_TURNSTILE_SITE_KEY|turnstile|0|Clé de site Cloudflare Turnstile (0x…)"
 )
+ENV_FIELDS_public=(
+	"AI_CHECK_DAILY_LIMIT|count|0|Tests IA gratuits du site (/test-ia) par jour, 3 appels IA payants chacun (0 = coupé)"
+)
 # theme|title|optional(1 = the whole theme can be skipped)
 ENV_THEMES=(
 	"domain|Domaine et HTTPS|0"
@@ -48,6 +51,7 @@ ENV_THEMES=(
 	"google|Connexion avec Google|0"
 	"seo|Référencement (facultatif)|1"
 	"turnstile|Protection anti-robots Cloudflare Turnstile (indispensable si l'inscription est ouverte à tous)|1"
+	"public|Outils gratuits du site public|0"
 )
 REQUIRED_KEYS=(CLORO_API_KEY OPENROUTER_API_KEY STRIPE_SECRET_KEY RESEND_API_KEY GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET)
 
@@ -79,6 +83,7 @@ validate_value() {
 	google_client_id) [[ "$value" =~ ^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$ ]] ;;
 	google_api_key) [[ "$value" =~ ^AIza[0-9A-Za-z_-]{30,}$ ]] ;;
 	turnstile) [[ "$value" =~ ^[0-9]x[0-9A-Za-z_-]{10,}$ ]] ;;
+	count) [[ "$value" =~ ^[0-9]{1,6}$ ]] ;;
 	service_account)
 		[[ "$value" =~ ^[A-Za-z0-9+/=]+$ ]] &&
 			printf '%s' "$value" | base64 -d 2>/dev/null | grep -q '"type"[[:space:]]*:[[:space:]]*"service_account"'
@@ -100,6 +105,7 @@ format_hint() {
 	google_client_id) echo "un identifiant qui se termine par .apps.googleusercontent.com" ;;
 	google_api_key) echo "une clé Google qui commence par AIza" ;;
 	turnstile) echo "une clé Turnstile (ex. 0x4AAAA…)" ;;
+	count) echo "un nombre entier (0 pour couper)" ;;
 	service_account) echo "le fichier JSON du compte de service encodé en base64 (base64 -w0 cle.json)" ;;
 	token) echo "une valeur sans espace ni guillemet (6 caractères au moins)" ;;
 	*) echo "une valeur" ;;
@@ -152,6 +158,8 @@ field_default() {
 	ACME_EMAIL) [[ -n "$domain" ]] && echo "contact@$domain" ;;
 	ADMIN_EMAIL) get_env ACME_EMAIL ;;
 	RESEND_FROM_EMAIL) [[ -n "$domain" ]] && echo "Mentazia <notifications@mail.$domain>" ;;
+	# A few euros a day at most until the launch; raise it once the costs are known.
+	AI_CHECK_DAILY_LIMIT) echo 20 ;;
 	*) echo "" ;;
 	esac
 }
@@ -244,8 +252,9 @@ derive_urls() {
 }
 
 is_wizard_key() {
-	local id spec
-	for id in domain admin ai stripe mail google seo turnstile; do
+	local id theme spec
+	for theme in "${ENV_THEMES[@]}"; do
+		id="${theme%%|*}"
 		local -n _keys="ENV_FIELDS_$id"
 		for spec in "${_keys[@]}"; do
 			[[ "${spec%%|*}" == "$1" ]] && return 0
@@ -259,7 +268,7 @@ is_wizard_key() {
 # release (version, image digests, base images), which must never come from a file.
 is_internal_key() {
 	case "$1" in
-	POSTGRES_* | BETTER_AUTH_SECRET | BETTER_AUTH_SECRET_PREVIOUS | ELMO_ENCRYPTION_KEY | ELMO_ENCRYPTION_KEY_PREVIOUS | \
+	POSTGRES_* | BETTER_AUTH_SECRET | BETTER_AUTH_SECRET_PREVIOUS | ELMO_ENCRYPTION_KEY | ELMO_ENCRYPTION_KEY_OLD | \
 		MONITOR_HEALTH_TOKEN | INDEXNOW_KEY | APP_URL | VITE_APP_URL | PUBLIC_SITE_URL | \
 		MENTAZIA_VERSION | MENTAZIA_PREVIOUS_VERSION | MENTAZIA_*_DIGEST | MENTAZIA_IMAGE_REPO | MENTAZIA_APP_ENV_FILE | \
 		MENTAZIA_ALLOW_UNSIGNED | MENTAZIA_STATE_DIR | CADDY_IMAGE) return 0 ;;
@@ -289,9 +298,9 @@ configure_env() {
 			umask 077
 			cp "$ENV_TEMPLATE" "$ENV_FILE"
 		)
-		# The template's example addresses are proposed as defaults rather than silently kept.
+		# The template's example values are proposed as defaults rather than silently kept.
 		local key
-		for key in DOMAIN ACME_EMAIL RESEND_FROM_EMAIL APP_URL VITE_APP_URL PUBLIC_SITE_URL; do
+		for key in DOMAIN ACME_EMAIL RESEND_FROM_EMAIL APP_URL VITE_APP_URL PUBLIC_SITE_URL AI_CHECK_DAILY_LIMIT; do
 			set_env "$key" ""
 		done
 		ok "Fichier .env créé à partir du modèle"
@@ -332,8 +341,22 @@ configure_env() {
 	ok "Secrets internes prêts (base de données, sessions, chiffrement, clé IndexNow)"
 	chmod 600 "$ENV_FILE"
 	stripe_key_advice
+	signup_advice
 	print_config_summary
 	report_missing_keys
+}
+
+# Cloud mode, CLOUD_SIGNUP_ALLOWLIST holding "*", and no Turnstile pair: the same rule as
+# packages/lib/src/security/posture.ts (turnstile-missing, blocking), read from .env alone.
+open_signup_without_turnstile() {
+	[[ "$(get_env DEPLOYMENT_MODE | grep . || echo cloud)" == cloud ]] || return 1
+	[[ -n "$(get_env TURNSTILE_SECRET_KEY)" && -n "$(get_env VITE_TURNSTILE_SITE_KEY)" ]] && return 1
+	tr ',' '\n' <<<"$(get_env CLOUD_SIGNUP_ALLOWLIST)" | grep -qx '[[:space:]]*\*[[:space:]]*'
+}
+
+signup_advice() {
+	open_signup_without_turnstile || return 0
+	warn "Inscription ouverte à tous (CLOUD_SIGNUP_ALLOWLIST=*) sans Turnstile : les robots peuvent créer des comptes dès que le HTTPS répond. Renseignez Turnstile (« config »), ou limitez CLOUD_SIGNUP_ALLOWLIST à vos adresses jusqu'à l'ouverture ; « go-live » le signale comme bloquant."
 }
 
 stripe_key_advice() {

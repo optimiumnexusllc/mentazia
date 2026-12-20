@@ -43,9 +43,25 @@ preload_adapt() {
 }
 verdict "HSTS réglable (preload)" "MENTAZIA_HSTS ignoré" preload_adapt
 
+# The bare domain goes straight to https://www in one hop, from http:// as well as https://
+# (otherwise http:// first redirects to https:// on the same host, then to www).
+bare_http_redirect() {
+	"$CADDY" adapt --config "$ROOT/deploy/Caddyfile" --adapter caddyfile 2>/dev/null | python3 -c '
+import json, sys
+servers = json.load(sys.stdin)["apps"]["http"]["servers"].values()
+def redirects(server):
+    for route in server.get("routes", []):
+        if any("example.com" in m.get("host", []) for m in route.get("match", [])):
+            return "https://www.example.com{http.request.uri}" in json.dumps(route)
+    return False
+sys.exit(0 if any(":80" in s.get("listen", []) and redirects(s) for s in servers) else 1)'
+}
+verdict "domaine nu en http : redirection directe vers https://www" "domaine nu en http : pas de redirection directe vers www" bare_http_redirect
+
 # Live check of the snippet, in front of an app that sets some headers itself.
 port_app=$((20000 + RANDOM % 10000))
 port_proxy=$((port_app + 1))
+port_bare=$((port_app + 2))
 cat >"$WORK/app.py" <<'EOF'
 import http.server, sys
 class H(http.server.BaseHTTPRequestHandler):
@@ -71,11 +87,14 @@ http.server.HTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
 EOF
 {
 	printf '{\n\tadmin off\n\tauto_https off\n}\n'
-	sed -n '/^(security_headers) {/,/^}/p' "$ROOT/deploy/Caddyfile"
-	printf 'http://127.0.0.1:%s {\n\timport security_headers\n\treverse_proxy 127.0.0.1:%s\n' "$port_proxy" "$port_app"
+	sed -n '/^(security_headers) {/,/^}/p; /^(private_files) {/,/^}/p' "$ROOT/deploy/Caddyfile"
+	printf 'http://127.0.0.1:%s {\n\timport security_headers\n\timport private_files\n\treverse_proxy 127.0.0.1:%s\n' "$port_proxy" "$port_app"
 	# The production access log block, written to a file so the masking can be read back.
 	sed -n '/^\tlog {/,/^\t}/p' "$ROOT/deploy/Caddyfile" | sed "s#output stdout#output file $WORK/access.log#"
 	printf '}\n'
+	# The bare-domain site, served here on a local port.
+	printf 'http://127.0.0.1:%s {\n' "$port_bare"
+	sed -n '/^http:\/\/{.DOMAIN}, https:\/\/{.DOMAIN} {/,/^}/p' "$ROOT/deploy/Caddyfile" | sed '1d'
 } >"$WORK/Caddyfile"
 python3 "$WORK/app.py" "$port_app" &
 pids+=($!)
@@ -97,9 +116,20 @@ verdict "Permissions-Policy" "Permissions-Policy absent" has "$asset" "Permissio
 verdict "HSTS sans preload par défaut" "HSTS" has "$asset" "Strict-Transport-Security: max-age=63072000; includeSubDomains"
 if has "$asset" "Server:" || has "$asset" "X-Powered-By:"; then fail "Server ou X-Powered-By divulgué"; else pass "ni Server ni X-Powered-By"; fi
 
+# Source maps hold the original sources (server functions included): never served, whatever the build left.
+map_status="$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port_proxy/assets/admin-C9fJ.js.map")"
+verdict "sourcemaps refusées (404)" "sourcemap servie ($map_status)" test "$map_status" = 404
+app_private_files() { sed -n '/^app\./,/^}/p' "$ROOT/deploy/Caddyfile" | grep -q 'import private_files'; }
+verdict "sourcemaps refusées sur app et www" "le site app/www n'importe pas private_files" app_private_files
+
 reset="$(curl -sS -D - -o /dev/null "http://127.0.0.1:$port_proxy/auth/reset-password?token=x" | tr -d '\r')"
 verdict "page à jeton : Referrer-Policy no-referrer" "le jeton de la page peut partir dans Referer" has "$reset" "Referrer-Policy: no-referrer"
 verdict "autres pages : Referrer-Policy inchangée" "Referrer-Policy changée ailleurs" has "$asset" "Referrer-Policy: strict-origin-when-cross-origin"
+
+bare="$(curl -sS -D - -o /dev/null "http://127.0.0.1:$port_bare/geo?x=1" | tr -d '\r')"
+verdict "domaine nu : 301 vers https://www, chemin et paramètres gardés" "redirection du domaine nu : $(head -1 <<<"$bare")" \
+	has "$bare" "Location: https://www.example.com/geo?x=1"
+verdict "domaine nu : redirection permanente" "redirection du domaine nu non permanente" has "$bare" "HTTP/1.1 301"
 
 # Tokens never reach the access log: request URI, Referer (a full URL) and the response's Location.
 requests=0
