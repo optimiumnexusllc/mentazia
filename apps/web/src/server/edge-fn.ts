@@ -70,6 +70,7 @@ const platformInput = z.enum(EDGE_PLATFORMS as [EdgePlatform, ...EdgePlatform[]]
 const TEST_GAP_MS = 15_000;
 const REFRESH_GAP_MS = 10_000;
 const REFRESH_ALL_GAP_MS = 300_000;
+const MS_PER_SECOND = 1000;
 const DISCOVER_GAP_MS = 30_000;
 const TOKEN_GAP_MS = 5_000;
 const TOKEN_PLACEHOLDER = "VOTRE_JETON_DE_SITE";
@@ -251,6 +252,14 @@ export const refreshEdgePageFn = createServerFn({ method: "POST" })
 		return { outcome: await friendly(() => refreshEdgePage(data.brandId, data.pageId)) };
 	});
 
+/**
+ * The queue is `standard`, where a singleton key alone dedupes nothing: the window makes one refresh per brand
+ * per gap hold across restarts and web instances, which the in-memory slot does not.
+ */
+export function edgeRefreshSendOptions(brandId: string) {
+	return { singletonKey: brandId, singletonSeconds: REFRESH_ALL_GAP_MS / MS_PER_SECOND };
+}
+
 /** Every page, in the background: new versions appear for review as they are read. */
 export const refreshAllEdgePagesFn = createServerFn({ method: "POST" })
 	.validator(brandInput)
@@ -258,7 +267,7 @@ export const refreshAllEdgePagesFn = createServerFn({ method: "POST" })
 		await requireBrandAdmin(data.brandId);
 		takeManualSlot(`edge-refresh-all:${data.brandId}`, REFRESH_ALL_GAP_MS);
 		const boss = await getBoss();
-		await boss.send(EDGE_REFRESH_QUEUE, { brandId: data.brandId, source: "manual" }, { singletonKey: data.brandId });
+		await boss.send(EDGE_REFRESH_QUEUE, { brandId: data.brandId, source: "manual" }, edgeRefreshSendOptions(data.brandId));
 		return { queued: true };
 	});
 

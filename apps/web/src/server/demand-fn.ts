@@ -19,6 +19,7 @@ const brandInput = z.object({ brandId: z.string() });
 const HOUR = 3_600_000;
 /** A refresh by hand at most once an hour per brand: the budget caps spend, this caps load. */
 const REFRESH_GAP = HOUR;
+const MS_PER_SECOND = 1000;
 const MAX_PROMPT_CHARS = 500;
 const MAX_DISMISS = 100;
 
@@ -29,6 +30,11 @@ export const getDemandFn = createServerFn({ method: "GET" })
 		return demandPage(data.brandId);
 	});
 
+/** A singleton key alone dedupes nothing on a `standard` queue: the window holds across restarts and instances. */
+export function demandSendOptions(brandId: string) {
+	return { singletonKey: `ai-demand:${brandId}`, singletonSeconds: REFRESH_GAP / MS_PER_SECOND, retryLimit: 0 };
+}
+
 export const refreshDemandFn = createServerFn({ method: "POST" })
 	.validator(z.object({ brandId: z.string(), topics: z.boolean(), discovery: z.boolean() }))
 	.handler(async ({ data }) => {
@@ -38,7 +44,7 @@ export const refreshDemandFn = createServerFn({ method: "POST" })
 		await boss.send(
 			DEMAND_QUEUE,
 			{ brandId: data.brandId, topics: data.topics, discovery: data.discovery },
-			{ singletonKey: `ai-demand:${data.brandId}`, retryLimit: 0 },
+			demandSendOptions(data.brandId),
 		);
 		return { queued: true };
 	});
