@@ -4,7 +4,7 @@ import { BRAND } from "@workspace/config/brand";
 import { PLAN_KEYS, PLANS } from "@workspace/config/plans";
 import type { Locale } from "@workspace/i18n";
 import { runWithLocale } from "@workspace/i18n/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { decideHost, hostsFromEnv, requestLocale } from "@/lib/site-routing";
 import { CITIES, GLOSSARY, INDUSTRIES } from "../content";
 import { allPages, appRobots, llmsFullTxt, llmsTxt, sitemapEntries, siteRobots, siteSitemap } from "../feeds";
@@ -361,8 +361,7 @@ describe("technical SEO of every page", () => {
 	});
 
 	it("lists the organization's profiles only when the operator configures them", () => {
-		const previous = process.env.BRAND_SAME_AS;
-		process.env.BRAND_SAME_AS = "https://www.linkedin.com/company/mentazia, http://insecure.example";
+		vi.stubEnv("BRAND_SAME_AS", "https://www.linkedin.com/company/mentazia, http://insecure.example");
 		try {
 			const organization = graphOf(runWithLocale("fr", aboutHead)).find((node) => node["@type"] === "Organization");
 			expect(organization?.sameAs).toEqual(["https://www.linkedin.com/company/mentazia"]);
@@ -370,8 +369,7 @@ describe("technical SEO of every page", () => {
 			expect(organization).not.toHaveProperty("foundingDate");
 			expect(organization?.logo).toMatchObject({ url: `${SITE_URL}/icons/mentazia-icon-512.png` });
 		} finally {
-			if (previous === undefined) delete process.env.BRAND_SAME_AS;
-			else process.env.BRAND_SAME_AS = previous;
+			vi.unstubAllEnvs();
 		}
 	});
 
