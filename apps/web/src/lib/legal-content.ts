@@ -3,6 +3,8 @@
  * written for Optimium Nexus, LLC; have a lawyer review them before relying on them.
  */
 import { BRAND } from "@workspace/config/brand";
+import { legalPageUrl } from "@workspace/config/legal";
+import type { Locale } from "@workspace/i18n";
 
 export interface Localized<T> {
 	fr: T;
@@ -25,6 +27,7 @@ const COMPANY = BRAND.legalEntity;
 const ADDRESS = "251 Little Falls Drive, Wilmington, DE 19808, USA";
 const EMAIL = BRAND.supportEmail;
 const UPDATED = "2026-11-29";
+const REVISED = "2026-12-20";
 
 const s = (fr: string, en: string): Localized<string> => ({ fr, en });
 const p = (fr: string[], en: string[]): Localized<string[]> => ({ fr, en });
@@ -142,7 +145,7 @@ const terms: LegalDocumentContent = {
 
 const privacy: LegalDocumentContent = {
 	title: s("Politique de confidentialité", "Privacy Policy"),
-	updated: UPDATED,
+	updated: REVISED,
 	intro: s(
 		`${COMPANY} (« nous ») est responsable du traitement des données personnelles collectées via Mentazia. Cette politique explique quelles données nous traitons, pourquoi, et quels sont vos droits.`,
 		`${COMPANY} (“we”) is the controller of the personal data collected through Mentazia. This policy explains what we process, why, and what your rights are.`,
@@ -155,15 +158,19 @@ const privacy: LegalDocumentContent = {
 					"Compte : nom, adresse e-mail, mot de passe chiffré ou identifiant Google, organisation et rôle.",
 					"Contenu du service : marques, sites web, concurrents, prompts suivis, réponses des IA et citations associées.",
 					"Audit gratuit : adresse e-mail, site audité, résultat de l’audit, langue.",
-					"Facturation : gérée par Stripe ; nous ne stockons jamais vos numéros de carte.",
-					"Technique : journaux de connexion, adresse IP (sécurité et limitation des abus), préférence de langue.",
+					"Test IA gratuit : nom de la marque, site web, besoin décrit, adresse e-mail, résultat du test, langue.",
+					"Demande de devis d’accompagnement : nom, adresse e-mail, téléphone, société, site web, pays, besoins cochés et message.",
+					"Facturation : paiement par carte géré par Stripe ; nous ne stockons jamais vos numéros de carte. Paiement mobile money (Orange Money, Wave, MTN MoMo, Moov) traité par pawaPay ou Flutterwave : numéro de téléphone du portefeuille, opérateur, pays, montant et statut du paiement.",
+					"Technique : journaux de connexion, adresse IP (sécurité et limitation des abus), préférences de langue et de devise.",
 				],
 				[
 					"Account: name, email address, hashed password or Google identifier, organization and role.",
 					"Service content: brands, websites, competitors, tracked prompts, AI answers and their citations.",
 					"Free audit: email address, audited website, audit result, language.",
-					"Billing: handled by Stripe; we never store your card numbers.",
-					"Technical: access logs, IP address (security and abuse prevention), language preference.",
+					"Free AI check: brand name, website, stated need, email address, check result, language.",
+					"Services quote request: name, email address, phone, company, website, country, selected needs and message.",
+					"Billing: card payments handled by Stripe; we never store your card numbers. Mobile money payments (Orange Money, Wave, MTN MoMo, Moov) processed by pawaPay or Flutterwave: wallet phone number, operator, country, amount and payment status.",
+					"Technical: access logs, IP address (security and abuse prevention), language and currency preferences.",
 				],
 			),
 		},
@@ -171,10 +178,10 @@ const privacy: LegalDocumentContent = {
 			heading: s("2. Finalités et bases légales", "2. Purposes and legal bases"),
 			paragraphs: p(
 				[
-					"Fournir le service et gérer votre abonnement (exécution du contrat) ; sécuriser la plateforme et prévenir les abus (intérêt légitime) ; vous envoyer votre rapport d’audit et des conseils liés (intérêt légitime, désinscription en un clic) ; mesurer l’audience si vous l’acceptez (consentement) ; respecter nos obligations comptables et fiscales (obligation légale).",
+					"Fournir le service et gérer votre abonnement (exécution du contrat) ; sécuriser la plateforme et prévenir les abus (intérêt légitime) ; vous recontacter au sujet du résultat de l’audit ou du test IA gratuit, et répondre à votre demande de devis (intérêt légitime ; vous pouvez vous y opposer à tout moment en nous écrivant) ; mesurer l’audience si vous l’acceptez (consentement) ; respecter nos obligations comptables et fiscales (obligation légale).",
 				],
 				[
-					"Providing the service and managing your subscription (performance of contract); securing the platform and preventing abuse (legitimate interest); sending your audit report and related tips (legitimate interest, one-click unsubscribe); measuring usage if you agree (consent); meeting accounting and tax obligations (legal obligation).",
+					"Providing the service and managing your subscription (performance of contract); securing the platform and preventing abuse (legitimate interest); getting back to you about the result of the free audit or AI check, and answering your quote request (legitimate interest; you may object at any time by writing to us); measuring usage if you agree (consent); meeting accounting and tax obligations (legal obligation).",
 				],
 			),
 		},
@@ -204,10 +211,10 @@ const privacy: LegalDocumentContent = {
 			heading: s("5. Conservation", "5. Retention"),
 			paragraphs: p(
 				[
-					"Données de compte et de service : pendant la durée du compte, puis supprimées sous 90 jours après sa fermeture (sauvegardes incluses). Leads de l’audit gratuit : 24 mois sans échange. Données de facturation : durée légale applicable.",
+					"Données de compte et de service : pendant la durée du compte, puis supprimées sous 90 jours après sa fermeture (sauvegardes incluses). Adresses e-mail et résultats de l’audit et du test IA gratuits : 24 mois, puis supprimés automatiquement. Données de facturation : durée légale applicable.",
 				],
 				[
-					"Account and service data: for the life of the account, then deleted within 90 days of closure (backups included). Free-audit leads: 24 months without contact. Billing records: the applicable legal period.",
+					"Account and service data: for the life of the account, then deleted within 90 days of closure (backups included). Email addresses and results of the free audit and AI check: 24 months, then deleted automatically. Billing records: the applicable legal period.",
 				],
 			),
 		},
@@ -242,7 +249,7 @@ const privacy: LegalDocumentContent = {
 
 const cookies: LegalDocumentContent = {
 	title: s("Politique de cookies", "Cookie Policy"),
-	updated: UPDATED,
+	updated: REVISED,
 	intro: s(
 		"Mentazia utilise un nombre minimal de cookies. Les cookies essentiels sont toujours actifs ; les autres ne sont déposés qu’avec votre accord.",
 		"Mentazia uses as few cookies as possible. Essential cookies are always on; others are set only with your consent.",
@@ -252,10 +259,10 @@ const cookies: LegalDocumentContent = {
 			heading: s("Cookies essentiels", "Essential cookies"),
 			paragraphs: p(
 				[
-					"Session de connexion (authentification et sécurité), protection anti-robots à l’inscription, préférence de langue (mentazia_locale, 12 mois) et mémorisation de vos choix de consentement.",
+					"Session de connexion (authentification et sécurité), protection anti-robots Cloudflare Turnstile (inscription, connexion et formulaires du site : audit, test IA, devis), préférence de langue (mentazia_locale, 12 mois), devise d’affichage des prix choisie sur le site (mentazia_currency, 12 mois) et mémorisation de vos choix de consentement.",
 				],
 				[
-					"Sign-in session (authentication and security), bot protection at sign-up, language preference (mentazia_locale, 12 months) and remembering your consent choices.",
+					"Sign-in session (authentication and security), Cloudflare Turnstile bot protection (sign-up, sign-in and the site’s forms: audit, AI check, quote), language preference (mentazia_locale, 12 months), the currency chosen for prices on the site (mentazia_currency, 12 months) and remembering your consent choices.",
 				],
 			),
 		},
@@ -273,39 +280,115 @@ const cookies: LegalDocumentContent = {
 	],
 };
 
-const subprocessors: LegalDocumentContent = {
-	title: s("Sous-traitants", "Subprocessors"),
-	updated: UPDATED,
-	intro: s(
-		"Voici les prestataires qui traitent des données pour faire fonctionner Mentazia. Nous annonçons tout ajout sur cette page.",
-		"These are the providers that process data to run Mentazia. We announce any addition on this page.",
-	),
-	sections: [
+function hostingLine(operator: LegalOperator): Localized<string> {
+	const host = [operator.hostName, operator.hostAddress].filter(Boolean).join(", ");
+	return host
+		? s(`Hébergement du serveur et de la base de données : ${host}.`, `Server and database hosting: ${host}.`)
+		: s(
+				"Hébergement du serveur et de la base de données : notre fournisseur de serveur privé virtuel (VPS).",
+				"Server and database hosting: our virtual private server (VPS) provider.",
+			);
+}
+
+function subprocessors(operator: LegalOperator): LegalDocumentContent {
+	const hosting = hostingLine(operator);
+	return {
+		title: s("Sous-traitants", "Subprocessors"),
+		updated: REVISED,
+		intro: s(
+			"Voici les prestataires qui traitent des données pour faire fonctionner Mentazia. Nous annonçons tout ajout sur cette page.",
+			"These are the providers that process data to run Mentazia. We announce any addition on this page.",
+		),
+		sections: [
+			{
+				heading: s("Liste", "List"),
+				paragraphs: p(
+					[
+						hosting.fr,
+						"cloro : collecte des réponses de ChatGPT, Google AI Mode, AI Overviews, Gemini et Bing pour vos prompts (prompts uniquement, aucune donnée personnelle).",
+						"OpenRouter : interrogation des modèles d’IA et analyse des mentions (prompts et réponses).",
+						"Stripe : paiements par carte et facturation.",
+						"pawaPay et Flutterwave : paiements mobile money (Orange Money, Wave, MTN MoMo, Moov) en francs CFA, s’ils sont activés : numéro de téléphone du portefeuille, montant et statut du paiement.",
+						"Resend : envoi des e-mails transactionnels.",
+						"Google : connexion avec un compte Google, si vous la choisissez ; PageSpeed Insights (vitesse des pages auditées) et Search Console (données de recherche de votre site, si vous la connectez).",
+						"DataForSEO : positions dans les moteurs de recherche, AI Overviews et liens entrants pour les mots-clés et domaines suivis, s’il est activé (aucune donnée personnelle).",
+						"Sentry : suivi des erreurs de l’application, s’il est activé (message d’erreur, page concernée, navigateur ; les jetons des liens de partage sont masqués).",
+						"Cloudflare (Turnstile) : protection anti-robots, si activée. PostHog, Microsoft Clarity et Crisp : statistiques et chat d’assistance, uniquement s’ils sont activés et, pour les statistiques, avec votre consentement.",
+					],
+					[
+						hosting.en,
+						"cloro: collects ChatGPT, Google AI Mode, AI Overviews, Gemini and Bing answers to your prompts (prompts only, no personal data).",
+						"OpenRouter: queries AI models and analyzes mentions (prompts and answers).",
+						"Stripe: card payments and billing.",
+						"pawaPay and Flutterwave: mobile money payments (Orange Money, Wave, MTN MoMo, Moov) in CFA francs, if enabled: wallet phone number, amount and payment status.",
+						"Resend: transactional emails.",
+						"Google: sign-in with a Google account, if you choose it; PageSpeed Insights (speed of audited pages) and Search Console (your site’s search data, if you connect it).",
+						"DataForSEO: search engine rankings, AI Overviews and backlinks for tracked keywords and domains, if enabled (no personal data).",
+						"Sentry: application error tracking, if enabled (error message, page, browser; share-link tokens are masked).",
+						"Cloudflare (Turnstile): bot protection, if enabled. PostHog, Microsoft Clarity and Crisp: analytics and support chat, only if enabled and, for analytics, with your consent.",
+					],
+				),
+			},
+		],
+	};
+}
+
+/** Lines shown only when the operator has filled them in (LEGAL_* variables): nothing is made up. */
+function filled(lines: Array<[string, string, string | undefined]>): Localized<string[]> {
+	const kept = lines.filter((line): line is [string, string, string] => Boolean(line[2]));
+	return p(
+		kept.map(([fr, , value]) => `${fr} : ${value}`),
+		kept.map(([, en, value]) => `${en}: ${value}`),
+	);
+}
+
+function legalNotice(operator: LegalOperator): LegalDocumentContent {
+	const publisher = filled([
+		["Adresse postale", "Postal address", operator.postalAddress],
+		["Directeur de la publication", "Publication director", operator.publicationDirector],
+	]);
+	const host = filled([
+		["Nom", "Name", operator.hostName],
+		["Adresse", "Address", operator.hostAddress],
+		["Téléphone", "Phone", operator.hostPhone],
+	]);
+	const sections: LegalSection[] = [
 		{
-			heading: s("Liste", "List"),
+			heading: s("Éditeur", "Publisher"),
 			paragraphs: p(
-				[
-					"Hébergement du serveur et de la base de données : notre fournisseur de serveur privé virtuel (VPS).",
-					"cloro : collecte des réponses de ChatGPT, Google AI Mode, AI Overviews, Gemini et Bing pour vos prompts (prompts uniquement, aucune donnée personnelle).",
-					"OpenRouter : interrogation des modèles d’IA et analyse des mentions (prompts et réponses).",
-					"Stripe : paiements et facturation.",
-					"Resend : envoi des e-mails transactionnels.",
-					"Google : connexion avec un compte Google, si vous la choisissez.",
-					"Cloudflare (Turnstile) : protection anti-robots, si activée. PostHog et Crisp : statistiques et chat d’assistance, uniquement s’ils sont activés et, pour les statistiques, avec votre consentement.",
-				],
-				[
-					"Server and database hosting: our virtual private server (VPS) provider.",
-					"cloro: collects ChatGPT, Google AI Mode, AI Overviews, Gemini and Bing answers to your prompts (prompts only, no personal data).",
-					"OpenRouter: queries AI models and analyzes mentions (prompts and answers).",
-					"Stripe: payments and billing.",
-					"Resend: transactional emails.",
-					"Google: sign-in with a Google account, if you choose it.",
-					"Cloudflare (Turnstile): bot protection, if enabled. PostHog and Crisp: analytics and support chat, only if enabled and, for analytics, with your consent.",
-				],
+				[`${COMPANY}, société à responsabilité limitée du Delaware, ${ADDRESS}.`, ...publisher.fr, `E-mail : ${EMAIL}.`],
+				[`${COMPANY}, a Delaware limited liability company, ${ADDRESS}.`, ...publisher.en, `Email: ${EMAIL}.`],
 			),
 		},
-	],
-};
+	];
+	if (host.fr.length > 0) sections.push({ heading: s("Hébergeur", "Host"), paragraphs: host });
+	if (operator.euRepresentative) sections.push(euRepresentativeSection(operator.euRepresentative));
+	return {
+		title: s("Mentions légales", "Legal Notice"),
+		updated: REVISED,
+		intro: s(
+			"Informations sur l’éditeur du site et du service Mentazia.",
+			"Information about the publisher of the Mentazia website and service.",
+		),
+		sections,
+	};
+}
+
+function euRepresentativeSection(representative: string): LegalSection {
+	return {
+		heading: s("Représentant dans l’Union européenne", "Representative in the European Union"),
+		paragraphs: p(
+			[
+				`Pour les questions relatives à la protection des données (article 27 du RGPD) : ${representative}.`,
+			],
+			[`For data protection matters (GDPR Article 27): ${representative}.`],
+		),
+	};
+}
+
+function withEuRepresentative(doc: LegalDocumentContent, representative: string | undefined): LegalDocumentContent {
+	return representative ? { ...doc, sections: [...doc.sections, euRepresentativeSection(representative)] } : doc;
+}
 
 const acceptableUse: LegalDocumentContent = {
 	title: s("Politique d’usage acceptable", "Acceptable Use Policy"),
@@ -341,10 +424,79 @@ const acceptableUse: LegalDocumentContent = {
 	],
 };
 
-export const LEGAL_CONTENT: Record<string, LegalDocumentContent> = {
-	terms,
-	privacy,
-	cookies,
-	subprocessors,
-	"acceptable-use": acceptableUse,
+/** What only the operator knows, from LEGAL_* variables (docs/exploitation); each is shown only when set. */
+export interface LegalOperator {
+	publicationDirector?: string;
+	postalAddress?: string;
+	hostName?: string;
+	hostAddress?: string;
+	hostPhone?: string;
+	euRepresentative?: string;
+}
+
+export const LEGAL_OPERATOR_ENV: Record<keyof LegalOperator, string> = {
+	publicationDirector: "LEGAL_PUBLICATION_DIRECTOR",
+	postalAddress: "LEGAL_POSTAL_ADDRESS",
+	hostName: "LEGAL_HOST_NAME",
+	hostAddress: "LEGAL_HOST_ADDRESS",
+	hostPhone: "LEGAL_HOST_PHONE",
+	euRepresentative: "LEGAL_EU_REPRESENTATIVE",
 };
+
+export function legalOperatorFromEnv(env: Record<string, string | undefined>): LegalOperator {
+	const operator: LegalOperator = {};
+	for (const [key, name] of Object.entries(LEGAL_OPERATOR_ENV) as Array<[keyof LegalOperator, string]>) {
+		const value = env[name]?.trim();
+		if (value) operator[key] = value;
+	}
+	return operator;
+}
+
+/** A legal document as published by this deployment, or undefined for an unknown slug. */
+export function legalDocument(slug: string, operator: LegalOperator = {}): LegalDocumentContent | undefined {
+	switch (slug) {
+		case "terms":
+			return terms;
+		case "privacy":
+			return withEuRepresentative(privacy, operator.euRepresentative);
+		case "cookies":
+			return cookies;
+		case "subprocessors":
+			return subprocessors(operator);
+		case "acceptable-use":
+			return acceptableUse;
+		case "legal-notice":
+			return legalNotice(operator);
+		default:
+			return undefined;
+	}
+}
+
+/** Every document, without the operator's own details (titles, slugs, sitemap). */
+export const LEGAL_CONTENT: Record<string, LegalDocumentContent> = Object.fromEntries(
+	["terms", "privacy", "cookies", "subprocessors", "acceptable-use", "legal-notice"].flatMap((slug) => {
+		const doc = legalDocument(slug);
+		return doc ? [[slug, doc]] : [];
+	}),
+);
+
+/** Title, canonical and hreflang of a legal page in `locale`. */
+export function legalPageHead(slug: string, locale: Locale) {
+	const doc = LEGAL_CONTENT[slug];
+	return {
+		meta: doc ? [{ title: `${doc.title[locale]} · ${BRAND.name}` }] : [],
+		links: doc
+			? [
+					{ rel: "canonical", href: legalPageUrl(slug, locale) },
+					{ rel: "alternate", hrefLang: "fr", href: legalPageUrl(slug, "fr") },
+					{ rel: "alternate", hrefLang: "en", href: legalPageUrl(slug, "en") },
+					{ rel: "alternate", hrefLang: "x-default", href: legalPageUrl(slug, "fr") },
+				]
+			: [],
+	};
+}
+
+/** A legal page without ?lang follows the visitor's cookie or browser language: caches must keep them apart. */
+export function legalPageHeaders(locale: Locale): Record<string, string> {
+	return { "Content-Language": locale, Vary: "Accept-Language, Cookie" };
+}

@@ -96,6 +96,7 @@ test("forms that post by themselves and the site script's controls need no React
 		'<button type="button" data-currency-pick="xof">FCFA</button><button data-filter-pick="*">Tous</button><input type="range" data-calc-input="rate">';
 	assert.deepEqual(errorsOf(page({ body: scripted })), []);
 	assert.match(errorsOf(page({ body: `${native}<input name="q">` })).join(), /interactive: true/);
+	assert.deepEqual(errorsOf(page({ body: '<button type="button" hidden="">Préférences cookies</button>' })), []);
 });
 
 test("JSON-LD must parse, carry the required properties and match what the page shows", () => {

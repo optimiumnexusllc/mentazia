@@ -1,9 +1,13 @@
 import { IconArrowRight, IconMenu2 } from "@tabler/icons-react";
+import { useRouteContext } from "@tanstack/react-router";
 import { BRAND } from "@workspace/config/brand";
+import { isElmoHosted, legalPagePath } from "@workspace/config/legal";
+import type { ClientConfig } from "@workspace/config/types";
 import { getLocale } from "@workspace/i18n";
 import { buttonVariants } from "@workspace/ui/components/button";
+import { openCookiePreferences } from "@workspace/ui/lib/cookie-consent";
 import { cn } from "@workspace/ui/lib/utils";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Logo } from "@/components/logo";
 import { INDUSTRIES } from "./content";
 import { APP_URL, industryPath, type Localized, PAGES } from "./paths";
@@ -119,7 +123,15 @@ function SiteHeader({ alternate }: { alternate: Localized }) {
 	);
 }
 
-function FooterColumn({ title, links }: { title: string; links: Array<{ href: string; label: string }> }) {
+function FooterColumn({
+	title,
+	links,
+	children,
+}: {
+	title: string;
+	links: Array<{ href: string; label: string }>;
+	children?: ReactNode;
+}) {
 	return (
 		<div className="space-y-3">
 			<p className="text-sm font-semibold">{title}</p>
@@ -131,13 +143,32 @@ function FooterColumn({ title, links }: { title: string; links: Array<{ href: st
 						</a>
 					</li>
 				))}
+				{children}
 			</ul>
 		</div>
 	);
 }
 
+/**
+ * Reopens the consent banner, which only a page React runs has (the root's CookieConsentBanner):
+ * hidden until hydration, so a page sent without React shows no button that would do nothing.
+ */
+function CookiePreferencesButton() {
+	const context = useRouteContext({ strict: false }) as { clientConfig?: ClientConfig };
+	const [hydrated, setHydrated] = useState(false);
+	useEffect(() => setHydrated(true), []);
+	if (!isElmoHosted(context.clientConfig?.mode)) return null;
+	return (
+		<li>
+			<button type="button" hidden={!hydrated} onClick={openCookiePreferences} className="cursor-pointer hover:text-foreground">
+				{l({ fr: "Préférences cookies", en: "Cookie Preferences" })}
+			</button>
+		</li>
+	);
+}
+
 function SiteFooter() {
-	const legal = (slug: string) => `${APP_URL}/legal/${slug}`;
+	const legal = (slug: string) => `${APP_URL}${legalPagePath(slug, getLocale())}`;
 	return (
 		<footer className="border-t bg-muted/30">
 			<nav
@@ -192,9 +223,12 @@ function SiteFooter() {
 						{ href: legal("terms"), label: l({ fr: "Conditions d’utilisation", en: "Terms of service" }) },
 						{ href: legal("privacy"), label: l({ fr: "Confidentialité", en: "Privacy" }) },
 						{ href: legal("cookies"), label: "Cookies" },
+						{ href: legal("legal-notice"), label: l({ fr: "Mentions légales", en: "Legal Notice" }) },
 						{ href: `mailto:${BRAND.supportEmail}`, label: BRAND.supportEmail },
 					]}
-				/>
+				>
+					<CookiePreferencesButton />
+				</FooterColumn>
 			</nav>
 			<p className="border-t py-5 text-center text-xs text-muted-foreground">
 				© {new Date().getFullYear()} {BRAND.legalEntity} · Mentazia

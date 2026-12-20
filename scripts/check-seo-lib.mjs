@@ -41,15 +41,17 @@ function stripTags(html) {
 const NATIVE_FORM = /<form\b[^>]*\bmethod="(?:get|post)"[^>]*>[\s\S]*?<\/form>/gi;
 const SCRIPTED_CONTROL = /\sdata-(?:currency-pick|filter-pick|copy-target|calc-input)=/i;
 const CONTROL = /<(?:form|input|select|textarea|button)\b[^>]*>/gi;
+// A control React shows once it runs (the footer's cookie preferences): hidden, it does nothing on a page without React.
+const HIDDEN = /\shidden(?:=""|(?=[\s/>]))/i;
 
 /**
  * A control nothing would run on a page served without React: not in a form that posts or gets by
- * itself, not a <summary>, and not one of the site script's controls. React handlers (onClick,
+ * itself, not a <summary>, not hidden, and not one of the site script's controls. React handlers (onClick,
  * useEffect) leave no trace in the HTML, so a page that needs them must say so with interactive: true.
  */
 export function needsScript(body) {
 	const rest = body.replace(NATIVE_FORM, "").replace(/<summary\b[\s\S]*?<\/summary>/gi, "");
-	return (rest.match(CONTROL) ?? []).some((tag) => !SCRIPTED_CONTROL.test(tag));
+	return (rest.match(CONTROL) ?? []).some((tag) => !SCRIPTED_CONTROL.test(tag) && !HIDDEN.test(tag));
 }
 
 /** Everything the checks need from one page's HTML. */
