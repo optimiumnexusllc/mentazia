@@ -2,12 +2,11 @@ import { IconActivity, IconArrowRight, IconClock, IconInfoCircle, IconList, Icon
 import { createFileRoute, Link, useRouteContext } from "@tanstack/react-router";
 import { labelForModelFilter } from "@workspace/config/model-filter";
 import type { ClientConfig } from "@workspace/config/types";
-import { tl } from "@workspace/i18n";
-import type { BrandTrackingState } from "@workspace/lib/brand-state";
-import { buttonVariants } from "@workspace/ui/components/button";
+import { intlLocale, tl } from "@workspace/i18n";
+import { Button, buttonVariants } from "@workspace/ui/components/button";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@workspace/ui/components/tooltip";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { AiMarketBadge } from "@/components/ai-market/ai-market";
 import { ALL_MODELS_VALUE, FilterBar } from "@/components/filter-bar";
 import { WatchPanel } from "@/components/lab/watch-panel";
@@ -21,6 +20,7 @@ import { useDashboardSummary } from "@/hooks/use-dashboard-summary";
 import { useListFilters } from "@/hooks/use-list-filters";
 import { usePromptsSummary } from "@/hooks/use-prompts-summary";
 import { useBrandParams } from "@/hooks/use-route-params";
+import { brandDashboardView } from "@/lib/brand-dashboard-view";
 import { brandRank, LANDSCAPE_METRICS } from "@/lib/landscape";
 import { describeTargetSchedule, type TrackedTarget } from "@/lib/model-filter";
 import { setPersonProperties } from "@/lib/posthog";
@@ -181,8 +181,8 @@ function TrackingStats({
 				tooltip={
 					lastUpdatedAt
 						? tl(
-								`Les derniers prompts analysés pour votre marque datent du ${new Date(lastUpdatedAt).toLocaleString("fr-FR")}`,
-								`The last prompts we evaluated for your brand were run on ${new Date(lastUpdatedAt).toLocaleString("en-US")}`,
+								`Les derniers prompts analysés pour votre marque datent du ${new Date(lastUpdatedAt).toLocaleString(intlLocale("fr"))}`,
+								`The last prompts we evaluated for your brand were run on ${new Date(lastUpdatedAt).toLocaleString(intlLocale("en"))}`,
 							)
 						: "Aucune analyse n’a encore été effectuée."
 				}
@@ -241,7 +241,15 @@ function AwaitingFirstEvaluation({ totalPrompts, hasPrompts }: { totalPrompts: n
 	);
 }
 
-function ResearchBrandData({ brandId, clientConfig }: { brandId: string; clientConfig?: ClientConfig }) {
+function ResearchBrandData({
+	brandId,
+	clientConfig,
+	onComplete,
+}: {
+	brandId: string;
+	clientConfig?: ClientConfig;
+	onComplete: () => void;
+}) {
 	return (
 		<div className="space-y-6 max-w-2xl p-4">
 			<div className="space-y-2">
@@ -255,6 +263,7 @@ function ResearchBrandData({ brandId, clientConfig }: { brandId: string; clientC
 				onComplete={() => {
 					const template = clientConfig?.branding.onboardingRedirectUrlTemplate;
 					if (template) window.location.href = template.replace("{brandId}", brandId);
+					else onComplete();
 				}}
 			/>
 		</div>
@@ -303,16 +312,39 @@ function OverviewFigures({
 	);
 }
 
-// A brand that failed to load also lands on the wizard, the safe fallback.
-function showsOnboarding(isLoading: boolean, brand: { trackingState: BrandTrackingState } | undefined): boolean {
-	if (isLoading) return false;
-	return !brand || brand.trackingState === "onboarding";
+function BrandLoadError({ onRetry }: { onRetry: () => void }) {
+	return (
+		<div role="alert" className="mx-auto max-w-md space-y-3 py-12 text-center">
+			<p className="text-sm text-muted-foreground">
+				{tl(
+					"Impossible de charger cette marque pour le moment. Vérifiez votre connexion puis réessayez.",
+					"This brand couldn’t be loaded right now. Check your connection, then try again.",
+				)}
+			</p>
+			<Button variant="outline" onClick={onRetry}>
+				{tl("Réessayer", "Try Again")}
+			</Button>
+		</div>
+	);
+}
+
+/** Latches the wizard open once shown, so only a completed save takes it down. */
+function useBrandDashboardView(
+	isLoading: boolean,
+	error: unknown,
+	trackingState: Parameters<typeof brandDashboardView>[0]["trackingState"],
+) {
+	const [wizardOpen, setWizardOpen] = useState(false);
+	const view = brandDashboardView({ isLoading, failed: Boolean(error), trackingState, wizardOpen });
+	if (view === "wizard" && !wizardOpen) setWizardOpen(true);
+	return { view, closeWizard: () => setWizardOpen(false) };
 }
 
 function DashboardPage() {
 	const brandId = useBrandId();
 	const params = useBrandParams();
-	const { data: brand, isLoading: isLoadingBrand } = useBrand();
+	const { data: brand, isLoading: isLoadingBrand, error: brandError, refetch: refetchBrand } = useBrand();
+	const { view, closeWizard } = useBrandDashboardView(isLoadingBrand, brandError, brand?.trackingState);
 	const { model, lookback, tags } = useListFilters();
 	const modelParam = model === ALL_MODELS_VALUE ? undefined : model;
 	const { data: promptsSummary } = usePromptsSummary(brandId, { lookback, model: modelParam });
@@ -333,8 +365,9 @@ function DashboardPage() {
 	const trackedTargets = brand?.trackedTargets ?? [];
 	const loading = isLoadingBrand || isLoadingSummary;
 
-	if (showsOnboarding(isLoadingBrand, brand)) {
-		return <ResearchBrandData brandId={brandId} clientConfig={clientConfig} />;
+	if (view === "load-error") return <BrandLoadError onRetry={refetchBrand} />;
+	if (view === "wizard") {
+		return <ResearchBrandData brandId={brandId} clientConfig={clientConfig} onComplete={closeWizard} />;
 	}
 
 	// No runs yet (and no filter narrowing them away): nothing to plot, so point at what to do next.
