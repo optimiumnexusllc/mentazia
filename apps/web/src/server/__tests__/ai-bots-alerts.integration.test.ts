@@ -144,7 +144,9 @@ describe("alerts", () => {
 	};
 
 	it("opens an alert once, sends it to the webhook signed, and closes it when the problem goes away", async () => {
-		const { secret } = await bots.setAlertWebhook(brandId, "https://hooks.example.com/mentazia");
+		const { secret } = await bots.setAlertWebhook(brandId, "https://hooks.example.com/mentazia", async () => [
+			{ address: "93.184.216.34", family: 4 },
+		]);
 		const [settings] = await db.select().from(aiCollectSettings).where(eq(aiCollectSettings.brandId, brandId));
 		expect(settings?.webhookSecret).not.toContain(secret);
 		const brand = { id: brandId, website: SITE };
