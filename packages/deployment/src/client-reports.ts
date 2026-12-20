@@ -209,7 +209,7 @@ async function runSchedule(
 		// The schedule already moved to its next date: the failure stays in the history and reaches Sentry.
 		const message = error instanceof Error ? error.message : String(error);
 		if (error instanceof ClientReportNotAllowedError) {
-			await recordScheduleOutcome(schedule, "skipped", message, now);
+			await recordScheduleOutcome(schedule, "skipped", "L’offre n’inclut plus les rapports automatiques", now);
 			return { ...none, skipped: schedule.recipients.length };
 		}
 		console.error(`[client-reports] brand ${schedule.brandId} failed:`, error);

@@ -29,6 +29,7 @@ export const EN_EXTRA: Record<string, string> = {
 		"We are waiting for Stripe to confirm the payment. This takes a few seconds.",
 	"Paiement pas encore confirmé": "Payment Not Confirmed Yet",
 	"Vérifier à nouveau": "Check Again",
+	"Non envoyé": "Not Sent",
 	"Le problème persiste ? Contactez-nous en indiquant l’adresse e-mail de votre compte, sans payer une seconde fois.":
 		"Still stuck? Contact us with your account’s e-mail address, without paying a second time.",
 
