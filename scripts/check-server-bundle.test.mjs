@@ -99,3 +99,25 @@ test("fails when there is no server bundle to check at all", () => {
   assert.equal(status, 1);
   assert.match(stderr, /no server bundle found/);
 });
+
+// Nitro serves every file of the public directory: a hidden source map is still downloadable.
+test("fails when the public directory ships source maps, compressed copies included", () => {
+  const { status, stderr } = check({
+    ".output/server/index.mjs": "export const x = 1;\n",
+    ".output/public/assets/app-1.js": "console.log(1);\n",
+    ".output/public/assets/admin-2.js.map": "{}\n",
+    ".output/public/assets/admin-2.js.map.br": "",
+  });
+  assert.equal(status, 1);
+  assert.match(stderr, /assets\/admin-2\.js\.map\b/);
+  assert.match(stderr, /admin-2\.js\.map\.br/);
+});
+
+test("passes public assets without source maps", () => {
+  const { status } = check({
+    ".output/server/index.mjs": "export const x = 1;\n",
+    ".output/public/assets/app-1.js": "console.log(1);\n",
+    ".output/public/assets/sitemap.xml": "<urlset/>\n",
+  });
+  assert.equal(status, 0);
+});

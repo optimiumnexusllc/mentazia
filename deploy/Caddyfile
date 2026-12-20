@@ -30,12 +30,20 @@
 	header ?Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()"
 }
 
+# Browser source maps carry the original sources, server functions included. The build
+# keeps none in the image (apps/web/vite.config.ts); this answers 404 whatever it left.
+(private_files) {
+	@source_maps path *.map
+	respond @source_maps 404
+}
+
 # The app (sign-in, dashboards, API) and the public site (www) are served by
 # the same container; it keeps each page on its own host (see PUBLIC_SITE_URL).
 # Compression: Nitro already sends Brotli or gzip copies of /assets/*, which
 # Caddy passes through untouched; pages and feeds are compressed here.
 app.{$DOMAIN}, www.{$DOMAIN} {
 	import security_headers
+	import private_files
 	encode zstd gzip
 	# The public site only receives small forms (the app checks its own uploads).
 	@site host www.{$DOMAIN}

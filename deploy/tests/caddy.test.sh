@@ -71,8 +71,8 @@ http.server.HTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
 EOF
 {
 	printf '{\n\tadmin off\n\tauto_https off\n}\n'
-	sed -n '/^(security_headers) {/,/^}/p' "$ROOT/deploy/Caddyfile"
-	printf 'http://127.0.0.1:%s {\n\timport security_headers\n\treverse_proxy 127.0.0.1:%s\n' "$port_proxy" "$port_app"
+	sed -n '/^(security_headers) {/,/^}/p; /^(private_files) {/,/^}/p' "$ROOT/deploy/Caddyfile"
+	printf 'http://127.0.0.1:%s {\n\timport security_headers\n\timport private_files\n\treverse_proxy 127.0.0.1:%s\n' "$port_proxy" "$port_app"
 	# The production access log block, written to a file so the masking can be read back.
 	sed -n '/^\tlog {/,/^\t}/p' "$ROOT/deploy/Caddyfile" | sed "s#output stdout#output file $WORK/access.log#"
 	printf '}\n'
@@ -96,6 +96,12 @@ verdict "Referrer-Policy" "Referrer-Policy absent" has "$asset" "Referrer-Policy
 verdict "Permissions-Policy" "Permissions-Policy absent" has "$asset" "Permissions-Policy: camera=()"
 verdict "HSTS sans preload par défaut" "HSTS" has "$asset" "Strict-Transport-Security: max-age=63072000; includeSubDomains"
 if has "$asset" "Server:" || has "$asset" "X-Powered-By:"; then fail "Server ou X-Powered-By divulgué"; else pass "ni Server ni X-Powered-By"; fi
+
+# Source maps hold the original sources (server functions included): never served, whatever the build left.
+map_status="$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port_proxy/assets/admin-C9fJ.js.map")"
+verdict "sourcemaps refusées (404)" "sourcemap servie ($map_status)" test "$map_status" = 404
+app_private_files() { sed -n '/^app\./,/^}/p' "$ROOT/deploy/Caddyfile" | grep -q 'import private_files'; }
+verdict "sourcemaps refusées sur app et www" "le site app/www n'importe pas private_files" app_private_files
 
 reset="$(curl -sS -D - -o /dev/null "http://127.0.0.1:$port_proxy/auth/reset-password?token=x" | tr -d '\r')"
 verdict "page à jeton : Referrer-Policy no-referrer" "le jeton de la page peut partir dans Referer" has "$reset" "Referrer-Policy: no-referrer"
