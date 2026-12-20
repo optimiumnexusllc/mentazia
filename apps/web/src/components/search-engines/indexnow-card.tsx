@@ -11,14 +11,18 @@ import { CopyField } from "@/components/copy-button";
 import { WORDPRESS_PLUGIN_URL } from "@/components/site-audit/wordpress-card";
 import { runIndexNowFn, type SearchEnginesView, setupIndexNowFn } from "@/server/search-engines-fn";
 import { formatWhen, indexNowMessage } from "./labels";
+import { AdminOnlyNote } from "./ui-parts";
 
 export function IndexNowCard({
 	brandId,
 	view,
+	canManage,
 	onChanged,
 }: {
 	brandId: string;
 	view: SearchEnginesView["indexnow"];
+	/** Submitting the site to search engines reaches outside Mentazia: org admins only. */
+	canManage: boolean;
 	onChanged: () => Promise<void>;
 }) {
 	const [busy, setBusy] = useState(false);
@@ -69,14 +73,18 @@ export function IndexNowCard({
 					<Switch
 						id="indexnow-on"
 						checked={view.enabled}
-						disabled={busy}
+						disabled={busy || !canManage}
 						onCheckedChange={(enabled) => act(() => setupIndexNowFn({ data: { brandId, enabled } }))}
 					/>
 				</div>
 			</CardHeader>
 			<CardContent className="space-y-5">
+				{!canManage && <AdminOnlyNote />}
 				{!view.key ? (
-					<Button disabled={busy} onClick={() => act(() => setupIndexNowFn({ data: { brandId, enabled: true } }))}>
+					<Button
+						disabled={busy || !canManage}
+						onClick={() => act(() => setupIndexNowFn({ data: { brandId, enabled: true } }))}
+					>
 						{tl("Activer IndexNow", "Turn on IndexNow")}
 					</Button>
 				) : (
@@ -124,12 +132,15 @@ export function IndexNowCard({
 							</li>
 						</ol>
 						<div className="flex flex-wrap items-center gap-2">
-							<Button disabled={busy} onClick={() => act(() => runIndexNowFn({ data: { brandId, all: false } }))}>
+							<Button
+								disabled={busy || !canManage}
+								onClick={() => act(() => runIndexNowFn({ data: { brandId, all: false } }))}
+							>
 								{tl("Envoyer les pages modifiées", "Send changed pages")}
 							</Button>
 							<Button
 								variant="outline"
-								disabled={busy}
+								disabled={busy || !canManage}
 								onClick={() => act(() => runIndexNowFn({ data: { brandId, all: true } }))}
 							>
 								{tl("Tout renvoyer", "Send everything")}

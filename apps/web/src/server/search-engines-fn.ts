@@ -176,7 +176,7 @@ export const getSearchEnginesFn = createServerFn({ method: "GET" })
 export const setupIndexNowFn = createServerFn({ method: "POST" })
 	.validator(z.object({ brandId: z.string(), enabled: z.boolean() }))
 	.handler(async ({ data }) => {
-		await requireBrandWrite(data.brandId);
+		await requireBrandAdmin(data.brandId);
 		const current = await searchSettings(data.brandId);
 		await save(data.brandId, {
 			indexnowKey: current?.indexnowKey ?? generateIndexNowKey(),
@@ -188,7 +188,7 @@ export const setupIndexNowFn = createServerFn({ method: "POST" })
 export const runIndexNowFn = createServerFn({ method: "POST" })
 	.validator(z.object({ brandId: z.string(), all: z.boolean().default(false) }))
 	.handler(async ({ data }) => {
-		await requireBrandWrite(data.brandId);
+		await requireBrandAdmin(data.brandId);
 		takeManualSlot(`indexnow:${data.brandId}`);
 		return runIndexNow(data.brandId, { all: data.all });
 	});
@@ -311,7 +311,7 @@ export const syncBingFn = createServerFn({ method: "POST" })
 export const disconnectSearchEngineFn = createServerFn({ method: "POST" })
 	.validator(z.object({ brandId: z.string(), engine: z.enum(["google", "bing", "indexnow"]) }))
 	.handler(async ({ data }) => {
-		await (data.engine === "indexnow" ? requireBrandWrite : requireBrandAdmin)(data.brandId);
+		await requireBrandAdmin(data.brandId);
 		const reset = {
 			google: { googleProperty: null, googleStatus: null, googleError: null, googleCheckedAt: null },
 			bing: { bingApiKey: null, bingSiteUrl: null, bingStatus: null, bingError: null, bingCheckedAt: null },

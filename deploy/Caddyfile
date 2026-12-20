@@ -30,12 +30,20 @@
 	header ?Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()"
 }
 
+# Browser source maps carry the original sources, server functions included. The build
+# keeps none in the image (apps/web/vite.config.ts); this answers 404 whatever it left.
+(private_files) {
+	@source_maps path *.map
+	respond @source_maps 404
+}
+
 # The app (sign-in, dashboards, API) and the public site (www) are served by
 # the same container; it keeps each page on its own host (see PUBLIC_SITE_URL).
 # Compression: Nitro already sends Brotli or gzip copies of /assets/*, which
 # Caddy passes through untouched; pages and feeds are compressed here.
 app.{$DOMAIN}, www.{$DOMAIN} {
 	import security_headers
+	import private_files
 	encode zstd gzip
 	# The public site only receives small forms (the app checks its own uploads).
 	@site host www.{$DOMAIN}
@@ -91,7 +99,10 @@ app.{$DOMAIN}, www.{$DOMAIN} {
 # all name it, so the bare domain answers with a permanent redirect that keeps
 # the path and query. To make the bare domain canonical instead, change those
 # two values and swap the hosts here; never serve the same page on both.
-{$DOMAIN} {
+# http:// is listed too so that http://<domain> reaches www in one hop, instead of first
+# going to https://<domain>. With "preload" in MENTAZIA_HSTS, drop "http://{$DOMAIN}, " here:
+# the preload list requires the bare domain's HTTP to redirect to HTTPS on the same host first.
+http://{$DOMAIN}, https://{$DOMAIN} {
 	import security_headers
 	redir https://www.{$DOMAIN}{uri} 301
 }

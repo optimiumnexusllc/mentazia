@@ -4,7 +4,7 @@
  * right now. The sharpest way to show the problem Mentazia solves.
  */
 
-import { IconArrowRight, IconLock, IconMessageChatbot, IconSparkles } from "@tabler/icons-react";
+import { IconArrowRight, IconMessageChatbot, IconSparkles } from "@tabler/icons-react";
 import { tl } from "@workspace/i18n";
 import type { AiCheckResult } from "@workspace/lib/ai-check";
 import { Button, buttonVariants } from "@workspace/ui/components/button";
@@ -19,6 +19,7 @@ import type { PublicToolView } from "@/server/public-tools-fn";
 import { CaptchaField } from "./captcha-field";
 import { ExpiredNotice } from "./expired-notice";
 import { fieldValue } from "./form-error";
+import { LeadNotice } from "./lead-notice";
 
 /**
  * The form posts to this page; the server asks the AIs and sends the visitor back here with the outcome
@@ -146,13 +147,7 @@ export function AiCheckPage({
 									)}
 								/>
 							</form>
-							<p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
-								<IconLock className="size-3.5 shrink-0" aria-hidden />
-								{tl(
-									"Nous vous enverrons vos résultats et quelques conseils GEO. Désinscription en un clic.",
-									"We’ll send you your results and a few GEO tips. Unsubscribe in one click.",
-								)}
-							</p>
+							<LeadNotice />
 							{!available && (
 								<p className="mt-3 text-sm text-muted-foreground">
 									{tl(

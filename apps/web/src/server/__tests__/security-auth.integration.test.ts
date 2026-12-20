@@ -541,3 +541,26 @@ describe("the security log's retention", () => {
 		expect(left.map((event) => event.targetId)).toEqual([recent]);
 	});
 });
+
+describe("the security log of organization invitations", () => {
+	it("records an admin's invitation with the role it grants", async () => {
+		const ORG = `org-invite-${tag}`;
+		orgIds.push(ORG);
+		await db.insert(organization).values({ id: ORG, name: "Invites", slug: ORG, createdAt: new Date() });
+		const inviter = await signUp("inviter");
+		await db.insert(member).values({
+			id: `m-inviter-${tag}`,
+			organizationId: ORG,
+			userId: inviter.id,
+			role: "admin",
+			createdAt: new Date(),
+		});
+		const invited = await call(inviter.jar, "/organization/invite-member", {
+			body: { email: `invitee-${tag}@example.com`, role: "admin", organizationId: ORG },
+		});
+		expect(invited.status).toBe(HTTP_OK);
+		const logged = await events("org.member_invited", { actor: inviter.id });
+		expect(logged).toHaveLength(1);
+		expect(logged[0]).toMatchObject({ organizationId: ORG, details: { role: "admin" } });
+	});
+});

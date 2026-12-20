@@ -16,10 +16,20 @@ export const LEGAL_DOCUMENTS: readonly LegalDocument[] = [
 	{ slug: "cookies", title: "Politique de cookies" },
 	{ slug: "subprocessors", title: "Sous-traitants" },
 	{ slug: "acceptable-use", title: "Usage acceptable" },
+	{ slug: "legal-notice", title: "Mentions légales" },
 ];
 
 export function legalUrl(slug: string): string {
 	return `${LEGAL_SITE_URL}/legal/${slug}`;
+}
+
+/** Each language of a legal page has its own address: French without a query, English with ?lang=en. */
+export function legalPagePath(slug: string, locale: "fr" | "en"): string {
+	return `/legal/${slug}${locale === "en" ? "?lang=en" : ""}`;
+}
+
+export function legalPageUrl(slug: string, locale: "fr" | "en"): string {
+	return `${LEGAL_SITE_URL}${legalPagePath(slug, locale)}`;
 }
 
 /** Whitelabel deployments run under someone else's agreements, not ours. */

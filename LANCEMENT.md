@@ -28,8 +28,8 @@ Vérifications : lint, typage et shellcheck OK, plus de 2 000 tests unitaires au
 
 1. **Nom de domaine.** Achetez `mentazia.com` (et idéalement `mentazia.ai`). Tout est déjà configuré pour ce domaine ; si vous en changez, modifiez **un seul fichier** : `packages/config/src/brand.ts`.
 2. **Marque déposée.** Faites une recherche INPI / EUIPO / OAPI (Afrique francophone) sur « Mentazia » avant d'investir dans le marketing.
-3. **Pages légales.** L'application pointe vers `https://www.mentazia.com/legal/terms`, `/privacy`, `/cookies`, `/subprocessors` et `/acceptable-use`. Rédigez-les (CGU, politique de confidentialité RGPD / loi ivoirienne 2013-450, cookies, sous-traitants : cloro, OpenRouter, Stripe, Resend…).
-4. **Site vitrine.** Le dossier `apps/www` contient encore le site marketing d'Elmo : **ne le déployez pas tel quel**. Créez une landing page Mentazia (ou demandez-la-moi).
+3. **Pages légales.** L'application les sert déjà sur `https://app.mentazia.com/legal/terms`, `/privacy`, `/cookies`, `/subprocessors` et `/acceptable-use`, à partir de modèles à faire relire par un juriste (CGU, politique de confidentialité RGPD / loi ivoirienne 2013-450, cookies, sous-traitants : cloro, OpenRouter, Stripe, Resend…). Voir la section 11.
+4. **Site vitrine.** Il est intégré à l'application et servi sur `www.mentazia.com` par le même conteneur (section 12). Le dossier `apps/www` est le site d'Elmo : il n'est pas déployé.
 
 ---
 
@@ -65,52 +65,29 @@ Pour tester sans aucune clé API, utilisez `DEPLOYMENT_MODE=local`, `SCRAPE_TARG
 
 ---
 
-## 5. Mettre en production : déploiement tout-en-un
+## 5. Mettre en production
 
-Un seul script installe tout sur un VPS **Ubuntu 22.04/24.04 ou Debian 12** vierge (4 Go de RAM conseillés, 2 Go minimum : le script ajoute alors de la mémoire d'échange).
+Le parcours complet, commande par commande, est dans `docs/exploitation/`. Voici l'ordre à suivre.
 
-**Étape 1 : DNS.** Chez le registrar de mentazia.com, créez trois enregistrements A vers l'adresse IP du VPS : `@`, `www` et `app`.
+1. **DNS.** Chez le registrar de mentazia.com, créez trois enregistrements A vers l'adresse IP du VPS (**Ubuntu 22.04/24.04 ou Debian 12**, 4 Go de RAM conseillés) : `@`, `www` et `app`.
+2. **Installation** : `get.sh` d'une version publiée (archive et signature vérifiées), ou le code source copié en root dans `/opt/mentazia` puis `sudo /opt/mentazia/deploy/mentazia.sh install`. Voir `docs/exploitation/installation.md`, sections 1 à 3. L'assistant demande vos clés (cloro, OpenRouter, Stripe, Resend, Google…) ; celles que vous n'avez pas encore peuvent rester vides et se complètent plus tard avec `sudo /opt/mentazia/deploy/mentazia.sh config`.
+3. **Compte administrateur** : rien à créer à la main. `install` crée le compte d'`ADMIN_EMAIL` et vous envoie (ou affiche une seule fois) un lien pour choisir votre mot de passe. Ne vous inscrivez pas sur `/auth/register` avec cette adresse. Lien perdu ou expiré : `sudo /opt/mentazia/deploy/mentazia.sh admin-invite vous@mentazia.com` (`installation.md`, section 4).
+4. **Sauvegardes hors du serveur** : `docs/exploitation/sauvegardes.md` (stockage S3, fiche de secours, restauration).
+5. **Mise en service** : `sudo /opt/mentazia/deploy/mentazia.sh go-live`, à relancer jusqu'à ce qu'il ne reste aucun point bloquant. Il vérifie DNS, HTTPS, compte administrateur, réglages de sécurité, Stripe (test puis live), pawaPay, Resend, sauvegardes, supervision et référencement, et dit quoi faire pour chaque point : `docs/exploitation/mise-en-service.md`. Le détail de Stripe est dans `docs/features/paiements.md` ; l'URI de redirection Google OAuth est `https://app.mentazia.com/api/auth/callback/google`.
+6. **Supervision** : `docs/exploitation/supervision.md`.
 
-**Étape 2 : envoyer le code sur le serveur** (depuis votre ordinateur) :
-```bash
-scp mentazia-plateforme.zip root@IP_DU_VPS:/opt/
-ssh root@IP_DU_VPS
-cd /opt && apt-get update && apt-get install -y unzip && unzip mentazia-plateforme.zip && cd mentazia
-```
-
-**Étape 3 : installer**
-```bash
-sudo ./deploy/mentazia.sh install
-```
-Le script installe Docker, le pare-feu (seuls SSH, 80 et 443 sont ouverts), fail2ban et la mémoire d'échange si besoin. Il vous demande ensuite vos clés (cloro, OpenRouter, Stripe, Resend, Google), génère les secrets, vérifie le DNS, construit et démarre l'application avec HTTPS automatique, puis programme une sauvegarde de la base chaque nuit. Les clés que vous n'avez pas encore peuvent rester vides.
-
-**Étape 4 : finaliser**
-```bash
-# 1. Inscrivez-vous sur https://app.mentazia.com/auth/register, puis :
-sudo ./deploy/mentazia.sh admin vous@mentazia.com
-```
-- **Stripe, en trois gestes** (détail : `docs/features/paiements.md`) :
-  1. dans Stripe, créez une **clé restreinte** avec les permissions listées sur `/admin/billing` (Customers, Checkout Sessions, Customer portal, Subscriptions, Prices, Products, Webhook Endpoints en écriture ; Tax Settings en lecture, facultatif), mettez-la dans `STRIPE_SECRET_KEY` (`sudo ./deploy/mentazia.sh config`) ;
-  2. ouvrez `https://app.mentazia.com/admin/billing` (menu Paiements) et cliquez **Créer le webhook** : l’adresse `https://app.mentazia.com/api/auth/stripe/webhook`, les événements et le secret de signature (conservé chiffré) sont réglés pour vous ; `STRIPE_WEBHOOK_SECRET` n’est plus nécessaire ;
-  3. cliquez **Synchroniser** les prix : la page montre ce qui sera créé, puis le fait.
-  En mode live, chaque action demande de taper `LIVE`, votre mot de passe et une connexion de moins de 10 minutes. Avant de passer en live, pendant que l’application tourne encore avec une clé de test, faites la vérification complète : `sudo ./deploy/mentazia.sh stripe-verify --wait`, puis dans un autre terminal `stripe trigger customer.subscription.updated` (Stripe CLI connectée au même compte). Passez ensuite à la clé live et refaites les étapes 2 et 3 (le webhook et les prix live sont distincts de ceux de test). `sudo ./deploy/mentazia.sh stripe-setup` reste disponible et fait la même synchronisation des prix en ligne de commande.
-- **Google OAuth**, URI de redirection : `https://app.mentazia.com/api/auth/callback/google`.
-- **Resend** : ajoutez le domaine `mail.mentazia.com` et ses enregistrements DNS (SPF, DKIM).
-
-**Exploitation au quotidien**
+**Exploitation au quotidien** (toutes les commandes : `sudo /opt/mentazia/deploy/mentazia.sh` sans argument)
 
 | Commande | Effet |
 |---|---|
-| `sudo ./deploy/mentazia.sh status` | État des services, HTTPS, clés manquantes, dernière sauvegarde |
-| `sudo ./deploy/mentazia.sh update` | Sauvegarde, puis reconstruit et redéploie la nouvelle version (migrations incluses) |
+| `sudo ./deploy/mentazia.sh status` | État des services et santé de l'application |
+| `sudo ./deploy/mentazia.sh update` | Sauvegarde, met à jour, vérifie, revient en arrière si besoin (`installation.md`, section 6) |
 | `sudo ./deploy/mentazia.sh config` | Modifie le `.env` (ajout de clés), puis redémarre |
 | `sudo ./deploy/mentazia.sh logs web` | Journaux en direct (`web`, `worker`, `caddy`, `postgres`) |
-| `sudo ./deploy/mentazia.sh backup` | Sauvegarde immédiate (dossier `backups/`, 14 jours conservés) |
-| `sudo ./deploy/mentazia.sh restore backups/xxx.dump` | Restauration (avec confirmation) |
+| `sudo ./deploy/mentazia.sh backup` | Sauvegarde chiffrée immédiate, copiée hors du serveur si c'est configuré (rétention : `sauvegardes.md`) |
+| `sudo ./deploy/mentazia.sh backup list` puis `restore <id>` | Liste les sauvegardes, puis en restaure une (avec confirmation) |
 | `sudo ./deploy/mentazia.sh check-dns` | Vérifie que le domaine pointe bien sur le serveur |
 | `sudo ./deploy/mentazia.sh maintenance on "message"` | Met la plateforme en maintenance (`off` pour rouvrir, `status` pour l’état) |
-
-> Pour une mise à jour : remplacez les fichiers (nouveau zip) ou faites `git pull` si le code est dans un dépôt git, puis lancez `update`. Copiez régulièrement le dossier `backups/` hors du serveur (par exemple avec rclone vers un stockage S3).
 
 ## 6. Tarifs et devises
 
@@ -241,7 +218,7 @@ Chaque lundi à 06:40 UTC, chaque utilisateur reçoit **un seul e-mail** qui cou
 ### Test IA gratuit en direct (acquisition)
 `app.mentazia.com/test-ia` (aussi accessible via `mentazia.com/test-ia`) : le visiteur saisit sa marque, son site et ce que cherchent ses clients (« banque en ligne à Abidjan »). Mentazia pose réellement la question à 3 assistants IA configurés (ChatGPT, Perplexity, Gemini en priorité) et affiche, pour chacun : cité ou absent, son rang dans la liste, l’extrait de réponse et **les concurrents recommandés à sa place**. C’est la démonstration la plus parlante du problème que vous résolvez.
 - Chaque test est enregistré comme prospect (Admin → Leads, source « Test IA »).
-- Coûts maîtrisés : 5 tests par heure par visiteur et par e-mail, plafond global `AI_CHECK_DAILY_LIMIT` (200 par défaut, 0 pour désactiver).
+- Coûts maîtrisés : 5 tests par heure par visiteur et par e-mail, plafond global `AI_CHECK_DAILY_LIMIT` (20 proposé à l'installation, 200 si la ligne est absente, 0 pour désactiver).
 - Utilisez-le en rendez-vous commercial : lancez le test devant le prospect, sur sa marque, en direct.
 
 ### Trafic IA (prouver le retour sur investissement)
@@ -251,7 +228,7 @@ Chaque lundi à 06:40 UTC, chaque utilisateur reçoit **un seul e-mail** qui cou
 - les **pages en erreur pour les IA** (404, 500…), à corriger en priorité, et les pages qu’elles lisent le plus ;
 - l’évolution jour par jour.
 
-L’analyse se fait **dans le navigateur** : les journaux, qui contiennent les adresses IP des visiteurs, ne sont jamais envoyés au serveur (argument RGPD). Le Caddyfile active désormais le journal d’accès de votre propre serveur : `docker compose logs --no-log-prefix caddy > access.log`.
+L’analyse se fait **dans le navigateur** : les journaux, qui contiennent les adresses IP des visiteurs, ne sont jamais envoyés au serveur (argument RGPD). Le Caddyfile active désormais le journal d’accès de votre propre serveur : `cd /opt/mentazia && docker compose -f docker-compose.mentazia.yml logs --no-log-prefix caddy > access.log`.
 
 C’est la réponse à la question que pose tout client au bout de trois mois : « combien de clients l’IA m’a-t-elle apportés ? ».
 
@@ -333,7 +310,7 @@ Les IA s’appuient sur les moteurs de recherche : une page absente de Google ou
 **Google Search Console (positions, clics, pages indexées)** — à configurer une seule fois par vous :
 1. Dans https://console.cloud.google.com : créez un projet, puis activez **Google Search Console API**.
 2. IAM → Comptes de service → Créer. Puis Clés → Ajouter une clé → JSON : un fichier se télécharge.
-3. Collez ce fichier dans `GOOGLE_SERVICE_ACCOUNT_JSON` (`mentazia.sh` le demande et l’encode en base64), puis redémarrez.
+3. Encodez ce fichier en base64 (`base64 -w0 cle.json`) et collez le résultat dans `GOOGLE_SERVICE_ACCOUNT_JSON` (`sudo ./deploy/mentazia.sh config`, qui refuse le JSON brut), puis redémarrez.
 4. Chaque client ajoute l’adresse e-mail du compte de service (affichée sur sa page Référencement) comme **utilisateur avec accès restreint** dans sa Search Console, puis saisit sa propriété (`sc-domain:exemple.com` ou `https://www.exemple.com/`).
 Mentazia lit alors : clics, impressions, position moyenne et requêtes sur 28 jours, et l’état d’indexation de ses 10 pages clés (« Indexée », « Non indexée », « Exclue », « Inconnue de Google »). Accès en lecture seule.
 

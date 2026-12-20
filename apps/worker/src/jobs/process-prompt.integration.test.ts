@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
+import { MAX_PROMPT_CHARS } from "@workspace/lib/constants";
 import { db } from "@workspace/lib/db/db";
 import { brands, organization, promptRuns, prompts, usageEvents } from "@workspace/lib/db/schema";
+import { organizationFreePlans } from "@workspace/lib/db/schema-agency";
 import { eq } from "drizzle-orm";
 import type { Job } from "pg-boss";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -58,5 +60,43 @@ describe("process-prompt market", () => {
 		await db.update(brands).set({ aiCountry: "CM", aiLanguage: "en" }).where(eq(brands.id, brandId));
 
 		expect(await runPrompt(await addPrompt("best bank"))).toEqual([{ country: "CM", language: "en", how: "native" }]);
+	});
+});
+
+describe("process-prompt length guard", () => {
+	it("sends nothing for a prompt longer than a prompt may be", async () => {
+		vi.spyOn(console, "warn").mockImplementation(() => {});
+		expect(await runPrompt(await addPrompt("x".repeat(MAX_PROMPT_CHARS + 1)))).toEqual([]);
+		expect(await db.select().from(usageEvents).where(eq(usageEvents.brandId, brandId))).toEqual([]);
+	});
+});
+
+describe("process-prompt after a downgrade to fewer brands", () => {
+	it("keeps running the oldest brand and stops the one past the plan's brand count", async () => {
+		const newer = `${brandId}-newer`;
+		await db.insert(organizationFreePlans).values({ organizationId: brandId, activatedByUserId: "someone" });
+		await db.insert(brands).values({
+			id: newer,
+			organizationId: brandId,
+			name: "Acme Two",
+			website: "https://two.acme.sn",
+			onboarded: true,
+			createdAt: new Date(Date.now() + 60_000),
+		});
+		vi.stubEnv("DEPLOYMENT_MODE", "cloud");
+		vi.stubEnv("SCRAPE_TARGETS", "chatgpt:stub");
+		try {
+			const kept = await addPrompt("meilleure banque");
+			const [{ id: stopped }] = await db
+				.insert(prompts)
+				.values({ brandId: newer, value: "meilleure assurance" })
+				.returning({ id: prompts.id });
+			expect((await runPrompt(kept)).length).toBeGreaterThan(0);
+			expect(await runPrompt(stopped)).toEqual([]);
+		} finally {
+			await db.delete(promptRuns).where(eq(promptRuns.brandId, newer));
+			await db.delete(prompts).where(eq(prompts.brandId, newer));
+			await db.delete(brands).where(eq(brands.id, newer));
+		}
 	});
 });

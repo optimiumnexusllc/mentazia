@@ -1,4 +1,4 @@
-import { MAX_PROMPTS } from "./constants";
+import { MAX_PROMPT_CHARS, MAX_PROMPTS } from "./constants";
 
 /** Reported rather than dropped silently, since a vanished line is indistinguishable from a bug. */
 export interface SkippedLines {
@@ -6,6 +6,8 @@ export interface SkippedLines {
 	duplicateOfExisting: string[];
 	duplicateInPaste: string[];
 	overCapacity: string[];
+	/** Longer than MAX_PROMPT_CHARS: they block the paste too, since cutting a question changes it. */
+	tooLong: string[];
 }
 
 export interface BulkPromptParse {
@@ -36,6 +38,7 @@ export function parseBulkPrompts(text: string, options: ParseBulkPromptsOptions 
 		duplicateOfExisting: [],
 		duplicateInPaste: [],
 		overCapacity: [],
+		tooLong: [],
 	};
 
 	const withinPaste = new Set<string>();
@@ -44,6 +47,11 @@ export function parseBulkPrompts(text: string, options: ParseBulkPromptsOptions 
 		const value = raw.trim();
 		if (value.length === 0) {
 			skipped.blank += 1;
+			continue;
+		}
+
+		if (value.length > MAX_PROMPT_CHARS) {
+			skipped.tooLong.push(value);
 			continue;
 		}
 
@@ -70,7 +78,7 @@ export function parseBulkPrompts(text: string, options: ParseBulkPromptsOptions 
 	return { added, skipped };
 }
 
-/** Omits over-capacity lines: they block the paste, so the caller reports them as an error. */
+/** Omits over-capacity and too-long lines: they block the paste, so the caller reports them as an error. */
 export function describeSkipped(skipped: SkippedLines): string | null {
 	const parts: string[] = [];
 	const duplicates = skipped.duplicateOfExisting.length + skipped.duplicateInPaste.length;

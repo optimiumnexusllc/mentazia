@@ -41,15 +41,17 @@ function stripTags(html) {
 const NATIVE_FORM = /<form\b[^>]*\bmethod="(?:get|post)"[^>]*>[\s\S]*?<\/form>/gi;
 const SCRIPTED_CONTROL = /\sdata-(?:currency-pick|filter-pick|copy-target|calc-input)=/i;
 const CONTROL = /<(?:form|input|select|textarea|button)\b[^>]*>/gi;
+// A control React shows once it runs (the footer's cookie preferences): hidden, it does nothing on a page without React.
+const HIDDEN = /\shidden(?:=""|(?=[\s/>]))/i;
 
 /**
  * A control nothing would run on a page served without React: not in a form that posts or gets by
- * itself, not a <summary>, and not one of the site script's controls. React handlers (onClick,
+ * itself, not a <summary>, not hidden, and not one of the site script's controls. React handlers (onClick,
  * useEffect) leave no trace in the HTML, so a page that needs them must say so with interactive: true.
  */
 export function needsScript(body) {
 	const rest = body.replace(NATIVE_FORM, "").replace(/<summary\b[\s\S]*?<\/summary>/gi, "");
-	return (rest.match(CONTROL) ?? []).some((tag) => !SCRIPTED_CONTROL.test(tag));
+	return (rest.match(CONTROL) ?? []).some((tag) => !SCRIPTED_CONTROL.test(tag) && !HIDDEN.test(tag));
 }
 
 /** Everything the checks need from one page's HTML. */
@@ -80,6 +82,9 @@ export function parsePage(html) {
 			.filter(Boolean),
 		jsonLd,
 		hasModuleScript: /<script\b[^>]*type="module"/i.test(html),
+		hasModulePreload: /<link\b[^>]*\brel="modulepreload"/i.test(html),
+		// The server removes this marker when it strips React (apps/web/src/marketing/static-html.ts): left in, it was not recognized.
+		staticMarkerKept: /<meta\b[^>]*\bname="mentazia:static"/i.test(head),
 		interactive: needsScript(body),
 		text: stripTags(visibleBody),
 	};
@@ -211,6 +216,14 @@ export function checkPage(url, page, { staticDelivery = true } = {}) {
 		}
 	}
 	if (!page.alternates.some((alternate) => alternate.href === url)) errors.push("aucun hreflang ne désigne la page elle-même");
+	if (staticDelivery && page.staticMarkerKept) {
+		errors.push(
+			"page déclarée statique servie avec React et le code de l’app : le serveur n’a pas reconnu son marqueur mentazia:static (static-html.ts)",
+		);
+	}
+	if (staticDelivery && page.hasModulePreload && !page.hasModuleScript) {
+		errors.push("page servie sans React qui précharge encore des modules de l’app (modulepreload)");
+	}
 	if (staticDelivery && page.interactive && !page.hasModuleScript) {
 		errors.push(
 			"formulaire ou bouton qui ne marche pas sans React sur une page servie sans JavaScript : formulaire method=\"post\", contrôle du script du site (site-script.js) ou interactive: true dans son head",

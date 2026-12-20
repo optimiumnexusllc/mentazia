@@ -1,12 +1,13 @@
 /** @jsxRuntime automatic */
 // The pragma keeps this file rendering under tsx (the brand-kit script), which
 // compiles it outside any tsconfig that sets the automatic JSX runtime.
-import { DEFAULT_APP_NAME, ELMO_BRAND_COLOR } from "@workspace/config/constants";
+import { BRAND } from "@workspace/config/brand";
+import { DEFAULT_APP_NAME } from "@workspace/config/constants";
 import type { ReactNode } from "react";
 
-export const ACCENT_COLORS = ["#2563eb", "#f4d35e", "#ee964b", "#f95738"];
-export const DEFAULT_TAGLINE = "AI Search Optimization";
-export const DEFAULT_DESCRIPTION = "Track and optimize your brand's visibility across AI models.";
+export const ACCENT_COLORS: string[] = [BRAND.color, BRAND.accent];
+export const DEFAULT_TAGLINE: string = BRAND.tagline;
+export const DEFAULT_DESCRIPTION: string = BRAND.description;
 
 export const OG_WIDTH = 1200;
 export const OG_HEIGHT = 630;
@@ -25,7 +26,6 @@ const ZINC = {
 // Only the faces in OG_FONTS exist.
 const SANS = "Geist Sans";
 const MONO = "Geist Mono";
-const WORDMARK = "Titan One";
 
 function parseHex(color: string): number | undefined {
 	const hex = color.trim().replace(/^#/, "");
@@ -188,27 +188,22 @@ export interface OgHeaderOptions {
 	label?: string;
 }
 
-/** Wordmark (or whitelabel icon + name) on the left, optional label pill on the right. */
+/** The brand's icon and name on the left, optional label pill on the right. */
 export function OgHeader({ appName, iconDataUri, label }: OgHeaderOptions) {
-	const isElmo = appName === DEFAULT_APP_NAME;
 	return (
 		<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", height: 60 }}>
-			{isElmo ? (
-				<div style={{ fontFamily: WORDMARK, fontSize: 60, lineHeight: 1, color: ELMO_BRAND_COLOR }}>elmo</div>
-			) : (
-				<div style={{ display: "flex", alignItems: "center" }}>
-					{iconDataUri ? (
-						<img
-							src={iconDataUri}
-							alt=""
-							width={56}
-							height={56}
-							style={{ marginRight: 20, objectFit: "contain", borderRadius: 12 }}
-						/>
-					) : null}
-					<div style={{ fontSize: 40, fontWeight: 500, letterSpacing: -0.5, color: ZINC[950] }}>{appName}</div>
-				</div>
-			)}
+			<div style={{ display: "flex", alignItems: "center" }}>
+				{iconDataUri ? (
+					<img
+						src={iconDataUri}
+						alt=""
+						width={56}
+						height={56}
+						style={{ marginRight: 20, objectFit: "contain", borderRadius: 12 }}
+					/>
+				) : null}
+				<div style={{ fontSize: 40, fontWeight: 500, letterSpacing: -0.5, color: ZINC[950] }}>{appName}</div>
+			</div>
 			{label ? <OgLabel>{label}</OgLabel> : null}
 		</div>
 	);
@@ -246,8 +241,8 @@ function hostOf(url: string | undefined): string | undefined {
 }
 
 export function renderOgImage({ appName, title, description, accentColors, iconDataUri, label, url }: OgImageOptions) {
-	const isElmo = appName === DEFAULT_APP_NAME;
-	const colors = isElmo ? ACCENT_COLORS : (accentColors?.filter(Boolean).slice(0, 4) ?? []);
+	const isDefault = appName === DEFAULT_APP_NAME;
+	const colors = isDefault ? ACCENT_COLORS : (accentColors?.filter(Boolean).slice(0, 4) ?? []);
 	const heading = title || DEFAULT_TAGLINE;
 	const fontSize = titleFontSize(heading);
 	const short = fontSize >= 80;

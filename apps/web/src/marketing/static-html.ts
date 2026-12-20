@@ -50,7 +50,7 @@ function keepsScript(attributes: string): boolean {
 
 /** The page without the React runtime, or null when the page did not ask for it. */
 export function stripHydration(html: string): string | null {
-	if (!html.includes(STATIC_MARKER)) return null;
+	if (!STATIC_MARKER.test(html)) return null;
 	return html
 		.replace(STATIC_MARKER, "")
 		.replace(MODULE_PRELOAD, "")
@@ -125,7 +125,7 @@ export async function servePublicPage(
 	if (!servesSite || !isPage(request, response)) return response;
 	if (!isKnownSitePage(normalizePath(new URL(request.url).pathname))) return response;
 	const html = await response.text();
-	const personal = html.includes(PRIVATE_MARKER);
+	const personal = PRIVATE_MARKER.test(html);
 	const stripped = staticPages ? stripHydration(html) : null;
 	const headers = new Headers(response.headers);
 	headers.delete("content-length");

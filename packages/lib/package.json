@@ -89,6 +89,7 @@
 		"./onboarding": "./src/onboarding/index.ts",
 		"./site-audit": "./src/site-audit/index.ts",
 		"./site-audit/fixes": "./src/site-audit/fixes.ts",
+		"./site-audit/leads": "./src/site-audit/leads.ts",
 		"./site-audit/check-copy": "./src/site-audit/check-copy.ts",
 		"./mentions": "./src/mentions.ts",
 		"./analysis-versions": "./src/analysis-versions.ts",

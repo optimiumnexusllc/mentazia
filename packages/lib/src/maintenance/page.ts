@@ -27,6 +27,21 @@ const TEXT = {
 	},
 } as const;
 
+/**
+ * The page's only script: shows the expected end in the visitor's own time zone. Its CSP hash is
+ * allowed by the app's policy (apps/web/src/server.ts), so it runs under the nonce-based policy too.
+ */
+export const MAINTENANCE_SCRIPT = `
+document.querySelectorAll("time[data-local]").forEach(function (el) {
+	try {
+		var text = new Intl.DateTimeFormat(document.documentElement.lang === "en" ? "en-GB" : "fr-FR", {
+			weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZoneName: "shortOffset"
+		}).format(new Date(el.getAttribute("datetime")));
+		el.textContent = text.replace("GMT", "UTC").replace(/UTC[+\\u2212-]0(?![0-9:])/, "UTC");
+	} catch (e) {}
+});
+`;
+
 export function escapeHtml(text: string): string {
 	return text
 		.replaceAll("&", "&amp;")
@@ -131,16 +146,7 @@ ${contact}
 </div>
 <a class="admin" href="/auth/login">${t.admin}</a>
 </main>
-<script>
-document.querySelectorAll("time[data-local]").forEach(function (el) {
-	try {
-		var text = new Intl.DateTimeFormat(document.documentElement.lang === "en" ? "en-GB" : "fr-FR", {
-			weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZoneName: "shortOffset"
-		}).format(new Date(el.getAttribute("datetime")));
-		el.textContent = text.replace("GMT", "UTC").replace(/UTC[+\u2212-]0(?![0-9:])/, "UTC");
-	} catch (e) {}
-});
-</script>
+<script>${MAINTENANCE_SCRIPT}</script>
 </body>
 </html>`;
 }

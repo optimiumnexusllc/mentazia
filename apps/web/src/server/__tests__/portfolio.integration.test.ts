@@ -390,7 +390,8 @@ describe("pitch audits", () => {
 			open = resolve;
 		});
 		const first = convertProspectToBrand(ORG_A, prospectId);
-		await vi.waitFor(async () => expect(await gammas()).toHaveLength(1));
+		// The brand is written under the organization's quota lock and appears when that commits.
+		await vi.waitFor(async () => expect((await prospects.getProspect(ORG_A, prospectId)).status).toBe("converting"));
 		const settled = Promise.allSettled([first, convertProspectToBrand(ORG_A, prospectId)]);
 		await new Promise((resolve) => setTimeout(resolve, 200));
 		gate.hold = null;

@@ -4,7 +4,7 @@ import { BRAND } from "@workspace/config/brand";
 import { PLAN_KEYS, PLANS } from "@workspace/config/plans";
 import type { Locale } from "@workspace/i18n";
 import { runWithLocale } from "@workspace/i18n/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { decideHost, hostsFromEnv, requestLocale } from "@/lib/site-routing";
 import { CITIES, GLOSSARY, INDUSTRIES } from "../content";
 import { allPages, appRobots, llmsFullTxt, llmsTxt, sitemapEntries, siteRobots, siteSitemap } from "../feeds";
@@ -44,7 +44,7 @@ import { barometerHead, caseStudiesHead, methodologyHead } from "../proof-heads"
 import { canonicalMarketingPath, isAppPath } from "../routing";
 import { articleLd, jsonLdScript, marketingHead } from "../seo";
 import { HOW_FAQ, HOW_STEPS, SERVICE_PILLARS, SERVICE_PROCESS, SERVICES_FAQ } from "../services-content";
-import { STATIC_MARKER, STATIC_META, stripHydration, withSiteScript } from "../static-html";
+import { STATIC_META, stripHydration, withSiteScript } from "../static-html";
 import { atomFeed, rssFeed } from "../syndication";
 
 const hosts = hostsFromEnv({ PUBLIC_SITE_URL: "https://www.mentazia.com", APP_URL: "https://app.mentazia.com" });
@@ -361,8 +361,7 @@ describe("technical SEO of every page", () => {
 	});
 
 	it("lists the organization's profiles only when the operator configures them", () => {
-		const previous = process.env.BRAND_SAME_AS;
-		process.env.BRAND_SAME_AS = "https://www.linkedin.com/company/mentazia, http://insecure.example";
+		vi.stubEnv("BRAND_SAME_AS", "https://www.linkedin.com/company/mentazia, http://insecure.example");
 		try {
 			const organization = graphOf(runWithLocale("fr", aboutHead)).find((node) => node["@type"] === "Organization");
 			expect(organization?.sameAs).toEqual(["https://www.linkedin.com/company/mentazia"]);
@@ -370,8 +369,7 @@ describe("technical SEO of every page", () => {
 			expect(organization).not.toHaveProperty("foundingDate");
 			expect(organization?.logo).toMatchObject({ url: `${SITE_URL}/icons/mentazia-icon-512.png` });
 		} finally {
-			if (previous === undefined) delete process.env.BRAND_SAME_AS;
-			else process.env.BRAND_SAME_AS = previous;
+			vi.unstubAllEnvs();
 		}
 	});
 
@@ -531,14 +529,15 @@ describe("addresses and status codes", () => {
 });
 
 describe("delivery of content pages", () => {
-	const html = `<html><head>${STATIC_MARKER}<link rel="modulepreload" href="/assets/a.js"/><link rel="stylesheet" href="/a.css"/><script type="application/ld+json">{"a":1}</script><script defer src="/api/plausible/js/script" data-domain="x"></script></head><body><h1>T</h1><script>self.$_TSR={}</script><script type="module" async src="/assets/index.js"></script></body></html>`;
+	const staticTag = `<meta name="${STATIC_META.name}" content="${STATIC_META.content}" nonce="abc"/>`;
+	const html = `<html><head>${staticTag}<link rel="modulepreload" href="/assets/a.js"/><link rel="stylesheet" href="/a.css"/><script type="application/ld+json">{"a":1}</script><script defer src="/api/plausible/js/script" data-domain="x"></script></head><body><h1>T</h1><script>self.$_TSR={}</script><script type="module" async src="/assets/index.js"></script></body></html>`;
 
 	it("drops the app runtime and keeps structured data, analytics by URL and the language choice", () => {
 		const out = withSiteScript(stripHydration(html) ?? "");
 		expect(out).not.toContain("modulepreload");
 		expect(out).not.toContain('type="module"');
 		expect(out).not.toContain("$_TSR");
-		expect(out).not.toContain(STATIC_MARKER);
+		expect(out).not.toContain(STATIC_META.name);
 		expect(out).toContain('<script type="application/ld+json">{"a":1}</script>');
 		expect(out).toContain("/api/plausible/js/script");
 		expect(out).toContain('<link rel="stylesheet" href="/a.css"/>');
@@ -546,7 +545,7 @@ describe("delivery of content pages", () => {
 	});
 
 	it("leaves pages that keep JavaScript untouched", () => {
-		expect(stripHydration(html.replace(STATIC_MARKER, ""))).toBeNull();
+		expect(stripHydration(html.replace(staticTag, ""))).toBeNull();
 	});
 });
 

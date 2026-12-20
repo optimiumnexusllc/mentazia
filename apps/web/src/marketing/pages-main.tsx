@@ -534,7 +534,10 @@ export function PricingPage() {
 						fr: "Résiliation en un clic depuis le portail de facturation",
 						en: "Cancel in one click from the billing portal",
 					},
-					{ fr: "Virement ou mobile money sur demande", en: "Bank transfer or mobile money on request" },
+					{
+						fr: "Mobile money en francs CFA depuis votre compte, là où il est proposé ; virement sur demande",
+						en: "Mobile money in CFA francs from your account, where offered; bank transfer on request",
+					},
 				].map((fact) => (
 					<li key={fact.fr} className="flex items-center gap-1.5">
 						<IconCheck className="size-4 shrink-0 text-primary" aria-hidden />
@@ -544,8 +547,8 @@ export function PricingPage() {
 			</ul>
 			<p className="mx-auto max-w-3xl px-6 text-center text-sm text-muted-foreground">
 				{l({
-					fr: "Prix hors taxes éventuelles, payés dans la devise affichée. Les prix en francs CFA sont adaptés au marché local. Besoin de plus de marques, d’un tarif revendeur ou d’un paiement par mobile money ? Écrivez à ",
-					en: "Prices exclude any applicable taxes and are charged in the currency shown. CFA franc prices are set for the local market. Need more brands, reseller pricing or mobile money payment? Write to ",
+					fr: "Prix hors taxes éventuelles, payés dans la devise affichée. Les prix en francs CFA sont adaptés au marché local. Besoin de plus de marques, d’un tarif revendeur ou d’un paiement par virement ? Écrivez à ",
+					en: "Prices exclude any applicable taxes and are charged in the currency shown. CFA franc prices are set for the local market. Need more brands, reseller pricing or payment by bank transfer? Write to ",
 				})}
 				<a href={`mailto:${BRAND.supportEmail}`} className="font-medium text-primary underline underline-offset-4">
 					{BRAND.supportEmail}

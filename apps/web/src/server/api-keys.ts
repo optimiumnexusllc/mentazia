@@ -26,6 +26,7 @@ import { type ApiScope, permissionsToScopes, scopesToPermissions } from "@/lib/a
 import { readBrandRestriction } from "@/lib/auth/api-auth";
 import { requireAuthSession, requireOrganization } from "@/lib/auth/helpers";
 import { auth } from "@/lib/auth/server";
+import { nameText } from "@/lib/input-limits";
 
 const DAY_SECONDS = 86_400;
 
@@ -129,7 +130,7 @@ export const listApiKeysFn = createServerFn({ method: "GET" })
 
 const createInput = z.object({
 	organizationId: z.string(),
-	name: z.string().trim().min(1, "Donnez un nom à la clé"),
+	name: nameText().trim().min(1, "Donnez un nom à la clé"),
 	access: z.enum(["read", "write"]),
 	/** Null is every brand; `[]` is rejected rather than read as "all", which is
 	 * the reading that fails open. */

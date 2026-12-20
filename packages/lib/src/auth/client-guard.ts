@@ -36,13 +36,19 @@ async function organizationIdBySlug(slug: string): Promise<string | null> {
 	return row?.id ?? null;
 }
 
-/** The organization the endpoint will act on, as the plugin picks it: given id, then slug, then the active one. */
-async function targetOrganization(query: Fields, body: Fields, activeOrganizationId: string | null | undefined) {
-	const id = field(query, "organizationId") ?? field(body, "organizationId");
-	if (id) return id;
-	const slug = field(query, "organizationSlug") ?? field(body, "organizationSlug");
-	if (slug) return organizationIdBySlug(slug);
-	return activeOrganizationId ?? null;
+/**
+ * Every organization the request names, or the active one when it names none.
+ * The plugin picks one of them in its own order (slug before id today), so the
+ * guard checks them all rather than guessing which one it will use.
+ */
+async function targetOrganizations(query: Fields, body: Fields, activeOrganizationId: string | null | undefined) {
+	const ids = [field(query, "organizationId"), field(body, "organizationId")].filter((id): id is string => id !== null);
+	const slugs = [field(query, "organizationSlug"), field(body, "organizationSlug")].filter(
+		(slug): slug is string => slug !== null,
+	);
+	if (ids.length === 0 && slugs.length === 0) return activeOrganizationId ? [activeOrganizationId] : [];
+	const bySlug = await Promise.all(slugs.map(organizationIdBySlug));
+	return [...new Set([...ids, ...bySlug.filter((id): id is string => id !== null)])];
 }
 
 async function isClientOf(userId: string, organizationId: string): Promise<boolean> {
@@ -78,9 +84,11 @@ export function clientRoleGuard() {
 						const session = await getSessionFromCtx(ctx);
 						if (!session) return;
 						const active = (session.session as { activeOrganizationId?: string | null }).activeOrganizationId;
-						const target = await targetOrganization(ctx.query as Fields, ctx.body as Fields, active);
-						if (target && (await isClientOf(session.user.id, target))) {
-							throw new APIError("FORBIDDEN", { message: "Client access is limited to its brands" });
+						const targets = await targetOrganizations(ctx.query as Fields, ctx.body as Fields, active);
+						for (const target of targets) {
+							if (await isClientOf(session.user.id, target)) {
+								throw new APIError("FORBIDDEN", { message: "Client access is limited to its brands" });
+							}
 						}
 					}),
 				},

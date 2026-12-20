@@ -3,7 +3,7 @@ import { parseScrapeTargets } from "@workspace/config/scrape-targets";
 import { getDefaultDelayHours } from "@workspace/lib/constants";
 import { db } from "@workspace/lib/db/db";
 import { brands, promptRuns, prompts, reports } from "@workspace/lib/db/schema";
-import { getOrgEntitlementsMap } from "@workspace/lib/entitlements";
+import { brandsOverLimit, getOrgEntitlementsMap } from "@workspace/lib/entitlements";
 import {
 	PROCESS_PROMPT_QUEUE,
 	PROMPT_JOB_OPTIONS,
@@ -129,6 +129,23 @@ function groupPrompts(
 	return { byOrg, byBrand };
 }
 
+/** Enabled brands past their organization's brand count, across every organization. */
+function brandsOverLimitByOrg(
+	brandById: Map<string, EnabledBrand>,
+	entitlementsByOrg: Awaited<ReturnType<typeof getOrgEntitlementsMap>>,
+): Set<string> {
+	const byOrg = new Map<string, EnabledBrand[]>();
+	for (const brand of brandById.values())
+		byOrg.set(brand.organizationId, [...(byOrg.get(brand.organizationId) ?? []), brand]);
+	const over = new Set<string>();
+	for (const [orgId, orgBrands] of byOrg) {
+		const entitlements = entitlementsByOrg.get(orgId);
+		if (!entitlements) continue;
+		for (const id of brandsOverLimit(orgBrands, entitlements)) over.add(id);
+	}
+	return over;
+}
+
 /** A brand whose configuration doesn't resolve is skipped, not allowed to stop maintenance for everyone. */
 function resolveRunPlans(args: {
 	promptsByBrand: Map<string, EnabledPrompt[]>;
@@ -139,6 +156,7 @@ function resolveRunPlans(args: {
 	const planByPromptId = new Map<string, PromptRunPlan>();
 	const scrapeTargets = parseScrapeTargets(process.env.SCRAPE_TARGETS);
 	const defaultDelayHours = getDefaultDelayHours();
+	const overLimit = brandsOverLimitByOrg(args.brandById, args.entitlementsByOrg);
 
 	for (const [brandId, brandPrompts] of args.promptsByBrand) {
 		const brand = args.brandById.get(brandId);
@@ -149,9 +167,12 @@ function resolveRunPlans(args: {
 				scrapeTargets,
 				defaultDelayHours,
 				entitlements,
-				orgPrompts: args.promptsByOrg.get(brand.organizationId) ?? [],
+				orgPrompts: (args.promptsByOrg.get(brand.organizationId) ?? []).filter(
+					(prompt) => !overLimit.has(prompt.brandId),
+				),
 				brand: { enabledModels: brand.enabledModels, delayOverrideHours: brand.delayOverrideHours },
 				prompts: brandPrompts,
+				overBrandLimit: overLimit.has(brand.id),
 			});
 			for (const [promptId, plan] of plans) planByPromptId.set(promptId, plan);
 		} catch (error) {

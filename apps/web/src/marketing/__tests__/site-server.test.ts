@@ -5,8 +5,8 @@ import { cardTextFromHtml, ogImageResponse, ogPageOf, type Png } from "../og-ima
 import { parseInline } from "../resources/markdown";
 import { isKnownSitePage } from "../site-pages";
 import {
-	PRIVATE_MARKER,
-	STATIC_MARKER,
+	PRIVATE_META,
+	STATIC_META,
 	servePublicPage,
 	staticPagePolicy,
 	staticPagesEnabled,
@@ -21,6 +21,10 @@ const SITE = { servesSite: true, staticPages: true };
 // An inline script without attributes, capturing its code: matches "<script>a()</script>", not '<script type="module" src="/a.js"></script>'.
 // https://regex101.com/?flavor=javascript&regex=%3Cscript%3E%28%5B%5Cs%5CS%5D%2A%3F%29%3C%5C%2Fscript%3E&flags=g&testString=%3Cscript%3Ea%28%29%3C%2Fscript%3E%0A%3Cscript%20type%3D%22module%22%20src%3D%22%2Fa.js%22%3E%3C%2Fscript%3E
 const INLINE_SCRIPT = /<script>([\s\S]*?)<\/script>/g;
+
+// As TanStack renders them: every head tag carries the request's CSP nonce.
+const STATIC_TAG = `<meta name="${STATIC_META.name}" content="${STATIC_META.content}" nonce="abc"/>`;
+const PRIVATE_TAG = `<meta name="${PRIVATE_META.name}" content="${PRIVATE_META.content}" nonce="abc"/>`;
 
 const PNG: Png = new Uint8Array(new TextEncoder().encode("PNG"));
 const CACHED = 10;
@@ -122,12 +126,12 @@ describe("pages of the public site as served", () => {
 	it("lose the React runtime, gain the site script and a short public cache when static", async () => {
 		const response = await servePublicPage(
 			request("/tarifs"),
-			htmlResponse(pageHtml("Tarifs", "Prix", STATIC_MARKER)),
+			htmlResponse(pageHtml("Tarifs", "Prix", STATIC_TAG)),
 			SITE,
 		);
 		const html = await response.text();
 		expect(html).not.toContain('type="module"');
-		expect(html).not.toContain(STATIC_MARKER);
+		expect(html).not.toContain(STATIC_TAG);
 		expect(html).toContain("data-currency-pick");
 		expect(response.headers.get("cache-control")).toBe("public, max-age=300, stale-while-revalidate=600");
 		expect(response.headers.get("link")).toContain("/tarifs.md");
@@ -136,25 +140,25 @@ describe("pages of the public site as served", () => {
 	it("are never cached for others when they set a cookie or show a visitor's own result", async () => {
 		const withCookie = await servePublicPage(
 			request("/tarifs"),
-			htmlResponse(pageHtml("Tarifs", "Prix", STATIC_MARKER), OK, { "set-cookie": "a=1; Path=/" }),
+			htmlResponse(pageHtml("Tarifs", "Prix", STATIC_TAG), OK, { "set-cookie": "a=1; Path=/" }),
 			SITE,
 		);
 		expect(withCookie.headers.get("cache-control")).toBe("private, no-store");
 		const result = await servePublicPage(
 			request("/audit?r=abc"),
-			htmlResponse(pageHtml("Audit", "Résultat", `${STATIC_MARKER}${PRIVATE_MARKER}`)),
+			htmlResponse(pageHtml("Audit", "Résultat", `${STATIC_TAG}${PRIVATE_TAG}`)),
 			SITE,
 		);
 		expect(result.headers.get("cache-control")).toBe("private, no-store");
-		expect(await result.text()).not.toContain(PRIVATE_MARKER);
+		expect(await result.text()).not.toContain(PRIVATE_TAG);
 	});
 
 	it("leave the app, unknown pages and other hosts streaming and untouched", async () => {
-		const app = htmlResponse(pageHtml("App", "x", STATIC_MARKER));
+		const app = htmlResponse(pageHtml("App", "x", STATIC_TAG));
 		expect(await servePublicPage(request("/app/org/x"), app, SITE)).toBe(app);
-		const unknown = htmlResponse(pageHtml("x", "y", STATIC_MARKER));
+		const unknown = htmlResponse(pageHtml("x", "y", STATIC_TAG));
 		expect(await servePublicPage(request("/secteurs/nope"), unknown, SITE)).toBe(unknown);
-		const appHost = htmlResponse(pageHtml("x", "y", STATIC_MARKER));
+		const appHost = htmlResponse(pageHtml("x", "y", STATIC_TAG));
 		expect(await servePublicPage(request("/tarifs"), appHost, { ...SITE, servesSite: false })).toBe(appHost);
 	});
 
@@ -162,7 +166,7 @@ describe("pages of the public site as served", () => {
 		const UNPROCESSABLE = 422;
 		const answer = await servePublicPage(
 			request("/audit", { method: "POST" }),
-			htmlResponse(pageHtml("Audit", "x", `${STATIC_MARKER}${PRIVATE_MARKER}`), UNPROCESSABLE),
+			htmlResponse(pageHtml("Audit", "x", `${STATIC_TAG}${PRIVATE_TAG}`), UNPROCESSABLE),
 			SITE,
 		);
 		expect(answer.status).toBe(UNPROCESSABLE);
@@ -176,7 +180,7 @@ describe("pages of the public site as served", () => {
 		const policy =
 			"default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'";
 		const strict = staticPagePolicy(policy);
-		const page = await servePublicPage(request("/tarifs"), htmlResponse(pageHtml("Tarifs", "Prix", STATIC_MARKER)), {
+		const page = await servePublicPage(request("/tarifs"), htmlResponse(pageHtml("Tarifs", "Prix", STATIC_TAG)), {
 			...SITE,
 			staticPolicy: strict,
 		});

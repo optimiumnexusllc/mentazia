@@ -93,6 +93,17 @@ describe("better-auth's organization endpoints and the client role", () => {
 		).toBe(HTTP_FORBIDDEN);
 	});
 
+	it("refuses a client who names a made-up id beside the agency's slug, whichever one the plugin reads", async () => {
+		const mixed = [
+			`/organization/get-full-organization?organizationId=made-up-${tag}&organizationSlug=${ORG}`,
+			`/organization/list-members?organizationId=made-up-${tag}&organizationSlug=${ORG}`,
+			`/organization/list-members?organizationId=${OTHER_ORG}&organizationSlug=${ORG}`,
+			`/organization/get-full-organization?organizationId=${ORG}&organizationSlug=${OTHER_ORG}`,
+		];
+		const statuses = await Promise.all(mixed.map((path) => call(client.cookie, path)));
+		expect(statuses).toEqual(mixed.map(() => HTTP_FORBIDDEN));
+	});
+
 	it("still refuses once the client's session has the agency as its active organization", async () => {
 		await db.execute(`update session set active_organization_id = '${ORG}' where user_id = '${client.id}'`);
 		expect(await call(client.cookie, "/organization/list-members")).toBe(HTTP_FORBIDDEN);

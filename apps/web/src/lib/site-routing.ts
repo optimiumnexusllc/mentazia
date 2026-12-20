@@ -6,7 +6,7 @@
  * everywhere, as before.
  */
 
-import { type Locale, resolveLocale } from "@workspace/i18n";
+import { isLocale, type Locale, resolveLocale } from "@workspace/i18n";
 import { isMarketingPath, localeOfPath } from "@/marketing/paths";
 import { canonicalMarketingPath, isAppPath } from "@/marketing/routing";
 
@@ -36,7 +36,6 @@ const SITE_ASSET_EXACT = new Set([
 	"/brand-facts.json",
 	"/favicon.ico",
 	"/api/health",
-	"/api/og",
 	"/api/manifest",
 	"/api/site-icon",
 ]);
@@ -93,11 +92,20 @@ export function decideHost(url: URL, hosts: Hosts | null): HostDecision {
  * is its own indexable page; server functions follow the page that called them.
  * Everything else keeps the visitor's cookie or browser language.
  */
+/** The language a legal page's address asks for, if any (?lang=fr or ?lang=en; see legalPagePath). */
+function legalPageLocale(url: URL): Locale | undefined {
+	if (!url.pathname.startsWith("/legal/")) return undefined;
+	const lang = url.searchParams.get("lang");
+	return isLocale(lang) ? lang : undefined;
+}
+
 export function requestLocale(request: Request, onSite: boolean): Locale {
 	const url = new URL(request.url);
 	// "/" is the app's entry except on the public site's own host.
 	const marketing = (path: string) => isMarketingPath(path) && (path !== "/" || onSite);
 	if (marketing(url.pathname)) return localeOfPath(url.pathname);
+	const legal = legalPageLocale(url);
+	if (legal) return legal;
 	if (url.pathname.startsWith("/_serverFn")) {
 		const referer = request.headers.get("referer");
 		if (referer) {

@@ -152,6 +152,8 @@ LABEL org.opencontainers.image.title="Mentazia tools" \
 	org.opencontainers.image.version="${VERSION}" \
 	org.opencontainers.image.revision="${REVISION}" \
 	org.opencontainers.image.source="${SOURCE}"
+# Without it, Better Auth builds links (admin invitation) on http://localhost:3000 instead of APP_URL.
+ENV NODE_ENV=production
 USER node
 ENTRYPOINT ["/sbin/tini", "--"]
 CMD ["sh"]

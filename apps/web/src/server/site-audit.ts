@@ -4,6 +4,7 @@ import { db } from "@workspace/lib/db/db";
 import { auditLeads, brands } from "@workspace/lib/db/schema";
 import { type AuditOptions, auditSite, type SiteAuditResult, UnsafeUrlError } from "@workspace/lib/site-audit";
 import { desc, eq } from "drizzle-orm";
+import { takeManualSlot } from "@/lib/manual-slot";
 import { addressGroup } from "./client-address";
 import { allHaveRoom, DAY_MS, emailLimitKey, HOUR_MS, type Limit, limitFromEnv, takeSlots } from "./public-limits";
 import { VisitorError } from "./visitor-error";
@@ -11,14 +12,34 @@ import { VisitorError } from "./visitor-error";
 const BRAND_CACHE_MS = 10 * 60_000;
 const brandCache = new Map<string, { at: number; result: SiteAuditResult }>();
 
-/** Audits a brand's own website; a fresh result is reused for ten minutes unless asked to rerun. */
-export async function auditBrandSite(brandId: string, force: boolean): Promise<SiteAuditResult> {
+const BRAND_RERUN_GAP_MS = 60_000;
+/** PageSpeed alone can take a minute. */
+const BRAND_TIMEOUT_MS = 120_000;
+
+export interface BrandAuditDeps {
+	audit?: (url: string, options: AuditOptions) => Promise<SiteAuditResult>;
+}
+
+/**
+ * Audits a brand's own website; a fresh result is reused for ten minutes unless asked to rerun.
+ * A rerun takes a per-brand slot and one of the server's audit places, as the free audit does.
+ */
+export async function auditBrandSite(
+	brandId: string,
+	force: boolean,
+	deps: BrandAuditDeps = {},
+): Promise<SiteAuditResult> {
 	const cached = brandCache.get(brandId);
 	if (!force && cached && Date.now() - cached.at < BRAND_CACHE_MS) return cached.result;
 	const [brand] = await db.select({ website: brands.website }).from(brands).where(eq(brands.id, brandId)).limit(1);
 	if (!brand) throw new Error(tl("Marque introuvable", "Brand not found"));
-	// Brand audits include speed when a PageSpeed key is configured (Google refuses nearly all keyless calls).
-	const result = await runAudit(brand.website, { pageSpeedKey: getEnv("PAGESPEED_API_KEY", "") || undefined });
+	const audit = deps.audit ?? runAudit;
+	const limits = { ...publicAuditLimits(), timeoutMs: BRAND_TIMEOUT_MS };
+	const result = await withAuditPlace(limits, async () => {
+		takeManualSlot(`site-audit:${brandId}`, BRAND_RERUN_GAP_MS);
+		// Brand audits include speed when a PageSpeed key is configured (Google refuses nearly all keyless calls).
+		return await audit(brand.website, { pageSpeedKey: getEnv("PAGESPEED_API_KEY", "") || undefined });
+	});
 	brandCache.set(brandId, { at: Date.now(), result });
 	return result;
 }

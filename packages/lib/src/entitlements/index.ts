@@ -1,4 +1,12 @@
 export {
+	type BrandForLimit,
+	brandOverPlanLimit,
+	brandsOverLimit,
+	brandsWithinLimit,
+	isOverBrandLimit,
+	orgBrandsForLimit,
+} from "./brand-limit";
+export {
 	assertAllowed,
 	assertCadenceAllowed,
 	assertCanAddPrompts,

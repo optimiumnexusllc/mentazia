@@ -6,7 +6,9 @@
 
 import { BRAND } from "@workspace/config/brand";
 import { SERVICE_OFFERS } from "@workspace/config/geo-services";
+import { legalPagePath } from "@workspace/config/legal";
 import { AGENCY_TOOLS_PLANS, PLAN_KEYS, PLANS } from "@workspace/config/plans";
+import { LOCALES } from "@workspace/i18n";
 import { AI_CRAWLERS } from "@workspace/lib/site-audit/crawlers";
 import { LEGAL_CONTENT } from "@/lib/legal-content";
 import { acquisitionPages } from "./acquisition/pages";
@@ -180,8 +182,8 @@ export function siteSitemap(extra: SitemapEntry[] = []): string {
 }
 
 export function appSitemap(appUrl: string): string {
-	const entries = Object.keys(LEGAL_CONTENT).map((slug) =>
-		urlEntry(`${appUrl}/legal/${slug}`, null, "0.3", SITE_UPDATED),
+	const entries = Object.keys(LEGAL_CONTENT).flatMap((slug) =>
+		LOCALES.map((locale) => urlEntry(`${appUrl}${legalPagePath(slug, locale)}`, null, "0.3", SITE_UPDATED)),
 	);
 	return `${SITEMAP_OPEN}\n${entries.join("\n")}\n</urlset>\n`;
 }

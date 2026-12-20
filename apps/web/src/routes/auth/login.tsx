@@ -8,7 +8,15 @@
  */
 
 import { IconBrandGoogle } from "@tabler/icons-react";
-import { createFileRoute, Link, redirect, useNavigate, useRouteContext, useRouter } from "@tanstack/react-router";
+import {
+	createFileRoute,
+	Link,
+	Navigate,
+	redirect,
+	useNavigate,
+	useRouteContext,
+	useRouter,
+} from "@tanstack/react-router";
 import { MCP_AUTHORIZE_ENDPOINT } from "@workspace/config/constants";
 import type { ClientConfig } from "@workspace/config/types";
 import { tl } from "@workspace/i18n";
@@ -56,6 +64,9 @@ interface LoginSearch extends AttributionParams {
 export const Route = createFileRoute("/auth/login")({
 	validateSearch: (search: Record<string, unknown>): LoginSearch => search,
 	beforeLoad: async ({ context, search }) => {
+		// A local instance's first visitor creates its owner account.
+		const config = context.clientConfig;
+		if (config?.mode === "local" && !config.hasUsers) throw redirect({ to: "/auth/register" });
 		// The authorization endpoint can send a signed-in browser back here to
 		// sign in again, so forwarding to it could go round forever.
 		if (search.sig) return;
@@ -98,10 +109,7 @@ function LoginPage() {
 		return <DemoLogin destination={destination} />;
 	}
 
-	if (mode === "local" && !hasUsers) {
-		window.location.href = "/auth/register";
-		return null;
-	}
+	if (mode === "local" && !hasUsers) return <Navigate to="/auth/register" replace />;
 
 	return (
 		<EmailPasswordLogin

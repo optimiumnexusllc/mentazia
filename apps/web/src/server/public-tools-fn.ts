@@ -9,6 +9,7 @@ import type { SiteAuditResult } from "@workspace/lib/site-audit";
 import { z } from "zod";
 import { NOT_KEPT_HEADERS } from "@/marketing/delivery-meta";
 import type { FormError } from "@/marketing/tools/form-error";
+import type { PublicQuoteResult } from "./geo-services-public";
 
 export interface PublicToolView<R> {
 	values: Record<string, string | string[]>;
@@ -62,4 +63,4 @@ export const getAiCheckPageFn = createServerFn({ method: "GET" })
 
 export const getQuoteOutcomeFn = createServerFn({ method: "GET" })
 	.validator(input)
-	.handler(async ({ data }) => await page<{ ok: true }>("quote", data.token));
+	.handler(async ({ data }) => await page<PublicQuoteResult>("quote", data.token));

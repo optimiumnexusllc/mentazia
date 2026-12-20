@@ -4,13 +4,29 @@
  * server functions in `@/server/onboarding` stay free of direct db imports.
  */
 
+import { tl } from "@workspace/i18n";
 import { extractDomain } from "@workspace/lib/citations/domain-categories";
+import { ANALYZE_BRAND_RUNS_PER_DAY } from "@workspace/lib/constants";
+import { db } from "@workspace/lib/db/db";
+import { brands } from "@workspace/lib/db/schema";
+import { getOrgEntitlements } from "@workspace/lib/entitlements";
 import type { AiLocale } from "@workspace/lib/markets";
 import { cleanOnboardingUrl, type OnboardingSuggestion } from "@workspace/lib/onboarding";
+import { eq } from "drizzle-orm";
 import { getBoss } from "@/lib/boss-client";
-import { cancelLatestBrandJob, IN_FLIGHT_STATES, latestBrandJob, readBrandJob } from "@/lib/brand-jobs";
+import {
+	brandJobs,
+	cancelLatestBrandJob,
+	describeWait,
+	IN_FLIGHT_STATES,
+	readBrandJob,
+	runsInLastDay,
+} from "@/lib/brand-jobs";
+import { takeManualSlot } from "@/lib/manual-slot";
 
 const ANALYZE_BRAND_QUEUE = "analyze-brand";
+
+const START_GAP_MS = 30_000;
 
 const GENERIC_FAILURE = "L’analyse de la marque a échoué. Veuillez réessayer.";
 
@@ -23,7 +39,8 @@ export type AnalyzeBrandStatus =
 export interface AnalyzeBrandInput {
 	/** Brand id (== org id) the analysis belongs to. Must be access-checked by the caller. */
 	brandId: string;
-	website: string;
+	/** Ignored: the job reads the brand's stored site and name, so a caller can't point it elsewhere. */
+	website?: string;
 	brandName?: string;
 	/** The market prompts are suggested for, as the person confirmed it. */
 	market?: AiLocale;
@@ -39,32 +56,52 @@ function analysisKey(website: string): string {
 }
 
 /**
- * Enqueue a brand analysis, deduped by the brand + page it runs for.
+ * Enqueue a brand analysis of the brand's own site, deduped by the page it runs for.
  *
  * If an analysis for this page is already in flight we reuse it instead of
  * paying for a second run; once a job reaches a terminal state a fresh analysis
- * is allowed again (so "try again" works).
+ * is allowed again (so "try again" works), within a daily cap per brand and
+ * only while the organization's plan runs.
  *
  * We guard with an explicit in-flight check rather than pg-boss's `singletonKey`
  * because that would be a no-op here: `singleton_key` only enforces uniqueness
  * under a non-standard queue policy (short/singleton/stately) or with a
  * `singletonSeconds` window, and this queue uses the default `standard` policy
- * with no window. The check-then-send isn't atomic, but the analyze button is a
- * deliberate, low-frequency action (and disabled while running), so the worst
- * case — two near-simultaneous clicks racing past the check — is rare and
- * merely costs a duplicate run.
+ * with no window. The manual slot, taken after the checks, keeps two clicks
+ * racing past them from both enqueuing.
  */
 export async function enqueueAnalyzeBrand(input: AnalyzeBrandInput): Promise<void> {
-	const boss = await getBoss();
-	const key = analysisKey(input.website);
+	const brand = await db.query.brands.findFirst({ where: eq(brands.id, input.brandId) });
+	if (!brand) throw new Error("Brand not found");
+	const entitlements = await getOrgEntitlements(brand.organizationId);
+	if (!entitlements.unlimited && !entitlements.trackingActive) {
+		throw new Error(
+			tl("L’analyse de la marque demande une offre active.", "Analyzing the brand needs an active plan."),
+		);
+	}
 
-	const latest = await latestBrandJob(ANALYZE_BRAND_QUEUE, input.brandId);
+	const job = { ...input, website: brand.website || (input.website ?? ""), brandName: brand.name };
+	const key = analysisKey(job.website);
+	const jobs = await brandJobs(ANALYZE_BRAND_QUEUE, input.brandId);
+	const latest = jobs[0];
 	const latestWebsite = typeof latest?.data?.website === "string" ? latest.data.website : "";
 	if (latest && IN_FLIGHT_STATES.has(latest.state) && analysisKey(latestWebsite) === key) {
 		return;
 	}
 
-	await boss.send(ANALYZE_BRAND_QUEUE, input);
+	const { used, resetsAt } = runsInLastDay(jobs);
+	if (used >= ANALYZE_BRAND_RUNS_PER_DAY) {
+		throw new Error(
+			tl(
+				`Cette marque a déjà été analysée ${ANALYZE_BRAND_RUNS_PER_DAY} fois aujourd’hui. Réessayez dans ${describeWait(resetsAt)}.`,
+				`This brand has been analyzed ${ANALYZE_BRAND_RUNS_PER_DAY} times today. Try again in ${describeWait(resetsAt)}.`,
+			),
+		);
+	}
+	takeManualSlot(`analyze-brand:${input.brandId}`, START_GAP_MS);
+
+	const boss = await getBoss();
+	await boss.send(ANALYZE_BRAND_QUEUE, job);
 }
 
 export async function getAnalyzeBrandStatus(brandId: string): Promise<AnalyzeBrandStatus> {

@@ -28,6 +28,7 @@ export interface AnalyticsConfig {
 	plausibleDomain?: string;
 	clarityProjectId?: string;
 	posthogKey?: string;
+	posthogHost?: string;
 	/** Only set on deployments we operate (cloud and demo). */
 	crispWebsiteId?: string;
 }
