@@ -268,3 +268,30 @@ describe("subscribers left on a replaced price", () => {
 		});
 	});
 });
+
+describe("customer portal proration", () => {
+	it("makes the default portal invoice a plan change at once, then finds nothing left", async () => {
+		const fake = await synced();
+		fake.portal = { id: "bpc_dash", proration_behavior: "none" };
+		const client = fake.asStripe<CatalogClient>();
+		const state = await readCatalogState(client);
+		expect(state.portal).toEqual({ status: "proration", configurationId: "bpc_dash", proration: "none" });
+		expect(state.actions).toEqual([{ kind: "portal-proration", configurationId: "bpc_dash" }]);
+		expect((await run(client, state)).failed).toBeNull();
+		expect(fake.callsTo("billingPortal.configurations.update")[0]?.params).toMatchObject({
+			id: "bpc_dash",
+			features: { subscription_update: { proration_behavior: "always_invoice" } },
+		});
+		const after = await readCatalogState(client);
+		expect(after.portal.status).toBe("ok");
+		expect(after.actions).toEqual([]);
+	});
+
+	it("reports a portal never saved in the dashboard, which no API step can fix", async () => {
+		const fake = await synced();
+		fake.portal = null;
+		const state = await readCatalogState(fake.asStripe<CatalogClient>());
+		expect(state.portal).toEqual({ status: "missing" });
+		expect(state.actions).toEqual([]);
+	});
+});

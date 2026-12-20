@@ -194,6 +194,7 @@ gl_check_stripe_prices() {
 	local output
 	if ((GOLIVE_QUICK)); then
 		gl_add stripe.prices todo "Stripe : prix synchronisés" "non vérifié (--quick)" "/admin/billing → Prix"
+		gl_add stripe.portal todo "Stripe : portail client" "non vérifié (--quick)" "/admin/billing → Prix"
 		return 0
 	fi
 	output="$( (cmd_stripe_setup --dry-run) 2>/dev/null || true)"
@@ -202,6 +203,13 @@ gl_check_stripe_prices() {
 	else
 		gl_add stripe.prices blocker "Stripe : prix synchronisés" "des prix manquent ou diffèrent dans Stripe" \
 			"https://app.$(get_env DOMAIN)/admin/billing → Synchroniser (ou $(gl_mentazia stripe-setup))"
+	fi
+	# Without immediate proration, an upgrade made in the portal grants the higher plan before it is paid.
+	if grep -q '= the customer portal invoices plan changes at once' <<<"$output"; then
+		gl_add stripe.portal ok "Stripe : portail client" "un changement d'offre est facturé immédiatement"
+	else
+		gl_add stripe.portal blocker "Stripe : portail client" "portail absent ou changement d'offre non facturé immédiatement" \
+			"Tableau de bord Stripe → Paramètres → Facturation → Portail client (enregistrez-le), puis https://app.$(get_env DOMAIN)/admin/billing → Synchroniser"
 	fi
 }
 

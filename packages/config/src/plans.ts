@@ -96,6 +96,9 @@ export const MAX_STANDARD_RUNS_PER_DAY = 7;
 /** Dunning: how long past_due keeps tracking alive before it pauses. */
 export const PAST_DUE_GRACE_DAYS = 7;
 
+/** An "active" subscription this long past its period end is stale: it pauses until Stripe confirms it. */
+export const STALE_ACTIVE_GRACE_DAYS = 7;
+
 /** Extra premium prompt/model slots, on the plans that sell the tier. */
 export const PREMIUM_ADDON_MONTHLY_USD = 5;
 

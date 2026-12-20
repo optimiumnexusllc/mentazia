@@ -9,6 +9,7 @@ import {
 	isPlanKey,
 	MAX_STANDARD_RUNS_PER_DAY,
 	PAST_DUE_GRACE_DAYS,
+	STALE_ACTIVE_GRACE_DAYS,
 	PLANS,
 	type PlanKey,
 	PREMIUM_RUNS_PER_DAY,
@@ -107,22 +108,36 @@ export interface SubscriptionSnapshot {
 	status: string;
 	/** Lowercased by the plugin. */
 	plan: string;
+	/**
+	 * Stripe moves the period to the renewal even when its invoice fails, so on a
+	 * past_due row this is when the unpaid period began.
+	 */
+	periodStart?: Date | null;
 	periodEnd: Date | null;
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 /**
  * A scheduled cancellation stays "active" until the period ends, as Stripe keeps
- * it. past_due leaves grace PAST_DUE_GRACE_DAYS after the period that failed to renew.
+ * it. past_due leaves grace PAST_DUE_GRACE_DAYS after the unpaid period began.
+ * An "active" row whose period ended more than STALE_ACTIVE_GRACE_DAYS ago missed
+ * the webhooks that should have renewed or ended it; it pauses rather than ends,
+ * so a lost renewal event never cuts a paying customer off.
  */
 export function deriveSubscriptionStanding(subscription: SubscriptionSnapshot | null, now: Date): SubscriptionStanding {
 	if (!subscription) return "none";
 	switch (subscription.status) {
 		case "active":
-		case "trialing":
+		case "trialing": {
+			const { periodEnd } = subscription;
+			if (periodEnd && now.getTime() > periodEnd.getTime() + STALE_ACTIVE_GRACE_DAYS * DAY_MS) return "paused";
 			return "active";
+		}
 		case "past_due": {
-			if (!subscription.periodEnd) return "grace";
-			const graceEndsMs = subscription.periodEnd.getTime() + PAST_DUE_GRACE_DAYS * 24 * 60 * 60 * 1000;
+			const unpaidSince = subscription.periodStart ?? subscription.periodEnd;
+			if (!unpaidSince) return "grace";
+			const graceEndsMs = unpaidSince.getTime() + PAST_DUE_GRACE_DAYS * DAY_MS;
 			return now.getTime() <= graceEndsMs ? "grace" : "paused";
 		}
 		default:
