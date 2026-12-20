@@ -3,9 +3,11 @@ import type { BillingPriceLine } from "../db/schema-billing";
 import { RateBook } from "../revenue/fx";
 import {
 	eurEquivalent,
+	firstInvoiceAmount,
 	formatMinor,
 	isOpenDispute,
 	minorToDecimalString,
+	minorToMajor,
 	monthMovement,
 	mrrByCurrency,
 	refundsBetween,
@@ -208,5 +210,21 @@ describe("disputes and links", () => {
 	it("links to the customer in the dashboard of the right mode", () => {
 		expect(stripeCustomerUrl("cus_1", false)).toBe("https://dashboard.stripe.com/test/customers/cus_1");
 		expect(stripeCustomerUrl("cus_1", true)).toBe("https://dashboard.stripe.com/customers/cus_1");
+	});
+});
+
+describe("first invoice of a checkout", () => {
+	it("charges the period's lines, in the subscription's own currency, after every discount", () => {
+		expect(firstInvoiceAmount({ lines: [line(149_000, "month"), line(3000, "month", 2)], discounts: [] })).toBe(
+			155_000,
+		);
+		expect(
+			firstInvoiceAmount({
+				lines: [line(29_000, "year")],
+				discounts: [{ percentOff: 50, amountOff: null, duration: "once", end: null }],
+			}),
+		).toBe(14_500);
+		expect(minorToMajor(155_000, "xof")).toBe(155_000);
+		expect(minorToMajor(2900, "eur")).toBe(29);
 	});
 });

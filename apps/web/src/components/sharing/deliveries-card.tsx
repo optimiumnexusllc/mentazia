@@ -38,7 +38,11 @@ export function DeliveriesCard({ deliveries }: { deliveries: DeliveryEntry[] }) 
 						</TableHeader>
 						<TableBody>
 							{deliveries.map((entry) => {
-								const status = STATUS[entry.status];
+								// A skipped line with a reason was not sent on our side (brand off, plan without reports).
+								const status =
+									entry.status === "skipped" && entry.error
+										? { fr: "Non envoyé", en: "Not Sent", variant: "outline" as const }
+										: STATUS[entry.status];
 								return (
 									<TableRow key={entry.id}>
 										<TableCell>{formatDateTime(entry.createdAt)}</TableCell>
@@ -50,7 +54,13 @@ export function DeliveriesCard({ deliveries }: { deliveries: DeliveryEntry[] }) 
 										</TableCell>
 										<TableCell>
 											<Badge variant={status.variant}>{tl(status.fr, status.en)}</Badge>
-											{entry.error && <span className="mt-1 block text-xs text-destructive">{entry.error}</span>}
+											{entry.error && (
+												<span
+													className={`mt-1 block text-xs ${entry.status === "failed" ? "text-destructive" : "text-muted-foreground"}`}
+												>
+													{entry.error}
+												</span>
+											)}
 										</TableCell>
 									</TableRow>
 								);

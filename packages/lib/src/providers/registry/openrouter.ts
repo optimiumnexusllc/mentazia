@@ -2,6 +2,7 @@ import { getCredential } from "../../secrets";
 import { type Citation, normalizeCitationTitle } from "../../text-extraction";
 import { API_PROVIDER_MAX_OUTPUT_TOKENS, configuredWhen, reportedWebQueries, warnIfOutputCapped } from "../config";
 import { type AiLocale, INSTRUCTED, type Localization, localeInstruction, NATIVE } from "../localization";
+import { answerSignal } from "../timeouts";
 import type {
 	ConversationInput,
 	ConversationResult,
@@ -104,6 +105,7 @@ export const openrouter: Provider = {
 			async (messages) => {
 				const res = await fetch(OPENROUTER_API_URL, {
 					method: "POST",
+					signal: answerSignal(),
 					headers: openrouterHeaders(),
 					body: JSON.stringify({
 						model: modelSlug,
@@ -145,6 +147,7 @@ export const openrouter: Provider = {
 		}
 		const res = await fetch(OPENROUTER_API_URL, {
 			method: "POST",
+			signal: answerSignal(),
 			headers: openrouterHeaders(),
 			body: JSON.stringify(body),
 		});
@@ -197,6 +200,7 @@ export const openrouter: Provider = {
 		// that carry web search citations.
 		const res = await fetch(OPENROUTER_API_URL, {
 			method: "POST",
+			signal: answerSignal(),
 			headers: openrouterHeaders(),
 			body: JSON.stringify(body),
 		});

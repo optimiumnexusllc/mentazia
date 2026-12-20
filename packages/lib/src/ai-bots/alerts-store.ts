@@ -6,13 +6,21 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { promises as dnsPromises } from "node:dns";
 import https from "node:https";
+import { isIP } from "node:net";
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { db } from "../db/db";
 import { brands } from "../db/schema";
 import { aiBotAlerts, aiCollectSettings, aiReferralDaily } from "../db/schema-ai-bots";
 import { SEALED } from "../sealed-contexts";
 import { openSecret, sealSecret } from "../secret-box";
-import { guardedLookup, normalizeAuditUrl } from "../site-audit/safe-fetch";
+import {
+	assertPublicUrl,
+	guardedLookup,
+	isPublicAddress,
+	normalizeAuditUrl,
+	type Resolver,
+	UnsafeUrlError,
+} from "../site-audit/safe-fetch";
 import { type DetectedAlert, detectAlerts } from "./alerts";
 import { fetchRobots, robotsFindings } from "./robots-check";
 import { crawlerRows, dayRange } from "./view";
@@ -126,9 +134,14 @@ export function webhookUrl(input: string): URL {
 
 export type WebhookPoster = (url: URL, body: string, headers: Record<string, string>) => Promise<number>;
 
-/** POST on a connection pinned to a checked public address; no redirect followed. */
-const pinnedPost: WebhookPoster = (url, body, headers) =>
-	new Promise((resolve, reject) => {
+/**
+ * POST on a connection pinned to a checked public address; no redirect followed. Node skips `lookup` for an
+ * IP literal, so a literal is checked here.
+ */
+const pinnedPost: WebhookPoster = (url, body, headers) => {
+	const host = url.hostname.replace(/^\[|\]$/g, "");
+	if (isIP(host) && !isPublicAddress(host)) return Promise.reject(new UnsafeUrlError("address"));
+	return new Promise((resolve, reject) => {
 		const req = https.request(
 			url,
 			{
@@ -146,6 +159,7 @@ const pinnedPost: WebhookPoster = (url, body, headers) =>
 		req.on("error", reject);
 		req.end(body);
 	});
+};
 
 export async function sendWebhook(
 	url: string,
@@ -170,7 +184,11 @@ export async function sendWebhook(
 }
 
 /** A new signing secret, returned this once and stored sealed. */
-export async function setAlertWebhook(brandId: string, url: string | null): Promise<{ secret: string | null }> {
+export async function setAlertWebhook(
+	brandId: string,
+	url: string | null,
+	resolve?: Resolver,
+): Promise<{ secret: string | null }> {
 	if (url === null) {
 		await db
 			.update(aiCollectSettings)
@@ -178,7 +196,14 @@ export async function setAlertWebhook(brandId: string, url: string | null): Prom
 			.where(eq(aiCollectSettings.brandId, brandId));
 		return { secret: null };
 	}
-	const checked = webhookUrl(url).toString();
+	const parsed = webhookUrl(url);
+	try {
+		await assertPublicUrl(parsed, resolve);
+	} catch (error) {
+		if (error instanceof UnsafeUrlError) throw new WebhookUrlError("address");
+		throw error;
+	}
+	const checked = parsed.toString();
 	const secret = `whsec_${randomBytes(SECRET_BYTES).toString("base64url")}`;
 	await db
 		.update(aiCollectSettings)

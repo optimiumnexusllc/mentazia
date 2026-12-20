@@ -60,6 +60,7 @@ function toEntitlements(
 			? {
 					status: subscriptionRow.status ?? "incomplete",
 					plan: subscriptionRow.plan,
+					periodStart: subscriptionRow.periodStart,
 					periodEnd: subscriptionRow.periodEnd,
 				}
 			: null,

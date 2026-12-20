@@ -24,6 +24,14 @@ export const EN_EXTRA: Record<string, string> = {
 	Organisation: "Organization",
 	Marque: "Brand",
 
+	// Return from Stripe Checkout
+	"Nous attendons la confirmation du paiement par Stripe. Cela prend quelques secondes.":
+		"We are waiting for Stripe to confirm the payment. This takes a few seconds.",
+	"Paiement pas encore confirmé": "Payment Not Confirmed Yet",
+	"Vérifier à nouveau": "Check Again",
+	"Le problème persiste ? Contactez-nous en indiquant l’adresse e-mail de votre compte, sans payer une seconde fois.":
+		"Still stuck? Contact us with your account’s e-mail address, without paying a second time.",
+
 	// Sign-up and sign-in panel
 	"Voyez si ChatGPT, Gemini et Google AI recommandent votre marque":
 		"See whether ChatGPT, Gemini and Google AI recommend your brand",

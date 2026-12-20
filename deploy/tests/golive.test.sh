@@ -29,7 +29,7 @@ ready_for_launch() {
 	echo 'https://app.example.test/api/auth/stripe/webhook|2026-12-13 10:00:00.123+00' >"$FAKE_DIR/sql/webhook"
 	echo 'pawapay|live|t|t|t' >"$FAKE_DIR/sql/mm"
 	echo 0 >"$FAKE_DIR/tools/smoke.code"
-	echo '= every catalog price is already in Stripe' >"$FAKE_DIR/tools/stripe-setup.out"
+	printf '%s\n' '= every catalog price is already in Stripe' '= the customer portal invoices plan changes at once' >"$FAKE_DIR/tools/stripe-setup.out"
 	route https://api.resend.com/domains 200 '{"data":[{"id":"d0","name":"other.test","status":"pending"},{"id":"d1","name":"mail.example.test","status":"verified","region":"eu-west-1"}]}'
 	echo "*/5 * * * * root x/deploy/mentazia.sh monitor run" >"$CRON_FILE"
 	route https://www.example.test/sitemap.xml 200 '<?xml version="1.0"?><urlset><url><loc>https://www.example.test/</loc></url><url><loc>https://www.example.test/geo</loc></url></urlset>'
@@ -127,6 +127,7 @@ test_stripe_test_mode_is_left_to_do() {
 	golive_run >/dev/null || true
 	check equals "$(status_of stripe.verify)" blocker
 	check equals "$(status_of stripe.prices)" blocker
+	check equals "$(status_of stripe.portal)" blocker
 	check equals "$(status_of stripe.webhook)" blocker
 	check has "$(action_of stripe.webhook)" "Créer le webhook"
 	check equals "$(status_of stripe.legacy-secret)" ""

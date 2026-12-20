@@ -1,6 +1,7 @@
 import * as client from "dataforseo-client";
 import { getCredential } from "../../secrets";
 import { configuredWhen } from "../config";
+import { answerSignal } from "../timeouts";
 import { type Attempt, nonEmptyStrings } from "./scrape-shared";
 
 /**
@@ -59,6 +60,7 @@ function authFetch(url: string | URL | Request, init?: RequestInit): Promise<Res
 	}
 	const token = btoa(`${username}:${password}`);
 	return fetch(url, {
+		signal: answerSignal(),
 		...init,
 		headers: { ...init?.headers, Authorization: `Basic ${token}`, "Content-Type": "application/json" },
 	});

@@ -76,6 +76,12 @@ function actionText(action: SyncAction, preview: PricePreview): string {
 	}
 	if (action.kind === "reactivate-price")
 		return tl(`Réactiver le prix ${action.lookupKey}`, `Reactivate price ${action.lookupKey}`);
+	if (action.kind === "portal-proration") {
+		return tl(
+			`Régler le portail client (${action.configurationId}) pour facturer immédiatement la différence d’un changement d’offre`,
+			`Set the customer portal (${action.configurationId}) to invoice a plan change’s difference at once`,
+		);
+	}
 	if (action.kind === "tag-price") {
 		return tl(
 			`Marquer le prix ${action.priceId} comme ${action.lookupKey}, pour le reconnaître même sans clé`,
@@ -88,6 +94,31 @@ function actionText(action: SyncAction, preview: PricePreview): string {
 	return tl(
 		`Créer un nouveau prix ${action.lookupKey} et lui transférer la clé. ${count} abonnement(s) restent sur l’ancien prix ${action.replaces}, continuent de payer l’ancien montant et gardent leur offre et leur module.`,
 		`Create a new ${action.lookupKey} price and move the key to it. ${count} subscription(s) stay on the old price ${action.replaces}, keep paying the old amount and keep their plan and add-on.`,
+	);
+}
+
+/** Shown until the portal invoices plan changes at once: until then an upgrade's rights are not paid for. */
+function PortalWarning({ portal }: { portal: PricePreview["portal"] }) {
+	if (portal.status === "ok") return null;
+	const text =
+		portal.status === "missing"
+			? tl(
+					"Bloquant avant la mise en production : aucun portail client n’est enregistré dans Stripe. Ouvrez Paramètres › Facturation › Portail client dans le tableau de bord Stripe, enregistrez-le avec « Facturer immédiatement le prorata » pour les changements d’abonnement, puis rechargez cette page.",
+					"Blocking before going live: no customer portal is saved in Stripe. Open Settings › Billing › Customer portal in the Stripe dashboard, save it with “Invoice prorations immediately” for subscription changes, then reload this page.",
+				)
+			: portal.status === "unreadable"
+				? tl(
+						`Bloquant avant la mise en production : la configuration du portail client est illisible (${portal.message}). La clé doit avoir l’accès en écriture au portail client.`,
+						`Blocking before going live: the customer portal configuration cannot be read (${portal.message}). The key needs write access to the customer portal.`,
+					)
+				: tl(
+						`Bloquant avant la mise en production : le portail client ne facture pas immédiatement un changement d’offre (prorata « ${portal.proration ?? "none"} »). Les droits d’une offre supérieure seraient accordés avant d’être payés. La synchronisation corrige ce réglage.`,
+						`Blocking before going live: the customer portal does not invoice a plan change at once (proration “${portal.proration ?? "none"}”). A higher plan’s rights would be granted before being paid. Synchronizing fixes this setting.`,
+					);
+	return (
+		<p role="alert" className="rounded-md border border-destructive bg-destructive/5 p-3 text-destructive">
+			{text}
+		</p>
 	);
 }
 
@@ -138,6 +169,7 @@ export function PricesCard({ preview }: { preview: PricePreview }) {
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="space-y-4 text-sm">
+				<PortalWarning portal={preview.portal} />
 				<div className="overflow-x-auto">
 					<Table>
 						<TableHeader>

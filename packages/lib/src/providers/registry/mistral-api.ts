@@ -1,6 +1,7 @@
 import { getCredential } from "../../secrets";
 import { API_PROVIDER_MAX_OUTPUT_TOKENS, configuredWhen, warnIfOutputCapped } from "../config";
 import { INSTRUCTED, localeInstruction } from "../localization";
+import { answerSignal } from "../timeouts";
 import type {
 	ConversationInput,
 	ConversationResult,
@@ -21,6 +22,7 @@ const DEFAULT_RESEARCH_MODEL = "mistral-large-latest";
 async function mistralPost(path: string, body: object): Promise<any> {
 	const res = await fetch(`${MISTRAL_BASE_URL}${path}`, {
 		method: "POST",
+		signal: answerSignal(),
 		headers: {
 			Authorization: `Bearer ${getCredential("MISTRAL_API_KEY")}`,
 			"Content-Type": "application/json",

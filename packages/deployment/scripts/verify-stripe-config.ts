@@ -64,6 +64,12 @@ async function checkPrices(stripe: Stripe, mode: "test" | "live"): Promise<void>
 		after.rows.every((row) => row.status === "ok"),
 		"every plan and add-on price matches the code in USD, EUR, XOF and XAF",
 	);
+	step(
+		after.portal.status === "ok",
+		after.portal.status === "missing"
+			? "no customer portal is saved in Stripe: save it in the dashboard with immediate proration invoicing"
+			: `the customer portal invoices plan changes at once (${after.portal.status})`,
+	);
 }
 
 async function checkWebhook(stripe: Stripe, mode: "test" | "live", url: string): Promise<void> {

@@ -28,6 +28,7 @@ import {
 import { type CatalogPriceRecord, PRICE_KEY_METADATA } from "@workspace/lib/billing/catalog-prices";
 import type Stripe from "stripe";
 import { catalogLookupKeys } from "./catalog";
+import { type PortalClient, type PortalState, readPortalState, requireImmediatePortalProration } from "./portal-config";
 
 /** The product key recorded in each catalog product's metadata. */
 export const CATALOG_METADATA_KEY = "elmo_catalog_key";
@@ -204,7 +205,9 @@ export type SyncAction =
 	| { kind: "add-currencies"; priceId: string; lookupKey: string; amounts: Partial<Record<Currency, number>> }
 	| { kind: "reactivate-price"; priceId: string; lookupKey: string }
 	/** Writes the catalog key into the price's metadata, so it is recognized after its lookup key moves. */
-	| { kind: "tag-price"; priceId: string; lookupKey: string };
+	| { kind: "tag-price"; priceId: string; lookupKey: string }
+	/** Makes the default customer portal configuration invoice a plan change's difference at once. */
+	| { kind: "portal-proration"; configurationId: string };
 
 function tagAction(row: DiffRow): SyncAction[] {
 	const { desired, existing } = row;
@@ -296,7 +299,7 @@ export function syncIdempotencyKey(mode: string, action: SyncAction, attempt: st
 	return `mentazia-sync-${digest({ mode, action, attempt })}`;
 }
 
-export type CatalogClient = {
+export type CatalogClient = PortalClient & {
 	prices: Pick<Stripe["prices"], "list" | "create" | "update">;
 	products: Pick<Stripe["products"], "list" | "create" | "update">;
 	subscriptions: Pick<Stripe["subscriptions"], "list">;
@@ -383,19 +386,27 @@ export async function fetchProductPrices(
 export interface CatalogState {
 	rows: DiffRow[];
 	products: CatalogProduct[];
+	/** A missing or unreadable configuration has no action: the console shows it as blocking. */
+	portal: PortalState;
 	actions: SyncAction[];
 	/** Every catalog price found, to be recorded before any step runs. */
 	known: CatalogPriceRecord[];
 }
 
 export async function readCatalogState(client: CatalogClient): Promise<CatalogState> {
-	const [prices, products] = await Promise.all([fetchCatalogPrices(client), fetchCatalogProducts(client)]);
+	const [prices, products, portal] = await Promise.all([
+		fetchCatalogPrices(client),
+		fetchCatalogProducts(client),
+		readPortalState(client),
+	]);
 	const rows = diffCatalog(desiredCatalog(), prices);
 	const byLookupKey = prices.flatMap((price): CatalogPriceRecord[] =>
 		price.lookupKey ? [{ stripePriceId: price.id, priceKey: price.lookupKey, livemode: price.livemode }] : [],
 	);
 	const known = [...byLookupKey, ...(await fetchProductPrices(client, products))];
-	return { rows, products, actions: planCatalogSync(rows, products), known };
+	const portalSteps: SyncAction[] =
+		portal.status === "proration" ? [{ kind: "portal-proration", configurationId: portal.configurationId }] : [];
+	return { rows, products, portal, actions: [...planCatalogSync(rows, products), ...portalSteps], known };
 }
 
 function currencyOptions(amounts: Partial<Record<Currency, number>>, except: string) {
@@ -469,6 +480,8 @@ const STEP_RUNNERS: { [K in SyncAction["kind"]]: StepRunner<K> } = {
 		await client.prices.update(action.priceId, { active: true }, options);
 		return action.priceId;
 	},
+	"portal-proration": ({ client }, action, options) =>
+		requireImmediatePortalProration(client, action.configurationId, options),
 };
 
 function runStep(context: RunContext, action: SyncAction, attempt: string): Promise<string> {

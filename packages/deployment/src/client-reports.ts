@@ -10,6 +10,7 @@ import type { Locale } from "@workspace/i18n";
 import { runWithLocale } from "@workspace/i18n/server";
 import {
 	claimDueSchedules,
+	markScheduleSent,
 	type ReportFrequency,
 	recordDelivery,
 	reportPeriodDays,
@@ -26,6 +27,7 @@ import {
 } from "@workspace/lib/client-report/build";
 import { db } from "@workspace/lib/db/db";
 import { brands } from "@workspace/lib/db/schema";
+import type { ClientReportSchedule } from "@workspace/lib/db/schema-agency";
 import { eq } from "drizzle-orm";
 import { clientReportEmail } from "./client-report-email";
 import { sendEmail } from "./email";
@@ -45,6 +47,8 @@ export interface ClientReportDeps {
 	send?: (to: string, content: EmailContent) => Promise<void>;
 	build?: ReportBuilder;
 	appUrl?: string;
+	/** Reports an unexpected failure (the worker sends it to Sentry). */
+	onError?: (error: unknown) => void;
 }
 
 export interface ClientReportSendResult {
@@ -156,29 +160,81 @@ async function brandEnabled(brandId: string): Promise<boolean> {
 	return row?.enabled === true;
 }
 
+/** One history line per recipient, so the agency sees a scheduled report that did not go out. */
+async function recordScheduleOutcome(
+	schedule: ClientReportSchedule,
+	status: "failed" | "skipped",
+	error: string,
+	now: Date,
+): Promise<void> {
+	const periodDays = reportPeriodDays(schedule.frequency as ReportFrequency);
+	await Promise.all(
+		schedule.recipients.map((recipient) =>
+			recordDelivery({
+				brandId: schedule.brandId,
+				kind: "scheduled",
+				recipient: recipient.trim().toLowerCase(),
+				status,
+				error,
+				periodDays,
+				at: now,
+			}),
+		),
+	);
+}
+
+async function runSchedule(
+	schedule: ClientReportSchedule,
+	deps: ClientReportDeps,
+	now: Date,
+): Promise<ClientReportSendResult> {
+	const none = { sent: 0, failed: 0, skipped: 0 };
+	if (schedule.recipients.length === 0) return none;
+	if (!(await brandEnabled(schedule.brandId))) {
+		await recordScheduleOutcome(schedule, "skipped", "Marque désactivée", now);
+		return { ...none, skipped: schedule.recipients.length };
+	}
+	try {
+		const sent = await sendClientReport(schedule.brandId, {
+			...deps,
+			now,
+			kind: "scheduled",
+			recipients: schedule.recipients,
+			frequency: schedule.frequency as ReportFrequency,
+			locale: schedule.locale === "en" ? "en" : "fr",
+		});
+		if (sent.sent > 0) await markScheduleSent(schedule.brandId, now);
+		return sent;
+	} catch (error) {
+		// The schedule already moved to its next date: the failure stays in the history and reaches Sentry.
+		const message = error instanceof Error ? error.message : String(error);
+		if (error instanceof ClientReportNotAllowedError) {
+			await recordScheduleOutcome(schedule, "skipped", "L’offre n’inclut plus les rapports automatiques", now);
+			return { ...none, skipped: schedule.recipients.length };
+		}
+		console.error(`[client-reports] brand ${schedule.brandId} failed:`, error);
+		deps.onError?.(error);
+		await recordScheduleOutcome(schedule, "failed", message, now).catch((recordError: unknown) => {
+			console.error(`[client-reports] brand ${schedule.brandId}: history not written:`, recordError);
+		});
+		return { ...none, failed: schedule.recipients.length };
+	}
+}
+
 export async function runDueClientReports(deps: ClientReportDeps = {}): Promise<ClientReportsRunResult> {
 	const now = deps.now ?? new Date();
-	const result: ClientReportsRunResult = { schedules: 0, sent: 0, failed: 0, skipped: 0 };
-	for (const schedule of await claimDueSchedules(now)) {
-		result.schedules += 1;
-		if (schedule.recipients.length === 0 || !(await brandEnabled(schedule.brandId))) continue;
-		try {
-			const sent = await sendClientReport(schedule.brandId, {
-				...deps,
-				now,
-				kind: "scheduled",
-				recipients: schedule.recipients,
-				frequency: schedule.frequency as ReportFrequency,
-				locale: schedule.locale === "en" ? "en" : "fr",
-			});
-			result.sent += sent.sent;
-			result.failed += sent.failed;
-			result.skipped += sent.skipped;
-		} catch (error) {
-			// A plan that lost the feature, or a report that failed to build: the schedule waits for its next date.
-			result.failed += schedule.recipients.length;
-			console.error(`[client-reports] brand ${schedule.brandId} failed:`, error);
-		}
-	}
-	return result;
+	const schedules = await claimDueSchedules(now);
+	return schedules.reduce<Promise<ClientReportsRunResult>>(
+		async (previous, schedule) => {
+			const result = await previous;
+			const outcome = await runSchedule(schedule, deps, now);
+			return {
+				schedules: result.schedules + 1,
+				sent: result.sent + outcome.sent,
+				failed: result.failed + outcome.failed,
+				skipped: result.skipped + outcome.skipped,
+			};
+		},
+		Promise.resolve({ schedules: 0, sent: 0, failed: 0, skipped: 0 }),
+	);
 }

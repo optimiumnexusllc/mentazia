@@ -1,5 +1,6 @@
 import { generateText, type LanguageModel, Output, type ToolSet } from "ai";
 import { z } from "zod";
+import { answerSignal } from "../timeouts";
 
 type GenerateTextArgs = Parameters<typeof generateText>[0];
 
@@ -15,6 +16,7 @@ export async function structuredResearch<T>(
 	{ prompt, schema, tools, providerOptions }: StructuredResearchCall<T>,
 ): Promise<T> {
 	const result = await generateText({
+		abortSignal: answerSignal(),
 		model,
 		prompt,
 		output: Output.object({ schema }),

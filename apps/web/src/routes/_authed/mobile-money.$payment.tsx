@@ -34,11 +34,19 @@ function PaymentReturnPage() {
 	const { payment: paymentId } = Route.useParams();
 	const queryClient = useQueryClient();
 	const [startedAt] = useState(() => Date.now());
+	// A render is not guaranteed once polling stops (identical answers change nothing), so a timer flips the state.
+	const [timedOut, setTimedOut] = useState(false);
+	useEffect(() => {
+		const timer = setTimeout(() => setTimedOut(true), GIVE_UP_MS);
+		return () => clearTimeout(timer);
+	}, []);
 	const query = useQuery({
 		queryKey: ["mobile-money-payment", paymentId],
 		queryFn: () => getMobileMoneyPaymentFn({ data: { paymentId } }),
 		refetchInterval: (current) =>
-			POLLED_STATUSES.has(current.state.data?.status ?? "") && Date.now() - startedAt < GIVE_UP_MS ? POLL_MS : false,
+			POLLED_STATUSES.has(current.state.data?.status ?? "") && !timedOut && Date.now() - startedAt < GIVE_UP_MS
+				? POLL_MS
+				: false,
 	});
 	const payment = query.data;
 
@@ -56,7 +64,7 @@ function PaymentReturnPage() {
 						<AlertDescription>{tl("Paiement introuvable.", "Payment not found.")}</AlertDescription>
 					</Alert>
 				)}
-				{payment && <PaymentOutcome payment={payment} timedOut={Date.now() - startedAt >= GIVE_UP_MS} />}
+				{payment && <PaymentOutcome payment={payment} timedOut={timedOut} />}
 			</div>
 		</div>
 	);

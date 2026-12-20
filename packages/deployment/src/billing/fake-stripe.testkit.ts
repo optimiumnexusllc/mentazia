@@ -58,6 +58,11 @@ export class FakeStripe {
 	endpoints: FakeEndpoint[] = [];
 	subscriptionsByPrice = new Map<string, { status: string }[]>();
 	account: Partial<Stripe.Account> | Error = { id: "acct_test", country: "CI", charges_enabled: true };
+	/** The default customer portal configuration; null when none was saved in the dashboard. */
+	portal: { id: string; proration_behavior: string | null } | null = {
+		id: "bpc_default",
+		proration_behavior: "always_invoice",
+	};
 	calls: FakeCall[] = [];
 	failOn: string | null = null;
 	private seq = 0;
@@ -205,6 +210,30 @@ export class FakeStripe {
 					this.record("webhookEndpoints.del", { id });
 					this.endpoints = this.endpoints.filter((endpoint) => endpoint.id !== id);
 					return { id, deleted: true };
+				},
+			},
+			billingPortal: {
+				configurations: {
+					list: async (params: unknown) => {
+						this.record("billingPortal.configurations.list", params);
+						const portal = this.portal;
+						const data = portal
+							? [
+									{
+										id: portal.id,
+										features: { subscription_update: { proration_behavior: portal.proration_behavior } },
+									},
+								]
+							: [];
+						return { object: "list", data, has_more: false };
+					},
+					update: async (id: string, params: Record<string, unknown>, options?: { idempotencyKey?: string }) => {
+						this.record("billingPortal.configurations.update", { id, ...params }, options);
+						const features = params.features as { subscription_update?: { proration_behavior?: string } } | undefined;
+						const proration = features?.subscription_update?.proration_behavior;
+						if (this.portal?.id === id && proration) this.portal.proration_behavior = proration;
+						return { id };
+					},
 				},
 			},
 			accounts: {

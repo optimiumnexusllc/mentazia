@@ -240,7 +240,8 @@ interface ConversionDetails {
 	 * a purchase, the Cal.com booking for a demo. Also dedupes on the platforms' side.
 	 */
 	id: string;
-	valueUsd?: number;
+	/** In the currency the customer paid in. */
+	value?: { amount: number; currency: string };
 	/**
 	 * Lets each platform match the conversion to an account when the ad-click
 	 * cookie is gone. Both hash it in the browser before sending. Passed only
@@ -257,14 +258,14 @@ export function trackAdConversion(conversion: AdConversion, details: ConversionD
 		return;
 	}
 	if (!allowed) return;
-	const { id, valueUsd } = details;
+	const { id } = details;
 	const key = `${SENT_STORAGE_PREFIX}${conversion}.${id}`;
 	if (alreadySent(key)) return;
 	markSent(key);
 	load();
 
 	const email = details.email?.trim().toLowerCase();
-	const value = valueUsd === undefined ? {} : { value: valueUsd, currency: "USD" };
+	const value = details.value ? { value: details.value.amount, currency: details.value.currency.toUpperCase() } : {};
 	const label = GOOGLE_ADS_CONVERSION_LABELS[conversion];
 	if (label) {
 		if (email) gtag("set", "user_data", { email });

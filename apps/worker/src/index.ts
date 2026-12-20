@@ -52,18 +52,9 @@ import { SECURITY_MAINTENANCE_CRON, SECURITY_MAINTENANCE_QUEUE } from "./jobs/se
 import { VERIFY_FACTS_QUEUE, VERIFY_FACTS_QUEUE_OPTIONS } from "./jobs/verify-facts";
 import { weeklyDigestEnabled } from "./jobs/weekly-digest";
 import { configureMentionAnalyzer, mentionAnalyzer } from "./mention-judge";
+import { createOrUpdateQueue } from "./queues";
 import { initializePipeline } from "./rollups-startup";
 import { shutdownTelemetry } from "./telemetry";
-
-/** createQueue leaves an existing queue's policy alone, so a changed policy needs updateQueue too. */
-async function createOrUpdateQueue(
-	boss: PgBoss,
-	name: string,
-	options: Parameters<PgBoss["createQueue"]>[1] & Parameters<PgBoss["updateQueue"]>[1],
-) {
-	await boss.createQueue(name, options);
-	await boss.updateQueue(name, options);
-}
 
 /** Schedules a job the instance can switch off, and removes its schedule when it is off. */
 async function scheduleIf(boss: PgBoss, enabled: boolean, queue: string, cron: string): Promise<void> {
@@ -105,55 +96,55 @@ async function main() {
 	if (getDeploymentFeatures().reportGeneration) {
 		await createOrUpdateQueue(boss, GENERATE_REPORT_QUEUE, REPORT_JOB_OPTIONS);
 	}
-	await boss.createQueue("analyze-brand", {
+	await createOrUpdateQueue(boss, "analyze-brand", {
 		retryLimit: 1,
 		retryDelay: 10,
 		retryBackoff: false,
 		expireInSeconds: 60 * 15, // 15 minute timeout for onboarding brand analysis
 	});
-	await boss.createQueue("suggest-prompts", {
+	await createOrUpdateQueue(boss, "suggest-prompts", {
 		retryLimit: 1,
 		retryDelay: 10,
 		retryBackoff: false,
 		expireInSeconds: 60 * 15,
 	});
-	await boss.createQueue("schedule-maintenance", {
+	await createOrUpdateQueue(boss, "schedule-maintenance", {
 		retryLimit: 3,
 		retryDelay: 300, // 5 minutes between retries
 		retryBackoff: true,
 		expireInSeconds: 60 * 30, // 30 minute timeout
 	});
 	if (process.env.DEPLOYMENT_MODE === "whitelabel") {
-		await boss.createQueue("sync-auth0-memberships", {
+		await createOrUpdateQueue(boss, "sync-auth0-memberships", {
 			retryLimit: 3,
 			retryDelay: 60,
 			retryBackoff: true,
 			expireInSeconds: 60 * 10,
 		});
 	}
-	await boss.createQueue(REFRESH_ROLLUPS_QUEUE, {
+	await createOrUpdateQueue(boss, REFRESH_ROLLUPS_QUEUE, {
 		retryLimit: 2,
 		retryDelay: 30,
 		retryBackoff: true,
 		expireInSeconds: 60 * 5,
 	});
-	await boss.createQueue(ROLLUP_CATCH_UP_QUEUE, {
+	await createOrUpdateQueue(boss, ROLLUP_CATCH_UP_QUEUE, {
 		retryLimit: 5,
 		retryDelay: 60,
 		retryBackoff: true,
 		// A full mark scans all of prompt_runs once.
 		expireInSeconds: 60 * 60,
 	});
-	await boss.createQueue(DERIVE_RUNS_QUEUE, DERIVE_RUNS_QUEUE_OPTIONS);
-	await boss.createQueue(VERIFY_FACTS_QUEUE, VERIFY_FACTS_QUEUE_OPTIONS);
-	await boss.createQueue(REPROCESS_QUEUE, {
+	await createOrUpdateQueue(boss, DERIVE_RUNS_QUEUE, DERIVE_RUNS_QUEUE_OPTIONS);
+	await createOrUpdateQueue(boss, VERIFY_FACTS_QUEUE, VERIFY_FACTS_QUEUE_OPTIONS);
+	await createOrUpdateQueue(boss, REPROCESS_QUEUE, {
 		policy: "stately",
 		retryLimit: 2,
 		retryDelay: 60,
 		retryBackoff: true,
 		expireInSeconds: 60 * 10,
 	});
-	await boss.createQueue(REQUEST_REPROCESSES_QUEUE, {
+	await createOrUpdateQueue(boss, REQUEST_REPROCESSES_QUEUE, {
 		retryLimit: 0,
 		expireInSeconds: 60 * 2,
 	});
@@ -205,20 +196,36 @@ async function main() {
 		expireInSeconds: 60 * 10,
 	});
 	// A pass that dies is redone by the next one: rows are written only for answers read.
-	await boss.createQueue(DERIVE_SHOPPING_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 30 });
+	await createOrUpdateQueue(boss, DERIVE_SHOPPING_QUEUE, {
+		policy: "stately",
+		retryLimit: 0,
+		expireInSeconds: 60 * 30,
+	});
 	// A failed brand keeps yesterday's feed and is retried the next night.
-	await boss.createQueue(AGENT_FEEDS_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 60 * 2 });
+	await createOrUpdateQueue(boss, AGENT_FEEDS_QUEUE, {
+		policy: "stately",
+		retryLimit: 0,
+		expireInSeconds: 60 * 60 * 2,
+	});
 	// A page that fails keeps its served version and is read again the next night.
-	await boss.createQueue(EDGE_REFRESH_QUEUE, { retryLimit: 0, expireInSeconds: 60 * 60 * 2 });
+	await createOrUpdateQueue(boss, EDGE_REFRESH_QUEUE, { retryLimit: 0, expireInSeconds: 60 * 60 * 2 });
 	// Reminders are marked once sent, so a rerun never repeats one.
-	await boss.createQueue(SECURITY_MAINTENANCE_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 10 });
-	await boss.createQueue(BAROMETER_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 60 * 3 });
-	await boss.createQueue(INTEGRATION_CHECKS_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 10 });
-	await boss.createQueue(BILLING_WATCH_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 5 });
+	await createOrUpdateQueue(boss, SECURITY_MAINTENANCE_QUEUE, {
+		policy: "stately",
+		retryLimit: 0,
+		expireInSeconds: 60 * 10,
+	});
+	await createOrUpdateQueue(boss, BAROMETER_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 60 * 3 });
+	await createOrUpdateQueue(boss, INTEGRATION_CHECKS_QUEUE, {
+		policy: "stately",
+		retryLimit: 0,
+		expireInSeconds: 60 * 10,
+	});
+	await createOrUpdateQueue(boss, BILLING_WATCH_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 5 });
 	// The next pass, ten minutes later, redoes whatever this one missed; claims keep e-mails from repeating.
-	await boss.createQueue(MOBILE_MONEY_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 9 });
+	await createOrUpdateQueue(boss, MOBILE_MONEY_QUEUE, { policy: "stately", retryLimit: 0, expireInSeconds: 60 * 9 });
 	// A failed catch-up is recorded on its run and started again by hand; reading 30 days can take minutes.
-	await boss.createQueue(BILLING_BACKFILL_QUEUE, { retryLimit: 0, expireInSeconds: 60 * 30 });
+	await createOrUpdateQueue(boss, BILLING_BACKFILL_QUEUE, { retryLimit: 0, expireInSeconds: 60 * 30 });
 	console.log("Queues created");
 
 	await boss.schedule("schedule-maintenance", MAINTENANCE_CRON, { source: "scheduled" }, { tz: "UTC" });

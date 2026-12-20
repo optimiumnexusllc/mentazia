@@ -19,6 +19,7 @@ import {
 	inspectWebhookEndpoints,
 	listEndpoints,
 	type PasswordCheck,
+	type PortalState,
 	planFingerprint,
 	planWebhookRepair,
 	RESTRICTED_KEY_PERMISSIONS,
@@ -370,6 +371,7 @@ export async function repairWebhook(
 export interface PricePreview {
 	mode: StripeMode;
 	rows: DiffRow[];
+	portal: PortalState;
 	actions: SyncAction[];
 	/** Live subscriptions left on each price that loses its lookup key, by price id. */
 	subscribers: Record<string, { count: number; capped: boolean }>;
@@ -393,6 +395,7 @@ export async function previewPriceSync(actor: BillingActor, deps: BillingDeps): 
 	return {
 		mode: key.mode,
 		rows: state.rows,
+		portal: state.portal,
 		actions: state.actions,
 		subscribers: await subscriberCounts(client, state.actions),
 		fingerprint: planFingerprint(key.mode, state.actions),

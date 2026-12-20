@@ -113,6 +113,8 @@ export interface RevenueReportDeps {
 	now?: Date;
 	send?: (to: string, content: EmailContent) => Promise<void>;
 	appUrl?: string;
+	/** Reports an unexpected failure (the worker sends it to Sentry). */
+	onError?: (error: unknown) => void;
 }
 
 export interface RevenueReportResult {
@@ -187,8 +189,10 @@ export async function runDueRevenueReports(
 			}
 			return [...list, result];
 		} catch (error) {
+			// Not marked as sent, so the next run tries this month again.
 			console.error(`[revenue-reports] brand ${item.brandId} failed:`, error);
-			return list;
+			deps.onError?.(error);
+			return [...list, { sent: 0, failed: 1, skipped: 0 }];
 		}
 	}, Promise.resolve([]));
 	const total = (key: keyof RevenueReportResult) => results.reduce((sum, result) => sum + result[key], 0);

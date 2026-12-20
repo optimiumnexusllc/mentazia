@@ -6,6 +6,7 @@
  */
 
 import { type BillingInterval, PREMIUM_ADDON_LOOKUP_KEYS } from "@workspace/config/plans";
+import { tl } from "@workspace/i18n";
 import {
 	catalogPriceKey,
 	catalogPriceRole,
@@ -66,52 +67,74 @@ export async function syncPremiumAddonFromSubscription(
 	await savePremiumAddonQuantity(organizationId, extractPremiumAddonQuantity(items, await knownPrices()));
 }
 
+/**
+ * A raise is invoiced and charged at once (`always_invoice`), and Stripe refuses it outright if the charge
+ * fails (`error_if_incomplete`), so premium slots are never granted before they are paid. A cut only
+ * credits the next invoice.
+ */
+const RAISE = { proration_behavior: "always_invoice", payment_behavior: "error_if_incomplete" } as const;
+const CUT = { proration_behavior: "create_prorations" } as const;
+
+export class AddonPaymentError extends Error {
+	constructor(cause: unknown) {
+		super(
+			tl(
+				"Le paiement des associations premium supplémentaires a été refusé : mettez à jour votre carte dans le portail de facturation, puis réessayez.",
+				"The payment for the extra premium pairings was declined: update your card in the billing portal, then try again.",
+			),
+			{ cause },
+		);
+		this.name = "AddonPaymentError";
+	}
+}
+
+type AddonStripe = Pick<Stripe, "subscriptions" | "subscriptionItems" | "prices">;
+
+async function applyAddonQuantity(stripe: AddonStripe, subscription: Stripe.Subscription, quantity: number) {
+	const items = subscription.items.data;
+	const known = await knownPrices();
+	const existing = items.find((item) => isPremiumAddonItem(item, known));
+	if (quantity === 0) {
+		if (existing) await stripe.subscriptionItems.del(existing.id, CUT);
+		return;
+	}
+	if (existing) {
+		const current = existing.quantity ?? 0;
+		if (current !== quantity) {
+			await stripe.subscriptionItems.update(existing.id, { quantity, ...(quantity > current ? RAISE : CUT) });
+		}
+		return;
+	}
+	const lookupKey = PREMIUM_ADDON_LOOKUP_KEYS[baseItemInterval(items, known)];
+	const prices = await stripe.prices.list({ lookup_keys: [lookupKey], limit: 1 });
+	const price = prices.data[0];
+	if (!price) {
+		throw new Error(
+			`Stripe price with lookup key "${lookupKey}" not found — run packages/deployment/scripts/bootstrap-stripe.ts against this Stripe account`,
+		);
+	}
+	await stripe.subscriptionItems.create({ subscription: subscription.id, price: price.id, quantity, ...RAISE });
+}
+
 /** The caller checks authorization and that the org's plan sells the add-on. */
-export async function setPremiumAddonQuantity(input: {
-	stripeSubscriptionId: string;
-	organizationId: string;
-	quantity: number;
-}): Promise<number> {
+export async function setPremiumAddonQuantity(
+	input: { stripeSubscriptionId: string; organizationId: string; quantity: number },
+	stripe: AddonStripe = getStripeClient(),
+): Promise<number> {
 	const quantity = Math.floor(input.quantity);
 	if (quantity < 0 || !Number.isFinite(quantity)) {
 		throw new Error("Add-on quantity must be a non-negative integer");
 	}
 
-	const stripe = getStripeClient();
 	const subscription = await stripe.subscriptions.retrieve(input.stripeSubscriptionId);
-	const items = subscription.items.data;
-	const known = await knownPrices();
-	const existing = items.find((item) => isPremiumAddonItem(item, known));
-
-	if (quantity === 0) {
-		if (existing) {
-			await stripe.subscriptionItems.del(existing.id, { proration_behavior: "create_prorations" });
-		}
-	} else if (existing) {
-		if ((existing.quantity ?? 0) !== quantity) {
-			await stripe.subscriptionItems.update(existing.id, {
-				quantity,
-				proration_behavior: "create_prorations",
-			});
-		}
-	} else {
-		const lookupKey = PREMIUM_ADDON_LOOKUP_KEYS[baseItemInterval(items, known)];
-		const prices = await stripe.prices.list({ lookup_keys: [lookupKey], limit: 1 });
-		const price = prices.data[0];
-		if (!price) {
-			throw new Error(
-				`Stripe price with lookup key "${lookupKey}" not found — run packages/deployment/scripts/bootstrap-stripe.ts against this Stripe account`,
-			);
-		}
-		await stripe.subscriptionItems.create({
-			subscription: subscription.id,
-			price: price.id,
-			quantity,
-			proration_behavior: "create_prorations",
-		});
+	try {
+		await applyAddonQuantity(stripe, subscription, quantity);
+	} catch (error) {
+		const type = (error as { type?: string } | null)?.type;
+		throw type === "StripeCardError" ? new AddonPaymentError(error) : error;
 	}
 
-	// The webhook writes this too; writing it now shows the change immediately.
+	// Only after Stripe accepted (and, for a raise, charged) the change; the webhook writes it too.
 	await savePremiumAddonQuantity(input.organizationId, quantity);
 	return quantity;
 }

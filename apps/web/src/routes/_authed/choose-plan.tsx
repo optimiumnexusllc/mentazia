@@ -11,7 +11,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
-import { isPlanKey, PLANS, type PlanKey } from "@workspace/config/plans";
+import { PLANS, type PlanKey } from "@workspace/config/plans";
 import { tl } from "@workspace/i18n";
 import { authClient } from "@workspace/lib/auth/client";
 import { Alert, AlertDescription } from "@workspace/ui/components/alert";
@@ -25,9 +25,10 @@ import { z } from "zod";
 import { LegalConsentNotice } from "@/components/legal-consent-notice";
 import { MobileMoneyPaywallLink } from "@/components/mobile-money/paywall-link";
 import { PlanComparison } from "@/components/plan-comparison";
+import { type ActivationOutcome, waitForActivation } from "@/lib/billing/activation";
 import { forgetPaywall } from "@/lib/billing/queries";
 import { pageHead } from "@/lib/route-head";
-import { getBillingStateFn, getPaywallStateFn, type PaywallRequired, type PaywallState } from "@/server/billing";
+import { getPaywallStateFn, getPurchaseConversionFn, type PaywallRequired, type PaywallState } from "@/server/billing";
 import { activateFreePlanFn } from "@/server/free-plan-fn";
 
 const searchSchema = z.object({
@@ -71,16 +72,11 @@ function ChoosePlanPage() {
 	return body;
 }
 
-/** Read back what the webhook recorded rather than trusting the success URL. */
+/** Read back what the webhook recorded rather than trusting the success URL; sent once per subscription. */
 async function reportPurchase(organizationId: string, email: string): Promise<void> {
-	const { subscription } = await getBillingStateFn({ data: { organizationId } });
-	if (!subscription?.stripeSubscriptionId || !isPlanKey(subscription.plan)) return;
-	const plan = PLANS[subscription.plan];
-	trackAdConversion("purchase", {
-		id: subscription.stripeSubscriptionId,
-		valueUsd: subscription.billingInterval === "year" ? plan.annualPriceUsd : plan.monthlyPriceUsd,
-		email,
-	});
+	const purchase = await getPurchaseConversionFn({ data: { organizationId } });
+	if (!purchase) return;
+	trackAdConversion("purchase", { id: purchase.id, value: purchase.value ?? undefined, email });
 }
 
 /** Post-checkout: wait for the Stripe webhook to record the subscription. */
@@ -89,32 +85,67 @@ function ActivatingOrganization({ organizationId }: { organizationId?: string })
 	const email = session.user.email;
 	const navigate = useNavigate();
 	const queryClient = useQueryClient();
+	const [outcome, setOutcome] = useState<ActivationOutcome | "waiting">("waiting");
+	const [round, setRound] = useState(0);
 
 	useEffect(() => {
 		let cancelled = false;
-		const poll = async () => {
-			for (let i = 0; i < 30 && !cancelled; i++) {
-				const state = await getPaywallStateFn({ data: { organizationId } });
-				if (!state.needsPlan) {
-					if (organizationId) void reportPurchase(organizationId, email);
-					forgetPaywall(queryClient);
-					navigate({ to: "/app" });
-					return;
-				}
-				await new Promise((resolve) => setTimeout(resolve, 2000));
+		setOutcome("waiting");
+		void waitForActivation({
+			isActive: async () => !(await getPaywallStateFn({ data: { organizationId } })).needsPlan,
+			cancelled: () => cancelled,
+		}).then((result) => {
+			if (cancelled) return;
+			if (result !== "active") {
+				setOutcome(result);
+				return;
 			}
-		};
-		void poll();
+			if (organizationId) void reportPurchase(organizationId, email).catch(() => undefined);
+			forgetPaywall(queryClient);
+			navigate({ to: "/app" });
+		});
 		return () => {
 			cancelled = true;
 		};
-	}, [navigate, organizationId, queryClient, email]);
+		// `round` restarts the wait when the user asks to check again.
+	}, [navigate, organizationId, queryClient, email, round]);
 
+	if (outcome === "waiting") {
+		return (
+			<div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 p-8 text-center">
+				<Spinner className="size-8 text-muted-foreground" />
+				<h1 className="text-2xl font-bold">Activation de votre organisation…</h1>
+				<p role="status" className="text-muted-foreground">
+					Nous attendons la confirmation du paiement par Stripe. Cela prend quelques secondes.
+				</p>
+			</div>
+		);
+	}
+	return <ActivationPending failed={outcome === "failed"} onRetry={() => setRound((value) => value + 1)} />;
+}
+
+function ActivationPending({ failed, onRetry }: { failed: boolean; onRetry: () => void }) {
 	return (
-		<div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 p-8 text-center">
-			<Spinner className="size-8 text-muted-foreground" />
-			<h1 className="text-2xl font-bold">Activation de votre organisation…</h1>
-			<p className="text-muted-foreground">Paiement reçu, finalisation en cours. Cela prend quelques secondes.</p>
+		<div className="mx-auto flex min-h-[60vh] max-w-xl flex-col items-center justify-center gap-4 p-8 text-center">
+			<h1 className="text-2xl font-bold">Paiement pas encore confirmé</h1>
+			<Alert role="alert">
+				<AlertDescription>
+					{failed
+						? tl(
+								"Impossible de vérifier l’état de votre abonnement pour le moment. Si le paiement a abouti, l’organisation s’activera dès que Stripe nous l’aura confirmé.",
+								"Your subscription cannot be checked right now. If the payment went through, the organization activates as soon as Stripe confirms it.",
+							)
+						: tl(
+								"Stripe ne nous a pas encore confirmé le paiement. S’il a abouti, l’organisation s’activera dès réception de la confirmation : aucun nouveau paiement n’est nécessaire.",
+								"Stripe has not confirmed the payment yet. If it went through, the organization activates as soon as the confirmation arrives: no new payment is needed.",
+							)}
+				</AlertDescription>
+			</Alert>
+			<Button onClick={onRetry}>Vérifier à nouveau</Button>
+			<p className="text-sm text-muted-foreground">
+				Le problème persiste ? Contactez-nous en indiquant l’adresse e-mail de votre compte, sans payer une seconde
+				fois.
+			</p>
 		</div>
 	);
 }

@@ -19,6 +19,7 @@ import { pool } from "@workspace/lib/db/db";
 import Stripe from "stripe";
 import { countSubscribers, executeCatalogSync, readCatalogState, type SyncAction } from "../src/billing/catalog-sync";
 import { LIVE_CONFIRMATION } from "../src/billing/config-guard";
+import type { PortalState } from "../src/billing/portal-config";
 import { type StripeKeyInfo, stripeKeyInfo } from "../src/billing/stripe-key";
 import { requiredWebhookEventTypes, WEBHOOK_PATH } from "../src/billing/webhook-events";
 
@@ -35,6 +36,13 @@ const DESCRIBE: { [K in SyncAction["kind"]]: Describe<K> } = {
 		`~ ${action.lookupKey} → ${action.priceId} (+ ${Object.keys(action.amounts).join(", ").toUpperCase()})`,
 	"reactivate-price": (action) => `~ ${action.lookupKey} → ${action.priceId} reactivated`,
 	"tag-price": (action) => `~ ${action.priceId} tagged as ${action.lookupKey}`,
+	"portal-proration": (action) => `~ customer portal ${action.configurationId} invoices plan changes at once`,
+};
+
+const PORTAL_PROBLEM: Record<Exclude<PortalState["status"], "ok" | "proration">, string> = {
+	missing:
+		"! no customer portal is saved in Stripe: save it in the dashboard (Settings › Billing › Customer portal) with immediate proration invoicing",
+	unreadable: "! the customer portal configuration cannot be read: the key needs write access to the customer portal",
 };
 
 function describe(action: SyncAction): string {
@@ -99,6 +107,8 @@ async function main(): Promise<number> {
 	const state = await readCatalogState(stripe);
 	console.log(`Stripe ${info.mode} mode, key …${info.last4}`);
 	if (state.actions.length === 0) console.log("= every catalog price is already in Stripe");
+	if (state.portal.status === "ok") console.log("= the customer portal invoices plan changes at once");
+	else if (state.portal.status !== "proration") console.log(PORTAL_PROBLEM[state.portal.status]);
 	await printPlan(stripe, state.actions);
 	if (args.includes("--dry-run")) return 0;
 	if (state.actions.length > 0 && !(await confirmedLive(info, args))) {

@@ -17,7 +17,7 @@ import type {
 } from "../apply/registry";
 import type { ValidAsset } from "../apply/validate";
 import type { Verification } from "../apply/verify";
-import { db } from "../db/db";
+import { db, pool } from "../db/db";
 import {
 	type BrandConnector,
 	brandConnectors,
@@ -129,28 +129,65 @@ async function oneAtATime<T>(key: string, work: () => Promise<T>): Promise<T> {
 	}
 }
 
-async function refreshStored<S, C>(
+/**
+ * Serialized across processes by an advisory lock held on its own connection, not by a row lock inside a
+ * transaction: the provider's answer (seconds) never keeps a transaction open or the row locked, and the
+ * rotated pair is written in a short statement of its own. The lock is released with the connection if
+ * anything goes wrong, so a crash never leaves it held.
+ */
+export async function refreshStored<S, C>(
 	definition: ConnectorDefinition<S, C>,
 	brandId: string,
 	work: (latest: StoredCredentials<C>) => Promise<StoredCredentials<C>>,
 ): Promise<StoredCredentials<C>> {
-	return db.transaction(async (tx) => {
-		const where = and(eq(brandConnectors.brandId, brandId), eq(brandConnectors.platform, definition.platform));
-		const [row] = await tx.select().from(brandConnectors).where(where).limit(1).for("update");
-		if (!row) throw new ApplyError("not-connected");
-		const latest = {
-			credentials: openCredentials(definition as ConnectorDefinition<unknown, C>, row.credentialsSealed),
-			accessExpiresAt: row.accessExpiresAt,
-		};
-		const next = await work(latest);
-		if (next !== latest) {
-			await tx
-				.update(brandConnectors)
-				.set({ credentialsSealed: sealCredentials(next.credentials), accessExpiresAt: next.accessExpiresAt })
-				.where(where);
+	const key = `connector-refresh:${brandId}:${definition.platform}`;
+	const client = await pool.connect();
+	let broken: Error | undefined;
+	try {
+		await client.query("select pg_advisory_lock(hashtext($1))", [key]);
+		try {
+			return await refreshLocked(definition, brandId, work);
+		} finally {
+			await client.query("select pg_advisory_unlock(hashtext($1))", [key]).catch((error: Error) => {
+				broken = error;
+			});
 		}
-		return next;
-	});
+	} finally {
+		client.release(broken);
+	}
+}
+
+async function refreshLocked<S, C>(
+	definition: ConnectorDefinition<S, C>,
+	brandId: string,
+	work: (latest: StoredCredentials<C>) => Promise<StoredCredentials<C>>,
+): Promise<StoredCredentials<C>> {
+	const where = and(eq(brandConnectors.brandId, brandId), eq(brandConnectors.platform, definition.platform));
+	const [row] = await db.select().from(brandConnectors).where(where).limit(1);
+	if (!row) throw new ApplyError("not-connected");
+	const latest = {
+		credentials: openCredentials(definition as ConnectorDefinition<unknown, C>, row.credentialsSealed),
+		accessExpiresAt: row.accessExpiresAt,
+	};
+	const next = await work(latest);
+	if (next === latest) return next;
+	const save = () =>
+		db
+			.update(brandConnectors)
+			.set({ credentialsSealed: sealCredentials(next.credentials), accessExpiresAt: next.accessExpiresAt })
+			// A reconnection saved meanwhile wins over this refresh.
+			.where(and(where, eq(brandConnectors.credentialsSealed, row.credentialsSealed)));
+	try {
+		await save().catch(save);
+	} catch (error) {
+		// The provider has already rotated the pair: unsaved, the stored one is spent and the store must reconnect.
+		console.error(
+			`[connectors] ${definition.platform} for brand ${brandId}: refreshed credentials could not be saved; reconnect the store if the next call fails`,
+			error,
+		);
+		throw error;
+	}
+	return next;
 }
 
 export function makeSession<S, C>(

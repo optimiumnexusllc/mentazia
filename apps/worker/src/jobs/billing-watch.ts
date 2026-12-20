@@ -1,3 +1,4 @@
+import { reconcileStaleSubscriptions } from "@workspace/deployment/billing/reconcile";
 import {
 	BILLING_BACKFILL_QUEUE,
 	type BillingBackfillData,
@@ -9,7 +10,10 @@ import type { Job } from "pg-boss";
 export { BILLING_BACKFILL_QUEUE, type BillingBackfillData };
 
 export const BILLING_WATCH_QUEUE = "billing-watch";
-/** Hourly: a dispute missed by the webhook path, a burst of failed payments, or a webhook gone silent. */
+/**
+ * Hourly: a dispute missed by the webhook path, a burst of failed payments, a webhook gone silent, and
+ * subscriptions still "active" past their period, re-read from Stripe.
+ */
 export const BILLING_WATCH_CRON = "23 * * * *";
 
 export interface BillingWatchData {
@@ -37,7 +41,13 @@ export async function billingBackfillJob(jobs: Job<BillingBackfillData>[]) {
 }
 
 export async function billingWatchJob(_jobs: Job<BillingWatchData>[]) {
+	const reconciled = await reconcileStaleSubscriptions();
+	if (reconciled.checked > 0) {
+		console.log(
+			`[billing] reconcile: ${reconciled.checked} stale, ${reconciled.updated} updated, ${reconciled.failed} failed`,
+		);
+	}
 	const sent = await checkBillingAlerts();
 	console.log(`[billing] ${sent.length} alert(s) sent: ${sent.map((alert) => alert.kind).join(", ") || "none"}`);
-	return { sent: sent.map((alert) => alert.key) };
+	return { sent: sent.map((alert) => alert.key), reconciled };
 }

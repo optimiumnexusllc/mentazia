@@ -7,6 +7,7 @@
 import { eq, sql } from "drizzle-orm";
 import { db } from "../db/db";
 import { brandKeywords, brandSearchSettings, brands } from "../db/schema";
+import { monthlyBudget } from "../demand/budget";
 import { syncBacklinks } from "./backlinks-sync";
 import { syncCitedSources } from "./cited-sources";
 import { syncCoverage } from "./coverage-sync";
@@ -57,7 +58,9 @@ async function weeklyTasks(
 	result: NightlyResult,
 ): Promise<void> {
 	const week = 6.5 * 24;
-	if (dataForSeoConfigured()) {
+	// DataForSEO is paid per request: only for brands whose plan carries a budget (none once the plan ends).
+	const paidWork = keywords > 0 || Boolean(settings?.backlinksCheckedAt);
+	if (paidWork && dataForSeoConfigured() && (await monthlyBudget(brandId)) > 0) {
 		if (keywords > 0 && olderThan(settings?.ranksCheckedAt, week, now) && (await checkRanks(brandId)).ok) {
 			result.ranks++;
 		}

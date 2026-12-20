@@ -172,10 +172,42 @@ describe("deriveSubscriptionStanding", () => {
 		expect(deriveSubscriptionStanding({ status, plan: "pro", periodEnd }, NOW)).toBe(expected);
 	});
 
-	it("past_due is grace until exactly 7 days after period end, then paused", () => {
+	it("past_due counts its grace from the start of the unpaid period Stripe moved to", () => {
+		const renewal = new Date("2026-12-01T00:00:00Z");
+		const sub: SubscriptionSnapshot = {
+			status: "past_due",
+			plan: "pro",
+			periodStart: renewal,
+			periodEnd: new Date("2027-01-01T00:00:00Z"),
+		};
+		expect(deriveSubscriptionStanding(sub, new Date("2026-12-08T00:00:00Z"))).toBe("grace");
+		expect(deriveSubscriptionStanding(sub, new Date("2026-12-08T00:00:01Z"))).toBe("paused");
+		expect(deriveSubscriptionStanding(sub, new Date("2026-12-20T00:00:00Z"))).toBe("paused");
+	});
+
+	it("an annual past_due renewal pauses after a week, not a year", () => {
+		const now = new Date("2026-12-20T00:00:00Z");
+		const sub = (startDaysAgo: number): SubscriptionSnapshot => ({
+			status: "past_due",
+			plan: "agency",
+			periodStart: new Date(now.getTime() - startDaysAgo * 86_400_000),
+			periodEnd: new Date(now.getTime() + (365 - startDaysAgo) * 86_400_000),
+		});
+		expect(deriveSubscriptionStanding(sub(6), now)).toBe("grace");
+		expect(deriveSubscriptionStanding(sub(8), now)).toBe("paused");
+	});
+
+	it("past_due without a period start falls back to the period end", () => {
 		const sub: SubscriptionSnapshot = { status: "past_due", plan: "pro", periodEnd };
 		expect(deriveSubscriptionStanding(sub, new Date("2026-08-08T00:00:00Z"))).toBe("grace");
 		expect(deriveSubscriptionStanding(sub, new Date("2026-08-08T00:00:01Z"))).toBe("paused");
+	});
+
+	it("an active row more than 7 days past its period end pauses instead of running forever", () => {
+		const sub: SubscriptionSnapshot = { status: "active", plan: "pro", periodEnd };
+		expect(deriveSubscriptionStanding(sub, new Date("2026-08-08T00:00:00Z"))).toBe("active");
+		expect(deriveSubscriptionStanding(sub, new Date("2026-08-11T00:00:00Z"))).toBe("paused");
+		expect(deriveSubscriptionStanding({ ...sub, status: "trialing" }, new Date("2026-08-11T00:00:00Z"))).toBe("paused");
 	});
 
 	it("past_due with no period end stays in grace (never silently pauses)", () => {

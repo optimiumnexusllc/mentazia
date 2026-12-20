@@ -12,6 +12,7 @@ import {
 	warnIfOutputCapped,
 } from "../config";
 import { INSTRUCTED, type Localization, localeInstruction, NATIVE } from "../localization";
+import { answerSignal } from "../timeouts";
 import type {
 	ConversationInput,
 	ConversationResult,
@@ -77,6 +78,7 @@ async function runOpenAI(prompt: string, model: string, options?: ProviderOption
 	const { userLocation, system, localization } = openaiLocalization(options);
 
 	const result = await generateText({
+		abortSignal: answerSignal(),
 		// Routed through getOpenAIResponsesModel (not the bare `openai` global,
 		// which reads process.env internally) so overlay credentials apply here.
 		model: getOpenAIResponsesModel(model),
@@ -120,6 +122,7 @@ async function openaiTurn(model: string, messages: ChatMessage[], webSearch: boo
 	const [first, ...rest] = messages;
 	const system = first?.role === "system" ? first.content : undefined;
 	const result = await generateText({
+		abortSignal: answerSignal(),
 		model: getOpenAIResponsesModel(model),
 		...(system ? { system } : {}),
 		messages: (system ? rest : messages).map((message) => ({

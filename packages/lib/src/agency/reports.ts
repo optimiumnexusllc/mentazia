@@ -165,7 +165,8 @@ export async function listDeliveries(brandId: string, limit = 30): Promise<Deliv
 /**
  * The schedules due at `now`, each moved to its next date first. The move is
  * conditional on the date read, so two workers (or a retried job) never both
- * claim the same send.
+ * claim the same send. A report that then fails waits for that next date, with
+ * its failure in the delivery history; `lastSentAt` moves only when one goes out.
  */
 export async function claimDueSchedules(now = new Date(), limit = 200): Promise<ClientReportSchedule[]> {
 	const due = await db
@@ -177,12 +178,16 @@ export async function claimDueSchedules(now = new Date(), limit = 200): Promise<
 	for (const row of due) {
 		const updated = await db
 			.update(clientReportSchedules)
-			.set({ nextSendAt: nextSendAt(row.frequency as ReportFrequency, now), lastSentAt: now })
+			.set({ nextSendAt: nextSendAt(row.frequency as ReportFrequency, now) })
 			.where(and(eq(clientReportSchedules.brandId, row.brandId), eq(clientReportSchedules.nextSendAt, row.nextSendAt)))
 			.returning({ brandId: clientReportSchedules.brandId });
 		if (updated.length > 0) claimed.push(row);
 	}
 	return claimed;
+}
+
+export async function markScheduleSent(brandId: string, at: Date): Promise<void> {
+	await db.update(clientReportSchedules).set({ lastSentAt: at }).where(eq(clientReportSchedules.brandId, brandId));
 }
 
 const REPORT_LINK_LABEL = "Rapport automatique";
