@@ -1,5 +1,6 @@
 import type { HopRequest, HopResponse } from "@workspace/lib/apply";
 import { db } from "@workspace/lib/db/db";
+import { brands } from "@workspace/lib/db/schema";
 import { alertEvents, conversationRuns, labTests, labUsage } from "@workspace/lib/db/schema-lab";
 import type { ModelConfig } from "@workspace/lib/providers";
 import { eq } from "drizzle-orm";
@@ -20,10 +21,15 @@ const daysAgo = (days: number) => new Date(NOW.getTime() - days * DAY).toISOStri
 const STUB: ModelConfig = { model: "claude", provider: "stub", webSearch: false } as ModelConfig;
 
 let brandId: string;
+let brandOrg: string;
 let promptId: string;
 
 beforeAll(async () => {
 	brandId = await createBrand({ name: "Acme", website: "https://acme.example" });
+	[{ organizationId: brandOrg }] = await db
+		.select({ organizationId: brands.organizationId })
+		.from(brands)
+		.where(eq(brands.id, brandId));
 	promptId = await createPrompt(brandId, { value: "Quel logiciel de paie pour une PME à Abidjan ?" });
 	await createCompetitor(brandId, "Rival", ["rival.example"]);
 });
@@ -224,6 +230,41 @@ describe("personas and follow-ups", () => {
 			now: new Date(NOW.getTime() + 3_600_000),
 		});
 		expect(soon.conversations).toBe(0);
+	});
+});
+
+describe("conversations and their cost", () => {
+	let asked: string;
+	const later = new Date(NOW.getTime() + 3 * DAY);
+
+	beforeAll(async () => {
+		asked = await createPrompt(brandId, { value: "Quel logiciel de paie à Dakar ?" });
+		await lab.savePromptConversation(brandId, { promptId: asked, personaIds: [], followUps: ["Et Acme ?"] });
+	});
+
+	it("never holds one on a grounded target, which is sold as one web-searched answer a day", async () => {
+		const grounded = { ...STUB, webSearch: true } as ModelConfig;
+		expect(await lab.runPromptConversations(asked, [grounded], undefined, { now: later })).toEqual({
+			conversations: 0,
+			unsupported: ["claude"],
+		});
+	});
+
+	it("asks nothing when the plan's Lab allowance can't cover every turn", async () => {
+		vi.stubEnv("DEPLOYMENT_MODE", "cloud");
+		try {
+			expect((await lab.runPromptConversations(asked, [STUB], undefined, { now: later })).conversations).toBe(0);
+		} finally {
+			vi.stubEnv("DEPLOYMENT_MODE", "local");
+		}
+		expect(await db.select().from(conversationRuns).where(eq(conversationRuns.promptId, asked))).toEqual([]);
+	});
+
+	it("books every turn against the Lab allowance when it runs", async () => {
+		const before = await lab.labCallsUsed(brandOrg, later);
+		expect((await lab.runPromptConversations(asked, [STUB], undefined, { now: later })).conversations).toBe(1);
+		// One neutral conversation of two turns: the question and its follow-up.
+		expect(await lab.labCallsUsed(brandOrg, later)).toBe(before + 2);
 	});
 });
 

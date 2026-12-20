@@ -17,6 +17,7 @@ import { type MentionConfig, mentionConfigFrom, normalizeDomain } from "../menti
 import { getProvider, type ModelConfig, type Provider } from "../providers";
 import type { AiLocale } from "../providers/localization";
 import { namesAny } from "../search-engines/cited-sources";
+import { reserveLabCalls } from "./quota";
 
 export const MAX_PERSONAS_PER_PROMPT = 3;
 export const MAX_FOLLOW_UPS = 3;
@@ -211,8 +212,8 @@ async function runOne(
 }
 
 /**
- * Called after a tracking cycle. Runs nothing when the question has no persona or follow-up, or was
- * replayed less than a day ago.
+ * Called after a tracking cycle. Runs nothing when the question has no persona or follow-up, was
+ * replayed less than a day ago, or the month's Lab allowance can't cover every turn.
  */
 export async function runPromptConversations(
 	promptId: string,
@@ -226,8 +227,20 @@ export async function runPromptConversations(
 	const variants = conversationVariants(ctx.setup.followUps, ctx.personas);
 	const due =
 		!ctx.setup.lastRunAt || now.getTime() - ctx.setup.lastRunAt.getTime() >= CONVERSATION_INTERVAL_HOURS * HOUR_MS;
-	const { supported, unsupported } = conversationTargets(configs, deps.providerFor);
+	// A grounded target is a premium slot sold as one web-searched answer a day, not a conversation's worth.
+	const { supported } = conversationTargets(
+		configs.filter((config) => !config.webSearch),
+		deps.providerFor,
+	);
+	const unsupported = [...new Set(configs.map((config) => config.model))].filter(
+		(model) => !supported.some((target) => target.model === model),
+	);
 	if (variants.length === 0 || !due || supported.length === 0) return { conversations: 0, unsupported };
+	const turns = 1 + Math.min(ctx.setup.followUps.length, MAX_FOLLOW_UPS);
+	const calls = variants.length * supported.length * turns;
+	if (!(await reserveLabCalls(ctx.brand.organizationId, ctx.brand.id, calls, now))) {
+		return { conversations: 0, unsupported };
+	}
 	await db.update(promptConversations).set({ lastRunAt: now }).where(eq(promptConversations.promptId, promptId));
 	const jobs = variants.flatMap((variant) => supported.map((target) => runOne(ctx, variant, target, locale, deps)));
 	await Promise.all(jobs);
