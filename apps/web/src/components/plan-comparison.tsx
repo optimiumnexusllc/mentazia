@@ -73,6 +73,10 @@ export function PlanComparison({
 	);
 }
 
+function premiumPairingsLabel(count: number): string {
+	return tl(`${count} paire${count === 1 ? "" : "s"} prompt × modèle`, premiumPairings(count));
+}
+
 export function PlanFeatureTable() {
 	const { currency } = usePreferredCurrency();
 	const addon = premiumAddonPrice(currency).monthly;
@@ -83,8 +87,11 @@ export function PlanFeatureTable() {
 				<Row label="Marques" cell={(plan) => plan.maxBrands} />
 				<Row label="Prompts suivis" cell={(plan) => plan.maxPrompts} />
 				<Row label="Plateformes par marque" cell={(plan) => plan.platformPicks} />
-				<Row label="Échantillonnage" cell={(plan) => `${plan.standardRunsPerDay}×/day`} />
-				<Row label="Utilisateurs" cell={() => "Unlimited"} />
+				<Row
+					label="Échantillonnage"
+					cell={(plan) => tl(`${plan.standardRunsPerDay}×/jour`, `${plan.standardRunsPerDay}×/day`)}
+				/>
+				<Row label="Utilisateurs" cell={() => tl("Illimités", "Unlimited")} />
 				<Row label="Accès API" cell={() => true} />
 				<Row
 					label={tl(
@@ -105,7 +112,7 @@ export function PlanFeatureTable() {
 				</SectionHeading>
 				<Row
 					label="Inclus"
-					cell={(plan) => (plan.premiumIncluded > 0 ? premiumPairings(plan.premiumIncluded) : false)}
+					cell={(plan) => (plan.premiumIncluded > 0 ? premiumPairingsLabel(plan.premiumIncluded) : false)}
 				/>
 				<Row
 					label="Acheter plus"

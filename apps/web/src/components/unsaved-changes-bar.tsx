@@ -8,6 +8,7 @@
  */
 
 import { useBlocker } from "@tanstack/react-router";
+import { tl } from "@workspace/i18n";
 import { Button } from "@workspace/ui/components/button";
 import {
 	Dialog,
@@ -134,9 +135,14 @@ export function UnsavedChangesBar({ isDirty, isSaving, summary, error, onSave, o
 						<DialogTitle>Quitter sans enregistrer ?</DialogTitle>
 						<DialogDescription>
 							{summary
-								? `Vous avez des modifications non enregistrées (${summary}).`
-								: "Vous avez des modifications non enregistrées."}{" "}
-							Elles seront perdues si vous quittez cette page.
+								? tl(
+										`Vous avez des modifications non enregistrées (${summary}). Elles seront perdues si vous quittez cette page.`,
+										`You have unsaved changes (${summary}). They will be lost if you leave this page.`,
+									)
+								: tl(
+										"Vous avez des modifications non enregistrées. Elles seront perdues si vous quittez cette page.",
+										"You have unsaved changes. They will be lost if you leave this page.",
+									)}
 						</DialogDescription>
 					</DialogHeader>
 					<DialogFooter>

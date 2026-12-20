@@ -1,5 +1,6 @@
 import { IconChevronDown, IconChevronRight, IconSearch } from "@tabler/icons-react";
 import { createFileRoute } from "@tanstack/react-router";
+import { tl } from "@workspace/i18n";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@workspace/ui/components/card";
 import { Input } from "@workspace/ui/components/input";
 import { Skeleton } from "@workspace/ui/components/skeleton";
@@ -385,7 +386,7 @@ function Prompts({ prompts }: { prompts: PromptFanoutStat[] }) {
 									</span>
 									<span className="min-w-0">
 										<span className="line-clamp-2 text-sm font-medium sm:block sm:truncate" title={p.promptValue}>
-											{p.promptValue || "(untitled prompt)"}
+											{p.promptValue || tl("(prompt sans titre)", "(untitled prompt)")}
 										</span>
 										<span className="text-muted-foreground text-xs">{p.uniqueQueries.toLocaleString()} variantes</span>
 									</span>
@@ -493,7 +494,7 @@ function TopQueries({ data }: { data: FanoutData }) {
 													search={{ tab: "web-queries" }}
 													className="min-w-0 truncate text-sm hover:underline"
 												>
-													{p.promptValue || "(untitled prompt)"}
+													{p.promptValue || tl("(prompt sans titre)", "(untitled prompt)")}
 												</BrandPromptLink>
 												<span
 													className="text-muted-foreground shrink-0 text-sm tabular-nums"

@@ -1,6 +1,6 @@
 import type { FanoutSupport } from "@workspace/config/fanout-support";
 import { getModelMeta } from "@workspace/config/models";
-import { tl } from "@workspace/i18n";
+import { intlLocale, tl } from "@workspace/i18n";
 import { ModelIcon } from "@workspace/ui/brand/model-icon";
 import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@workspace/ui/components/tooltip";
@@ -26,7 +26,7 @@ const PILL: Record<Status, { pill: string; status: string }> = {
 };
 
 const formatDay = (day: string, year = true) =>
-	new Date(`${day}T00:00:00Z`).toLocaleDateString("fr-FR", {
+	new Date(`${day}T00:00:00Z`).toLocaleDateString(intlLocale(), {
 		month: "short",
 		day: "numeric",
 		...(year ? { year: "numeric" } : {}),
@@ -38,7 +38,7 @@ function label(support: FanoutSupport): string {
 		case "supported":
 			return "Disponible";
 		case "discontinued":
-			return `Stopped ${formatDay(support.since, false)}`;
+			return tl(`Arrêté le ${formatDay(support.since, false)}`, `Stopped ${formatDay(support.since, false)}`);
 		case "never":
 			return "Non visible";
 		case "unknown":
@@ -49,16 +49,25 @@ function label(support: FanoutSupport): string {
 function detail(name: string, support: FanoutSupport): string {
 	switch (support.status) {
 		case "supported":
-			return `${name} reveals the web searches behind its answers.`;
+			return tl(
+				`${name} révèle les recherches web derrière ses réponses.`,
+				`${name} reveals the web searches behind its answers.`,
+			);
 		case "discontinued":
 			return tl(
 				`${name} ne révèle plus ses recherches web depuis le ${formatDay(support.since)}. Les périodes précédentes affichent toujours les leurs.`,
 				`${name} stopped revealing its web searches on ${formatDay(support.since)}. Earlier periods still show theirs.`,
 			);
 		case "never":
-			return `${name} doesn't reveal the web searches behind its answers.`;
+			return tl(
+				`${name} ne révèle pas les recherches web derrière ses réponses.`,
+				`${name} doesn't reveal the web searches behind its answers.`,
+			);
 		case "unknown":
-			return `We haven't confirmed whether ${name} reveals its web searches.`;
+			return tl(
+				`Nous n’avons pas encore vérifié si ${name} révèle ses recherches web.`,
+				`We haven't confirmed whether ${name} reveals its web searches.`,
+			);
 	}
 }
 

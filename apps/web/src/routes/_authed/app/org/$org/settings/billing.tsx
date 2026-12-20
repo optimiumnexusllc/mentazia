@@ -11,7 +11,7 @@ import {
 	summarizeSubscriptionCost,
 } from "@workspace/config/plans";
 import { isOrgAdminRole } from "@workspace/config/roles";
-import { tl } from "@workspace/i18n";
+import { intlLocale, tl } from "@workspace/i18n";
 import { authClient } from "@workspace/lib/auth/client";
 import { Alert, AlertDescription, AlertTitle } from "@workspace/ui/components/alert";
 import { Badge } from "@workspace/ui/components/badge";
@@ -48,7 +48,7 @@ export const Route = createFileRoute("/_authed/app/org/$org/settings/billing")({
 
 function formatDate(iso: string | null): string {
 	if (!iso) return "—";
-	return new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+	return new Date(iso).toLocaleDateString(intlLocale(), { year: "numeric", month: "long", day: "numeric" });
 }
 
 function BillingSettingsPage() {
@@ -147,6 +147,7 @@ function BillingSettingsPage() {
 				<PlanPicker
 					annual={state.subscription?.billingInterval === "year"}
 					activePlan={entitlements.planKey}
+					subscribed={state.subscription !== null}
 					busy={busy}
 					onSwitch={changePlan}
 				/>
@@ -294,7 +295,9 @@ function SubscriptionSummary({
 			<div className="space-y-1">
 				<div className="flex flex-wrap items-center gap-2">
 					<h2 className="font-semibold">
-						{entitlements.planKey === null ? "Aucune offre" : `${planDisplayName(entitlements.planKey)} plan`}
+						{entitlements.planKey === null
+							? "Aucune offre"
+							: tl(`Offre ${planDisplayName(entitlements.planKey)}`, `${planDisplayName(entitlements.planKey)} plan`)}
 					</h2>
 					{subscription && (
 						<Badge variant={entitlements.standing === "active" ? "secondary" : "destructive"}>
@@ -472,11 +475,14 @@ function PremiumAddonSection({
 function PlanPicker({
 	annual,
 	activePlan,
+	subscribed,
 	busy,
 	onSwitch,
 }: {
 	annual: boolean;
 	activePlan: Entitlements["planKey"];
+	/** Without a card subscription, choosing a plan starts a first payment: nothing to prorate. */
+	subscribed: boolean;
 	busy: string | null;
 	onSwitch: (plan: string) => void;
 }) {
@@ -484,9 +490,11 @@ function PlanPicker({
 		<section className="space-y-4">
 			<div>
 				<h2 className="text-lg font-semibold">Offres</h2>
-				<p className="text-sm text-muted-foreground">
-					Le changement est immédiat ; Stripe calcule la différence au prorata.
-				</p>
+				{subscribed && (
+					<p className="text-sm text-muted-foreground">
+						Le changement est immédiat ; Stripe calcule la différence au prorata.
+					</p>
+				)}
 			</div>
 			<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
 				{PLAN_KEYS.map((key) => (

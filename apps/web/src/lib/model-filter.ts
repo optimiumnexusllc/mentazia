@@ -10,6 +10,7 @@
 import type { FanoutSupport } from "@workspace/config/fanout-support";
 import { ALL_MODELS_VALUE, labelForModelFilter } from "@workspace/config/model-filter";
 import { PLATFORM_TIER_LABELS, type PlanPlatformGroupId } from "@workspace/config/plans";
+import { tl } from "@workspace/i18n";
 
 /** One thing a brand's results can be filtered down to. */
 export interface TrackedTarget {
@@ -31,10 +32,14 @@ export interface TrackedTarget {
 /** How often a target runs, as a rate: "4×/day", or "every 3 days" once past one. */
 function describeCadence(intervalHours: number): string {
 	if (intervalHours <= 0) return "—";
-	if (intervalHours >= 48) return `every ${Math.round(intervalHours / 24)} days`;
-	if (intervalHours > 24) return "every other day";
+	if (intervalHours >= 48) {
+		const days = Math.round(intervalHours / 24);
+		return tl(`tous les ${days} jours`, `every ${days} days`);
+	}
+	if (intervalHours > 24) return tl("un jour sur deux", "every other day");
 	const perDay = 24 / intervalHours;
-	return `${Number.isInteger(perDay) ? perDay : perDay.toFixed(1)}×/day`;
+	const rate = Number.isInteger(perDay) ? String(perDay) : perDay.toFixed(1);
+	return tl(`${rate.replace(".", ",")}×/jour`, `${rate}×/day`);
 }
 
 /** One line per target: what it is, how often it runs, and how many calls each time. */

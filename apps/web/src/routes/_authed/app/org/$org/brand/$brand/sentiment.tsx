@@ -1,7 +1,7 @@
 import { IconArrowDown, IconArrowUp, IconInfoCircle } from "@tabler/icons-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { getModelMeta } from "@workspace/config/models";
-import { tl } from "@workspace/i18n";
+import { intlLocale, tl } from "@workspace/i18n";
 import { ModelIcon } from "@workspace/ui/brand/model-icon";
 import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card";
 import { Skeleton } from "@workspace/ui/components/skeleton";
@@ -180,10 +180,10 @@ function QuoteRow({ quote }: { quote: SentimentQuote }) {
 						search={{ tab: "responses", sentiment: quote.sentiment }}
 						className="truncate hover:text-foreground hover:underline"
 					>
-						{quote.prompt || "(untitled prompt)"}
+						{quote.prompt || tl("(prompt sans titre)", "(untitled prompt)")}
 					</BrandPromptLink>
 					<span>·</span>
-					<span className="shrink-0">{new Date(quote.createdAt).toLocaleDateString()}</span>
+					<span className="shrink-0">{new Date(quote.createdAt).toLocaleDateString(intlLocale())}</span>
 				</figcaption>
 			</div>
 		</figure>
@@ -322,7 +322,7 @@ function PromptTable({ prompts }: { prompts: PromptSentiment[] }) {
 											search={{ tab: "responses" }}
 											className="font-medium hover:underline"
 										>
-											{p.value || "(untitled prompt)"}
+											{p.value || tl("(prompt sans titre)", "(untitled prompt)")}
 										</BrandPromptLink>
 										{p.tags.length > 0 && <div className="text-xs text-muted-foreground">{p.tags.join(" · ")}</div>}
 									</TableCell>

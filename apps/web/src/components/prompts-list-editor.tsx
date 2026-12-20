@@ -101,7 +101,7 @@ function PremiumModelsField({
 				}
 			>
 				{selected.length === 0 ? (
-					<span className="text-muted-foreground">{showLabel ? "Premium: none" : "—"}</span>
+					<span className="text-muted-foreground">{showLabel ? tl("Premium : aucun", "Premium: none") : "—"}</span>
 				) : (
 					<>
 						{selected.map((model) => (

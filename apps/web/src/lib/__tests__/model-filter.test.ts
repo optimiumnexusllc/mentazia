@@ -5,7 +5,8 @@ import {
 	targetFilterValue,
 } from "@workspace/config/model-filter";
 import { PLATFORM_TIER_LABELS } from "@workspace/config/plans";
-import { describe, expect, it } from "vitest";
+import { setServerLocaleResolver } from "@workspace/i18n";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	describeTargetSchedule,
 	getAvailableModels,
@@ -92,6 +93,19 @@ describe("labelForModelFilter", () => {
 });
 
 describe("describeTargetSchedule", () => {
+	beforeEach(() => setServerLocaleResolver(() => "en"));
+	afterEach(() => setServerLocaleResolver(() => undefined));
+
+	it.each([
+		[6, "ChatGPT — 4×/jour"],
+		[16, "ChatGPT — 1,5×/jour"],
+		[36, "ChatGPT — un jour sur deux"],
+		[168, "ChatGPT — tous les 7 jours"],
+	])("describes an interval of %i hours to a French reader as %s", (intervalHours, expected) => {
+		setServerLocaleResolver(() => "fr");
+		expect(describeTargetSchedule(target("chatgpt", false, { intervalHours }))).toBe(expected);
+	});
+
 	it.each([
 		[1, "ChatGPT — 24×/day"],
 		[6, "ChatGPT — 4×/day"],

@@ -1,5 +1,6 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
-import { tl } from "@workspace/i18n";
+import { AGENCY_TOOLS_PLANS, PLAN_KEYS, PLANS } from "@workspace/config/plans";
+import { intlLocale, tl } from "@workspace/i18n";
 import { Alert, AlertDescription } from "@workspace/ui/components/alert";
 import { Button, buttonVariants } from "@workspace/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@workspace/ui/components/card";
@@ -10,6 +11,11 @@ import { useState } from "react";
 import { useOrganization } from "@/hooks/use-organizations";
 import { pageHead } from "@/lib/route-head";
 import { getBrandingFn, saveBrandingFn } from "@/server/agency-fn";
+
+function agencyToolsPlanNames(): string {
+	const names = PLAN_KEYS.filter((key) => AGENCY_TOOLS_PLANS.has(key)).map((key) => PLANS[key].name);
+	return new Intl.ListFormat(intlLocale(), { type: "conjunction" }).format(names);
+}
 
 const MAX_LOGO_BYTES = 300 * 1024;
 
@@ -103,7 +109,12 @@ function WhiteLabelPage() {
 			{!settings.allowed && (
 				<Alert>
 					<AlertDescription className="flex flex-wrap items-center justify-between gap-3">
-						<span>La marque blanche est incluse dans les offres Pro et Business.</span>
+						<span>
+							{tl(
+								`La marque blanche est incluse dans les offres ${agencyToolsPlanNames()}.`,
+								`White-label is included in the ${agencyToolsPlanNames()} plans.`,
+							)}
+						</span>
 						<Link
 							to="/app/org/$org/settings/billing"
 							params={{ org: organization.slug }}
