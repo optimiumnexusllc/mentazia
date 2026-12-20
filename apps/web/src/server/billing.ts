@@ -13,8 +13,10 @@ import { isClientRole, isOrgAdminRole } from "@workspace/config/roles";
 import { getDeployment } from "@workspace/deployment";
 import { setPremiumAddonQuantity } from "@workspace/deployment/billing";
 import { tl } from "@workspace/i18n";
+import { firstInvoiceAmount, minorToMajor } from "@workspace/lib/billing/metrics";
 import { db } from "@workspace/lib/db/db";
 import { organization } from "@workspace/lib/db/schema";
+import { billingSubscriptionPrices } from "@workspace/lib/db/schema-billing";
 import {
 	countOrgAssignedPremiumSlots,
 	countOrgBrands,
@@ -114,6 +116,33 @@ export const getBillingStateFn = createServerFn({ method: "GET" })
 			prepaid: prepaidSummary(state.prepaid),
 			mobileMoneyAvailable,
 		};
+	});
+
+export interface PurchaseConversion {
+	/** The Stripe subscription: the platforms dedupe the purchase on it. */
+	id: string;
+	/** What the first invoice charged, in the currency the customer paid in; null until the webhook recorded it. */
+	value: { amount: number; currency: string } | null;
+}
+
+/** The purchase as the webhook recorded it, never as the success URL claims it. */
+export const getPurchaseConversionFn = createServerFn({ method: "GET" })
+	.validator(z.object({ organizationId: z.string() }))
+	.handler(async ({ data }): Promise<PurchaseConversion | null> => {
+		const session = await requireAuthSession();
+		const org = await requireOrganization(session.user.id, data.organizationId);
+		const { subscription } = await getOrgBillingState(org.id);
+		const live = liveSubscription(subscription);
+		if (!live?.stripeSubscriptionId) return null;
+		const [price] = await db
+			.select()
+			.from(billingSubscriptionPrices)
+			.where(eq(billingSubscriptionPrices.stripeSubscriptionId, live.stripeSubscriptionId))
+			.limit(1);
+		const value = price
+			? { amount: minorToMajor(firstInvoiceAmount(price), price.currency), currency: price.currency.toUpperCase() }
+			: null;
+		return { id: live.stripeSubscriptionId, value };
 	});
 
 export const getPaywallStateFn = createServerFn({ method: "GET" })

@@ -107,6 +107,21 @@ export function subscriptionMonthly(subscription: MrrSubscription, at: Date): nu
 	return Math.max(0, net);
 }
 
+/** What a subscription's first invoice charges, in integer minor units: every discount counts, a one-off one too. */
+export function firstInvoiceAmount(subscription: Pick<MrrSubscription, "lines" | "discounts">): number {
+	const gross = subscription.lines.reduce((sum, line) => sum + line.unitAmount * line.quantity, 0);
+	const net = subscription.discounts.reduce((amount, discount) => {
+		if (discount.percentOff !== null) return amount * (1 - discount.percentOff / PERCENT);
+		return amount - (discount.amountOff ?? 0);
+	}, gross);
+	return Math.max(0, Math.round(net));
+}
+
+/** Minor units to the decimal amount ad platforms expect (12.34 for 1234 cents, 15000 for 15000 francs). */
+export function minorToMajor(amount: number, currency: string): number {
+	return amount / DECIMAL_BASE ** minorDigits(currency);
+}
+
 /** Monthly recurring revenue per currency, in integer minor units, rounded once per currency. */
 export function mrrByCurrency(subscriptions: readonly MrrSubscription[], at: Date): Record<string, number> {
 	const totals = subscriptions
