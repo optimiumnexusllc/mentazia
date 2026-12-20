@@ -548,9 +548,13 @@ describe("the security log of organization invitations", () => {
 		orgIds.push(ORG);
 		await db.insert(organization).values({ id: ORG, name: "Invites", slug: ORG, createdAt: new Date() });
 		const inviter = await signUp("inviter");
-		await db
-			.insert(member)
-			.values({ id: `m-inviter-${tag}`, organizationId: ORG, userId: inviter.id, role: "admin", createdAt: new Date() });
+		await db.insert(member).values({
+			id: `m-inviter-${tag}`,
+			organizationId: ORG,
+			userId: inviter.id,
+			role: "admin",
+			createdAt: new Date(),
+		});
 		const invited = await call(inviter.jar, "/organization/invite-member", {
 			body: { email: `invitee-${tag}@example.com`, role: "admin", organizationId: ORG },
 		});
