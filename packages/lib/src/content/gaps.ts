@@ -6,11 +6,11 @@
 
 import { createHash } from "node:crypto";
 import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { citationsOfBrand, hostOnDomains } from "../citations/brand-sql";
 import { db } from "../db/db";
 import { brandOpportunities, citations, prompts } from "../db/schema";
 import { type ContentKind, type ContentSource, promptDemand } from "../db/schema-content";
 import { brandContext } from "../search-engines/brand-context";
-import { onDomain } from "../search-engines/ranks";
 import { dedupe, looksLikeQuestion, words } from "./keywords";
 import { type FanoutQuery, fanoutQueries, type PromptVisibility, promptVisibility } from "./signals";
 
@@ -227,13 +227,18 @@ async function ownCitedPages(brandId: string, domains: string[], since: Date): P
 		})
 		.from(citations)
 		.innerJoin(prompts, eq(prompts.id, citations.promptId))
-		.where(and(eq(citations.brandId, brandId), gte(citations.createdAt, since)))
+		.where(
+			and(
+				eq(citations.brandId, brandId),
+				citationsOfBrand(brandId),
+				gte(citations.createdAt, since),
+				hostOnDomains(citations.domain, domains),
+			),
+		)
 		.groupBy(citations.url, citations.domain)
 		.orderBy(desc(sql`count(*)`))
 		.limit(OWN_PAGE_ROWS);
-	return rows
-		.filter((row) => onDomain(row.domain, domains))
-		.map((row) => ({ url: row.url, citations: row.count, prompts: row.prompts ?? [] }));
+	return rows.map((row) => ({ url: row.url, citations: row.count, prompts: row.prompts ?? [] }));
 }
 
 async function latestOpportunities(brandId: string): Promise<OpportunityItem[]> {

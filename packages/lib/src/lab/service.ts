@@ -1,5 +1,6 @@
 import { parseScrapeTargets } from "@workspace/config/scrape-targets";
-import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
+import { and, desc, eq, gte, lt, not, sql } from "drizzle-orm";
+import { citationsOfBrand, hostOnDomains } from "../citations/brand-sql";
 import { completeStructured, llmMode } from "../content/llm";
 import { brandMarket } from "../content/market";
 import { db } from "../db/db";
@@ -166,7 +167,12 @@ export async function competingSources(
 	now = new Date(),
 ): Promise<SimSource[]> {
 	const since = new Date(now.getTime() - SOURCES_DAYS * DAY_MS);
-	const filters = [eq(citations.brandId, brandId), gte(citations.createdAt, since)];
+	const filters = [
+		eq(citations.brandId, brandId),
+		citationsOfBrand(brandId),
+		gte(citations.createdAt, since),
+		not(hostOnDomains(citations.domain, exclude)),
+	];
 	if (promptId) filters.push(eq(citations.promptId, promptId));
 	const rows = await db
 		.select({ url: citations.url, domain: citations.domain, title: sql<string | null>`max(${citations.title})` })

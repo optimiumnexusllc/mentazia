@@ -6,6 +6,7 @@
  */
 
 import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { citationsOfBrand, hostOnDomains } from "../citations/brand-sql";
 import { brandMarket } from "../content/market";
 import { fanoutQueries, promptVisibility } from "../content/signals";
 import { db } from "../db/db";
@@ -17,7 +18,6 @@ import type { BacklinksSnapshot } from "../search-engines/backlinks-sync";
 import { brandContext } from "../search-engines/brand-context";
 import type { CitedSourcesSnapshot } from "../search-engines/cited-sources";
 import { unindexedPages } from "../search-engines/coverage-sync";
-import { onDomain } from "../search-engines/ranks";
 import {
 	type BingSnapshot,
 	type GoogleSnapshot,
@@ -65,11 +65,18 @@ async function ownCitedPages(brandId: string, domains: string[], since: Date) {
 		.select({ url: citations.url, domain: citations.domain, count: sql<number>`count(*)::int` })
 		.from(citations)
 		.innerJoin(prompts, eq(prompts.id, citations.promptId))
-		.where(and(eq(citations.brandId, brandId), gte(citations.createdAt, since)))
+		.where(
+			and(
+				eq(citations.brandId, brandId),
+				citationsOfBrand(brandId),
+				gte(citations.createdAt, since),
+				hostOnDomains(citations.domain, domains),
+			),
+		)
 		.groupBy(citations.url, citations.domain)
 		.orderBy(desc(sql`count(*)`))
 		.limit(OWN_PAGE_ROWS);
-	return rows.filter((row) => onDomain(row.domain, domains)).map((row) => ({ url: row.url, citations: row.count }));
+	return rows.map((row) => ({ url: row.url, citations: row.count }));
 }
 
 async function searchQueries(brandId: string): Promise<KitSignals["searchQueries"]> {
