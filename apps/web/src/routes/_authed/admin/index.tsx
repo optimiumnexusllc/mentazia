@@ -4,6 +4,7 @@
 
 import { createFileRoute, Link, useRouteContext } from "@tanstack/react-router";
 import type { ClientConfig } from "@workspace/config/types";
+import { intlLocale } from "@workspace/i18n";
 import { brandSegment } from "@workspace/lib/app-urls";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@workspace/ui/components/card";
@@ -298,7 +299,7 @@ function BrandStatsRow({ brand, onUpdate }: { brand: BrandStats; onUpdate: () =>
 			<TableCell>
 				{brand.lastPromptRunAt ? (
 					<span className={`text-sm ${isOverdue ? "text-red-600 font-semibold" : ""}`}>
-						{new Date(brand.lastPromptRunAt).toLocaleDateString()}
+						{new Date(brand.lastPromptRunAt).toLocaleDateString(intlLocale())}
 					</span>
 				) : (
 					<span className="text-muted-foreground">Jamais</span>

@@ -52,6 +52,11 @@ export function getLocale(): Locale {
 	return DEFAULT_LOCALE;
 }
 
+/** The Intl locale for dates and numbers, so a French reader never gets a US-ordered 03/04. */
+export function intlLocale(locale: Locale = getLocale()): string {
+	return locale === "en" ? "en-GB" : "fr-FR";
+}
+
 /** Saves the choice for a year; callers reload so every string re-renders in the new language. */
 export function saveLocaleChoice(locale: Locale) {
 	// biome-ignore lint/suspicious/noDocumentCookie: a plain cookie is what the server reads on the next request.

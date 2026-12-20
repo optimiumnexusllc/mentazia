@@ -1,6 +1,6 @@
 import { IconFlask } from "@tabler/icons-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { tl } from "@workspace/i18n";
+import { intlLocale, tl } from "@workspace/i18n";
 import type { LabResult, VariantStats } from "@workspace/lib/lab/simulate";
 import { Alert, AlertDescription, AlertTitle } from "@workspace/ui/components/alert";
 import { Badge } from "@workspace/ui/components/badge";
@@ -465,7 +465,8 @@ export function LabTestTab({ brandId }: { brandId: string }) {
 										{test.page.title}
 									</button>
 									<span className="text-muted-foreground">
-										{STATUS_LABEL[test.status]?.() ?? test.status} · {new Date(test.createdAt).toLocaleDateString()}
+										{STATUS_LABEL[test.status]?.() ?? test.status} ·{" "}
+										{new Date(test.createdAt).toLocaleDateString(intlLocale())}
 									</span>
 								</li>
 							))}

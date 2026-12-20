@@ -9,6 +9,7 @@
 
 import { IconClock } from "@tabler/icons-react";
 import { createFileRoute } from "@tanstack/react-router";
+import { intlLocale } from "@workspace/i18n";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Spinner } from "@workspace/ui/components/spinner";
 import { OpportunitiesReport } from "@/components/opportunities-report";
@@ -68,7 +69,7 @@ function LastEvaluatedAt({ date }: { date: string }) {
 			<IconClock className="size-4" aria-hidden />
 			Dernière analyse{" "}
 			<time dateTime={date}>
-				{new Date(date).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}
+				{new Date(date).toLocaleDateString(intlLocale(), { month: "long", day: "numeric", year: "numeric" })}
 			</time>
 		</p>
 	);
