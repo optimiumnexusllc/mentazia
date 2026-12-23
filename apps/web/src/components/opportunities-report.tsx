@@ -12,7 +12,7 @@ const CATEGORY_META = [
 	{
 		key: "creation",
 		label: "Création",
-		desc: "Net-new content to publish or earn — comparisons, guides, and 'best of' angles for topics you're absent on.",
+		desc: "Des contenus nouveaux à publier ou à obtenir (comparatifs, guides, classements) sur les sujets où vous êtes absent.",
 	},
 	{
 		key: "existing-content",

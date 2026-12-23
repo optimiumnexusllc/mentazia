@@ -106,9 +106,9 @@ function SentimentOverview({ landscape, colors }: { landscape: Landscape; colors
 }
 
 const QUOTE_SIDES = {
-	praise: "Aucune réponse positive sur cette période.",
-	mixed: "Aucune réponse mitigée sur cette période.",
-	criticism: "Aucune réponse négative sur cette période.",
+	praise: { label: "Positif", empty: "Aucune réponse positive sur cette période." },
+	mixed: { label: "Mitigé", empty: "Aucune réponse mitigée sur cette période." },
+	criticism: { label: "Négatif", empty: "Aucune réponse négative sur cette période." },
 } as const;
 
 type QuoteSide = keyof typeof QUOTE_SIDES;
@@ -132,18 +132,18 @@ function Quotes({ quotesBySide }: { quotesBySide: Record<QuoteSide, SentimentQuo
 							aria-selected={side === value}
 							onClick={() => setSide(value)}
 							className={cn(
-								"rounded-md px-3 py-1 capitalize transition-colors",
+								"rounded-md px-3 py-1 transition-colors",
 								side === value ? "bg-background font-medium shadow-sm" : "text-muted-foreground hover:text-foreground",
 							)}
 						>
-							{value}
+							{QUOTE_SIDES[value].label}
 						</button>
 					))}
 				</div>
 			</CardHeader>
 			<CardContent>
 				{quotes.length === 0 ? (
-					<p className="py-8 text-center text-sm text-muted-foreground">{QUOTE_SIDES[side]}</p>
+					<p className="py-8 text-center text-sm text-muted-foreground">{QUOTE_SIDES[side].empty}</p>
 				) : (
 					<div className="divide-y">
 						{quotes.map((quote) => (

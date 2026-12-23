@@ -10,6 +10,8 @@ export const EN_EXTRA: Record<string, string> = {
 	Réessayer: "Try again",
 	Utilisateurs: "Users",
 	"Tous les modèles": "All Models",
+	"Des contenus nouveaux à publier ou à obtenir (comparatifs, guides, classements) sur les sujets où vous êtes absent.":
+		"Net-new content to publish or earn (comparisons, guides, best-of lists) on topics you are absent from.",
 
 	// Brand and page titles
 	"Soyez la marque que l’IA recommande.": "Be the brand AI recommends.",
