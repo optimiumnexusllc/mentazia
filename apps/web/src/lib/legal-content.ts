@@ -145,7 +145,8 @@ const terms: LegalDocumentContent = {
 
 const privacy: LegalDocumentContent = {
 	title: s("Politique de confidentialité", "Privacy Policy"),
-	updated: REVISED,
+	// Backup retention clause (12 months), 2026-12-23.
+	updated: "2026-12-23",
 	intro: s(
 		`${COMPANY} (« nous ») est responsable du traitement des données personnelles collectées via Mentazia. Cette politique explique quelles données nous traitons, pourquoi, et quels sont vos droits.`,
 		`${COMPANY} (“we”) is the controller of the personal data collected through Mentazia. This policy explains what we process, why, and what your rights are.`,
@@ -211,10 +212,10 @@ const privacy: LegalDocumentContent = {
 			heading: s("5. Conservation", "5. Retention"),
 			paragraphs: p(
 				[
-					"Données de compte et de service : pendant la durée du compte, puis supprimées sous 90 jours après sa fermeture (sauvegardes incluses). Adresses e-mail et résultats de l’audit et du test IA gratuits : 24 mois, puis supprimés automatiquement. Données de facturation : durée légale applicable.",
+					"Données de compte et de service : pendant la durée du compte, puis supprimées de la base de production sous 90 jours après sa fermeture. Les sauvegardes chiffrées qui les contiennent encore sont détruites au fil de leur rotation, au plus tard 12 mois après ; elles ne servent qu’à rétablir le service après un incident. Adresses e-mail et résultats de l’audit et du test IA gratuits : 24 mois, puis supprimés automatiquement. Données de facturation : durée légale applicable.",
 				],
 				[
-					"Account and service data: for the life of the account, then deleted within 90 days of closure (backups included). Email addresses and results of the free audit and AI check: 24 months, then deleted automatically. Billing records: the applicable legal period.",
+					"Account and service data: for the life of the account, then deleted from the production database within 90 days of closure. Encrypted backups that still contain them are destroyed as they rotate out, at the latest 12 months later; they are used only to restore the service after an incident. Email addresses and results of the free audit and AI check: 24 months, then deleted automatically. Billing records: the applicable legal period.",
 				],
 			),
 		},
