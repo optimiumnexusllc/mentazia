@@ -1,6 +1,6 @@
 import { IconArrowDownRight, IconArrowUpRight, IconInfoCircle } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
-import { tl } from "@workspace/i18n";
+import { t, tl } from "@workspace/i18n";
 import { Card, CardContent } from "@workspace/ui/components/card";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@workspace/ui/components/tooltip";
@@ -60,6 +60,8 @@ export function HeadlineCard({
 	loading: boolean;
 }) {
 	const meta = METRIC_META[metric];
+	// Translated before it goes into a sentence: the sentence itself is in no dictionary.
+	const label = t(meta.label);
 	const params = useBrandParams();
 	const grade: Grade | null = card?.value == null ? null : meta.grade(card.value, rank);
 	const style = grade ? GRADE_STYLES[grade] : null;
@@ -68,7 +70,7 @@ export function HeadlineCard({
 		<Link
 			to={meta.page}
 			params={params}
-			aria-label={tl(`${meta.label} : voir le détail`, `${meta.label}: view details`)}
+			aria-label={tl(`${label} : voir le détail`, `${label}: view details`)}
 			className="group block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 		>
 			<Card
@@ -82,7 +84,7 @@ export function HeadlineCard({
 						<span className={cn("text-sm font-semibold", style?.text ?? "text-muted-foreground")}>{meta.label}</span>
 						<Tooltip>
 							<TooltipTrigger
-								aria-label={tl(`À propos de ${meta.label}`, `About ${meta.label}`)}
+								aria-label={tl(`À propos de ${label}`, `About ${label}`)}
 								className={cn("opacity-60 hover:opacity-100", style?.text ?? "text-muted-foreground")}
 							>
 								<IconInfoCircle className="size-3.5" />
