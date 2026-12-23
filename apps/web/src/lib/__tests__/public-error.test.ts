@@ -1,6 +1,8 @@
+import { runWithLocale } from "@workspace/i18n/server";
 import { ApplyError } from "@workspace/lib/apply";
 import { DrizzleQueryError } from "drizzle-orm/errors";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { ClientAccessError } from "@/lib/auth/helpers";
 import { toPublicError } from "@/lib/public-error";
 
@@ -59,6 +61,31 @@ describe("toPublicError, what a failing server function tells the browser", () =
 	it("still replaces an app error whose message quotes the database", () => {
 		const leaky = new ClientAccessError('duplicate key value violates unique constraint "members_pkey"');
 		expect(toPublicError(leaky).kind).toBe("replace");
+	});
+
+	it("turns a rejected input into its sentences, in the reader's language, rather than the issue list", () => {
+		const schema = z.object({
+			name: z.string().min(1, "Donnez un nom à la clé"),
+			brandIds: z.array(z.string()).min(1, "Choisissez au moins une marque, ou laissez la clé sans restriction"),
+		});
+		const issues = schema.safeParse({ name: "", brandIds: [] }).error?.issues;
+		// What TanStack Start throws when a server function's validator refuses its input.
+		const rejected = new Error(JSON.stringify(issues, undefined, 2));
+
+		const english = runWithLocale("en", () => toPublicError(rejected));
+		expect(english.kind).toBe("pass");
+		expect((english.error as Error).message).toBe(
+			"Give the key a name. Choose at least one brand, or leave the key unrestricted.",
+		);
+		const french = runWithLocale("fr", () => toPublicError(new Error(JSON.stringify(issues))));
+		expect((french.error as Error).message).toBe(
+			"Donnez un nom à la clé. Choisissez au moins une marque, ou laissez la clé sans restriction.",
+		);
+	});
+
+	it("leaves a message that only looks like a list alone", () => {
+		const error = new Error('["not", "issues"]');
+		expect((toPublicError(error).error as Error).message).toBe('["not", "issues"]');
 	});
 
 	it("leaves redirects and other thrown values alone", () => {

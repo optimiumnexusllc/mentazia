@@ -8,7 +8,7 @@
  */
 
 import { randomBytes } from "node:crypto";
-import { tl } from "@workspace/i18n";
+import { t, tl } from "@workspace/i18n";
 
 const MAX_CAUSE_DEPTH = 5;
 const REFERENCE_BYTES = 6;
@@ -74,12 +74,32 @@ export type PublicErrorOutcome =
 	| { kind: "pass"; error: unknown }
 	| { kind: "replace"; error: Error; reference: string };
 
+/**
+ * A server function's validator throws its issues as JSON; their messages were written
+ * for the reader, the list around them was not.
+ */
+function issueSentences(message: string): string | null {
+	if (!message.startsWith("[")) return null;
+	let issues: unknown;
+	try {
+		issues = JSON.parse(message);
+	} catch {
+		return null;
+	}
+	if (!Array.isArray(issues) || issues.length === 0) return null;
+	const texts = issues.map((issue) => (issue as { message?: unknown } | null)?.message);
+	if (!texts.every((text): text is string => typeof text === "string" && text.length > 0)) return null;
+	return texts.map((text) => `${t(text).replace(/\.$/, "")}.`).join(" ");
+}
+
 /** Decides what the browser sees; the caller logs the original when it is replaced. */
 export function toPublicError(error: unknown, reference = errorReference()): PublicErrorOutcome {
 	if (!(error instanceof Error)) return { kind: "pass", error };
 	if (looksInternal(error)) {
 		return { kind: "replace", error: new Error(internalErrorMessage(reference)), reference };
 	}
+	const sentences = issueSentences(error.message);
+	if (sentences) error.message = sentences;
 	if ("cause" in error) {
 		// Own property, so it would be serialized; the message is what was meant for the reader.
 		delete (error as { cause?: unknown }).cause;
