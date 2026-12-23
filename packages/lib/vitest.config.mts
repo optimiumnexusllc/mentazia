@@ -21,6 +21,10 @@ export default defineConfig({
 					// Its own variable rather than DATABASE_URL, which in a dev checkout
 					// points at data these tests would write into.
 					env: { DATABASE_URL: process.env.TEST_DATABASE_URL ?? "" },
+					// One file at a time: several work on tables every brand shares
+					// (cited pages, retention purges, organization erasure), so two at
+					// once read each other's rows.
+					fileParallelism: false,
 				},
 			},
 		],
