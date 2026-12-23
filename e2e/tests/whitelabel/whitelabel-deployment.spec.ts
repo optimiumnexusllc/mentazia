@@ -1,6 +1,6 @@
 /** The identity provider is a placeholder domain, so these assert the hand-off to it rather than a real SSO round trip. */
 import { expect, failedResource, test } from "../../test";
-import { TEST_BRAND_ID, WHITELABEL, brandUrl, organizationUrl } from "../../fixtures";
+import { STOCK_BRAND, TEST_BRAND_ID, WHITELABEL, brandUrl, organizationUrl } from "../../fixtures";
 import { fillUntilSaveable } from "../../interactions";
 
 const isIdpRequest = (url: URL) => url.host === WHITELABEL.auth0Domain;
@@ -9,7 +9,8 @@ test.describe("Whitelabel sign-in is SSO only", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
   test("the login page renders no password form", async ({ request }) => {
-    const html = await (await request.get("/auth/login")).text();
+    // A bare request names no language, and the app then answers in French.
+    const html = await (await request.get("/auth/login", { headers: { "Accept-Language": "en" } })).text();
     expect(html).toContain("Redirecting to your identity provider");
     expect(html).not.toContain('type="password"');
   });
@@ -72,7 +73,7 @@ test.describe("Whitelabel sign-in is SSO only", () => {
 });
 
 test.describe("Whitelabel branding", () => {
-  test("the partner name and icon replace the Elmo wordmark", async ({ page }) => {
+  test("the partner name and icon replace the Mentazia wordmark", async ({ page }) => {
     await page.goto(`${brandUrl()}`);
 
     await expect(page.getByText(WHITELABEL.appName).first()).toBeVisible({ timeout: 30_000 });
@@ -80,16 +81,15 @@ test.describe("Whitelabel branding", () => {
       "src",
       WHITELABEL.appIcon,
     );
-    await expect(page.getByText("elmo", { exact: true })).toHaveCount(0);
+    await expect(page.getByText(STOCK_BRAND.name, { exact: true })).toHaveCount(0);
   });
 
-  test("Elmo's version and project links are hidden", async ({ page }) => {
+  test("Mentazia's version and website links are hidden", async ({ page }) => {
     await page.goto(`${brandUrl()}`);
     await expect(page.locator(`a[href="${brandUrl()}"][data-sidebar="menu-button"]`)).toBeVisible({
       timeout: 30_000,
     });
-    await expect(page.locator('a[href="https://github.com/elmohq/elmo"]')).toHaveCount(0);
-    await expect(page.locator('a[href="https://www.elmohq.com/"]')).toHaveCount(0);
+    await expect(page.locator(`a[href^="${STOCK_BRAND.siteUrl}"]`)).toHaveCount(0);
   });
 
   test("the web manifest carries the partner icon", async ({ request }) => {
@@ -154,7 +154,7 @@ test.describe("Whitelabel features", () => {
     ).toHaveCount(0);
 
     await page.goto(`${organizationUrl()}/settings/members`);
-    await expect(page.getByText("404 Not Found")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText("404 · Page not found")).toBeVisible({ timeout: 30_000 });
   });
 
   test("the organization's name and slug cannot be saved", async ({ page }) => {

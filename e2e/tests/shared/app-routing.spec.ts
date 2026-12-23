@@ -31,7 +31,7 @@ test.describe("App routing", () => {
 
 	test("route names are reachable as organization pages", async ({ page }) => {
 		await page.goto(`${organizationUrl()}/settings`);
-		await expect(page.getByRole("heading", { name: "Organization" })).toBeVisible({ timeout: 30_000 });
+		await expect(page.getByRole("heading", { name: "Organization", exact: true })).toBeVisible({ timeout: 30_000 });
 
 		await page.goto(`${organizationUrl()}/new`);
 		await expect(page).toHaveURL(new RegExp(`${organizationUrl()}(?:/new|/settings)?/?$`), {
@@ -72,7 +72,7 @@ test.describe("App routing", () => {
 	test("a brand from another organization does not resolve under this one", async ({ page, consoleErrors }) => {
 		consoleErrors.allow(failedResource(404, brandUrl(NIKE_BRAND_ID)));
 		await page.goto(brandUrl(NIKE_BRAND_ID));
-		await expect(page.getByText("404 Not Found")).toBeVisible({ timeout: 30_000 });
+		await expect(page.getByText("404 · Page not found")).toBeVisible({ timeout: 30_000 });
 	});
 
 	test("the organization settings page states the organization's slug", async ({ page }) => {

@@ -8,6 +8,7 @@ import {
   COMPETITOR_IDS,
   DEMO_CREDENTIALS,
   PROMPT_IDS,
+  STOCK_BRAND,
   TEST_API_KEY,
   TEST_BRAND_ID,
   TEST_BRAND_NAME,
@@ -90,7 +91,7 @@ test.describe("Demo refuses writes", () => {
     const writeAttempt = page.waitForResponse(
       (response) => response.request().method() === "POST" && !response.url().includes("/api/plausible"),
     );
-    await page.getByRole("button", { name: "Save Changes" }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
     expect((await writeAttempt).status()).toBe(403);
 
     await expect(page.getByText("Brand details updated successfully!")).toHaveCount(0);
@@ -109,7 +110,7 @@ test.describe("Demo auth is sign-in only", () => {
     });
 
     expect(response.status()).toBe(403);
-    expect(await response.json()).toMatchObject({ error: "Demo Mode" });
+    expect(await response.json()).toMatchObject({ error: "Mode démo" });
     expect(await countRows(`"user"`, "email = $1", ["visitor@test.local"])).toBe(0);
   });
 
@@ -120,7 +121,7 @@ test.describe("Demo auth is sign-in only", () => {
     });
 
     expect(response.status()).toBe(403);
-    expect(await response.json()).toMatchObject({ error: "Demo Mode" });
+    expect(await response.json()).toMatchObject({ error: "Mode démo" });
   });
 
   test("sign-in is allowed through", async ({ request }) => {
@@ -196,9 +197,9 @@ test.describe("Demo features", () => {
     await save.click();
     const refusal = page.getByText("The demo is read-only").locator("..");
     await expect(refusal).toBeVisible({ timeout: 30_000 });
-    await expect(refusal.getByRole("link", { name: "Elmo Cloud" })).toHaveAttribute(
+    await expect(refusal.getByRole("link", { name: STOCK_BRAND.name })).toHaveAttribute(
       "href",
-      /app\.elmohq\.com\/auth\/register\?ref=demo-read-only/,
+      `${STOCK_BRAND.appUrl}/auth/register?ref=demo-read-only`,
     );
   });
 
@@ -210,6 +211,6 @@ test.describe("Demo features", () => {
     ).toHaveCount(0);
 
     await page.goto(`${organizationUrl()}/settings/members`);
-    await expect(page.getByText("404 Not Found")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText("404 · Page not found")).toBeVisible({ timeout: 30_000 });
   });
 });

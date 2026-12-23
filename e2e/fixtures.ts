@@ -13,8 +13,9 @@ function databaseUrl(name: string): string {
 export const DATABASE_URL = process.env.DATABASE_URL ?? databaseUrl("elmo");
 
 // Must match ADMIN_API_KEYS in the CI-patched .env (.github/workflows/e2e.yaml)
-// and bruno/environments/local.bru.
-export const TEST_API_KEY = "test-api-key-e2e";
+// and bruno/environments/local.bru. At least MIN_ADMIN_API_KEY_LENGTH (32)
+// characters, or the app ignores it.
+export const TEST_API_KEY = "test-api-key-e2e-0123456789abcdef";
 
 export const TEST_USER = {
   email: "e2e@test.local",
@@ -225,6 +226,13 @@ export function authStatePath(mode: DeploymentMode): string {
 /** Written by `elmo init --dev`; whitelabel setup reads its BETTER_AUTH_SECRET to mint a session cookie. */
 export const GENERATED_ENV_PATH = path.join(E2E_DIR, ".elmo", ".env");
 
+/** Mirrors BRAND in packages/config/src/brand.ts: what every non-whitelabel mode shows. */
+export const STOCK_BRAND = {
+  name: "Mentazia",
+  siteUrl: "https://www.mentazia.com",
+  appUrl: "https://app.mentazia.com",
+} as const;
+
 /** Mirrors `web-whitelabel` in e2e/modes.yaml. */
 export const WHITELABEL = {
   appName: "Acme AI Search",
@@ -248,6 +256,6 @@ export const CLOUD_SIGNUP = {
 
 /** The shared credentials a demo deployment advertises on its login page. */
 export const DEMO_CREDENTIALS = {
-  email: "demo@elmohq.com",
+  email: "demo@mentazia.com",
   password: "demo",
 } as const;

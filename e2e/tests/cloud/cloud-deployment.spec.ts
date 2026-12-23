@@ -119,7 +119,7 @@ test.describe("Cloud features", () => {
   test("report generation is switched off", async ({ page, consoleErrors }) => {
     consoleErrors.allow(failedResource(404, "/reports"));
     await page.goto("/reports");
-    await expect(page.getByText("404 Not Found")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText("404 · Page not found")).toBeVisible({ timeout: 30_000 });
   });
 
   test("the sidebar offers team settings and no reports", async ({ page }) => {

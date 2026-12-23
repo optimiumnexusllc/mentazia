@@ -12,6 +12,10 @@ x-mode: &mode
     - path: .env
       required: true
 
+# Crisp loads only where a website id is set; e2e/test.ts aborts its CDN, so
+# this made-up one never reaches Crisp.
+x-crisp-website-id: &crisp-website-id 00000000-0000-4000-8000-00000000c415
+
 # Reached over the compose network rather than the published port, so these are
 # not the URLs e2e/fixtures.ts hands the specs.
 x-cloud-database: &cloud-database postgres://postgres:postgres@postgres:5432/elmo_cloud
@@ -80,6 +84,7 @@ services:
       VITE_APP_URL: http://localhost:1516
       # The disposable domain is admitted so its own rejection isn't masked by this gate.
       CLOUD_SIGNUP_ALLOWLIST: "e2e@test.local,@e2e-allowed.test,@mailinator.com"
+      VITE_CRISP_WEBSITE_ID: *crisp-website-id
       STRIPE_SECRET_KEY: sk_test_e2e_placeholder
       STRIPE_WEBHOOK_SECRET: whsec_e2e_placeholder
       RESEND_API_KEY: re_e2e_placeholder
@@ -123,3 +128,4 @@ services:
       DEPLOYMENT_MODE: demo
       APP_URL: http://localhost:1518
       VITE_APP_URL: http://localhost:1518
+      VITE_CRISP_WEBSITE_ID: *crisp-website-id

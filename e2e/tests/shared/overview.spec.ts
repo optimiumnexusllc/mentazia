@@ -1,6 +1,7 @@
 import { expect, test } from "../../test";
 import { brandUrl } from "../../fixtures";
 import { openAccountMenu } from "../../interactions";
+import { deleteUsers, ensureOrgMembership, ensureUser, issueSessionCookie, sessionCookie, withDb } from "../../session";
 
 const BRAND_URL = brandUrl();
 
@@ -55,20 +56,57 @@ test.describe("Overview Page", () => {
     await page.waitForURL(new RegExp(`${BRAND_URL}$`));
   });
 
-  test("an admin can reach the admin brand list from the account menu", async ({ page }) => {
-    await page.goto(`${BRAND_URL}`);
+  test("an admin whose session passed the second factor reaches the admin console from the account menu", async ({
+    browser,
+    baseURL,
+    clientHeaders,
+  }) => {
+    const admin = { email: `mfa-admin-${Date.now()}@test.local`, name: "MFA Admin" };
+    // Its own account: turning the factor on for the shared one would put a code in front of every other spec's sign-in.
+    const cookie = await withDb(async (client) => {
+      const userId = await ensureUser(client, admin);
+      await client.query(`UPDATE "user" SET two_factor_enabled = true WHERE id = $1`, [userId]);
+      await ensureOrgMembership(client, userId);
+      const value = await issueSessionCookie(userId);
+      await client.query(
+        `INSERT INTO mfa_sessions (session_id, user_id) SELECT id, user_id FROM session WHERE token = $1`,
+        [value.split(".")[0]],
+      );
+      return value;
+    });
+    const context = await browser.newContext({ storageState: undefined, extraHTTPHeaders: clientHeaders });
+    try {
+      await context.addCookies([sessionCookie(cookie, baseURL!)]);
+      const page = await context.newPage();
+      await page.goto(`${BRAND_URL}`);
 
-    await expect(page.locator(`a[href="${BRAND_URL}"][data-sidebar="menu-button"]`)).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator('a[href="/admin"][data-sidebar="menu-button"]')).toHaveCount(0);
+      await expect(page.locator(`a[href="${BRAND_URL}"][data-sidebar="menu-button"]`)).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator('a[href="/admin"][data-sidebar="menu-button"]')).toHaveCount(0);
+
+      const adminLink = (await openAccountMenu(page)).locator('a[href="/admin"]');
+      await expect(adminLink).toBeVisible({ timeout: 15_000 });
+      await adminLink.click();
+      await page.waitForURL(/\/admin$/);
+
+      await expect(page.locator('a[href="/admin/workflows"][data-sidebar="menu-button"]')).toBeVisible({
+        timeout: 15_000,
+      });
+    } finally {
+      await context.close();
+      await deleteUsers([admin.email]);
+    }
+  });
+
+  test("an admin with no second factor is sent to turn one on before the console", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === "whitelabel", "the identity provider owns the second factor there");
+    await page.goto(`${BRAND_URL}`);
 
     const adminLink = (await openAccountMenu(page)).locator('a[href="/admin"]');
     await expect(adminLink).toBeVisible({ timeout: 15_000 });
     await adminLink.click();
-    await page.waitForURL(/\/admin$/);
 
-    await expect(page.locator('a[href="/admin/workflows"][data-sidebar="menu-button"]')).toBeVisible({
-      timeout: 15_000,
-    });
+    await page.waitForURL(/\/auth\/security\?admin=true$/);
+    await expect(page.getByText("Required for the Admin Console")).toBeVisible();
   });
 
   test("settings pages are accessible", async ({ page }) => {
