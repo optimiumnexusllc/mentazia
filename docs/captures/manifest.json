@@ -124,8 +124,8 @@
 			"path": "/admin/instance",
 			"status": 200,
 			"landed": "/admin/instance",
-			"date": "2026-12-23T16:38:05.424Z",
-			"commit": "77cadb4"
+			"date": "2026-12-23T16:40:08.208Z",
+			"commit": "1b69231"
 		}
 	]
 }
