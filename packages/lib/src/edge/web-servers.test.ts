@@ -52,6 +52,24 @@ async function freePort(): Promise<number> {
 	return typeof address === "object" && address ? address.port : 0;
 }
 
+/**
+ * nginx resolves "localhost" to every address /etc/hosts gives it and tries ::1 first on some hosts (GitHub's
+ * runners), so the fake Mentazia answers on both loopbacks when the host has IPv6.
+ */
+async function listenOnLoopback(server: Server, port: number): Promise<void> {
+	try {
+		await new Promise<void>((resolve, reject) => {
+			server.once("error", reject);
+			server.listen({ port, host: "::", ipv6Only: false }, () => {
+				server.off("error", reject);
+				resolve();
+			});
+		});
+	} catch {
+		await new Promise<void>((resolve) => server.listen(port, "127.0.0.1", resolve));
+	}
+}
+
 async function waitForPort(port: number, tries = START_TRIES): Promise<void> {
 	const ok = await fetch(`http://127.0.0.1:${port}/`).then(
 		() => true,
@@ -220,7 +238,7 @@ describe.skipIf(!canRunNginx)("nginx, for real", () => {
 		const stranger = selfSigned(dir, "stranger");
 		mentazia = createHttpsServer({ cert: readFileSync(tls.cert), key: readFileSync(tls.key) }, mentaziaHandler(hits));
 		const port = await freePort();
-		await new Promise<void>((resolve) => mentazia.listen(port, "127.0.0.1", resolve));
+		await listenOnLoopback(mentazia, port);
 		api = `https://localhost:${port}/api/edge/v1`;
 		trusted = await startNginx(join(dir, "trusted"), api, tls.cert);
 		untrusted = await startNginx(join(dir, "untrusted"), api, stranger.cert);
