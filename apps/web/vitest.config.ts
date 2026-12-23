@@ -24,6 +24,8 @@ export default defineConfig({
 					name: "unit",
 					include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
 					exclude: ["src/**/*.integration.test.ts"],
+					// Modules that build the auth instance need an app URL; CI has no .env, so pin one for every run.
+					env: { APP_URL: "http://localhost:3000" },
 				},
 			},
 			{
