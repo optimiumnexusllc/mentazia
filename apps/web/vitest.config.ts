@@ -45,6 +45,9 @@ export default defineConfig({
 						APP_URL: "http://localhost:3000",
 						BETTER_AUTH_SECRET: "integration-tests-only-secret-0123456789abcdef",
 					},
+					// One file at a time: some hold instance-wide state (a GA4 property linked
+					// once, the public audits running at once), so two files at once see each other's.
+					fileParallelism: false,
 				},
 			},
 			{
