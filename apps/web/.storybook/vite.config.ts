@@ -36,5 +36,6 @@ const siteIconRoute: Plugin = {
 };
 
 export default defineConfig({
-	plugins: [tailwindcss(), viteReact(), siteIconRoute],
+	// The same JSX runtime as the app, so stories render the translated strings visitors see.
+	plugins: [tailwindcss(), viteReact({ jsxImportSource: "@workspace/i18n" }), siteIconRoute],
 });

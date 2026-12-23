@@ -27,7 +27,7 @@ type Story = StoryObj<typeof meta>;
 async function fillPasswords(canvasElement: HTMLElement, confirmation = "new-password-123") {
 	const canvas = within(canvasElement);
 	await userEvent.type(await canvas.findByLabelText("Current Password"), "old-password-123");
-	await userEvent.type(canvas.getByLabelText("New Password"), "new-password-123");
+	await userEvent.type(canvas.getByLabelText("New password"), "new-password-123");
 	await userEvent.type(canvas.getByLabelText("Confirm New Password"), confirmation);
 	await userEvent.click(canvas.getByRole("button", { name: "Change Password" }));
 	return canvas;

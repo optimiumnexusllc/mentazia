@@ -285,7 +285,8 @@ export const WhitelabelReportOnly: StoryObj = {
 		const canvas = within(canvasElement);
 		await userEvent.click(await canvas.findByRole("button", { name: "Account and organizations" }));
 
-		await expect(await screen.findByText("Reports")).toBeInTheDocument();
+		// The sidebar has its own "Reports" group too: the entry under test is the account menu's.
+		await expect(await screen.findByRole("menuitem", { name: "Reports" })).toBeInTheDocument();
 		await expect(screen.queryByText("Workflows")).toBeNull();
 	},
 };

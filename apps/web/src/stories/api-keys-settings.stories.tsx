@@ -106,7 +106,7 @@ export const WithKeys: Story = {
 		await expect(await canvas.findByRole("heading", { name: "Inactive" })).toBeVisible();
 		// The keys that no longer authenticate say why, apart from the two that do.
 		await expect(await canvas.findByText("Revoked")).toBeVisible();
-		await expect(await canvas.findByText("Expired May 1, 2026")).toBeVisible();
+		await expect(await canvas.findByText("Expired 1 May 2026")).toBeVisible();
 		// A key that never expires says so rather than showing a dash.
 		await expect((await canvas.findAllByText("Never")).length).toBeGreaterThan(0);
 		await expect((await canvas.findAllByRole("button", { name: "Revoke" })).length).toBe(2);

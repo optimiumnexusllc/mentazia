@@ -70,7 +70,7 @@ export const Cloud: StoryObj = {
 		const canvas = within(canvasElement);
 		await expect(canvas.queryByText("Last Used")).not.toBeInTheDocument();
 		await expect(canvas.getByRole("button", { name: "Continue with Google" })).toBeVisible();
-		await expect(canvas.getByRole("button", { name: "Sign In" })).toBeVisible();
+		await expect(canvas.getByRole("button", { name: "Sign in" })).toBeVisible();
 	},
 };
 
@@ -82,7 +82,7 @@ export const CloudLastUsedGoogle: StoryObj = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await expect(await canvas.findByRole("button", { name: "Continue with Google Last Used" })).toBeVisible();
-		await expect(canvas.getByRole("button", { name: "Sign In" })).toBeVisible();
+		await expect(canvas.getByRole("button", { name: "Sign in" })).toBeVisible();
 		await expect(canvas.getAllByText("Last Used")).toHaveLength(1);
 	},
 };
@@ -94,7 +94,7 @@ export const CloudLastUsedEmail: StoryObj = {
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await expect(await canvas.findByRole("button", { name: "Sign In Last Used" })).toBeVisible();
+		await expect(await canvas.findByRole("button", { name: "Sign in Last Used" })).toBeVisible();
 		await expect(canvas.getByRole("button", { name: "Continue with Google" })).toBeVisible();
 		await expect(canvas.getAllByText("Last Used")).toHaveLength(1);
 	},

@@ -29,3 +29,6 @@ export const listTeamFn = async () => _team;
 export const inviteTeamMemberFn = async () => ({ ok: true });
 export const cancelInvitationFn = async () => ({ ok: true });
 export const removeTeamMemberFn = async () => ({ ok: true });
+export const updateClientBrandsFn = async (args: { data: { brandIds: string[] } }) => ({
+	brandIds: args.data.brandIds,
+});

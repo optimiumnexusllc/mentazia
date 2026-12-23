@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { PROVIDERS_DOCS_URL } from "@workspace/config/constants";
 import { PLATFORM_TIER_LABELS, STANDARD_PLATFORM_MENU } from "@workspace/config/plans";
 import { parseScrapeTargets, retiredScrapeTargets } from "@workspace/config/scrape-targets";
+import { t } from "@workspace/i18n";
 import { TooltipProvider } from "@workspace/ui/components/tooltip";
 import type { ComponentType, ReactNode } from "react";
 import { expect, userEvent, within } from "storybook/test";
@@ -98,8 +99,12 @@ function menuOptions(menu: readonly string[]): PlatformOption[] {
 	return PICKABLE.filter((option) => allowed.has(option.model));
 }
 
-// From the catalog, so a renamed tier fails here rather than drifting.
-const CARD_TITLES = PLATFORM_TIER_LABELS;
+// From the catalog, so a renamed tier fails here rather than drifting; shown in the reader's language.
+const CARD_TITLES = {
+	scraped: t(PLATFORM_TIER_LABELS.scraped),
+	api: t(PLATFORM_TIER_LABELS.api),
+	premium: t(PLATFORM_TIER_LABELS.premium),
+};
 
 const NO_PREMIUM_POOL: PremiumPool = { available: false, assigned: 0, total: 0 };
 
@@ -196,8 +201,8 @@ export const GroupDescriptionsAreVisible: Story = {
 		const canvas = within(canvasElement);
 		// Read from the catalog rather than pinning the wording, so editing the
 		// copy is a copy change and not a test failure.
-		await expect(await canvas.findByText(platformGroupCopy("scraped").description)).toBeVisible();
-		await expect(await canvas.findByText(platformGroupCopy("api").description)).toBeVisible();
+		await expect(await canvas.findByText(t(platformGroupCopy("scraped").description))).toBeVisible();
+		await expect(await canvas.findByText(t(platformGroupCopy("api").description))).toBeVisible();
 	},
 };
 
@@ -210,7 +215,7 @@ export const CloudSwappingAPlatform: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		// Nothing to save until something changes; the bar only appears then.
-		await expect(canvas.queryByRole("button", { name: /save changes/i })).toBeNull();
+		await expect(canvas.queryByRole("button", { name: "Save" })).toBeNull();
 
 		await userEvent.click(await canvas.findByRole("checkbox", { name: /claude/i }));
 		await expect(await canvas.findByText("3 / 4 picks")).toBeVisible();
@@ -219,7 +224,7 @@ export const CloudSwappingAPlatform: Story = {
 		await expect(mistral).not.toHaveAttribute("aria-disabled", "true");
 		await userEvent.click(mistral);
 		await expect(await canvas.findByText("4 / 4 picks")).toBeVisible();
-		await expect(await canvas.findByRole("button", { name: /save changes/i })).toBeEnabled();
+		await expect(await canvas.findByRole("button", { name: "Save" })).toBeEnabled();
 	},
 };
 
@@ -565,7 +570,7 @@ export const Whitelabel: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await expect(canvas.queryByRole("checkbox")).toBeNull();
-		await expect(canvas.queryByRole("button", { name: /save changes/i })).toBeNull();
+		await expect(canvas.queryByRole("button", { name: "Save" })).toBeNull();
 		await expect(await canvas.findByText(CARD_TITLES.scraped)).toBeVisible();
 		await expect(await canvas.findByText("ChatGPT")).toBeVisible();
 

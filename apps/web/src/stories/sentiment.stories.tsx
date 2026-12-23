@@ -104,7 +104,7 @@ export const QuotesBySide: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		const tabs = await canvas.findAllByRole("tab");
-		await expect(tabs.map((tab) => tab.textContent)).toEqual(["praise", "mixed", "criticism"]);
+		await expect(tabs.map((tab) => tab.textContent)).toEqual(["Positive", "Mixed", "Negative"]);
 		await expect(tabs[0]).toHaveAttribute("aria-selected", "true");
 		await expect(canvas.getByText(/easiest CRM to get running/)).toBeInTheDocument();
 

@@ -234,6 +234,11 @@ function LazyRouteComponentMock(_props: any) {
 	return null;
 }
 
+// Stories never navigate, so a redirect-on-render shows nothing.
+export function Navigate(_props: { to: string; replace?: boolean }) {
+	return null;
+}
+
 export function lazyRouteComponent(_loader: any) {
 	return LazyRouteComponentMock;
 }

@@ -53,6 +53,8 @@ export default defineConfig({
 			{
 				extends: true,
 				plugins: [storybookTest({ configDir: path.join(dirname, ".storybook") })],
+				// The app's JSX runtime, so stories render the translated strings visitors see.
+				oxc: { jsx: { importSource: "@workspace/i18n" } },
 				test: {
 					name: "storybook",
 					browser: {

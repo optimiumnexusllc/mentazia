@@ -51,7 +51,7 @@ export const Default: Story = {
 
 async function openDomains(canvasElement: HTMLElement) {
 	const canvas = within(canvasElement);
-	await canvas.findByText("Additional Domains");
+	await canvas.findByText("Additional domains");
 	// Brand name, slug, and website are plain inputs, so domains is the first combobox.
 	const [domains] = canvas.getAllByRole("combobox");
 	await userEvent.click(domains);

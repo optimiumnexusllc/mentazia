@@ -5,6 +5,7 @@
  */
 import type { Meta, StoryObj } from "@storybook/react";
 import { PLAN_KEYS, PLANS, PLATFORM_TIER_LABELS, PREMIUM_RUNS_PER_DAY } from "@workspace/config/plans";
+import { t } from "@workspace/i18n";
 import type { ComponentType, ReactNode } from "react";
 import { expect, userEvent, within } from "storybook/test";
 import { Route } from "@/routes/_authed/choose-plan";
@@ -78,7 +79,7 @@ export const ComparesPlansAcrossSharedRows: Story = {
 
 		// One heading per tier for the whole table, not one per plan.
 		for (const label of [PLATFORM_TIER_LABELS.scraped, PLATFORM_TIER_LABELS.api, PLATFORM_TIER_LABELS.premium]) {
-			await expect(await canvas.findByText(label)).toBeVisible();
+			await expect(await canvas.findByText(t(label))).toBeVisible();
 		}
 
 		// Picks run at the plan's rate, while the premium tier states its own rate
