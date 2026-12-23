@@ -203,7 +203,7 @@ function AlertsCard({ state }: { state: HostState }) {
 	return (
 		<Card>
 			<CardHeader>
-				<CardTitle>{tl("Alertes en Cours", "Current Alerts")}</CardTitle>
+				<CardTitle>{tl("Alertes en cours", "Current Alerts")}</CardTitle>
 				<CardDescription>{alertsDescription(state, alerts.length)}</CardDescription>
 			</CardHeader>
 			{alerts.length > 0 ? (
@@ -284,7 +284,7 @@ function MigrationsCard({ view }: { view: InstanceStatusView }) {
 	const facts = view.app.facts;
 	const pending = view.host?.migrations.pending;
 	return (
-		<SummaryCard title={tl("Base de Données", "Database")}>
+		<SummaryCard title={tl("Base de données", "Database")}>
 			<Fact label={tl("Migrations appliquées", "Migrations Applied")}>{facts?.migrationsApplied ?? "—"}</Fact>
 			<Fact label={tl("Migrations en attente", "Pending Migrations")}>{pending ?? "—"}</Fact>
 			<Fact label={tl("Dernière tâche de fond", "Last Background Job")}>
@@ -347,7 +347,7 @@ function ChecksCard({ state }: { state: HostState }) {
 	return (
 		<Card>
 			<CardHeader>
-				<CardTitle>{tl("Services et Ressources", "Services and Resources")}</CardTitle>
+				<CardTitle>{tl("Services et ressources", "Services and Resources")}</CardTitle>
 				<CardDescription>
 					{tl(`Relevé le ${dateTime(state.generatedAt)}.`, `Recorded on ${dateTime(state.generatedAt)}.`)}
 				</CardDescription>
@@ -487,7 +487,7 @@ function GoLiveCard({ report }: { report: GoLiveReport | null }) {
 	return (
 		<Card>
 			<CardHeader>
-				<CardTitle>{tl("Mise en Service", "Go-Live")}</CardTitle>
+				<CardTitle>{tl("Mise en service", "Go-Live")}</CardTitle>
 				<CardDescription>
 					{report
 						? tl(
