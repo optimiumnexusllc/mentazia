@@ -9,6 +9,7 @@ export const EN_EXTRA: Record<string, string> = {
 	Retour: "Back",
 	Réessayer: "Try again",
 	Utilisateurs: "Users",
+	"Tous les modèles": "All Models",
 
 	// Brand and page titles
 	"Soyez la marque que l’IA recommande.": "Be the brand AI recommends.",
