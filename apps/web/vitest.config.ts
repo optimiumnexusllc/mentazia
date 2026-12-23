@@ -35,8 +35,16 @@ export default defineConfig({
 					include: ["src/**/*.integration.test.ts"],
 					globalSetup: ["src/test/integration/global-setup.ts"],
 					// Its own variable rather than DATABASE_URL, which in a dev checkout
-					// points at data these tests would write into.
-					env: { DATABASE_URL: process.env.TEST_DATABASE_URL ?? "" },
+					// points at data these tests would write into. The rest is the local
+					// install a dev .env describes, which CI has none of; a test that needs
+					// another mode stubs it.
+					env: {
+						DATABASE_URL: process.env.TEST_DATABASE_URL ?? "",
+						DEPLOYMENT_MODE: "local",
+						SCRAPE_TARGETS: "stub:stub",
+						APP_URL: "http://localhost:3000",
+						BETTER_AUTH_SECRET: "integration-tests-only-secret-0123456789abcdef",
+					},
 				},
 			},
 			{
