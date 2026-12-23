@@ -43,10 +43,12 @@ function BrandSettingsPage() {
 	const [slug, setSlug] = useState("");
 
 	// Reseed the fields when the brand changes server-side, without discarding
-	// whatever is being typed in between.
-	const [seededFrom, setSeededFrom] = useState<Date | null>(null);
-	if (brand && brand.updatedAt !== seededFrom) {
-		setSeededFrom(brand.updatedAt);
+	// whatever is being typed in between. By time, not by object: every refetch
+	// (a focus, an invalidation) brings a new Date for the same instant.
+	const [seededFrom, setSeededFrom] = useState<number | null>(null);
+	const brandVersion = brand ? new Date(brand.updatedAt).getTime() : null;
+	if (brand && brandVersion !== seededFrom) {
+		setSeededFrom(brandVersion);
 		setAdditionalDomains(brand.additionalDomains || []);
 		setAliases(brand.aliases || []);
 		setSlug(brandSegment(brand));
