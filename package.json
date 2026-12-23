@@ -32,6 +32,8 @@
     "validate:spec": "pnpm --filter e2e validate:spec",
     "test:scripts": "node --test 'scripts/*.test.mjs'",
     "check:seo": "node scripts/check-seo.mjs",
+    "readme:captures": "node scripts/readme/captures.mjs",
+    "readme:check": "node scripts/readme/check.mjs",
     "license-check": "node scripts/check-licenses.mjs"
   },
   "devDependencies": {
