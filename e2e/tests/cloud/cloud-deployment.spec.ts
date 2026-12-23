@@ -100,16 +100,19 @@ test.describe("Cloud self-serve signup", () => {
   });
 
   /**
-   * With email verification on, better-auth answers a refused signup with the
-   * same 200 as a duplicate address, so signup can't reveal who is registered.
-   * The missing account is all this can assert.
+   * Refused in so many words, rather than with the fake success better-auth gives
+   * a duplicate address: the visitor would otherwise wait for an email that never
+   * leaves. That says whether an address may sign up, never who is registered.
    */
-  test("an address outside the allowlist creates no account", async ({ request }) => {
+  test("an address outside the allowlist is told sign-ups are invite-only, and creates no account", async ({
+    request,
+  }) => {
     const response = await request.post("/api/auth/sign-up/email", {
       data: { email: BLOCKED_EMAIL, password: NEW_USER.password, name: "Outsider" },
       failOnStatusCode: false,
     });
-    expect(response.status(), await response.text()).toBe(200);
+    expect(response.status(), await response.text()).toBe(400);
+    expect(await response.json()).toMatchObject({ code: "SIGNUP_INVITE_ONLY" });
 
     expect(await userExists(BLOCKED_EMAIL), "an address off the allowlist was signed up").toBe(false);
   });
