@@ -256,7 +256,12 @@ function ApiKeysSettingsPage() {
 			>
 				<DialogContent>
 					<DialogHeader>
-						<DialogTitle>Révoquer « {revokeTarget?.name ?? "Clé sans nom"}”?</DialogTitle>
+						<DialogTitle>
+							{tl(
+								`Révoquer « ${revokeTarget?.name ?? "Clé sans nom"} » ?`,
+								`Revoke “${revokeTarget?.name ?? "Untitled key"}”?`,
+							)}
+						</DialogTitle>
 						<DialogDescription>L’accès de cette clé sera révoqué immédiatement et définitivement.</DialogDescription>
 					</DialogHeader>
 					{revokeError && (

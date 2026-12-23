@@ -84,7 +84,7 @@ function PremiumModelsField({
 	onChange: (models: string[]) => void;
 	showLabel?: boolean;
 }) {
-	const summary = selected.length === 0 ? "Aucun" : selected.map(premiumModelLabel).join(", ");
+	const summary = selected.length === 0 ? tl("Aucun", "None") : selected.map(premiumModelLabel).join(", ");
 
 	return (
 		<Popover>

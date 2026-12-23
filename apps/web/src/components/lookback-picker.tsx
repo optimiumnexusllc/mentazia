@@ -1,3 +1,4 @@
+import { tl } from "@workspace/i18n";
 import { Calendar } from "@workspace/ui/components/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components/popover";
 import { ArrowRight, Check, X } from "lucide-react";
@@ -156,7 +157,7 @@ function DateField({
 				<button
 					type="button"
 					onClick={() => onChange(undefined)}
-					aria-label={`Effacer ${label.toLowerCase()}`}
+					aria-label={tl(`Effacer ${label.toLowerCase()}`, `Clear ${label.toLowerCase()}`)}
 					className="absolute top-1/2 right-1.5 flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded text-muted-foreground hover:text-foreground"
 				>
 					<X className="size-3.5" />

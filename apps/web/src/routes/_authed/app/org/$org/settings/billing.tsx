@@ -221,7 +221,12 @@ function resolveSubscriptionCost(state: BillingState, annual: boolean) {
 
 function billingCadenceLine(state: BillingState, annual: boolean): string {
 	const { entitlements, subscription } = state;
-	if (subscription) return `${annual ? "Annuel" : "Mensuel"} billing · renews ${formatDate(subscription.periodEnd)}`;
+	if (subscription) {
+		const renews = formatDate(subscription.periodEnd);
+		return annual
+			? tl(`Facturation annuelle · renouvellement le ${renews}`, `Annual billing · renews ${renews}`)
+			: tl(`Facturation mensuelle · renouvellement le ${renews}`, `Monthly billing · renews ${renews}`);
+	}
 	if (state.prepaid && prepaidInEffect(state)) return prepaidCadenceLine(state.prepaid);
 	if (entitlements.planKey === "custom") return "Contrat sur mesure facturé hors abonnement en ligne.";
 	if (entitlements.planKey === "free") return tl("Offre gratuite, sans carte bancaire.", "Free plan, no card on file.");

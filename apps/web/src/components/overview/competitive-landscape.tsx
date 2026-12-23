@@ -1,5 +1,6 @@
 import { IconArrowDown, IconArrowUp, IconInfoCircle } from "@tabler/icons-react";
 import { getModelMeta } from "@workspace/config/models";
+import { tl } from "@workspace/i18n";
 import { ModelIcon } from "@workspace/ui/brand/model-icon";
 import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card";
 import { Skeleton } from "@workspace/ui/components/skeleton";
@@ -187,7 +188,7 @@ export function ModelGrid({ landscape, metric }: { landscape: Landscape; metric:
 									<TooltipTrigger
 										onClick={() => onSort(model)}
 										className="flex w-full cursor-pointer justify-center hover:text-foreground"
-										aria-label={`Trier par ${label}`}
+										aria-label={tl(`Trier par ${label}`, `Sort by ${label}`)}
 									>
 										<span className="relative">
 											<SortArrow active={column === model} descending={descending} />
