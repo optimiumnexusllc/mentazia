@@ -321,7 +321,7 @@ export const getPromptStatsFn = createServerFn({ method: "GET" })
 
 		const noMentionCount = mentionTotals.no_mention_runs;
 		if (noMentionCount > 0) {
-			mentionStats.push({ name: "(no brand mentions)", count: noMentionCount });
+			mentionStats.push({ name: "(aucune marque citée)", count: noMentionCount });
 		}
 
 		mentionStats.sort((a, b) => (a.count === b.count ? a.name.localeCompare(b.name) : b.count - a.count));

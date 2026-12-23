@@ -88,7 +88,7 @@ describe("labelForModelFilter", () => {
 	});
 
 	it("labels the no-filter sentinel", () => {
-		expect(labelForModelFilter(ALL_MODELS_VALUE)).toBe("All models");
+		expect(labelForModelFilter(ALL_MODELS_VALUE)).toBe("Tous les modèles");
 	});
 });
 

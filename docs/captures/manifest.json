@@ -1,0 +1,131 @@
+{
+	"generatedBy": "pnpm readme:captures",
+	"captures": [
+		{
+			"file": "accueil.png",
+			"page": "Site public : accueil",
+			"path": "/",
+			"status": 200,
+			"landed": "/",
+			"date": "2026-12-23T16:38:05.424Z",
+			"commit": "77cadb4"
+		},
+		{
+			"file": "tarifs.png",
+			"page": "Site public : tarifs",
+			"path": "/tarifs",
+			"status": 200,
+			"landed": "/tarifs",
+			"date": "2026-12-23T16:38:05.424Z",
+			"commit": "77cadb4"
+		},
+		{
+			"file": "tableau-de-bord.png",
+			"page": "Tableau de bord d’une marque",
+			"path": "/app/org/tamtam-digital/brand/kora",
+			"status": 200,
+			"landed": "/app/org/tamtam-digital/brand/kora",
+			"date": "2026-12-23T16:38:05.424Z",
+			"commit": "77cadb4"
+		},
+		{
+			"file": "visibilite.png",
+			"page": "Visibilité dans les IA",
+			"path": "/app/org/tamtam-digital/brand/kora/visibility",
+			"status": 200,
+			"landed": "/app/org/tamtam-digital/brand/kora/visibility",
+			"date": "2026-12-23T16:38:05.424Z",
+			"commit": "77cadb4"
+		},
+		{
+			"file": "part-de-voix.png",
+			"page": "Part de voix face aux concurrents",
+			"path": "/app/org/tamtam-digital/brand/kora/share-of-voice",
+			"status": 200,
+			"landed": "/app/org/tamtam-digital/brand/kora/share-of-voice",
+			"date": "2026-12-23T16:38:05.424Z",
+			"commit": "77cadb4"
+		},
+		{
+			"file": "prompt.png",
+			"page": "Un prompt suivi, IA par IA",
+			"path": "/app/org/tamtam-digital/brand/kora/prompts/00000000-0000-4000-8000-000000000001",
+			"status": 200,
+			"landed": "/app/org/tamtam-digital/brand/kora/prompts/00000000-0000-4000-8000-000000000001",
+			"date": "2026-12-23T16:38:05.424Z",
+			"commit": "77cadb4"
+		},
+		{
+			"file": "reponses.png",
+			"page": "Réponses des IA",
+			"path": "/app/org/tamtam-digital/brand/kora/responses",
+			"status": 200,
+			"landed": "/app/org/tamtam-digital/brand/kora/responses",
+			"date": "2026-12-23T16:38:05.424Z",
+			"commit": "77cadb4"
+		},
+		{
+			"file": "sources.png",
+			"page": "Sources citées",
+			"path": "/app/org/tamtam-digital/brand/kora/citations",
+			"status": 200,
+			"landed": "/app/org/tamtam-digital/brand/kora/citations",
+			"date": "2026-12-23T16:38:05.424Z",
+			"commit": "77cadb4"
+		},
+		{
+			"file": "sentiment.png",
+			"page": "Sentiment",
+			"path": "/app/org/tamtam-digital/brand/kora/sentiment",
+			"status": 200,
+			"landed": "/app/org/tamtam-digital/brand/kora/sentiment",
+			"date": "2026-12-23T16:38:05.424Z",
+			"commit": "77cadb4"
+		},
+		{
+			"file": "opportunites.png",
+			"page": "Opportunités",
+			"path": "/app/org/tamtam-digital/brand/kora/opportunities",
+			"status": 200,
+			"landed": "/app/org/tamtam-digital/brand/kora/opportunities",
+			"date": "2026-12-23T16:38:05.424Z",
+			"commit": "77cadb4"
+		},
+		{
+			"file": "edge.png",
+			"page": "Edge IA",
+			"path": "/app/org/tamtam-digital/brand/kora/edge",
+			"status": 200,
+			"landed": "/app/org/tamtam-digital/brand/kora/edge",
+			"date": "2026-12-23T16:38:05.424Z",
+			"commit": "77cadb4"
+		},
+		{
+			"file": "portefeuille.png",
+			"page": "Portefeuille d’agence",
+			"path": "/app/org/tamtam-digital/portfolio",
+			"status": 200,
+			"landed": "/app/org/tamtam-digital/portfolio",
+			"date": "2026-12-23T16:38:05.424Z",
+			"commit": "77cadb4"
+		},
+		{
+			"file": "mobile-money.png",
+			"page": "Paiement par mobile money",
+			"path": "/mobile-money?org=tamtam-digital",
+			"status": 200,
+			"landed": "/mobile-money",
+			"date": "2026-12-23T16:38:05.424Z",
+			"commit": "77cadb4"
+		},
+		{
+			"file": "admin-instance.png",
+			"page": "Console admin : instance",
+			"path": "/admin/instance",
+			"status": 200,
+			"landed": "/admin/instance",
+			"date": "2026-12-23T16:40:08.208Z",
+			"commit": "1b69231"
+		}
+	]
+}

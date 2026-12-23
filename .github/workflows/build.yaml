@@ -35,7 +35,7 @@ concurrency:
 jobs:
   build:
     name: Build
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
 
     # For the integration tests only.
@@ -107,6 +107,11 @@ jobs:
       # scripts/ is outside the workspace, so turbo does not reach it.
       - name: Release script tests
         run: pnpm test:scripts
+
+      # Every image and relative link of README.md and README.en.md exists
+      # (captures come from `pnpm readme:captures`).
+      - name: README images and links
+        run: node scripts/readme/check.mjs
 
       - name: Build
         run: pnpm build

@@ -29,6 +29,7 @@ import { ALL_MODELS_VALUE, iconIdForModelFilter, labelForModelFilter } from "@wo
 // key so one filter's click doesn't re-render the others.
 import { coerceLookback, joinTags, splitTags, useFilterNavigate } from "@/hooks/use-list-filters";
 import { getAvailableModels, groupTrackedTargets, type TrackedTarget } from "@/lib/model-filter";
+import { tagLabel } from "@/lib/prompt-tags";
 
 function iconForModel(model: string, className = "size-3.5") {
 	if (model === ALL_MODELS_VALUE) return <MdSelectAll className={className} />;
@@ -210,7 +211,7 @@ function TagsDropdown({ availableTags }: { availableTags: readonly string[] }) {
 									}`}
 								>
 									<Checkbox checked={checked} className="pointer-events-none" />
-									<span className="capitalize flex-1">{tag}</span>
+									<span className="flex-1">{tagLabel(tag)}</span>
 								</button>
 							);
 						})}

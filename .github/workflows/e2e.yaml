@@ -81,7 +81,7 @@ jobs:
     name: E2E Integration Tests
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
 
     env:
@@ -103,9 +103,8 @@ jobs:
           (docker buildx bake -f e2e/docker-bake.hcl --progress=plain > "$RUNNER_TEMP/build.log" 2>&1
            echo $? > "$RUNNER_TEMP/build.exit") &
 
-      # NB: no free-disk-space step here — it predated the Blacksmith migration
-      # and is unnecessary on these runners (publish.yaml builds the same
-      # Dockerfile without it). We also deliberately do NOT use a buildx
+      # NB: no free-disk-space step here (release.yml builds the same
+      # Dockerfile on the same runners without one). We also deliberately do NOT use a buildx
       # sticky-disk builder: `docker compose build` doesn't wire up its cache,
       # and the container driver would serialize each image to load it back into
       # the local daemon for `up` — that export/import tax outweighs any cache
@@ -309,7 +308,7 @@ jobs:
     name: Scheduling Policy Verification
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
-    runs-on: blacksmith-2vcpu-ubuntu-2404-arm
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
 
     services:
