@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import * as p from "@clack/prompts";
+import { BRAND } from "@workspace/config/brand";
 import { parse as parseDotenv } from "dotenv";
 import pc from "picocolors";
 import semver from "semver";
@@ -120,7 +121,7 @@ async function restartAfterUpgrade(configDir: string, wasRunning: boolean): Prom
 
 export async function runUpgrade(options: UpgradeOptions, cliVersion: string): Promise<void> {
 	printBanner();
-	p.intro(pc.bold("Upgrading Elmo"));
+	p.intro(pc.bold(`Upgrading ${BRAND.name}`));
 
 	await confirmStaleCli(cliVersion, options.yes);
 
@@ -232,7 +233,7 @@ async function ensureJudgeKey(
 	await collectJudgeKey(env);
 	await context.writeEnv(env);
 	log.success(
-		`Saved .env: Elmo will call Jev ${env.TYPESAFE_API_KEY ? "directly from TypeSafe" : "through OpenRouter"}.`,
+		`Saved .env: ${BRAND.name} will call Jev ${env.TYPESAFE_API_KEY ? "directly from TypeSafe" : "through OpenRouter"}.`,
 	);
 }
 

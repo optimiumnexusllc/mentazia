@@ -52,8 +52,8 @@ async function confirmEnvOverwrite(configDir: string): Promise<string | undefine
 
 	p.log.warn(
 		isElmoEnv
-			? `An existing Elmo config was found at ${configDir}.`
-			: `A .env file already exists in ${configDir} and was NOT created by Elmo.`,
+			? `An existing ${BRAND.name} config was found at ${configDir}.`
+			: `A .env file already exists in ${configDir} and was NOT created by ${BRAND.name}.`,
 	);
 	const overwrite = await p.confirm({
 		message: isElmoEnv
@@ -141,7 +141,7 @@ function validatePublicUrl(value: string | undefined): string | undefined {
 async function configureProvidersInteractive(env: EnvMap): Promise<"recommended" | "custom"> {
 	p.note(
 		[
-			"Elmo needs two kinds of providers:",
+			`${BRAND.name} needs two kinds of providers:`,
 			"",
 			pc.bold("1. A scraper") + " — to track ChatGPT and Google AI Mode (no public APIs):",
 			`     • ${pc.cyan("Cloro")}      — most reliable, every surface, ~$0.65/mo per prompt ($30/mo min)`,
@@ -156,7 +156,7 @@ async function configureProvidersInteractive(env: EnvMap): Promise<"recommended"
 			`     • ${pc.cyan("OpenRouter")} — one key, all major models (recommended)`,
 			`     • ${pc.cyan("Anthropic / OpenAI / Mistral")} — direct provider keys`,
 			"",
-			"Pricing assumes Elmo's default cadence (5 runs/day × 2 surfaces).",
+			`Pricing assumes ${BRAND.name}'s default cadence (5 runs/day × 2 surfaces).`,
 		].join("\n"),
 		"AI providers",
 	);
@@ -317,7 +317,7 @@ async function askTelemetryConsent(env: EnvMap): Promise<void> {
 
 async function askAccess(): Promise<{ publicUrl: URL | undefined; port: number }> {
 	const access = await p.select({
-		message: "How will you access Elmo?",
+		message: `How will you access ${BRAND.name}?`,
 		options: [
 			{ value: "local" as const, label: "On this machine (localhost)" },
 			{ value: "public" as const, label: "From a domain (e.g. behind a reverse proxy)" },
@@ -350,7 +350,7 @@ async function askAccess(): Promise<{ publicUrl: URL | undefined; port: number }
 
 export async function runInit(options: InitOptions, version: string): Promise<void> {
 	printBanner();
-	p.intro(pc.bold("Setting up Elmo"));
+	p.intro(pc.bold(`Setting up ${BRAND.name}`));
 
 	// Before any question and the Docker check, so someone who'd rather not
 	// self-host learns of Cloud before opening scraper accounts or installing Docker.

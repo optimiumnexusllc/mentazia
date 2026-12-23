@@ -1,3 +1,4 @@
+import { BRAND } from "@workspace/config/brand";
 import { Marked, type Tokens } from "marked";
 
 interface EvalCitation {
@@ -252,13 +253,13 @@ export function buildEvalReportHtml(report: EvalReport): string {
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Elmo eval — ${escapeHtml(report.brandName || "report")}</title>
+<title>${escapeHtml(BRAND.name)} eval — ${escapeHtml(report.brandName || "report")}</title>
 <style>${STYLE}</style>
 </head>
 <body>
 <div class="wrap">
   <div class="header">
-    <h1>Elmo eval${report.brandName ? ` — ${escapeHtml(report.brandName)}` : ""}</h1>
+    <h1>${escapeHtml(BRAND.name)} eval${report.brandName ? ` — ${escapeHtml(report.brandName)}` : ""}</h1>
     <div class="muted small">${escapeHtml(report.generatedAt)} · ${report.runsPerTarget} run(s) per target · ${escapeHtml(report.targetLabels.join(", "))}</div>
     <div class="totals">${stats}</div>
     <div class="bars">${sovBars}</div>

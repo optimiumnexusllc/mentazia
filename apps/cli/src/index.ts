@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { BRAND } from "@workspace/config/brand";
 import { Command } from "commander";
 import pc from "picocolors";
 import { type AuditOptions, runAudit } from "./commands/audit.js";
@@ -29,7 +30,7 @@ async function main() {
 
 	program
 		.command("init")
-		.description("set up local Elmo instance")
+		.description(`set up local ${BRAND.name} instance`)
 		.option("--dev", "Use local build context (repo only)")
 		.option("--docker-dir <path>", "Path to Docker build context (dev mode)")
 		.action(async (_opts: object, cmd: Command) => {
@@ -38,7 +39,7 @@ async function main() {
 
 	program
 		.command("compose")
-		.description("run Docker Compose commands using your Elmo config")
+		.description(`run Docker Compose commands using your ${BRAND.name} config`)
 		.allowUnknownOption(true)
 		.argument("[args...]", "Arguments passed to Docker Compose")
 		.action(async (args: string[], _opts: object, cmd: Command) => {
@@ -55,13 +56,13 @@ async function main() {
 
 	program
 		.command("upgrade")
-		.description("upgrade your Elmo deployment to this CLI's version")
+		.description(`upgrade your ${BRAND.name} deployment to this CLI's version`)
 		.option("--yes", "skip confirmation prompts")
 		.action(async (_opts: object, cmd: Command) => {
 			await runUpgrade(cmd.optsWithGlobals<UpgradeOptions>(), version);
 		});
 
-	const lab = program.command("lab").description("one-off AEO tools that don't need a running Elmo instance");
+	const lab = program.command("lab").description(`one-off AEO tools that don't need a running ${BRAND.name} instance`);
 	registerBrainstorm(lab);
 	registerEval(lab);
 	registerPlan(lab);

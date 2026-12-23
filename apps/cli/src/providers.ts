@@ -1,4 +1,5 @@
 import * as p from "@clack/prompts";
+import { BRAND } from "@workspace/config/brand";
 import { PROVIDERS_DOCS_URL } from "@workspace/config/constants";
 import { formatScrapeTarget, parseScrapeTargets } from "@workspace/config/scrape-targets";
 import pc from "picocolors";
@@ -296,7 +297,7 @@ export async function finalizeScrapeTargets(
 	const deduped = dedupeTargets(targets);
 
 	if (!deduped) {
-		p.log.warn("No SCRAPE_TARGETS configured. Elmo will not run scheduled checks until you set them.");
+		p.log.warn(`No SCRAPE_TARGETS configured. ${BRAND.name} will not run scheduled checks until you set them.`);
 		p.log.info(`Reference: ${link(pc.cyan(PROVIDERS_DOCS_URL), PROVIDERS_DOCS_URL)}`);
 
 		const addManual = await p.confirm({

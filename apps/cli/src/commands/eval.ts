@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { BRAND } from "@workspace/config/brand";
 import { getRunsPerPrompt, WEB_QUERIES_UNAVAILABLE } from "@workspace/lib/constants";
 import { createMentionAnalyzer, type MentionAnalyzer } from "@workspace/lib/mention-judge";
 import type { MentionConfig } from "@workspace/lib/mentions";
@@ -507,7 +508,7 @@ function buildSummaryMarkdown(
 	contentGaps: { promptValue: string; competitorsMentioned: string[] }[],
 ): string {
 	const lines: string[] = [];
-	lines.push(`# Elmo eval${report.brandName ? ` — ${report.brandName}` : ""}`, "");
+	lines.push(`# ${BRAND.name} eval${report.brandName ? ` — ${report.brandName}` : ""}`, "");
 	lines.push(`Generated ${report.generatedAt}`, "");
 	lines.push(
 		`- Prompts: ${report.totals.prompts}`,

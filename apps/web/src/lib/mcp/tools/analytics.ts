@@ -4,6 +4,7 @@
  * take a search, so a model can still look up one that isn't near the top.
  */
 
+import { BRAND } from "@workspace/config/brand";
 import { z } from "zod";
 import { publicRange } from "@/lib/api/analytics-range";
 import { requireBrandInScope } from "@/lib/api/scope";
@@ -128,8 +129,7 @@ export const getQueryFanout = defineTool({
 export const getOpportunities = defineTool({
 	name: "get_opportunities",
 	title: "Get the latest opportunities report",
-	description:
-		"The most recent stored opportunities report for a brand: what to write, what to fix, and the risks Elmo found. `status` says whether there was enough data to write one.",
+	description: `The most recent stored opportunities report for a brand: what to write, what to fix, and the risks ${BRAND.name} found. \`status\` says whether there was enough data to write one.`,
 	scopes: ["read"],
 	readOnly: true,
 	input: { brandId: brandIdArg },
