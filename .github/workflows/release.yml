@@ -1,4 +1,5 @@
-# Publishes a Mentazia release when a tag vX.Y.Z is pushed (docs/exploitation/livraison.md):
+# Publishes a Mentazia release when a tag vX.Y.Z is pushed, or from Actions > Create release
+# (docs/exploitation/livraison.md):
 #   1. checks: app lint, types and unit tests; deploy kit checks (deploy-checks.yml);
 #   2. builds web, worker, migrate and tools for linux/amd64 and linux/arm64 on
 #      native runners, from a base image pinned to its digest, with an SBOM and
@@ -21,6 +22,9 @@ name: Release
 on:
   push:
     tags: ["v*.*.*"]
+  # Started on a tag by create-release.yml (a tag it pushes with GITHUB_TOKEN starts nothing by itself).
+  # Run from a branch, "Version and image names" refuses: the signing identity must be refs/tags/vX.Y.Z.
+  workflow_dispatch:
 
 permissions: {}
 

@@ -116,7 +116,7 @@ Pour signaler une faille : [SECURITY.md](SECURITY.md).
 
 ## Installer sur un serveur
 
-Un VPS **Ubuntu 22.04 ou 24.04, ou Debian 12** (2 processeurs, 4 Go de RAM conseillés, 20 Go de disque), un nom de domaine. Dès qu’une version est publiée (étiquette `vX.Y.Z`, workflow [`release.yml`](.github/workflows/release.yml)), une seule commande suffit :
+Un VPS **Ubuntu 22.04 ou 24.04, ou Debian 12** (2 processeurs, 4 Go de RAM conseillés, 20 Go de disque), un nom de domaine. Dès qu’une version est publiée (en un clic : *Actions* → *Create release*, voir [livraison](docs/exploitation/livraison.md#2-publier-une-version-sur-github) ; le workflow [`release.yml`](.github/workflows/release.yml) construit, analyse et signe les images), une seule commande suffit :
 
 ```bash
 curl -fsSL https://github.com/optimiumnexusllc/mentazia/releases/latest/download/get.sh | sudo bash
