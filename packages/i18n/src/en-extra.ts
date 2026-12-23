@@ -10,6 +10,9 @@ export const EN_EXTRA: Record<string, string> = {
 	Réessayer: "Try again",
 	Utilisateurs: "Users",
 	"Tous les modèles": "All Models",
+	"Avec la marque": "Branded",
+	"Sans la marque": "Unbranded",
+	"(aucune marque citée)": "(no brand mentions)",
 	"Des contenus nouveaux à publier ou à obtenir (comparatifs, guides, classements) sur les sujets où vous êtes absent.":
 		"Net-new content to publish or earn (comparisons, guides, best-of lists) on topics you are absent from.",
 

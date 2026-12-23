@@ -32,6 +32,7 @@ import { type SentimentSearch, useSentimentSearch, validateSentimentSearch } fro
 import { useSiteIcons } from "@/hooks/use-site-icons";
 import { promptKeywords } from "@/lib/fanout-analysis";
 import { PROMPT_DETAIL_TABS, type PromptDetailTab } from "@/lib/prompt-detail-tabs";
+import { tagLabel } from "@/lib/prompt-tags";
 import { pageHead } from "@/lib/route-head";
 import type { SentimentFilterCounts } from "@/lib/sentiment";
 import { skeletonRows } from "@/lib/skeleton-rows";
@@ -165,8 +166,8 @@ function PromptHeader({
 						<div className="flex items-center gap-1.5">
 							<span className="text-muted-foreground">Tags :</span>
 							{systemTags.map((tag) => (
-								<Badge key={`sys-${tag}`} variant="secondary" className="text-xs capitalize font-normal">
-									{tag}
+								<Badge key={`sys-${tag}`} variant="secondary" className="text-xs font-normal">
+									{tagLabel(tag)}
 								</Badge>
 							))}
 							{userTags.map((tag) => (

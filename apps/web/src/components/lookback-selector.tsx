@@ -1,4 +1,5 @@
 import { useSearch } from "@tanstack/react-router";
+import { tl } from "@workspace/i18n";
 import { Popover, PopoverContent, PopoverTrigger } from "@workspace/ui/components/popover";
 import { CalendarRange } from "lucide-react";
 import { useState } from "react";
@@ -13,13 +14,14 @@ import {
 	parseCustomLookback,
 } from "@/lib/lookback";
 
-const LOOKBACK_LABELS: Record<LookbackPreset, string> = {
-	"1w": "1w",
-	"1m": "1mo",
-	"3m": "3mo",
-	"6m": "6mo",
-	"1y": "1yr",
-	all: "all",
+/** French, then English. */
+const LOOKBACK_LABELS: Record<LookbackPreset, [string, string]> = {
+	"1w": ["1 sem.", "1w"],
+	"1m": ["1 mois", "1mo"],
+	"3m": ["3 mois", "3mo"],
+	"6m": ["6 mois", "6mo"],
+	"1y": ["1 an", "1yr"],
+	all: ["Tout", "all"],
 };
 
 interface LookbackSelectorProps {
@@ -56,7 +58,7 @@ export function LookbackSelector({ defaultPeriod, onLookbackChange }: LookbackSe
 					className={segmentClass(selectedLookback === period)}
 					type="button"
 				>
-					{LOOKBACK_LABELS[period]}
+					{tl(...LOOKBACK_LABELS[period])}
 				</button>
 			))}
 			<Popover open={customOpen} onOpenChange={setCustomOpen}>
