@@ -18,7 +18,7 @@ describe("auth.md", () => {
 	});
 
 	it("points agents at the hosted deployment's discovery documents", () => {
-		expect(authDocument).toContain("https://app.elmohq.com/.well-known/oauth-protected-resource");
-		expect(authDocument).toContain("https://app.elmohq.com/.well-known/oauth-authorization-server");
+		expect(authDocument).toContain("https://app.mentazia.com/.well-known/oauth-protected-resource");
+		expect(authDocument).toContain("https://app.mentazia.com/.well-known/oauth-authorization-server");
 	});
 });

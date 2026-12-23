@@ -7,7 +7,7 @@ describe("OAuth protected resource metadata", () => {
 	});
 
 	it("sends agents to the app's issuer for tokens", () => {
-		expect(protectedResourceMetadata.authorization_servers).toEqual(["https://app.elmohq.com/api/auth"]);
+		expect(protectedResourceMetadata.authorization_servers).toEqual(["https://app.mentazia.com/api/auth"]);
 	});
 });
 

@@ -206,6 +206,6 @@ describe("redirects", () => {
 		const { handle } = fakeApp();
 		const response = await handle(get("/.well-known/oauth-authorization-server"));
 		expect(response.status).toBe(307);
-		expect(response.headers.get("Location")).toBe("https://app.elmohq.com/.well-known/oauth-authorization-server");
+		expect(response.headers.get("Location")).toBe("https://app.mentazia.com/.well-known/oauth-authorization-server");
 	});
 });

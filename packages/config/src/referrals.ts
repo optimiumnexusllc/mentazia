@@ -1,6 +1,7 @@
 /** Links back to our sites carry a `ref` naming the surface clicked, since each wants different things. */
 
 import { BRAND } from "./brand";
+import type { PaidPlanKey, PlanKey } from "./plans";
 
 export const MARKETING_SITE_URL = BRAND.siteUrl;
 export const CLOUD_APP_URL = BRAND.appUrl;
@@ -34,14 +35,8 @@ export type ReferralSource =
 	| "demo-chat"
 	| "demo-header"
 	| "demo-read-only"
-	| "marketing-plan-starter"
-	| "marketing-plan-basic"
-	| "marketing-plan-pro"
-	| "marketing-plan-business"
-	| "marketing-pricing-starter"
-	| "marketing-pricing-basic"
-	| "marketing-pricing-pro"
-	| "marketing-pricing-business";
+	| `marketing-plan-${PlanKey}`
+	| `marketing-pricing-${PaidPlanKey}`;
 
 function tagged(url: string, ref: ReferralSource): string {
 	const link = new URL(url);

@@ -17,8 +17,8 @@ describe("the RFC 9727 API catalog", () => {
 
 		const catalog = linkset.find((entry: { anchor: string }) => entry.anchor === CATALOG);
 		expect(catalog.item.map((link: { href: string }) => link.href)).toEqual([
-			"https://app.elmohq.com/api/v1",
-			"https://app.elmohq.com/api/mcp",
+			"https://app.mentazia.com/api/v1",
+			"https://app.mentazia.com/api/mcp",
 		]);
 	});
 
@@ -26,8 +26,8 @@ describe("the RFC 9727 API catalog", () => {
 		const { linkset } = await apiCatalogResponse(new Request(CATALOG)).json();
 		const anchors = linkset.map((entry: { anchor: string }) => entry.anchor);
 
-		expect(anchors).toContain("https://app.elmohq.com/api/v1");
-		expect(anchors).toContain("https://app.elmohq.com/api/mcp");
+		expect(anchors).toContain("https://app.mentazia.com/api/v1");
+		expect(anchors).toContain("https://app.mentazia.com/api/mcp");
 	});
 
 	it("answers a HEAD with the api-catalog link and no body", async () => {
