@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests of deploy/lib/monitor.sh (doctor, monitoring, notifications) against a fake server.
 #   bash deploy/tests/monitor.test.sh
-# shellcheck disable=SC2034,SC2329 # doubles and settings are read by the sourced modules
+# shellcheck disable=SC2034,SC2317,SC2329 # doubles and settings are read by the sourced modules
 set -uo pipefail
 # shellcheck source=deploy/tests/monitor-testlib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/monitor-testlib.sh"

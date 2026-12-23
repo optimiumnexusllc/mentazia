@@ -6,7 +6,7 @@
 #    on copies named elmo_backup_*test (and the restore's intermediate names), dropped at the end. Never touches any other database.
 # Usage: deploy/tests/backup.test.sh [name filter]
 # Variables and function overrides below are read by the sourced modules, hence:
-# shellcheck disable=SC2034,SC2329,SC2030,SC2031,SC2016
+# shellcheck disable=SC2034,SC2317,SC2329,SC2030,SC2031,SC2016
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"

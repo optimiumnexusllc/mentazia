@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# shellcheck disable=SC2034,SC2329
+# shellcheck disable=SC2034,SC2317,SC2329
 # Shared setup for monitor.test.sh and golive.test.sh: a fake server (containers, database answers,
 # HTTP routes, certificates, DNS, disks) driven by files, with docker, curl, openssl, dig and df
 # replaced by the doubles in monitor-fakes/ at the head of PATH.

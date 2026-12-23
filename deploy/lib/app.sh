@@ -801,7 +801,7 @@ cmd_rollback() {
 			warn "Les images de la version $target restent marquées « latest » : « update » reconstruit la version du code."
 		else
 			activate_version "$from"
-			switch_to_current_images && wait_app_healthy "$UPDATE_HEALTH_TIMEOUT" 0 || true
+			if switch_to_current_images; then wait_app_healthy "$UPDATE_HEALTH_TIMEOUT" 0 || true; fi
 		fi
 		record_history rollback "$from" "$target" failed
 		die "La version $target ne démarre pas ou ne répond pas : la version $from reste enregistrée et en service (« logs web »)."
@@ -816,6 +816,7 @@ cmd_rollback() {
 
 last_history() { { grep "|$1|" "$STATE_DIR/history.log" 2>/dev/null || true; } | { grep -E '\|ok$' || true; } | tail -n 1 | cut -d'|' -f1; }
 
+# shellcheck disable=SC2120 # mentazia.sh passes the command line, so "version --json" reaches $1
 cmd_version() {
 	local json=0 current available last_update last_backup=""
 	[[ "${1:-}" == --json ]] && json=1
@@ -888,6 +889,7 @@ cmd_status() {
 		warn "https://app.${domain:-?} ne répond pas encore depuis Internet (DNS ou certificat en cours ?)"
 	fi
 	report_missing_keys
+	# shellcheck disable=SC2119 # the text form, not this command's arguments
 	cmd_version
 	if has_fn backup_status_report; then
 		backup_status_report

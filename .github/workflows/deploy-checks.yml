@@ -48,6 +48,8 @@ jobs:
       - name: Every action is pinned to a commit SHA
         run: bash .github/scripts/check-pinned-actions.sh
 
+      # The runner's shellcheck (0.9) names a function it sees no call to SC2317, later versions
+      # SC2329: a script that disables one for its doubles or trap handlers disables both.
       - name: shellcheck
         run: |
           shellcheck --version

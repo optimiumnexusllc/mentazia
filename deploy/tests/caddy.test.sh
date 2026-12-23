@@ -3,7 +3,7 @@
 # validation, formatting, and the security headers on a live local server
 # in front of a fake app. Skipped (exit 0) when caddy or python3 is missing.
 #   bash deploy/tests/caddy.test.sh
-# shellcheck disable=SC2329 # cleanup runs from the EXIT trap
+# shellcheck disable=SC2317,SC2329 # cleanup runs from the EXIT trap
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
