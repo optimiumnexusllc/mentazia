@@ -433,6 +433,13 @@ async function capture(browser, server, cookie, pages) {
 			sameSite: "Lax",
 		},
 	]);
+	// The cookie banner opens for every new visitor of a hosted deployment: these show a visitor who has answered.
+	await context.addInitScript(() => {
+		window.localStorage.setItem(
+			"elmo.cookie-consent",
+			JSON.stringify({ version: 1, analytics: false, marketing: false, at: "2026-01-01T00:00:00.000Z" }),
+		);
+	});
 	const page = await context.newPage();
 	const results = [];
 	for (const entry of pages) {
