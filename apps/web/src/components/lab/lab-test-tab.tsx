@@ -12,6 +12,7 @@ import { Skeleton } from "@workspace/ui/components/skeleton";
 import { Textarea } from "@workspace/ui/components/textarea";
 import { useState } from "react";
 import { type Notice, NoticeLine } from "@/components/search-engines/ui-parts";
+import { useClientReadOnly } from "@/hooks/use-organizations";
 import { createLabTestFn, deleteLabTestFn, getLabOverviewFn, getLabTestFn, loadLivePageFn } from "@/server/lab-fn";
 import { CheckRow } from "./check-row";
 
@@ -54,6 +55,7 @@ function NewTestForm({
 	overview: Overview;
 	onCreated: (id: string) => void;
 }) {
+	const readOnly = useClientReadOnly();
 	const [draftId, setDraftId] = useState("");
 	const [title, setTitle] = useState("");
 	const [url, setUrl] = useState("");
@@ -237,7 +239,7 @@ function NewTestForm({
 					</p>
 					<Button
 						type="button"
-						disabled={busy || !hasPage || questions.length === 0 || overview.models.length === 0}
+						disabled={readOnly || busy || !hasPage || questions.length === 0 || overview.models.length === 0}
 						onClick={submit}
 					>
 						{tl("Lancer le test", "Run the Test")}

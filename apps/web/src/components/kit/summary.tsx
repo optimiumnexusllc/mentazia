@@ -6,6 +6,7 @@
 import { IconDownload, IconRefresh } from "@tabler/icons-react";
 import { getLocale, tl } from "@workspace/i18n";
 import { Button, buttonVariants } from "@workspace/ui/components/button";
+import { useClientReadOnly } from "@/hooks/use-organizations";
 import type { ReadyKit } from "./types";
 import { horizonLabel } from "./types";
 
@@ -46,6 +47,7 @@ export function KitSummary({
 	onRefresh: () => void;
 }) {
 	const { headline, counts } = kit;
+	const readOnly = useClientReadOnly();
 	const gapSentence =
 		headline.contested > 0
 			? tl(
@@ -87,7 +89,7 @@ export function KitSummary({
 						<IconDownload aria-hidden />
 						{tl("Télécharger le kit (ZIP)", "Download the Kit (ZIP)")}
 					</a>
-					<Button variant="outline" onClick={onRefresh} disabled={refreshing}>
+					<Button variant="outline" onClick={onRefresh} disabled={refreshing || readOnly}>
 						<IconRefresh aria-hidden className={refreshing ? "animate-spin motion-reduce:animate-none" : undefined} />
 						{refreshing ? tl("Analyse en cours…", "Analyzing…") : tl("Relancer l’analyse", "Run Analysis Again")}
 					</Button>

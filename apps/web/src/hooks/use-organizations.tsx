@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLoaderData, useRouter } from "@tanstack/react-router";
+import { isClientRole } from "@workspace/config/roles";
 import { useCallback } from "react";
 import { forgetPaywall } from "@/lib/billing/queries";
 import { invalidateOrganizations, organizationsQuery } from "@/lib/organizations/queries";
@@ -8,6 +9,11 @@ import { ORG_ROUTE_ID } from "@/lib/route-subject";
 
 export function useOrganization(): OrganizationSummary {
 	return useLoaderData({ from: ORG_ROUTE_ID, select: (data) => data.organization });
+}
+
+/** An agency's client reads its brands and changes nothing; the server refuses its writes either way. */
+export function useClientReadOnly(): boolean {
+	return isClientRole(useOrganization().role);
 }
 
 export function useOrganizations() {

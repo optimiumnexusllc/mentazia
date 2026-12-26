@@ -198,16 +198,16 @@ describe("brand access and the client role", () => {
 	it("lets a client read its brand but refuses every write and every organization page", async () => {
 		request.method = "GET";
 		await expect(helpers.requireBrandAccess(CLIENT, A1)).resolves.toBeUndefined();
-		await expect(helpers.requireBrandAccess(CLIENT, A2)).rejects.toThrow(/No access/);
-		await expect(helpers.requireBrandAccess(CLIENT, A1, { write: true })).rejects.toThrow(/read-only/);
+		await expect(helpers.requireBrandAccess(CLIENT, A2)).rejects.toThrow(/pas accès/);
+		await expect(helpers.requireBrandAccess(CLIENT, A1, { write: true })).rejects.toThrow(/lecture seule/);
 		await expect(helpers.requireBrandAccess(ADMIN, A1, { write: true })).resolves.toBeUndefined();
 		request.method = "POST";
-		await expect(helpers.requireBrandAccess(CLIENT, A1)).rejects.toThrow(/read-only/);
+		await expect(helpers.requireBrandAccess(CLIENT, A1)).rejects.toThrow(/lecture seule/);
 		await expect(helpers.requireBrandAccess(ADMIN, A1)).resolves.toBeUndefined();
-		await expect(helpers.requireOrganization(CLIENT, ORG_A)).rejects.toThrow(/Client access/);
-		await expect(helpers.requireOrgAccess(CLIENT, ORG_A)).rejects.toThrow(/Client access/);
+		await expect(helpers.requireOrganization(CLIENT, ORG_A)).rejects.toThrow(/accès client/);
+		await expect(helpers.requireOrgAccess(CLIENT, ORG_A)).rejects.toThrow(/accès client/);
 		await expect(helpers.requireBrandOrganization(CLIENT, A2)).rejects.toThrow();
-		await expect(helpers.requireOrganization(OUTSIDER, ORG_A)).rejects.toThrow(/No access/);
+		await expect(helpers.requireOrganization(OUTSIDER, ORG_A)).rejects.toThrow(/pas accès/);
 		request.method = "GET";
 	});
 

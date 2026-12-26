@@ -106,11 +106,25 @@ async function orgRole(userId: string, orgId: string): Promise<string | null> {
 
 export class ClientAccessError extends Error {}
 
+const noOrganizationAccess = () =>
+	tl("Vous n’avez pas accès à cette organisation.", "You don’t have access to this organization.");
+const noBrandAccess = () => tl("Vous n’avez pas accès à cette marque.", "You don’t have access to this brand.");
+const clientBrandsOnly = () =>
+	tl(
+		"Votre accès client se limite aux marques que votre agence vous a ouvertes.",
+		"Your client access covers only the brands your agency shared with you.",
+	);
+const clientReadOnly = () =>
+	tl(
+		"Votre accès est en lecture seule : demandez à votre agence de faire cette modification.",
+		"Your access is read-only: ask your agency to make this change.",
+	);
+
 /** Organization-wide pages and actions are for the agency's own team; a client reaches only its brands. */
 export async function requireOrgAccess(userId: string, orgId: string): Promise<void> {
 	const role = await orgRole(userId, orgId);
-	if (role === null) throw new Error("Forbidden: No access to this organization");
-	if (isClientRole(role)) throw new ClientAccessError("Forbidden: Client access is limited to its brands");
+	if (role === null) throw new Error(noOrganizationAccess());
+	if (isClientRole(role)) throw new ClientAccessError(clientBrandsOnly());
 }
 
 /**
@@ -137,9 +151,9 @@ export async function requireBrandAccess(
 	options: BrandAccessOptions = {},
 ): Promise<void> {
 	const access = await brandAccess(userId, brandId);
-	if (!access) throw new Error("Forbidden: No access to this brand");
+	if (!access) throw new Error(noBrandAccess());
 	if (access.readOnly && (options.write === true || !isReadRequest())) {
-		throw new ClientAccessError("Forbidden: Client access is read-only");
+		throw new ClientAccessError(clientReadOnly());
 	}
 }
 
@@ -168,7 +182,7 @@ export async function requireBrandOrganization(
 		.innerJoin(organization, eq(organization.id, brands.organizationId))
 		.where(eq(brands.id, brandId))
 		.limit(1);
-	if (!row) throw new Error("Forbidden: No access to this brand");
+	if (!row) throw new Error(noBrandAccess());
 	return row;
 }
 
@@ -199,8 +213,8 @@ export async function requireOrganization(userId: string, organizationId: string
 		.innerJoin(member, and(eq(member.organizationId, organization.id), eq(member.userId, userId)))
 		.where(eq(organization.id, organizationId))
 		.limit(1);
-	if (!row) throw new Error("Forbidden: No access to this organization");
-	if (isClientRole(row.role)) throw new ClientAccessError("Forbidden: Client access is limited to its brands");
+	if (!row) throw new Error(noOrganizationAccess());
+	if (isClientRole(row.role)) throw new ClientAccessError(clientBrandsOnly());
 	return row;
 }
 

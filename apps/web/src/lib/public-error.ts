@@ -28,7 +28,7 @@ const INTERNAL_NAMES = new Set([
 ]);
 
 // Driver and SQL wording that a hand-written message never carries: matches "Failed query: select …",
-// "duplicate key value violates unique constraint", "OFFSET must not be negative"; keeps "Forbidden: Client access is read-only".
+// "duplicate key value violates unique constraint", "OFFSET must not be negative"; keeps "Votre accès est en lecture seule".
 // https://regex101.com/?regex=Failed%20query%7C%5Cbparams%3A%7Cviolates%20.%2Aconstraint%7Cduplicate%20key%7C%5Cb%28relation%7Ccolumn%29%20%22%7Csyntax%20error%20at%20or%20near%7Cinvalid%20input%20syntax%7Cmust%20not%20be%20negative%7CECONNREFUSED%7CETIMEDOUT&flags=i
 const INTERNAL_WORDING =
 	/Failed query|\bparams:|violates .*constraint|duplicate key|\b(relation|column) "|syntax error at or near|invalid input syntax|must not be negative|ECONNREFUSED|ETIMEDOUT/i;

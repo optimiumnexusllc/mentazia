@@ -109,7 +109,7 @@ function organizationGroups(organization: OrganizationSummary, features?: Featur
 	return [agency, { label: "Paramètres de l’organisation", items }, { label: "Docs", items: docs }];
 }
 
-function brandGroups(organization: OrganizationSummary, brand: Brand): NavGroup[] {
+export function brandGroups(organization: OrganizationSummary, brand: Brand): NavGroup[] {
 	const params = brandLinkParams(organization, brand);
 	const dashboard: NavItem[] = [
 		{ title: "Vue d’ensemble", link: { to: "/app/org/$org/brand/$brand", params }, icon: IconDashboard, exact: true },
@@ -198,7 +198,8 @@ function brandGroups(organization: OrganizationSummary, brand: Brand): NavGroup[
 
 	const groups: NavGroup[] = [{ label: "Tableau de bord", items: dashboard }, ...extra];
 
-	if (brand.onboarded) {
+	// A client changes nothing, and the settings pages send it back to the overview.
+	if (brand.onboarded && organization.role !== "client") {
 		groups.push({
 			label: "Paramètres",
 			items: [

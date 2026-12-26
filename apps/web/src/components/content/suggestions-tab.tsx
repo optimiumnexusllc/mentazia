@@ -17,6 +17,7 @@ import { Textarea } from "@workspace/ui/components/textarea";
 import { useState } from "react";
 import { lang } from "@/components/search-engines/labels";
 import { type Notice, NoticeLine } from "@/components/search-engines/ui-parts";
+import { useClientReadOnly } from "@/hooks/use-organizations";
 import { generateContentDraftFn, getContentSuggestionsFn } from "@/server/content-fn";
 import { type ContentKind, kindLabel, volumeText } from "./labels";
 import type { ContentOverview } from "./types";
@@ -216,7 +217,8 @@ export function SuggestionsTab({
 	const { used, limit } = overview.allowance;
 	const exhausted = limit !== null && used >= limit;
 	const unavailable = overview.llm === "none";
-	const blocked = exhausted || unavailable || busyKey !== null;
+	const readOnly = useClientReadOnly();
+	const blocked = exhausted || unavailable || readOnly || busyKey !== null;
 	return (
 		<div className="space-y-6">
 			<Card>

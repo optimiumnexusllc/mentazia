@@ -20,6 +20,7 @@ import { horizonLabel, type KitAsset, type KitItem, type ReadyKit } from "@/comp
 import { PageHeader } from "@/components/page-header";
 import { type Notice, NoticeLine } from "@/components/search-engines/ui-parts";
 import { useBrandId } from "@/hooks/use-brand-id";
+import { useClientReadOnly } from "@/hooks/use-organizations";
 import { pageHead } from "@/lib/route-head";
 import { getKitFn, refreshKitFn } from "@/server/kit-fn";
 
@@ -205,6 +206,7 @@ function EmptyKit({
 	onRefresh: () => void;
 	error: string | null;
 }) {
+	const readOnly = useClientReadOnly();
 	return (
 		<section className="max-w-2xl space-y-4 rounded-lg border bg-card p-6">
 			<h2 className="text-lg font-semibold">{tl("Préparez votre Kit GEO", "Prepare Your GEO Kit")}</h2>
@@ -215,7 +217,7 @@ function EmptyKit({
 				)}
 			</p>
 			{error && <p className="text-sm text-destructive">{error}</p>}
-			<Button onClick={onRefresh} disabled={refreshing}>
+			<Button onClick={onRefresh} disabled={refreshing || readOnly}>
 				{refreshing ? tl("Analyse en cours…", "Analyzing…") : tl("Lancer l’analyse", "Run the Analysis")}
 			</Button>
 		</section>
@@ -289,7 +291,7 @@ function KitPage() {
 							<KitSummary kit={ready} brandId={brandId} refreshing={refreshing} onRefresh={refresh} />
 							<ThisWeek kit={ready} render={render} />
 							<Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="gap-4">
-								<TabsList className="max-w-full overflow-x-auto">
+								<TabsList className="max-w-full justify-start overflow-x-auto">
 									<TabsTrigger value="plan">{tl("Plan 30/60/90 jours", "30/60/90-Day Plan")}</TabsTrigger>
 									<TabsTrigger value="ready">
 										{tl(`Actifs (${readyCount} prêts)`, `Assets (${readyCount} Ready)`)}

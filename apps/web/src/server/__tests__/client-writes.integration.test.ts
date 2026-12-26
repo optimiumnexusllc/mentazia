@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { runWithLocale } from "@workspace/i18n/server";
 import { db } from "@workspace/lib/db/db";
 import { brands, member, organization, user } from "@workspace/lib/db/schema";
 import { setMemberBrandScopes } from "@workspace/lib/portfolio";
@@ -82,11 +83,11 @@ const NOT_BRAND_WRITES = new Set([
 
 /**
  * The refusals a client may get: read-only access, admin-only settings, or no
- * access to the organization at all. Matches "Forbidden: Client access is
- * read-only", rejects "Cannot read properties of undefined".
+ * access to the organization at all. Matches "Votre accès est en lecture
+ * seule…", rejects "Cannot read properties of undefined".
  */
 const REFUSED =
-	/read-only|Client access|administrat|Only organization admins|Unauthorized|Forbidden|Access denied|No access|not-found|introuvable/i;
+	/read-only|lecture seule|Client access|accès client|n’avez pas accès|administrat|Only organization admins|Unauthorized|Forbidden|Access denied|No access|not-found|introuvable/i;
 
 const TAG_CHARS = 8;
 const POST_FUNCTIONS_AT_LEAST = 150;
@@ -187,4 +188,19 @@ describe("a client of the agency", () => {
 		},
 		LOADING_MS,
 	);
+});
+
+describe("a client's refusal", () => {
+	it("is told in its own language that the access is read-only", async () => {
+		const { requireBrandWrite } = await import("@/lib/auth/helpers");
+		const refusal = (locale: "fr" | "en") =>
+			runWithLocale(locale, () => requireBrandWrite(BRAND)).then(
+				() => "accepted",
+				(error: Error) => error.message,
+			);
+		const french = await refusal("fr");
+		expect(french).toContain("lecture seule");
+		expect(french).not.toMatch(/Forbidden|read-only/);
+		expect(await refusal("en")).toContain("read-only");
+	});
 });

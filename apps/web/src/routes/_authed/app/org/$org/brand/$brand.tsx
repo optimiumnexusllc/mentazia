@@ -1,5 +1,6 @@
 import { createFileRoute, Link, notFound, Outlet, redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
+import { isClientRole } from "@workspace/config/roles";
 import { tl } from "@workspace/i18n";
 import { brandSegment, canonicalBrandHref, resolveSegment } from "@workspace/lib/app-urls";
 import { type BrandTrackingState, brandTrackingState, needsPlan } from "@workspace/lib/brand-state";
@@ -11,8 +12,10 @@ import { Alert, AlertDescription, AlertTitle } from "@workspace/ui/components/al
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { ClientReadOnlyNotice } from "@/components/client-read-only-notice";
 import { brandDetailQuery } from "@/hooks/use-brands";
 import { validateBrandFilterSearch } from "@/hooks/use-list-filters";
+import { useClientReadOnly } from "@/hooks/use-organizations";
 import { requireAuthSession, requireBrandAccess } from "@/lib/auth/helpers";
 import { organizationsQuery } from "@/lib/organizations/queries";
 import { getAppName } from "@/lib/route-head";
@@ -81,6 +84,12 @@ export const Route = createFileRoute("/_authed/app/org/$org/brand/$brand")({
 			throw redirect({ href: canonicalBrandHref(location, canonical), replace: true });
 		}
 
+		// The settings only change the brand, which a client may not do. The path is /app/org/<org>/brand/<brand>/settings/…
+		const section = location.pathname.split("/")[6];
+		if (isClientRole(context.organization.role) && section === "settings") {
+			throw redirect({ to: "/app/org/$org/brand/$brand", params: { org: params.org, brand: params.brand } });
+		}
+
 		return { brandId: brand.id };
 	},
 	loader: async ({ context }): Promise<BrandData> => {
@@ -119,8 +128,10 @@ export const Route = createFileRoute("/_authed/app/org/$org/brand/$brand")({
 function BrandLayout() {
 	const { trackingState } = Route.useLoaderData();
 	const { org } = Route.useParams();
+	const readOnly = useClientReadOnly();
 	return (
 		<>
+			{readOnly && <ClientReadOnlyNotice />}
 			{trackingState === "over-limit" && (
 				<Alert variant="destructive">
 					<AlertTitle>{tl("Suivi en pause pour cette marque", "Tracking Paused for This Brand")}</AlertTitle>
