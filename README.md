@@ -11,6 +11,7 @@
   <a href="https://github.com/optimiumnexusllc/mentazia/actions/workflows/deploy-checks.yml"><img src="https://github.com/optimiumnexusllc/mentazia/actions/workflows/deploy-checks.yml/badge.svg" alt="Deploy checks"></a>
   <a href="https://github.com/optimiumnexusllc/mentazia/actions/workflows/e2e.yaml"><img src="https://github.com/optimiumnexusllc/mentazia/actions/workflows/e2e.yaml/badge.svg" alt="E2E Tests"></a>
   <a href="https://github.com/optimiumnexusllc/mentazia/actions/workflows/release.yml"><img src="https://github.com/optimiumnexusllc/mentazia/actions/workflows/release.yml/badge.svg" alt="Release"></a>
+  <a href="https://github.com/optimiumnexusllc/mentazia/actions/workflows/image-scan.yml"><img src="https://github.com/optimiumnexusllc/mentazia/actions/workflows/image-scan.yml/badge.svg" alt="Image scan"></a>
   <a href="LICENSE.md"><img src="https://img.shields.io/badge/licence-MIT-blue.svg" alt="Licence MIT"></a>
 </p>
 
@@ -108,7 +109,7 @@ Une offre **gratuite** sans carte bancaire (1 marque, 10 prompts, ChatGPT, une m
 
 - **Second facteur obligatoire pour les administrateurs** de l’instance (application d’authentification et codes de secours), proposé à tous les comptes.
 - **Journal de sécurité** (audit) des actions sensibles, clés d’API rattachées à leur créateur et expirant au plus tard après un an, connexions MCP en lecture seule par défaut ([sécurité](docs/features/securite.md)).
-- **Images signées** : chaque version est construite par GitHub Actions, analysée par Trivy (une faille critique corrigeable bloque la publication), livrée avec SBOM et provenance, et signée avec cosign ; le serveur refuse une image dont la signature ne correspond pas ([livraison](docs/exploitation/livraison.md)).
+- **Images signées** : chaque version est construite par GitHub Actions, analysée par Trivy (une faille critique corrigeable bloque la publication ; le flux *Image scan* refait la même analyse sur `main` avant de publier), livrée avec SBOM et provenance, et signée avec cosign ; le serveur refuse une image dont la signature ne correspond pas ([livraison](docs/exploitation/livraison.md)).
 - **Sauvegardes chiffrées** avec restic (AES-256), sur le serveur et dans un stockage objet hors du serveur, avec une commande de vérification (`backup verify`) ([sauvegardes](docs/exploitation/sauvegardes.md)).
 - Serveur durci à l’installation : pare-feu, fail2ban, mises à jour de sécurité automatiques, HTTPS par Caddy ; rôle de base de données restreint pour l’application.
 
