@@ -251,9 +251,9 @@ describe("a card refused at renewal (PA-03)", () => {
 			latest_invoice: `in_${RUN}`,
 		}));
 		const voidInvoice = vi.fn(async () => ({}));
-		const stripe = { subscriptions: { cancel }, invoices: { voidInvoice } } as unknown as Parameters<
-			typeof endUnpaidCard
-		>[1]["stripe"];
+		const stripe = { subscriptions: { cancel }, invoices: { voidInvoice } } as unknown as NonNullable<
+			Parameters<typeof endUnpaidCard>[1]
+		>["stripe"];
 		vi.spyOn(console, "warn").mockImplementation(() => undefined);
 		expect(await endUnpaidCard(id, { stripe })).toBe(true);
 		expect(cancel).toHaveBeenCalledWith(`sub_unpaid_${RUN}`);
@@ -278,9 +278,9 @@ describe("a card refused at renewal (PA-03)", () => {
 			periodEnd: new Date(NOW.getTime() + 20 * DAY),
 		});
 		const cancel = vi.fn();
-		const stripe = { subscriptions: { cancel }, invoices: { voidInvoice: vi.fn() } } as unknown as Parameters<
-			typeof endUnpaidCard
-		>[1]["stripe"];
+		const stripe = { subscriptions: { cancel }, invoices: { voidInvoice: vi.fn() } } as unknown as NonNullable<
+			Parameters<typeof endUnpaidCard>[1]
+		>["stripe"];
 		expect(await endUnpaidCard(id, { stripe })).toBe(false);
 		expect(cancel).not.toHaveBeenCalled();
 	});

@@ -495,7 +495,7 @@ describe("one way to pay at a time", () => {
 			cancelAtPeriodEnd: false,
 		});
 		const outcome = await pay(payment);
-		expect(outcome.state).toBe("review");
+		expect(outcome?.state).toBe("review");
 		expect(await paymentOf(payment.id)).toMatchObject({ status: "review", failureReason: "stripe_active" });
 		expect((await paymentConflicts(new Date())).map((conflict) => conflict.id)).toContain(`mm:${payment.id}`);
 		expect(await prepaidOf(orgId)).toBeUndefined();
@@ -527,7 +527,7 @@ describe("one way to pay at a time", () => {
 		const payment = await checkout(orgId);
 		await db.delete(organization).where(eq(organization.id, orgId));
 		const outcome = await pay(payment);
-		expect(outcome.state).toBe("review");
+		expect(outcome?.state).toBe("review");
 		expect(await paymentOf(payment.id)).toMatchObject({
 			status: "review",
 			failureReason: "organization_erased",

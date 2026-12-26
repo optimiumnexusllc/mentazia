@@ -74,7 +74,11 @@ describe("the per-brand prompt cap", () => {
 			await db
 				.insert(prompts)
 				.values(Array.from({ length: MAX_PROMPTS - 5 }, (_, i) => ({ brandId: capped, value: `question ${i}` })));
-			const paused = Array.from({ length: 10 }, (_, i) => ({ value: `nouvelle question ${i}`, enabled: false }));
+			const paused = Array.from({ length: 10 }, (_, i) => ({
+				value: `nouvelle question ${i}`,
+				tags: [] as string[],
+				enabled: false,
+			}));
 			const viaApi = await createPrompts(
 				{ id: capped, name: "Plein", website: "https://acme.example", organizationId: capped },
 				{ prompts: paused },
