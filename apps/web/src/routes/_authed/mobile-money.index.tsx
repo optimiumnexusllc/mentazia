@@ -38,7 +38,7 @@ export const Route = createFileRoute("/_authed/mobile-money/")({
 function MobileMoneyPageView() {
 	const page = Route.useLoaderData();
 	return (
-		<div className="mx-auto max-w-5xl space-y-8 p-6 md:p-8">
+		<div className="mx-auto w-full max-w-5xl space-y-8 p-4 md:p-8">
 			<div className="space-y-2">
 				<h1 className="text-3xl font-bold">{tl("Payer par mobile money", "Pay with Mobile Money")}</h1>
 				<p className="max-w-3xl text-muted-foreground">

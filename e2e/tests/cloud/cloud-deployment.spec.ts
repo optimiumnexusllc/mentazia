@@ -11,6 +11,7 @@ const NEW_USER = {
 };
 const DISPOSABLE_EMAIL = `throwaway@${CLOUD_SIGNUP.disposableDomain}`;
 const BLOCKED_EMAIL = `outsider@${CLOUD_SIGNUP.blockedDomain}`;
+const PHONE = { width: 390, height: 844 };
 
 test.describe("Cloud self-serve signup", () => {
   // These tests create and delete the same accounts.
@@ -84,6 +85,13 @@ test.describe("Cloud self-serve signup", () => {
     await page.waitForURL(/\/choose-plan(?:\?.*)?$/, { timeout: 30_000 });
     await expect(page.getByRole("heading", { name: "Choose your plan" })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole("button", { name: "Subscribe to Starter" })).toBeVisible();
+
+    // Most visitors of the target market are on a phone: the plans must not run off the right edge.
+    await page.setViewportSize(PHONE);
+    const subscribe = await page.getByRole("button", { name: "Subscribe to Starter" }).boundingBox();
+    expect(subscribe!.x + subscribe!.width).toBeLessThanOrEqual(PHONE.width);
+    const heading = page.getByRole("heading", { name: "Choose your plan" });
+    expect(await heading.evaluate((element) => element.getBoundingClientRect().right)).toBeLessThanOrEqual(PHONE.width);
   });
 
   // A 400 rather than the allowlist's 403, so unlike the case below this

@@ -184,7 +184,7 @@ function PlanPicker({ paywall }: { paywall: PaywallRequired }) {
 	};
 
 	return (
-		<div className="mx-auto max-w-6xl space-y-8 p-8">
+		<div className="mx-auto w-full max-w-6xl space-y-8 p-4 md:p-8">
 			<div className="space-y-2 text-center">
 				<h1 className="text-3xl font-bold">Choisissez votre offre</h1>
 				<p className="text-muted-foreground">Commencez à suivre ce que les IA disent de votre marque.</p>

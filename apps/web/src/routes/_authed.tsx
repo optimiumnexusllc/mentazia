@@ -83,7 +83,7 @@ function Shell() {
 		<AppShell sidebar={<AppSidebar {...scope} />} header={<SiteHeader />}>
 			<MaintenanceBanner />
 			{scope.section === "account" ? (
-				<div className="flex flex-1 flex-col">
+				<div className="flex w-full min-w-0 flex-1 flex-col">
 					<Outlet />
 				</div>
 			) : (

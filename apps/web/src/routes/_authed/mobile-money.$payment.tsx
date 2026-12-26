@@ -55,7 +55,7 @@ function PaymentReturnPage() {
 	}, [payment?.status, queryClient]);
 
 	return (
-		<div className="mx-auto max-w-2xl space-y-6 p-6 md:p-8">
+		<div className="mx-auto w-full max-w-2xl space-y-6 p-4 md:p-8">
 			<h1 className="text-3xl font-bold">{tl("Paiement mobile money", "Mobile Money Payment")}</h1>
 			<div aria-live="polite" aria-busy={payment?.status === "pending"}>
 				{query.isPending && <Waiting text={tl("Lecture du paiement…", "Loading the payment…")} />}
