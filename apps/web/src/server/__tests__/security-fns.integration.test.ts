@@ -265,7 +265,7 @@ describe("guards that were missing", () => {
 	it("refuses a client turning IndexNow off, even sent as a GET", async () => {
 		as(client, "GET");
 		expect(await failure(disconnectSearchEngineFn({ data: { brandId: BRAND, engine: "indexnow" } }))).toContain(
-			"read-only",
+			"lecture seule",
 		);
 	});
 
