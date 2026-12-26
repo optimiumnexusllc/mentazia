@@ -47,7 +47,7 @@ setup() {
 	printf 'DOMAIN=example.com\nPOSTGRES_PASSWORD=x\n' >"$ENV_FILE"
 	PATH="$DOUBLES:$ORIGINAL_PATH"
 	unset MENTAZIA_ALLOW_UNSIGNED MENTAZIA_RELEASE_REPO MENTAZIA_IMAGE_REPO MENTAZIA_REGISTRY_USER \
-		MENTAZIA_REGISTRY_TOKEN MENTAZIA_GITHUB_TOKEN RELEASE_STATE_DIR RELEASE_BIN_DIR STATE_DIR FAKE_NO_BUILDX FAKE_PULL_FAIL \
+		MENTAZIA_REGISTRY_TOKEN MENTAZIA_GITHUB_TOKEN RELEASE_STATE_DIR RELEASE_BIN_DIR STATE_DIR FAKE_NO_BUILDX FAKE_PULL_FAIL FAKE_REGISTRY_DENIED \
 		RELEASE_COSIGN_SHA256_amd64 RELEASE_COSIGN_SHA256_arm64
 	export MENTAZIA_COSIGN="$DOUBLES/cosign"
 	# common.sh defaults STATE_DIR to /var/lib/mentazia: keep every test inside its sandbox.
@@ -338,6 +338,16 @@ test_secrets_never_reach_the_command_line() {
 	assert_eq "$(cat "$FAKE/login_stdin")" ghp_registrysecret123 "jeton transmis par stdin"
 	assert_contains "$FAKE/curl_headers" "Authorization: Bearer ghp_apisecret456"
 	assert_not_contains "$WORK/out.log" ghp_
+}
+
+test_fetch_explains_private_packages() {
+	set_env MENTAZIA_RELEASE_REPO "$REPO"
+	publish 1.2.3
+	export FAKE_REGISTRY_DENIED=1
+	assert_fails release_fetch 1.2.3
+	assert_contains "$WORK/out.log" "Change visibility"
+	assert_contains "$WORK/out.log" "MENTAZIA_REGISTRY_TOKEN"
+	assert_not_contains "$FAKE/calls" "docker pull"
 }
 
 test_fetch_fails_cleanly_without_buildx() {

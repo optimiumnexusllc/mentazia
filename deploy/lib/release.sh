@@ -234,11 +234,25 @@ _release_fetch_image() {
 
 # The registry's digest for a tag, without pulling: what gets verified is what gets pulled.
 _release_resolve_digest() {
-	local digest
-	digest="$(docker buildx imagetools inspect "$1" --format '{{.Manifest.Digest}}' 2>/dev/null)" || return 1
+	local digest errors
+	errors="$(mktemp)"
+	digest="$(docker buildx imagetools inspect "$1" --format '{{.Manifest.Digest}}' 2>"$errors")" || {
+		grep -Eqi 'unauthori[sz]ed|denied|forbidden|\b40[13]\b' "$errors" && _release_explain_denied
+		rm -f "$errors"
+		return 1
+	}
+	rm -f "$errors"
 	digest="${digest//[[:space:]]/}"
 	[[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]] || return 1
 	printf '%s\n' "$digest"
+}
+
+# GHCR creates every new package as private, and GitHub has no API to change that.
+_release_explain_denied() {
+	warn "Accès refusé par le registre : les paquets mentazia-web, -worker, -migrate et -tools sont privés."
+	warn "Rendez-les publics une fois pour toutes (GitHub → Packages → chaque paquet → Package settings → Change visibility → Public),"
+	warn "ou renseignez MENTAZIA_REGISTRY_USER et MENTAZIA_REGISTRY_TOKEN (jeton classic read:packages) dans l'environnement ou le .env,"
+	warn "puis relancez la même commande. Détails : docs/exploitation/livraison.md, « Une seule fois : rendre les images accessibles au serveur »."
 }
 
 _release_verify_image() {

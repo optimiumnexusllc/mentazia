@@ -122,6 +122,8 @@ Un VPS **Ubuntu 22.04 ou 24.04, ou Debian 12** (2 processeurs, 4 Go de RAM conse
 curl -fsSL https://github.com/optimiumnexusllc/mentazia/releases/latest/download/get.sh | sudo bash
 ```
 
+**Une seule fois, après la première publication** : GitHub crée les quatre paquets d’images (`mentazia-web`, `mentazia-worker`, `mentazia-migrate`, `mentazia-tools`) en privé, et le serveur ne peut pas les télécharger. Rendez chacun public (*Packages* → le paquet → *Package settings* → *Change visibility* → *Public*), ou donnez au serveur un jeton `read:packages` ([marche à suivre](docs/exploitation/livraison.md#une-seule-fois--rendre-les-images-accessibles-au-serveur)). Sinon l’installation s’arrête sur « Accès refusé par le registre » ; relancer la même commande reprend une installation inachevée.
+
 Variante recommandée : **télécharger, lire, puis exécuter**, pour voir ce qui va tourner en root :
 
 ```bash
