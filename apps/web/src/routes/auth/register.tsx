@@ -256,10 +256,7 @@ function CheckYourEmail({ email, returnTo }: { email: string; returnTo?: string 
 	return (
 		<FullPageCard
 			title="Vérifiez vos e-mails"
-			subtitle={tl(
-				`Un lien de vérification part vers ${email}.`,
-				`A verification link is on its way to ${email}.`,
-			)}
+			subtitle={tl(`Un lien de vérification part vers ${email}.`, `A verification link is on its way to ${email}.`)}
 		>
 			<div className="space-y-4 w-full">
 				<p className="text-sm text-muted-foreground text-center">
