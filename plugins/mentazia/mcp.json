@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "mentazia": {
+      "url": "https://app.mentazia.com/api/mcp"
+    }
+  }
+}

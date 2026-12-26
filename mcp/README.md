@@ -1,14 +1,13 @@
-# Elmo MCP Server
+# Mentazia MCP Server
 
-[Elmo](https://www.elmohq.com) is an open-source AI visibility and answer engine optimization (AEO)
-platform. It tracks how AI answer engines — ChatGPT, Claude, Perplexity, Gemini,
-Google AI Overviews, and others — mention, cite, and describe your brand. Its MCP server lets an AI
-client read that data and manage the prompts Elmo tracks, so you can ask how a brand is doing and
-why without copying numbers between windows.
+[Mentazia](https://www.mentazia.com), published by Optimium Nexus, LLC, measures and improves how AI
+answer engines — ChatGPT, Gemini, Google AI Overviews, and others — mention, cite, and describe your
+brand. Its MCP server lets an AI client read that data and manage the prompts Mentazia tracks, so you
+can ask how a brand is doing and why without copying numbers between windows.
 
-- Endpoint: `https://app.elmohq.com/api/mcp` (Streamable HTTP)
+- Endpoint: `https://app.mentazia.com/api/mcp` (Streamable HTTP)
 - Auth: sign in from the client with OAuth — no app to register — or send an API key as a bearer token
-- Docs: <https://www.elmohq.com/docs/api/mcp>
+- Setup per client: **Settings → MCP** in your workspace
 
 ## Connect
 
@@ -16,20 +15,20 @@ Most clients only need the URL, then ask you to sign in the first time they use 
 
 ```bash
 # Every client installed on this machine
-npx add-mcp https://app.elmohq.com/api/mcp --name elmo
+npx add-mcp https://app.mentazia.com/api/mcp --name mentazia
 
 # Claude Code (then run /mcp and choose Authenticate)
-claude mcp add --transport http elmo https://app.elmohq.com/api/mcp
+claude mcp add --transport http mentazia https://app.mentazia.com/api/mcp
 
 # Codex
-codex mcp add elmo --url https://app.elmohq.com/api/mcp && codex mcp login elmo
+codex mcp add mentazia --url https://app.mentazia.com/api/mcp && codex mcp login mentazia
 
 # VS Code
-code --add-mcp '{"name":"elmo","type":"http","url":"https://app.elmohq.com/api/mcp"}'
+code --add-mcp '{"name":"mentazia","type":"http","url":"https://app.mentazia.com/api/mcp"}'
 ```
 
 In Claude.ai, ChatGPT, Cursor, and other clients, add a remote MCP server with the same
-URL. The [docs](https://www.elmohq.com/docs/api/mcp) have step-by-step setup for each one.
+URL. **Settings → MCP** in your workspace has step-by-step setup for each one.
 
 For a client that can't open a browser, issue an API key under **Settings → API Keys** and send it
 as `Authorization: Bearer elmo_...`. A key can be read-only and narrowed to selected brands.
@@ -56,11 +55,10 @@ A connection only sees the tools it's allowed to call.
 
 ## Try
 
-> What is the visibility and share of voice for each tagged prompt in Elmo for Acme?
+> What is the visibility and share of voice for each tagged prompt in Mentazia for Acme?
 
 > What are some AEO opportunities for Acme?
 
 ## Self-Hosting
 
-Elmo is open source. A self-hosted instance serves the same endpoint at `<APP_URL>/api/mcp`; see
-the [self-hosting notes](https://www.elmohq.com/docs/api/mcp#self-hosting).
+Mentazia is MIT-licensed. A self-hosted instance serves the same endpoint at `<APP_URL>/api/mcp`.

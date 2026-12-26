@@ -1,16 +1,16 @@
 {
-  "name": "elmo",
+  "name": "mentazia",
   "owner": {
-    "name": "Elmo"
+    "name": "Optimium Nexus, LLC"
   },
   "metadata": {
-    "description": "Official Elmo plugins for Cursor"
+    "description": "Mentazia plugins for Cursor"
   },
   "plugins": [
     {
-      "name": "elmo",
-      "source": "./plugins/elmo",
-      "description": "Track how ChatGPT, Claude, Perplexity, Gemini and Google AI Overviews mention and cite your brand"
+      "name": "mentazia",
+      "source": "./plugins/mentazia",
+      "description": "Track how ChatGPT, Gemini, Google AI and other AI engines mention and cite your brand"
     }
   ]
 }

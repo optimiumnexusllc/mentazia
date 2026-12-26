@@ -1,23 +1,23 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "com.elmohq/elmo",
-  "title": "Elmo",
-  "description": "Track prompts on ChatGPT/Claude and all other models to measure AI visibility and perform AEO.",
+  "name": "io.github.optimiumnexusllc/mentazia",
+  "title": "Mentazia",
+  "description": "Measure and improve how ChatGPT, Gemini, Google AI and other AI engines mention and cite your brand.",
   "version": "1.0.0",
-  "websiteUrl": "https://www.elmohq.com",
+  "websiteUrl": "https://www.mentazia.com",
   "repository": {
-    "url": "https://github.com/elmohq/elmo",
+    "url": "https://github.com/optimiumnexusllc/mentazia",
     "source": "github",
     "subfolder": "mcp"
   },
   "icons": [
     {
-      "src": "https://www.elmohq.com/icons/elmo-icon.svg",
+      "src": "https://app.mentazia.com/icons/mentazia-icon.svg",
       "mimeType": "image/svg+xml",
       "sizes": ["any"]
     },
     {
-      "src": "https://www.elmohq.com/icons/elmo-icon-512.png",
+      "src": "https://app.mentazia.com/icons/mentazia-icon-512.png",
       "mimeType": "image/png",
       "sizes": ["512x512"]
     }
@@ -25,7 +25,7 @@
   "remotes": [
     {
       "type": "streamable-http",
-      "url": "https://app.elmohq.com/api/mcp"
+      "url": "https://app.mentazia.com/api/mcp"
     }
   ]
 }
