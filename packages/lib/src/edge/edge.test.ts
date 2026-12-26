@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { validateAsset } from "../apply/validate";
+import { HtmlTooComplexError } from "../site-audit/html-guard";
 import { acceptsMarkdown, isMarkdownAgent, markdownAgentTokens } from "./agents";
 import { composePage } from "./compose";
-import { extractPage } from "./extract";
+import { extractMain, extractPage } from "./extract";
 import { ALL_PAGES, buildManifest, faqSection, jsonLdTag } from "./manifest";
 import { markdownPath, normalizePath, pageOfMarkdownPath, staticFileName } from "./paths";
 import { edgeChangeLines } from "./preview";
@@ -16,6 +17,8 @@ const MOVED = 301;
 const HINT_HIDDEN_FROM = 8;
 const HINT_HIDDEN_TO = -4;
 const MIN_WORDS = 40;
+const HOSTILE_LEVELS = 1_000;
+const FAST_MS = 1_000;
 
 const ARTICLE = `<!doctype html><html lang="fr"><head><title>Tarifs | Acme</title>
 <meta name="description" content="Nos offres"></head><body>
@@ -112,6 +115,14 @@ describe("page extraction", () => {
 
 	it("gives the same fingerprint for the same text", () => {
 		expect(extractPage(ARTICLE, `${SITE}/tarifs`).sourceHash).toBe(page.sourceHash);
+	});
+
+	it("refuses a deeply nested page in milliseconds instead of parsing it", () => {
+		const hostile = `<html><body>${"<div>".repeat(HOSTILE_LEVELS)}texte${"</div>".repeat(HOSTILE_LEVELS)}</body></html>`;
+		const start = performance.now();
+		expect(() => extractPage(hostile, `${SITE}/piege`)).toThrow(HtmlTooComplexError);
+		expect(() => extractMain(hostile, `${SITE}/piege`)).toThrow(HtmlTooComplexError);
+		expect(performance.now() - start).toBeLessThan(FAST_MS);
 	});
 });
 

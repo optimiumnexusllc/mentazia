@@ -1,8 +1,11 @@
 import { Readability } from "@mozilla/readability";
 import { parseHTML } from "linkedom";
+import { affordsReadability, assertParsableHtml } from "./site-audit/html-guard";
 import { safeFetch } from "./site-audit/safe-fetch";
 
 const MAX_EXCERPT_LINES = 200;
+/** A single long line would otherwise send hundreds of thousands of tokens to the LLM. */
+export const MAX_EXCERPT_CHARS = 20_000;
 const JINA_TIMEOUT_MS = 30_000;
 const DIRECT_TIMEOUT_MS = 15_000;
 // Only the first 200 lines are kept, so a larger body is never needed, and an endless or highly compressed one
@@ -84,7 +87,8 @@ async function fromReadability(url: string, fetchPage: typeof safeFetch): Promis
 	if (!html.trim()) {
 		return null;
 	}
-	const article = new Readability(parseHTML(html).document).parse();
+	assertParsableHtml(html);
+	const article = affordsReadability(html) ? new Readability(parseHTML(html).document).parse() : null;
 	const articleBody = article?.content
 		? parseHTML(`<!DOCTYPE html><html><body>${article.content}</body></html>`).document.body
 		: null;
@@ -181,7 +185,7 @@ async function readBounded(response: Response): Promise<string> {
 	return new TextDecoder().decode(Buffer.concat(chunks).subarray(0, MAX_RESPONSE_BYTES));
 }
 
-/** Bound excerpts by line count without reflowing the extracted text. */
+/** Bound excerpts by line count and length without reflowing the extracted text. */
 function toExcerpt(content: string): string {
-	return content.split("\n").slice(0, MAX_EXCERPT_LINES).join("\n");
+	return content.split("\n").slice(0, MAX_EXCERPT_LINES).join("\n").slice(0, MAX_EXCERPT_CHARS);
 }

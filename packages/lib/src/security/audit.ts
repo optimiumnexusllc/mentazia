@@ -44,6 +44,7 @@ export const SECURITY_ACTIONS = [
 	"org.member_role_changed",
 	"org.client_brands_changed",
 	"org.erased",
+	"org.erase_reauth_failed",
 	"secrets.resealed",
 ] as const;
 

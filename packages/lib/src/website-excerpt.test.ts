@@ -1,8 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type FetchedPage, safeFetch as realSafeFetch, type safeFetch, UnsafeUrlError } from "./site-audit/safe-fetch";
-import { getWebsiteExcerpt } from "./website-excerpt";
+import { getWebsiteExcerpt, MAX_EXCERPT_CHARS } from "./website-excerpt";
 
 type FakeResponse = Response;
+
+const HUGE_LINE_WORDS = 200_000;
+const HOSTILE_LEVELS = 5_000;
+const SERVER_ERROR = 500;
+const FAST_MS = 1_000;
 
 function response(opts: { status?: number; contentType?: string; body?: string }): FakeResponse {
 	const { status = 200, contentType = "text/plain", body = "" } = opts;
@@ -189,6 +194,34 @@ describe("getWebsiteExcerpt", () => {
 		expect(excerpt.split("\n")).toHaveLength(200);
 		expect(excerpt).toContain("line 199");
 		expect(excerpt).not.toContain("line 200");
+	});
+
+	it("caps the excerpt's length when a single line is huge", async () => {
+		const { deps } = stubFetch({ jina: response({ body: `# Acme\n${"word ".repeat(HUGE_LINE_WORDS)}` }) });
+
+		const excerpt = await getWebsiteExcerpt("acme.com", deps);
+
+		expect(excerpt.startsWith("# Acme\nword")).toBe(true);
+		expect(excerpt.length).toBeLessThanOrEqual(MAX_EXCERPT_CHARS);
+	});
+
+	it("refuses a deeply nested page in milliseconds instead of parsing it", async () => {
+		vi.spyOn(console, "warn").mockImplementation(() => undefined);
+		vi.spyOn(console, "error").mockImplementation(() => undefined);
+		const { deps } = stubFetch({
+			jina: response({ status: SERVER_ERROR }),
+			direct: page({ contentType: "text/html", body: "<div>".repeat(HOSTILE_LEVELS) }),
+		});
+
+		const start = performance.now();
+		const excerpt = await getWebsiteExcerpt("acme.com", deps);
+
+		expect(performance.now() - start).toBeLessThan(FAST_MS);
+		expect(excerpt).toBe("");
+		expect(console.warn).toHaveBeenCalledWith(
+			expect.stringContaining("readability failed"),
+			expect.objectContaining({ name: "HtmlTooComplexError" }),
+		);
 	});
 
 	it("returns an empty string for an empty URL without fetching", async () => {

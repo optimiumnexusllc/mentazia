@@ -9,6 +9,7 @@ import { createHash } from "node:crypto";
 import { Readability } from "@mozilla/readability";
 import { parseHTML } from "linkedom";
 import { safeHref } from "../content/markdown";
+import { affordsReadability, assertParsableHtml } from "../site-audit/html-guard";
 
 export interface ExtractedPage {
 	readonly title: string;
@@ -240,6 +241,7 @@ function pageTitle(document: Document): string {
 }
 
 function articleRoot(html: string): Element | null {
+	if (!affordsReadability(html)) return null;
 	const { document } = parseHTML(html);
 	stripInjected(document);
 	const article = new Readability(document as unknown as Document).parse();
@@ -276,6 +278,7 @@ export function elementMarkdown(root: Element, url: string): string {
  * the page's own content there (Mentazia's own site). Null without a `<main>`.
  */
 export function extractMain(html: string, url: string): Omit<ExtractedPage, "sourceHash" | "words"> | null {
+	assertParsableHtml(html);
 	const { document } = parseHTML(html);
 	stripInjected(document);
 	const main = document.querySelector("main");
@@ -292,7 +295,9 @@ export function extractMain(html: string, url: string): Omit<ExtractedPage, "sou
 	};
 }
 
+/** Throws HtmlTooComplexError, before any parsing, for a page too large or too deeply nested. */
 export function extractPage(html: string, url: string): ExtractedPage {
+	assertParsableHtml(html);
 	const { document } = parseHTML(html);
 	stripInjected(document);
 	const ctx: Context = { base: new URL(url), depth: 0 };

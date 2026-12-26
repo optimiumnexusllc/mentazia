@@ -17,7 +17,9 @@ import {
 	OrganizationNotFoundError,
 } from "@workspace/lib/db/erasure";
 import { brands, member, organization } from "@workspace/lib/db/schema";
+import { recordSecurityEvent } from "@workspace/lib/security/audit";
 import { and, count, eq, or } from "drizzle-orm";
+import { type Limit, takeSlot } from "./public-limits";
 
 export interface ErasureRequester {
 	userId: string;
@@ -47,6 +49,7 @@ export type ErasureRefusal =
 	| "stale-session"
 	| "password-required"
 	| "password-wrong"
+	| "too-many-attempts"
 	| "payment-pending"
 	| "stripe-unavailable";
 
@@ -98,8 +101,40 @@ const PASSWORD_REFUSALS: Record<PasswordCheck, ErasureRefusal | null> = {
 	wrong: "password-wrong",
 };
 
+const MINUTE_MS = 60_000;
+const PASSWORD_TRIES = 5;
+const PASSWORD_WINDOW_MINUTES = 15;
+
+/**
+ * Password checks per user and window, counted in the database before scrypt runs, so a stolen session cannot
+ * guess the password at will, even with parallel requests or across instances.
+ */
+export function erasePasswordLimit(userId: string): Limit {
+	return { key: `org-erase-reauth:${userId}`, max: PASSWORD_TRIES, windowMs: PASSWORD_WINDOW_MINUTES * MINUTE_MS };
+}
+
+async function recordReauthFailure(requester: ErasureRequester, input: ErasureInput, refusal: ErasureRefusal) {
+	await recordSecurityEvent({
+		action: "org.erase_reauth_failed",
+		outcome: "failure",
+		actorUserId: requester.userId,
+		actorEmail: requester.email,
+		organizationId: input.organizationId,
+		targetType: "organization",
+		targetId: input.organizationId,
+		ipAddress: requester.ipAddress,
+		userAgent: requester.userAgent,
+		details: { refusal },
+	});
+}
+
 async function ownerProof(requester: ErasureRequester, input: ErasureInput, now: Date): Promise<ErasureRefusal | null> {
+	if (input.password && !(await takeSlot(erasePasswordLimit(requester.userId), now))) {
+		await recordReauthFailure(requester, input, "too-many-attempts");
+		return "too-many-attempts";
+	}
 	const check = await requester.checkPassword(input.password);
+	if (check === "wrong") await recordReauthFailure(requester, input, "password-wrong");
 	if (check === "no-credential" && now.getTime() - requester.sessionCreatedAt.getTime() >= FRESH_SESSION_MS) {
 		return "stale-session";
 	}

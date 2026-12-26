@@ -227,7 +227,9 @@ describe("scheduled client reports", () => {
 		});
 		expect(result).toEqual({ sent: 1, failed: 1, skipped: 0 });
 		const failed = (await agency.listDeliveries(acme)).find((entry) => entry.recipient === "a@example.com");
-		expect(failed).toMatchObject({ status: "failed", error: "mailbox full", kind: "test", periodDays: 30 });
+		expect(failed).toMatchObject({ status: "failed", kind: "test", periodDays: 30 });
+		expect(failed?.error).toContain("référence");
+		expect(failed?.error).not.toContain("mailbox full");
 	});
 });
 

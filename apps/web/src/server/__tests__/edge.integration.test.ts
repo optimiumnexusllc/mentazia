@@ -20,6 +20,8 @@ const SITE = "https://www.acme.example";
 const OTHER = "https://www.rival.example";
 const HTTP_OK = 200;
 const HTTP_NOT_MODIFIED = 304;
+const HOSTILE_LEVELS = 1_000;
+const FAST_MS = 1_000;
 const HTTP_UNAUTHORIZED = 401;
 const HTTP_NOT_FOUND = 404;
 const HTTP_ACCEPTED = 202;
@@ -185,6 +187,16 @@ describe("AI version of a page", () => {
 		html = '<html><body><div id="root"></div><script src="/app.js"></script></body></html>';
 		await expect(edge.refreshEdgePage(brandId, page.id, { fetchPage })).rejects.toThrow("too-little-text");
 		expect((await edge.edgePageDetail(brandId, page.id)).page.status).toBe("error");
+	});
+
+	it("refuses a deeply nested page in milliseconds instead of parsing it", async () => {
+		const page = await edge.addEdgePage(brandId, `${SITE}/piege`, admin);
+		html = `<html><body>${"<div>".repeat(HOSTILE_LEVELS)}texte</body></html>`;
+		const start = performance.now();
+		await expect(edge.refreshEdgePage(brandId, page.id, { fetchPage })).rejects.toThrow("too-complex");
+		expect(performance.now() - start).toBeLessThan(FAST_MS);
+		const detail = await edge.edgePageDetail(brandId, page.id);
+		expect(detail.page).toMatchObject({ status: "error", lastError: "too-complex" });
 	});
 
 	it("reports a refresh failure that is not a known page problem", async () => {

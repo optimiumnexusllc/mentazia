@@ -32,6 +32,9 @@ export const PROMPT_SUGGESTION_RUNS_PER_DAY = 5;
 /** Each run reads the site and calls a model with web search; the wizard needs a few, a loop needs many. */
 export const ANALYZE_BRAND_RUNS_PER_DAY = 10;
 
+/** Each proposal reads the site and asks a model to draft the fact sheet: a few a day cover any real edit. */
+export const FACT_PROPOSAL_RUNS_PER_DAY = 10;
+
 /**
  * A tracked prompt is a question as a person types it. Every cycle sends it to
  * every engine, so its length is what each call costs; 500 is also the most

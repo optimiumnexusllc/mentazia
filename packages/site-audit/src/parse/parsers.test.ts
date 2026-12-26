@@ -1,8 +1,12 @@
+import { HtmlTooComplexError } from "@workspace/lib/site-audit/html-guard";
 import { describe, expect, it } from "vitest";
 import { parsePage } from "./html";
 import { markdownLinks } from "./markdown";
 import { parseRobots } from "./robots";
 import { parseSitemap } from "./sitemap";
+
+const HOSTILE_LEVELS = 1_000;
+const FAST_MS = 1_000;
 
 describe("parseSitemap", () => {
 	it("reads entries from a urlset, including prefixed tags, CDATA, and entities", () => {
@@ -75,5 +79,11 @@ describe("parsePage", () => {
 		);
 		expect(page.controls.formControls).toBe(3);
 		expect(page.controls.labeledFormControls).toBe(2);
+	});
+
+	it("refuses a deeply nested page in milliseconds instead of parsing it", () => {
+		const started = performance.now();
+		expect(() => parsePage("https://example.com/", "<div>".repeat(HOSTILE_LEVELS))).toThrow(HtmlTooComplexError);
+		expect(performance.now() - started).toBeLessThan(FAST_MS);
 	});
 });

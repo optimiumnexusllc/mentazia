@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { db } from "@workspace/lib/db/db";
 import { brands, member, organization, user } from "@workspace/lib/db/schema";
+import { publicToolCounters } from "@workspace/lib/db/schema-public-tools";
 import { securityEvents } from "@workspace/lib/db/schema-security";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, like } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { type ErasureRequester, eraseOrganizationAs } from "@/server/organization-erasure-core";
 
@@ -14,6 +15,8 @@ const STALE_MINUTES = 11;
 const STALE_SESSION_MS = STALE_MINUTES * MINUTE_MS;
 const ADMIN = `erase-admin-${tag}`;
 const MEMBER = `erase-member-${tag}`;
+const GUESSER = `erase-guesser-${tag}`;
+const MAX_GUESSES = 5;
 const orgIds: string[] = [];
 let orgId = "";
 
@@ -60,12 +63,14 @@ afterAll(async () => {
 	await db.delete(brands).where(inArray(brands.organizationId, orgIds));
 	await db.delete(organization).where(inArray(organization.id, orgIds));
 	await db.delete(securityEvents).where(inArray(securityEvents.organizationId, orgIds));
-	await db.delete(user).where(inArray(user.id, [ADMIN, MEMBER]));
+	await db.delete(publicToolCounters).where(like(publicToolCounters.key, `org-erase-reauth:%${tag}`));
+	await db.delete(user).where(inArray(user.id, [ADMIN, MEMBER, GUESSER]));
 });
 
 await db.insert(user).values([
 	{ id: ADMIN, name: "Admin", email: `${ADMIN}@example.com`, emailVerified: true },
 	{ id: MEMBER, name: "Member", email: `${MEMBER}@example.com`, emailVerified: true },
+	{ id: GUESSER, name: "Guesser", email: `${GUESSER}@example.com`, emailVerified: true },
 ]);
 
 async function stillThere(): Promise<boolean> {
@@ -101,6 +106,31 @@ describe("erasing an organization from the app", () => {
 				sessionCreatedAt: new Date(NOW.getTime() - STALE_SESSION_MS),
 			}),
 		).toBe("stale-session");
+		expect(await stillThere()).toBe(true);
+	});
+
+	it("logs every wrong password and stops checking after five in a row", async () => {
+		await db
+			.insert(member)
+			.values({ id: `${orgId}-g`, organizationId: orgId, userId: GUESSER, role: "admin", createdAt: NOW });
+		const attempt = async (password: string) => {
+			const outcome = await eraseOrganizationAs(requester(GUESSER), input("Acme Studio", password), deps);
+			return outcome.ok ? "erased" : outcome.refusal;
+		};
+		const wrong = await Array.from({ length: MAX_GUESSES }).reduce<Promise<string[]>>(
+			async (done) => [...(await done), await attempt("wrong")],
+			Promise.resolve([]),
+		);
+		expect(wrong).toEqual(Array(MAX_GUESSES).fill("password-wrong"));
+		const failures = () =>
+			db
+				.select()
+				.from(securityEvents)
+				.where(and(eq(securityEvents.actorUserId, GUESSER), eq(securityEvents.action, "org.erase_reauth_failed")));
+		expect(await failures()).toHaveLength(MAX_GUESSES);
+		expect((await failures())[0]).toMatchObject({ outcome: "failure", organizationId: orgId, ipAddress: "192.0.2.1" });
+
+		expect(await attempt("right")).toBe("too-many-attempts");
 		expect(await stillThere()).toBe(true);
 	});
 

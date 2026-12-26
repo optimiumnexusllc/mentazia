@@ -4,6 +4,7 @@
  * is written to the brand's sending history.
  */
 
+import { randomUUID } from "node:crypto";
 import { DEFAULT_APP_URL } from "@workspace/config/constants";
 import { getEnv } from "@workspace/config/env";
 import type { Locale } from "@workspace/i18n";
@@ -79,6 +80,19 @@ async function dashboardUrl(brandId: string, base: string, now: Date): Promise<s
 	}
 }
 
+const REFERENCE_CHARS = 8;
+
+/**
+ * The agency reads the sending history, so a failure is written there as a reference only: the error itself (an SQL
+ * query, a provider's answer) goes to the logs and to Sentry.
+ */
+function failureForHistory(brandId: string, error: unknown, onError?: (error: unknown) => void): string {
+	const reference = randomUUID().slice(0, REFERENCE_CHARS);
+	console.error(`[client-reports] brand ${brandId} failed (reference ${reference}):`, error);
+	onError?.(error);
+	return `Échec de génération ou d’envoi (référence ${reference})`;
+}
+
 export async function sendClientReport(brandId: string, input: SendClientReportInput): Promise<ClientReportSendResult> {
 	const now = input.now ?? new Date();
 	const send = input.send ?? sendEmail;
@@ -136,7 +150,7 @@ export async function sendClientReport(brandId: string, input: SendClientReportI
 			await recordDelivery({ brandId, kind: input.kind, recipient: email, status: "sent", periodDays: days, at: now });
 		} catch (error) {
 			result.failed += 1;
-			const message = error instanceof Error ? error.message : String(error);
+			const message = failureForHistory(brandId, error, input.onError);
 			await recordDelivery({
 				brandId,
 				kind: input.kind,
@@ -207,13 +221,11 @@ async function runSchedule(
 		return sent;
 	} catch (error) {
 		// The schedule already moved to its next date: the failure stays in the history and reaches Sentry.
-		const message = error instanceof Error ? error.message : String(error);
 		if (error instanceof ClientReportNotAllowedError) {
 			await recordScheduleOutcome(schedule, "skipped", "L’offre n’inclut plus les rapports automatiques", now);
 			return { ...none, skipped: schedule.recipients.length };
 		}
-		console.error(`[client-reports] brand ${schedule.brandId} failed:`, error);
-		deps.onError?.(error);
+		const message = failureForHistory(schedule.brandId, error, deps.onError);
 		await recordScheduleOutcome(schedule, "failed", message, now).catch((recordError: unknown) => {
 			console.error(`[client-reports] brand ${schedule.brandId}: history not written:`, recordError);
 		});

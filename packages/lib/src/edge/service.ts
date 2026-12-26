@@ -27,9 +27,10 @@ import { verifiedDomain } from "../search-engines/site-ownership";
 import { hostInDomain } from "../search-engines/site-verification";
 import { keyPagesFrom, siteSitemap } from "../search-engines/sync";
 import { openSecret, sealSecret } from "../secret-box";
+import { HtmlTooComplexError } from "../site-audit/html-guard";
 import { type FetchedPage, normalizeAuditUrl, safeFetch } from "../site-audit/safe-fetch";
 import { composePage } from "./compose";
-import { extractPage } from "./extract";
+import { type ExtractedPage, extractPage } from "./extract";
 import { buildManifest, type EdgeManifest, type ManifestAsset } from "./manifest";
 import { normalizePath, pathOfUrl, staticFileName } from "./paths";
 import { edgeAllowed, touchEdge } from "./state";
@@ -45,6 +46,7 @@ export class EdgeError extends Error {
 			| "unreachable"
 			| "not-html"
 			| "too-little-text"
+			| "too-complex"
 			| "no-site",
 	) {
 		super(code);
@@ -317,6 +319,17 @@ async function failRefresh(page: EdgePage, code: EdgeError["code"], now: Date): 
 	throw new EdgeError(code);
 }
 
+/** The page's own content, or why there is no AI version to offer for it. */
+function readablePage(html: string, url: string): ExtractedPage | "too-complex" | "too-little-text" {
+	try {
+		const extracted = extractPage(html, url);
+		return extracted.words < MIN_WORDS ? "too-little-text" : extracted;
+	} catch (error) {
+		if (error instanceof HtmlTooComplexError) return "too-complex";
+		throw error;
+	}
+}
+
 export type RefreshOutcome = "new-revision" | "unchanged";
 
 /** Reads the page again and keeps a new revision, waiting for approval, when its Markdown changed. */
@@ -331,8 +344,8 @@ export async function refreshEdgePage(brandId: string, pageId: string, deps: Edg
 	if (!fetched || fetched.status !== HTTP_OK) return failRefresh(page, "unreachable", now);
 	if (fetched.url && !onDomain(fetched.url, brand.domain)) return failRefresh(page, "off-domain", now);
 	if (!(fetched.headers.get("content-type") ?? "").includes("html")) return failRefresh(page, "not-html", now);
-	const extracted = extractPage(fetched.body, page.url);
-	if (extracted.words < MIN_WORDS) return failRefresh(page, "too-little-text", now);
+	const extracted = readablePage(fetched.body, page.url);
+	if (typeof extracted === "string") return failRefresh(page, extracted, now);
 	const latest = await revision(brandId, page.latestRevisionId);
 	const sourceChangedAt = latest?.sourceHash === extracted.sourceHash ? latest.sourceChangedAt : now;
 	const [facts, faq] = await Promise.all([listFacts(brandId), approvedFaq(brandId, page.path)]);

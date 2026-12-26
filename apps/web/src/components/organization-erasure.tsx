@@ -41,6 +41,10 @@ function erasureRefusalMessage(refusal: ErasureRefusal): string {
 		),
 		"password-required": tl("Confirmez votre mot de passe.", "Confirm your password."),
 		"password-wrong": tl("Mot de passe incorrect.", "Incorrect password."),
+		"too-many-attempts": tl(
+			"Trop d’essais de mot de passe : réessayez dans 15 minutes.",
+			"Too many password attempts: try again in 15 minutes.",
+		),
 		"payment-pending": tl(
 			"Un paiement Mobile Money est en cours : attendez qu’il aboutisse ou expire.",
 			"A Mobile Money payment is in progress: wait until it completes or expires.",
