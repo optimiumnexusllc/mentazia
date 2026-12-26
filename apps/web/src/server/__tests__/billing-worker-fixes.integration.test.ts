@@ -4,12 +4,14 @@ import type { ReconcileDeps } from "@workspace/deployment/billing/reconcile";
 import { db } from "@workspace/lib/db/db";
 import { brandKeywords, organizationSettings, subscription } from "@workspace/lib/db/schema";
 import { clientReportDeliveries, clientReportSchedules } from "@workspace/lib/db/schema-agency";
+import { demandBudget } from "@workspace/lib/db/schema-demand";
 import { eq, inArray } from "drizzle-orm";
 import { PgBoss } from "pg-boss";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-vi.mock("../../../../../packages/lib/src/search-engines/ranks-sync", () => ({
-	checkRanks: vi.fn(async () => ({ ok: true })),
+vi.mock("../../../../../packages/lib/src/search-engines/ranks-sync", async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	checkRanks: vi.fn(async () => ({ ok: true, checked: 2, failed: 0, engines: {} })),
 }));
 vi.mock("../../../../../packages/lib/src/search-engines/backlinks-sync", () => ({
 	syncBacklinks: vi.fn(async () => ({ ok: true })),
@@ -162,6 +164,31 @@ describe("nightly paid search data (WK-04)", () => {
 		const checked = vi.mocked(ranks.checkRanks).mock.calls.map(([id]) => id);
 		expect(checked).toContain(paid);
 		expect(checked).not.toContain(unpaid);
+		const [booked] = await db.select().from(demandBudget).where(eq(demandBudget.brandId, paid));
+		expect(booked?.reservedUsd).toBeCloseTo(2 * 0.004);
+		vi.unstubAllEnvs();
+	});
+
+	it("leaves positions for next month once the brand's budget is spent", async () => {
+		vi.stubEnv("DEPLOYMENT_MODE", "cloud");
+		vi.stubEnv("DATAFORSEO_LOGIN", "login");
+		vi.stubEnv("DATAFORSEO_PASSWORD", "password");
+		const spent = await brand();
+		await db.insert(subscription).values({
+			id: `s_${spent}`,
+			plan: "pro",
+			referenceId: spent,
+			stripeSubscriptionId: `sub_spent_${RUN}`,
+			status: "active",
+			periodStart: new Date(NOW.getTime() - DAY),
+			periodEnd: new Date(NOW.getTime() + 20 * DAY),
+		});
+		await db.insert(brandKeywords).values({ brandId: spent, keyword: `kw ${RUN}` });
+		await db.insert(demandBudget).values({ brandId: spent, month: NOW.toISOString().slice(0, 7), reservedUsd: 3 });
+		vi.mocked(ranks.checkRanks).mockClear();
+		vi.spyOn(console, "error").mockImplementation(() => undefined);
+		await syncAllSearchEngines(NOW);
+		expect(vi.mocked(ranks.checkRanks).mock.calls.map(([id]) => id)).not.toContain(spent);
 		vi.unstubAllEnvs();
 	});
 });
