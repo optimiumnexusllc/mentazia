@@ -407,7 +407,7 @@ export default function PromptWizard({ onComplete }: PromptWizardProps) {
 					</p>
 				</div>
 				{budget && <PromptBudgetNotice budget={budget} selected={previewCounts.totalNew} />}
-				<PromptsListEditor prompts={data.prompts} onChange={updatePrompts} showSystemTags={false} />
+				<PromptsListEditor prompts={data.prompts} onChange={updatePrompts} showSystemTags={false} showCount={!budget} />
 			</div>
 
 			{submitError && (

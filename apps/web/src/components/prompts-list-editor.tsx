@@ -173,6 +173,8 @@ interface PromptsListEditorProps {
 	premium?: PremiumAllowance;
 	leading?: ReactNode;
 	pendingRows?: number;
+	/** Off where the plan's own budget is shown, so two different ceilings never sit side by side. */
+	showCount?: boolean;
 }
 
 function tooLongError(lines: number): string {
@@ -557,6 +559,7 @@ export function PromptsListEditor({
 	premium,
 	leading,
 	pendingRows = 0,
+	showCount = true,
 }: PromptsListEditorProps) {
 	const allTagOptions = useMemo(() => {
 		const set = new Set<string>();
@@ -726,12 +729,14 @@ export function PromptsListEditor({
 				</p>
 			)}
 
-			<p className="text-xs text-muted-foreground">
-				<strong>
-					{validCount}/{MAX_PROMPTS}
-				</strong>{" "}
-				prompts configurés
-			</p>
+			{showCount && (
+				<p className="text-xs text-muted-foreground">
+					<strong>
+						{validCount}/{MAX_PROMPTS}
+					</strong>{" "}
+					prompts configurés
+				</p>
+			)}
 		</div>
 	);
 }
