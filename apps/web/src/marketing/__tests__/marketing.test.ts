@@ -1,6 +1,7 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { BRAND } from "@workspace/config/brand";
+import { planPrice } from "@workspace/config/currency";
 import { PLAN_KEYS, PLANS } from "@workspace/config/plans";
 import type { Locale } from "@workspace/i18n";
 import { runWithLocale } from "@workspace/i18n/server";
@@ -351,12 +352,18 @@ describe("technical SEO of every page", () => {
 		const software = graph.find((node) => node["@type"] === "SoftwareApplication") as unknown as {
 			offers: { lowPrice: number; offers: Array<{ name: string; price: number; priceCurrency: string }> };
 		};
+		// The currency a crawler sees on the page, which renders without the site script: euros in French.
 		expect(software.offers.offers).toEqual(
 			PLAN_KEYS.map((key) =>
-				expect.objectContaining({ name: PLANS[key].name, price: PLANS[key].monthlyPriceUsd, priceCurrency: "USD" }),
+				expect.objectContaining({ name: PLANS[key].name, price: planPrice(key, "eur").monthly, priceCurrency: "EUR" }),
 			),
 		);
-		expect(software.offers.lowPrice).toBe(Math.min(...PLAN_KEYS.map((key) => PLANS[key].monthlyPriceUsd)));
+		expect(software.offers.lowPrice).toBe(Math.min(...PLAN_KEYS.map((key) => planPrice(key, "eur").monthly)));
+		const english = graphOf(runWithLocale("en", homeHead)).find((node) => node["@type"] === "SoftwareApplication") as unknown as {
+			offers: { priceCurrency: string; offers: Array<{ price: number; priceCurrency: string }> };
+		};
+		expect(english.offers.priceCurrency).toBe("USD");
+		expect(english.offers.offers[0]).toMatchObject({ price: PLANS.starter.monthlyPriceUsd, priceCurrency: "USD" });
 		expect(graph.find((node) => node["@type"] === "WebSite")).toMatchObject({ "@id": `${SITE_URL}/#website` });
 	});
 
