@@ -1,5 +1,6 @@
 import { Readability } from "@mozilla/readability";
 import { parseHTML } from "linkedom";
+import { affordsReadability, assertParsableHtml } from "./site-audit/html-guard";
 import { safeFetch } from "./site-audit/safe-fetch";
 
 const MAX_EXCERPT_LINES = 200;
@@ -84,7 +85,8 @@ async function fromReadability(url: string, fetchPage: typeof safeFetch): Promis
 	if (!html.trim()) {
 		return null;
 	}
-	const article = new Readability(parseHTML(html).document).parse();
+	assertParsableHtml(html);
+	const article = affordsReadability(html) ? new Readability(parseHTML(html).document).parse() : null;
 	const articleBody = article?.content
 		? parseHTML(`<!DOCTYPE html><html><body>${article.content}</body></html>`).document.body
 		: null;

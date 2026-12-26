@@ -6,6 +6,7 @@
 
 import { parseHTML } from "linkedom";
 import { jsonLdTypes } from "../site-audit/audit";
+import { assertParsableHtml, HtmlTooComplexError } from "../site-audit/html-guard";
 import { classifyUrl, onDomains, type PageKind, type PageScan, type SiteScan } from "./signals";
 
 const PROFILE_HOSTS = [
@@ -106,7 +107,9 @@ function leadParagraph(document: Root): string {
 
 const OK_STATUS = 200;
 
+/** Throws HtmlTooComplexError, before any parsing, for a page too large or too deeply nested. */
 export function analyzePage(html: string, url: string, status = OK_STATUS, kind?: PageKind): PageScan {
+	assertParsableHtml(html);
 	const { document } = parseHTML(html);
 	const text = visibleText(document);
 	const links = hrefs(document);
@@ -170,7 +173,17 @@ export function pickPages(origin: string, sitemapUrls: readonly string[], citedU
 	return [...new Set(picked)].slice(0, MAX_SCANNED_PAGES);
 }
 
-/** Reads the picked pages; a page that fails is left out. */
+function analyzeOrSkip(html: string, url: string, status: number): PageScan | null {
+	try {
+		return analyzePage(html, url, status);
+	} catch (error) {
+		if (!(error instanceof HtmlTooComplexError)) throw error;
+		console.warn(`[kit] page left out of the scan: ${url}`, error.message);
+		return null;
+	}
+}
+
+/** Reads the picked pages; a page that fails, or is too complex to parse safely, is left out. */
 export async function scanSite(
 	origin: string,
 	sitemapUrls: readonly string[],
@@ -182,7 +195,7 @@ export async function scanSite(
 		urls.map(async (url) => {
 			const page = await fetchPage(url).catch(() => null);
 			if (!page || page.status < SUCCESS_MIN || page.status > SUCCESS_MAX) return null;
-			return analyzePage(page.body, url, page.status);
+			return analyzeOrSkip(page.body, url, page.status);
 		}),
 	);
 	return {

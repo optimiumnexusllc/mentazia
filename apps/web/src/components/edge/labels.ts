@@ -97,6 +97,7 @@ const READ_ERRORS: Readonly<Record<string, () => string>> = {
 	unreachable: () => tl("page injoignable", "page unreachable"),
 	"not-html": () => tl("pas une page HTML", "not an HTML page"),
 	"too-little-text": () => tl("trop peu de texte sans JavaScript", "too little text without JavaScript"),
+	"too-complex": () => tl("page trop lourde ou trop imbriquée", "page too large or too deeply nested"),
 	"off-domain": () => tl("hors du domaine vérifié", "off the verified domain"),
 };
 

@@ -1,4 +1,5 @@
 /// <reference lib="dom" />
+import { assertParsableHtml } from "@workspace/lib/site-audit/html-guard";
 import { parseHTML } from "linkedom";
 
 interface PageLink {
@@ -196,7 +197,9 @@ function hasJsRedirectStub(inlineScripts: string, text: string): boolean {
 	return /\b(window\.|document\.)?location(\.href)?\s*=|location\.(replace|assign)\(/.test(inlineScripts);
 }
 
+/** Throws HtmlTooComplexError, before any parsing, for a page too large or too deeply nested. */
 export function parsePage(url: string, html: string): ParsedPage {
+	assertParsableHtml(html);
 	const { document } = parseHTML(html);
 	const absolute = (href: string) => {
 		if (!href) return "";

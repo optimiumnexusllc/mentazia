@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { inflateRawSync } from "node:zlib";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { stubDraft, validateDraft } from "../content/draft";
 import { pageFromDraft } from "./agent";
 import { assetProblems, promptShape } from "./assets";
@@ -12,11 +12,15 @@ import { effectOf } from "./measure";
 import { answerFromFacts, slugify } from "./pages";
 import { buildPlan } from "./plan";
 import type { KitSignals, PageScan } from "./signals";
-import { analyzePage, countStatistics, pickPages } from "./site-scan";
+import { analyzePage, countStatistics, pickPages, scanSite } from "./site-scan";
 import { draftAssets } from "./store";
 import { isPlaceholder, yearIn } from "./texts";
 import { findWikidataItem } from "./wikidata";
 import { buildZip, UnsafeZipNameError } from "./zip";
+
+const HOSTILE_LEVELS = 1_000;
+const FAST_MS = 500;
+const OK = 200;
 
 interface Fixture {
 	pageDefaults: Omit<PageScan, "url" | "kind">;
@@ -312,6 +316,23 @@ describe("site scan", () => {
 		});
 		expect(scan.outboundLinks).toBeGreaterThan(1);
 		expect(countStatistics("2024 était une bonne année")).toBe(0);
+	});
+
+	it("leaves out a deeply nested page in milliseconds and reads the others", async () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+		const hostile = `<html><body>${"<div>".repeat(HOSTILE_LEVELS)}</body></html>`;
+		const pages: Record<string, string> = {
+			"https://acme.example/": hostile,
+			"https://acme.example/tarifs": fixture.pricingHtml,
+		};
+		const start = performance.now();
+		const site = await scanSite("https://acme.example", ["https://acme.example/tarifs"], [], async (url) =>
+			pages[url] ? { status: OK, body: pages[url] } : null,
+		);
+		expect(performance.now() - start).toBeLessThan(FAST_MS);
+		expect(site.pages.map((page) => page.url)).toEqual(["https://acme.example/tarifs"]);
+		expect(warn).toHaveBeenCalledWith(expect.stringContaining("https://acme.example/"), expect.any(String));
+		warn.mockRestore();
 	});
 
 	it("picks the home page, key pages and a few articles", () => {

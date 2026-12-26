@@ -4,6 +4,10 @@ import { getWebsiteExcerpt } from "./website-excerpt";
 
 type FakeResponse = Response;
 
+const HOSTILE_LEVELS = 5_000;
+const SERVER_ERROR = 500;
+const FAST_MS = 500;
+
 function response(opts: { status?: number; contentType?: string; body?: string }): FakeResponse {
 	const { status = 200, contentType = "text/plain", body = "" } = opts;
 	return new Response(body, { status, headers: { "content-type": contentType } });
@@ -189,6 +193,25 @@ describe("getWebsiteExcerpt", () => {
 		expect(excerpt.split("\n")).toHaveLength(200);
 		expect(excerpt).toContain("line 199");
 		expect(excerpt).not.toContain("line 200");
+	});
+
+	it("refuses a deeply nested page in milliseconds instead of parsing it", async () => {
+		vi.spyOn(console, "warn").mockImplementation(() => undefined);
+		vi.spyOn(console, "error").mockImplementation(() => undefined);
+		const { deps } = stubFetch({
+			jina: response({ status: SERVER_ERROR }),
+			direct: page({ contentType: "text/html", body: "<div>".repeat(HOSTILE_LEVELS) }),
+		});
+
+		const start = performance.now();
+		const excerpt = await getWebsiteExcerpt("acme.com", deps);
+
+		expect(performance.now() - start).toBeLessThan(FAST_MS);
+		expect(excerpt).toBe("");
+		expect(console.warn).toHaveBeenCalledWith(
+			expect.stringContaining("readability failed"),
+			expect.objectContaining({ name: "HtmlTooComplexError" }),
+		);
 	});
 
 	it("returns an empty string for an empty URL without fetching", async () => {

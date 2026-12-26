@@ -101,6 +101,11 @@ const EDGE_MESSAGES: Record<EdgeError["code"], () => string> = {
 			"Trop peu de texte lisible sans JavaScript : la page est sans doute construite dans le navigateur. Mentazia n’invente rien, il n’y a donc pas de version IA à proposer.",
 			"Too little text readable without JavaScript: the page is probably built in the browser. Mentazia invents nothing, so there is no AI version to propose.",
 		),
+	"too-complex": () =>
+		tl(
+			"Cette page est trop lourde ou son HTML trop imbriqué pour être lue sans risque : Mentazia l’ignore.",
+			"This page is too large or its HTML too deeply nested to be read safely: Mentazia skips it.",
+		),
 	"no-site": () => tl("Mentazia Edge n’est pas encore configuré.", "Mentazia Edge is not set up yet."),
 };
 

@@ -1,4 +1,5 @@
 import { gunzipSync } from "node:zlib";
+import { HtmlTooComplexError } from "@workspace/lib/site-audit/html-guard";
 import { type Bot, PROBE_BOTS } from "./bots";
 import type { Fetched, FetchedResponse, Fetcher } from "./fetcher";
 import { normalizeHost } from "./hosts";
@@ -165,8 +166,15 @@ interface GatherOptions {
 	userAgentToken: string;
 }
 
+/** A page too complex to parse safely is treated like one that is not HTML. */
 function parseHtml(fetched: Fetched): ParsedPage | undefined {
-	return isOk(fetched) && isHtmlResponse(fetched) ? parsePage(fetched.url, fetched.body) : undefined;
+	if (!isOk(fetched) || !isHtmlResponse(fetched)) return undefined;
+	try {
+		return parsePage(fetched.url, fetched.body);
+	} catch (error) {
+		if (error instanceof HtmlTooComplexError) return undefined;
+		throw error;
+	}
 }
 
 async function fetchRobots(fetcher: Fetcher, origin: string) {
