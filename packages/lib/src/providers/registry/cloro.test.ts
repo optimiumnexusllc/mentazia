@@ -221,7 +221,9 @@ describe("cloro provider", () => {
 		const fetchMock = vi
 			.fn()
 			.mockResolvedValueOnce(jsonResponse({ success: true, task: { id: "task-md", status: "QUEUED" } }))
-			.mockResolvedValueOnce(jsonResponse({ task: { id: "task-md", status: "COMPLETED" }, response: {} }));
+			.mockResolvedValueOnce(
+				jsonResponse({ task: { id: "task-md", status: "COMPLETED" }, response: { markdown: "An answer." } }),
+			);
 		vi.stubGlobal("fetch", fetchMock);
 
 		const promise = cloro.run(model, "best speakers");
@@ -290,6 +292,41 @@ describe("cloro provider", () => {
 
 		expect(stored(result).textContent).toContain("Sonos Era 300 review");
 		expect(stored(result).citations.map((c) => c.domain)).toEqual(["whathifi.com"]);
+	});
+
+	it.each([
+		["no response at all", undefined],
+		["an answer with no text", { text: "", markdown: "  ", sources: [] }],
+	])("fails a completed chatbot task with %s rather than storing a run that names nobody", async (_, response) => {
+		vi.useFakeTimers();
+		const fetchMock = vi
+			.fn()
+			.mockResolvedValueOnce(jsonResponse({ success: true, task: { id: "task-empty", status: "QUEUED" } }))
+			.mockResolvedValueOnce(jsonResponse({ task: { id: "task-empty", status: "COMPLETED" }, response }));
+		vi.stubGlobal("fetch", fetchMock);
+
+		const promise = cloro.run("chatgpt", "What is a well-reviewed speaker?");
+		const assertion = expect(promise).rejects.toThrow("Cloro task task-empty returned no chatgpt answer");
+		await vi.runAllTimersAsync();
+		await assertion;
+	});
+
+	// Google showing no AI Overview for a query is what a visitor saw, so it is a real reading.
+	it("keeps a Google search that showed no AI Overview", async () => {
+		vi.useFakeTimers();
+		const fetchMock = vi
+			.fn()
+			.mockResolvedValueOnce(jsonResponse({ success: true, task: { id: "task-noaio", status: "QUEUED" } }))
+			.mockResolvedValueOnce(
+				jsonResponse({ task: { id: "task-noaio", status: "COMPLETED" }, response: { aioverview: null } }),
+			);
+		vi.stubGlobal("fetch", fetchMock);
+
+		const promise = cloro.run("google-ai-overview", "best running shoes for beginners");
+		await vi.runAllTimersAsync();
+		const result = await promise;
+
+		expect(stored(result).textContent).toBeNull();
 	});
 
 	it("surfaces task submission errors", async () => {
