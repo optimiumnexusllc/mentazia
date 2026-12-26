@@ -22,12 +22,16 @@ import { endUnpaidCardFn, getMobileMoneyOptionsFn, type MobileMoneyPage } from "
 
 export const Route = createFileRoute("/_authed/mobile-money/")({
 	staticData: { crumb: "Mobile money", shell: "account" },
-	validateSearch: z.object({ org: z.string().min(1) }),
+	// A bookmark or a shared link can lack the organization: the directory lets the reader pick one.
+	validateSearch: z.object({ org: z.string().min(1).optional().catch(undefined) }),
 	loaderDeps: ({ search }) => ({ org: search.org }),
 	beforeLoad: ({ context }) => {
 		if (!context.clientConfig?.features.billing) throw redirect({ to: "/app" });
 	},
-	loader: ({ deps }) => getMobileMoneyOptionsFn({ data: { organizationId: deps.org } }),
+	loader: ({ deps }) => {
+		if (!deps.org) throw redirect({ to: "/app" });
+		return getMobileMoneyOptionsFn({ data: { organizationId: deps.org } });
+	},
 	head: pageHead({
 		title: "Payer par mobile money",
 		description: "Payez votre offre Mentazia d’avance par mobile money, en francs CFA.",
