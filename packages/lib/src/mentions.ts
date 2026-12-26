@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Brand, Competitor } from "./db/schema";
 
-export const MENTIONS_VERSION = 1;
+export const MENTIONS_VERSION = 2;
 
 /** Malformed input falls back to the raw value: a stored typo shouldn't fail a run. */
 export function normalizeDomain(urlOrDomain: string): string {
@@ -102,10 +102,72 @@ const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(va
  */
 const WORD_CHAR = String.raw`[[\p{L}\p{N}]--[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]]`;
 
-/** A term inside a longer word ("ace" in "place") is never the subject, so only whole words match. */
+const escapeChar = (char: string) => char.replace(/[.*+?^${}()|[\]\\/\-&!#%,:;<=>@`~]/g, "\\$&");
+
+/** Every precomposed Latin letter, grouped under the unaccented ASCII letter it decomposes to. */
+const LATIN_VARIANTS = (() => {
+	const variants = new Map<string, string[]>();
+	const latin1ToExtendedB = [0xc0, 0x24f];
+	const latinExtendedAdditional = [0x1e00, 0x1eff];
+	for (const [from, to] of [latin1ToExtendedB, latinExtendedAdditional]) {
+		for (let code = from; code <= to; code++) {
+			const char = String.fromCodePoint(code);
+			const base = char.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+			if (/^[a-z]$/.test(base)) variants.set(base, [...(variants.get(base) ?? []), char]);
+		}
+	}
+	return variants;
+})();
+
+const APOSTROPHES = "'\u2018\u2019\u02bc";
+const HYPHENS = "-\u2010\u2011\u2012\u2013";
+
+/**
+ * One character of a term as text may write it. Latin letters ignore accents both ways, composed
+ * or not: a French answer drops or adds them ("Societe Generale", "Écobank") without naming anyone
+ * else. Other scripts' letters stay distinct (Russian "й" is not "и"); only their composed and
+ * decomposed spellings are equal.
+ */
+function charPattern(char: string): string {
+	const base = char.normalize("NFD").charAt(0);
+	if (/^[a-z]$/i.test(base)) {
+		const lower = base.toLowerCase();
+		return `[${lower}${(LATIN_VARIANTS.get(lower) ?? []).join("")}]\\p{M}*`;
+	}
+	if (APOSTROPHES.includes(char)) return `[${[...APOSTROPHES].map(escapeChar).join("")}]`;
+	if (HYPHENS.includes(char)) return `[${[...HYPHENS].map(escapeChar).join("")}]`;
+	const spellings = [...new Set([char, char.normalize("NFD")])].map((spelling) =>
+		[...spelling].map(escapeChar).join(""),
+	);
+	return spellings.length > 1 ? `(?:${spellings.join("|")})` : spellings[0];
+}
+
+function termPattern(term: string): string {
+	const out: string[] = [];
+	let afterLatin = false;
+	for (const part of term.normalize("NFC").split(/(\s+)/)) {
+		if (/^\s+$/.test(part)) {
+			out.push("\\s+");
+			afterLatin = false;
+			continue;
+		}
+		for (const char of part) {
+			// A mark left over after composing belongs to the Latin letter before it, which takes any marks.
+			if (afterLatin && /^\p{M}$/u.test(char)) continue;
+			out.push(charPattern(char));
+			afterLatin = /^[a-z]$/i.test(char.normalize("NFD").charAt(0));
+		}
+	}
+	return out.join("");
+}
+
+/**
+ * A term inside a longer word ("ace" in "place") is never the subject, so only whole words match.
+ * Accents on Latin letters, the kind of apostrophe or hyphen, and how many spaces (non-breaking
+ * ones included) are ignored; matches keep their place in the original text.
+ */
 export function wholeWordPattern(term: string): RegExp {
-	const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-	return new RegExp(`(?<!${WORD_CHAR})${escaped}(?!${WORD_CHAR})`, "giv");
+	return new RegExp(`(?<!${WORD_CHAR})${termPattern(term)}(?![${WORD_CHAR}\\p{M}])`, "giv");
 }
 
 /**

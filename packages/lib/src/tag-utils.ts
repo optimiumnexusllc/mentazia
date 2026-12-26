@@ -54,14 +54,25 @@ export function getEffectiveBrandedStatus(systemTags: string[], userTags: string
 	};
 }
 
+/** Text compared for a substring regardless of case, accents, apostrophes or repeated spaces. */
+function foldForMatch(text: string): string {
+	return text
+		.normalize("NFKD")
+		.replace(/\p{M}/gu, "")
+		.replace(/[\u2018\u2019\u02bc]/g, "'")
+		.replace(/[\u2010-\u2013]/g, "-")
+		.replace(/\s+/g, " ")
+		.toLowerCase();
+}
+
 export function isPromptBranded(
 	promptValue: string,
 	brandName: string,
 	brandWebsite: string,
 	aliases: readonly string[] = [],
 ): boolean {
-	const promptLower = promptValue.toLowerCase();
-	const names = [brandName, ...aliases].map((name) => name.trim().toLowerCase()).filter(Boolean);
+	const promptLower = foldForMatch(promptValue);
+	const names = [brandName, ...aliases].map((name) => foldForMatch(name.trim())).filter(Boolean);
 	if (names.some((name) => promptLower.includes(name))) return true;
 
 	try {

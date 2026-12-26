@@ -16,6 +16,64 @@ describe("wholeWordPattern", () => {
 		expect(names("Elmo", "Elmoは無料です")).toBe(true);
 		expect(names("Elmo", "Elmo는 무료입니다")).toBe(true);
 	});
+
+	const nfd = (text: string) => text.normalize("NFD");
+
+	it("ignores accents in both directions, whether the text is composed or decomposed", () => {
+		expect(names("Société Générale", "Je recommande Société Générale.")).toBe(true);
+		expect(names("Societe Generale", "Je recommande Société Générale.")).toBe(true);
+		expect(names("Société Générale", "Societe Generale is a French bank")).toBe(true);
+		expect(names("Ecobank", "Écobank propose un compte")).toBe(true);
+		expect(names("Café Touba", nfd("Le Café Touba de Dakar"))).toBe(true);
+		expect(names(nfd("Café Touba"), "Le Café Touba de Dakar")).toBe(true);
+		expect(names("Cafe", nfd("un café noir"))).toBe(true);
+		expect(names("Côte d'Ivoire", "en COTE D'IVOIRE")).toBe(true);
+	});
+
+	it("does not take a longer word ending in an accented letter for the term", () => {
+		expect(names("Cafe", "des cafés")).toBe(false);
+		expect(names("Cafe", nfd("des cafés"))).toBe(false);
+		expect(names("Café", "la caféine")).toBe(false);
+		expect(names("Orange", "Orangina")).toBe(false);
+		expect(names("Free", "Freebox")).toBe(false);
+		expect(names("BIM", "bimestriel")).toBe(false);
+		expect(names("Wave", "un nouveau Wave arrive")).toBe(true);
+	});
+
+	it("treats straight and typographic apostrophes alike", () => {
+		expect(names("L'Oréal", "L’Oréal est leader")).toBe(true);
+		expect(names("L’Oréal", "L'Oreal est leader")).toBe(true);
+		expect(names("Côte d'Ivoire", "la Côte d’Ivoire")).toBe(true);
+		expect(names("L'Oréal", "LOréal")).toBe(false);
+	});
+
+	it("treats any run of spaces, non-breaking ones included, as one space", () => {
+		expect(names("MTN MoMo", "MTN  MoMo")).toBe(true);
+		expect(names("MTN MoMo", "MTN\u00a0MoMo")).toBe(true);
+		expect(names("MTN MoMo", "MTN\u202fMoMo")).toBe(true);
+		expect(names("MTN MoMo", "MTNMoMo")).toBe(false);
+	});
+
+	it("matches a hyphenated name whatever the hyphen, but not a different word", () => {
+		expect(names("Coca-Cola", "Coca\u2011Cola")).toBe(true);
+		expect(names("Coca-Cola", "le Coca-Cola")).toBe(true);
+		expect(names("Coca-Cola", "Coca-Colas")).toBe(false);
+		expect(names("Sanofi-Aventis", "SANOFI-AVENTIS")).toBe(true);
+	});
+
+	it("keeps letters that are not accented Latin ones distinct", () => {
+		expect(names("Ελλάδα", nfd("στην Ελλάδα"))).toBe(true);
+		expect(names("Ελλάδα", "στην Ελλαδα")).toBe(false);
+		expect(names("Йота", "Иота")).toBe(false);
+		expect(names("Øresund", "Oresund")).toBe(false);
+	});
+
+	it("reports matches at their place in the original text", () => {
+		const text = `${nfd("Café")} et Société  Générale`;
+		const found = [...text.matchAll(wholeWordPattern("Societe Generale"))];
+		expect(found.map((match) => match.index)).toEqual([text.indexOf("Soci")]);
+		expect(found[0][0]).toBe("Société  Générale");
+	});
 });
 
 describe("normalizeDomain", () => {
