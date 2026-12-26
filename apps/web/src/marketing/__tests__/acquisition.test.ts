@@ -248,6 +248,19 @@ describe("countries", () => {
 			TWENTY_NINE_EUROS,
 		);
 	});
+
+	it("offer mobile money only where it is paid in CFA francs", () => {
+		const page = (code: string) => {
+			const country = COUNTRIES.find((entry) => entry.code === code);
+			if (!country) throw new Error(`missing ${code}`);
+			return plain(runWithLocale("fr", () => renderToStaticMarkup(createElement(CountryPage, { country }))));
+		};
+		expect(page("CI")).toContain("mobile money");
+		for (const code of ["MA", "FR", "CA", "US"]) {
+			expect(page(code), code).not.toContain("mobile money");
+			expect(page(code), code).toContain("carte bancaire via Stripe");
+		}
+	});
 });
 
 describe("use cases", () => {
