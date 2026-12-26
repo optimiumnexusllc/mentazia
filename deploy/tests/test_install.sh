@@ -30,6 +30,12 @@ assert_contains "$out" "Contrôles préalables" && assert_contains "$out" "Réca
 	assert_file_contains "$MENTAZIA_STATE_DIR/history.log" "|install|-|source|ok" &&
 	assert_not_contains "$out" "re_abcdefgh12345" && pass
 
+test_case "apt-get attend le verrou de dpkg (unattended-upgrades au premier démarrage d'un VPS)"
+answers
+mentazia install --config "$SANDBOX/answers.env" --no-harden >/dev/null 2>&1
+calls="$(grep '^apt-get ' "$FAKE_LOG")"
+[[ -n "$calls" ]] && assert_eq "$(grep -cv -- '-o DPkg::Lock::Timeout=300' <<<"$calls")" 0 "appels apt-get sans délai d'attente du verrou" && pass
+
 test_case "droit de créer des schémas retiré au rôle applicatif dès que le worker a installé pg-boss"
 answers
 FAKE_PSQL_OUT=t mentazia install --config "$SANDBOX/answers.env" --no-harden >"$SANDBOX/out" 2>&1

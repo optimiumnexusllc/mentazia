@@ -72,7 +72,7 @@ backup_install_restic() {
 		_bk_err "Architecture $arch non prise en charge : installez restic $RESTIC_MIN_VERSION ou plus récent à la main."
 		return 1
 	}
-	command -v bunzip2 >/dev/null 2>&1 || apt-get install -y -qq bzip2 >/dev/null 2>&1 || true
+	command -v bunzip2 >/dev/null 2>&1 || apt-get -o DPkg::Lock::Timeout=300 install -y -qq bzip2 >/dev/null 2>&1 || true
 	tmp="$(mktemp -d)" || return 1
 	url="https://github.com/restic/restic/releases/download/v$RESTIC_PINNED_VERSION/restic_${RESTIC_PINNED_VERSION}_linux_$arch.bz2"
 	if ! curl -fsSL --max-time 300 -o "$tmp/restic.bz2" "$url"; then
