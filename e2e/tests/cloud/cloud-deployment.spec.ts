@@ -153,7 +153,7 @@ test.describe("Cloud features", () => {
     await page.goto(`${organizationUrl()}/settings/members`);
 
     await expect(page.getByRole("heading", { name: "Team" })).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByLabel("Email")).toBeVisible();
+    await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Invite" })).toBeVisible();
     await expect(page.getByRole("main").getByText(TEST_USER.email)).toBeVisible();
   });
