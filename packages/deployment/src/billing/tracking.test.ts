@@ -83,4 +83,24 @@ describe("billingAlertEmail", () => {
 		expect(content.text).toContain("20 décembre 2026");
 		expect(content.subject).toContain("FCFA");
 	});
+
+	it("tells the operator what to do with a payment that granted nothing", () => {
+		const content = billingAlertEmail({
+			kind: "payment-conflict",
+			key: "payment-conflict:mm:pay_1",
+			conflict: {
+				id: "mm:pay_1",
+				source: "mobile-money",
+				reason: "organization_erased",
+				organizationId: null,
+				reference: "MTZ-REF",
+				amount: 15_000,
+				currency: "XOF",
+				at: "2026-12-14T00:00:00Z",
+			},
+		});
+		expect(content.text).toContain("MTZ-REF (15000 XOF)");
+		expect(content.text).toMatch(/Remboursez-le/);
+		expect(content.text).toContain("effacée");
+	});
 });

@@ -34,11 +34,20 @@ async function cancelStripeSubscription(stripeSubscriptionId: string): Promise<v
 	}
 }
 
+async function expireCheckoutSessions(stripeCustomerId: string): Promise<void> {
+	const stripe = getStripeClient();
+	for await (const session of stripe.checkout.sessions.list({ customer: stripeCustomerId, status: "open" })) {
+		await stripe.checkout.sessions.expire(session.id);
+	}
+}
+
 function erasureDeps(): ErasureDeps {
 	const features = getDeployment().features;
+	const stripe = features.billing && Boolean(configuredStripeKey());
 	return {
 		selfService: features.canCreateOrganizations,
-		cancelStripeSubscription: features.billing && configuredStripeKey() ? cancelStripeSubscription : null,
+		cancelStripeSubscription: stripe ? cancelStripeSubscription : null,
+		expireCheckoutSessions: stripe ? expireCheckoutSessions : undefined,
 		removePromptSchedules: async (promptIds) => {
 			await Promise.all(promptIds.map(removePromptJobScheduler));
 		},

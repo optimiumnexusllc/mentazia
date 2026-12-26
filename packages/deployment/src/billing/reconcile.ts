@@ -8,6 +8,7 @@
 
 import { catalogPriceKey, catalogPriceRole, knownCatalogPrices } from "@workspace/lib/billing/catalog-prices";
 import { db } from "@workspace/lib/db/db";
+import { selectRelevantSubscription } from "@workspace/lib/entitlements";
 import { subscription } from "@workspace/lib/db/schema";
 import { billingReconcileAttempts } from "@workspace/lib/db/schema-billing";
 import { and, asc, eq, getTableColumns, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
@@ -153,4 +154,40 @@ export async function reconcileStaleSubscriptions(deps: ReconcileDeps = {}): Pro
 		await recordAttempt(row.id, now, failed);
 	}, Promise.resolve());
 	return result;
+}
+
+export interface EndUnpaidCardDeps {
+	stripe?: {
+		subscriptions: Pick<Stripe["subscriptions"], "cancel">;
+		invoices: Pick<Stripe["invoices"], "voidInvoice">;
+	};
+}
+
+/**
+ * A card refused at renewal keeps mobile money closed (the prepaid period must not start after a period never
+ * paid) while the customer's bank keeps refusing it: an organization admin can end it at once instead. Its unpaid
+ * invoice is voided so no later retry charges it, and the row is written from Stripe's answer, so mobile money
+ * opens without waiting for the webhook. False when the organization has no card refused at renewal.
+ */
+export async function endUnpaidCard(organizationId: string, deps: EndUnpaidCardDeps = {}): Promise<boolean> {
+	const rows = await db.select().from(subscription).where(eq(subscription.referenceId, organizationId));
+	const card = selectRelevantSubscription(rows);
+	if (card?.status !== "past_due" || !card.stripeSubscriptionId) return false;
+	const stripe = deps.stripe ?? getStripeClient();
+	const ended = await stripe.subscriptions.cancel(card.stripeSubscriptionId);
+	const invoice = typeof ended.latest_invoice === "string" ? ended.latest_invoice : ended.latest_invoice?.id;
+	if (invoice) {
+		// An invoice already paid or voided meanwhile cannot be voided, and needs nothing more.
+		await stripe.invoices.voidInvoice(invoice).catch((error: unknown) => {
+			console.warn(`[billing] could not void ${invoice}:`, error instanceof Error ? error.message : error);
+		});
+	}
+	const known = await knownCatalogPrices().catch(() => new Map<string, string>());
+	await db
+		.update(subscription)
+		.set(rowUpdate(ended, known))
+		.where(and(eq(subscription.id, card.id), eq(subscription.status, "past_due")));
+	await savePremiumAddonQuantity(organizationId, 0);
+	console.warn(`[billing] ${organizationId} ended its unpaid card subscription ${card.stripeSubscriptionId}`);
+	return true;
 }

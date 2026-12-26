@@ -5,7 +5,8 @@
  * does the security log entry that says who erased it.
  */
 
-import { and, eq, inArray, isNotNull, notInArray } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, notInArray, or } from "drizzle-orm";
+import { stillPayable } from "../mobile-money/payments";
 import { securityEventRow } from "../security/audit";
 import { db } from "./db";
 import type { DbConnection } from "./db-connection";
@@ -50,6 +51,8 @@ export interface ErasureActor {
 export interface EraseOrganizationDeps {
 	/** Ends a Stripe subscription at once; null where the deployment has no Stripe key. */
 	cancelStripeSubscription: ((stripeSubscriptionId: string) => Promise<void>) | null;
+	/** Expires the customer's open Checkout sessions, which could otherwise still be paid afterwards. */
+	expireCheckoutSessions?: (stripeCustomerId: string) => Promise<void>;
 	/** Stops the prompts' schedules before their rows go. */
 	removePromptSchedules?: (promptIds: string[]) => Promise<void>;
 	conn?: typeof db;
@@ -97,11 +100,17 @@ async function liveSubscriptions(conn: typeof db, organizationId: string): Promi
 	return rows.flatMap((row) => (row.id ? [row.id] : []));
 }
 
+/** A payment the provider may still confirm, or one an administrator has yet to settle, would lose its organization. */
 async function assertNoPendingPayment(conn: typeof db, organizationId: string): Promise<void> {
 	const [pending] = await conn
 		.select({ id: mobileMoneyPayments.id })
 		.from(mobileMoneyPayments)
-		.where(and(eq(mobileMoneyPayments.organizationId, organizationId), eq(mobileMoneyPayments.status, "pending")))
+		.where(
+			and(
+				eq(mobileMoneyPayments.organizationId, organizationId),
+				or(stillPayable(new Date()), eq(mobileMoneyPayments.status, "review")),
+			),
+		)
 		.limit(1);
 	if (pending) throw new ErasureBlockedError("payment-pending");
 }
@@ -118,7 +127,7 @@ export async function eraseOrganization(
 ): Promise<ErasureSummary> {
 	const conn = deps.conn ?? db;
 	const [org] = await conn
-		.select({ id: organization.id, name: organization.name })
+		.select({ id: organization.id, name: organization.name, stripeCustomerId: organization.stripeCustomerId })
 		.from(organization)
 		.where(eq(organization.id, organizationId));
 	if (!org) throw new OrganizationNotFoundError(organizationId);
@@ -128,6 +137,7 @@ export async function eraseOrganization(
 	if (subscriptions.length > 0 && !deps.cancelStripeSubscription) throw new ErasureBlockedError("stripe-unavailable");
 	const cancel = deps.cancelStripeSubscription;
 	if (cancel) await Promise.all(subscriptions.map((id) => cancel(id)));
+	if (org.stripeCustomerId) await deps.expireCheckoutSessions?.(org.stripeCustomerId);
 
 	const brandIds = (
 		await conn.select({ id: brands.id }).from(brands).where(eq(brands.organizationId, organizationId))

@@ -17,6 +17,7 @@ import {
 import { PLAN_KEYS } from "@workspace/config/plans";
 import { isOrgAdminRole } from "@workspace/config/roles";
 import { getDeployment } from "@workspace/deployment";
+import { endUnpaidCard } from "@workspace/deployment/billing/reconcile";
 import { notifyActivated } from "@workspace/deployment/mobile-money";
 import { getLocale, tl } from "@workspace/i18n";
 import { confirmPayment, startCheckout } from "@workspace/lib/mobile-money";
@@ -65,6 +66,27 @@ export const getMobileMoneyOptionsFn = createServerFn({ method: "GET" })
 			isOrgAdmin: isOrgAdminRole(org.role),
 			emailVerified: session.user.emailVerified === true,
 		};
+	});
+
+/** Ends the organization's card refused at renewal, so the plan can be paid with mobile money instead. */
+export const endUnpaidCardFn = createServerFn({ method: "POST" })
+	.validator(z.object({ organizationId }))
+	.handler(async ({ data }): Promise<{ ok: true }> => {
+		requireBilling();
+		const session = await requireAuthSession();
+		const org = await requireOrganization(session.user.id, data.organizationId);
+		if (!isOrgAdminRole(org.role)) {
+			throw new Error(
+				tl(
+					"Seuls les administrateurs de l’organisation peuvent arrêter l’abonnement.",
+					"Only organization admins can end the subscription.",
+				),
+			);
+		}
+		if (!(await endUnpaidCard(org.id))) {
+			throw new Error(tl("Aucun abonnement par carte impayé à arrêter.", "No unpaid card subscription to end."));
+		}
+		return { ok: true };
 	});
 
 const CHECKOUT_ERRORS: Record<string, () => string> = {

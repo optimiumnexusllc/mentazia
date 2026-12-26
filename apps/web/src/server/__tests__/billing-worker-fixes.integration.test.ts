@@ -22,7 +22,8 @@ vi.mock("../../../../../packages/lib/src/search-engines/cited-sources", async (i
 }));
 
 const { createBrand, deleteBrand } = await import("@/test/integration/stats-fixtures");
-const { reconcileStaleSubscriptions } = await import("@workspace/deployment/billing/reconcile");
+const { endUnpaidCard, reconcileStaleSubscriptions } = await import("@workspace/deployment/billing/reconcile");
+const { stripeRule } = await import("@workspace/lib/mobile-money");
 const { runDueClientReports } = await import("@workspace/deployment/client-reports");
 const { syncAllSearchEngines } = await import("@workspace/lib/search-engines/nightly");
 const ranks = await import("../../../../../packages/lib/src/search-engines/ranks-sync");
@@ -216,6 +217,64 @@ describe("the reconciliation's batch (PA-05)", () => {
 		await passes(stripe, new Date(NOW.getTime() + 8 * DAY));
 		const [row] = await db.select().from(subscription).where(eq(subscription.referenceId, id));
 		expect(row?.status).toBe("canceled");
+	});
+});
+
+describe("a card refused at renewal (PA-03)", () => {
+	it("is ended at once with its unpaid invoice voided, so mobile money can take over", async () => {
+		const id = await brand();
+		const periodEnd = new Date(NOW.getTime() + 300 * DAY);
+		await db.insert(subscription).values({
+			id: `s_${id}`,
+			plan: "pro",
+			referenceId: id,
+			stripeSubscriptionId: `sub_unpaid_${RUN}`,
+			status: "past_due",
+			periodStart: new Date(NOW.getTime() - 5 * DAY),
+			periodEnd,
+			cancelAtPeriodEnd: true,
+		});
+		// Kept on purpose: an unpaid card set to end must not push a prepaid period back to the end of a period never paid.
+		const [before] = await db.select().from(subscription).where(eq(subscription.referenceId, id));
+		expect(stripeRule(before ?? null).blocked).toBe(true);
+
+		const cancel = vi.fn(async (subId: string) => ({
+			...(stripeSubscription(subId, "canceled", periodEnd) as object),
+			latest_invoice: `in_${RUN}`,
+		}));
+		const voidInvoice = vi.fn(async () => ({}));
+		const stripe = { subscriptions: { cancel }, invoices: { voidInvoice } } as unknown as Parameters<
+			typeof endUnpaidCard
+		>[1]["stripe"];
+		vi.spyOn(console, "warn").mockImplementation(() => undefined);
+		expect(await endUnpaidCard(id, { stripe })).toBe(true);
+		expect(cancel).toHaveBeenCalledWith(`sub_unpaid_${RUN}`);
+		expect(voidInvoice).toHaveBeenCalledWith(`in_${RUN}`);
+		const [after] = await db.select().from(subscription).where(eq(subscription.referenceId, id));
+		expect(after?.status).toBe("canceled");
+		expect(stripeRule(after ?? null).blocked).toBe(false);
+
+		cancel.mockClear();
+		expect(await endUnpaidCard(id, { stripe })).toBe(false);
+		expect(cancel).not.toHaveBeenCalled();
+	});
+
+	it("leaves a card that pays alone", async () => {
+		const id = await brand();
+		await db.insert(subscription).values({
+			id: `s_${id}`,
+			plan: "pro",
+			referenceId: id,
+			stripeSubscriptionId: `sub_paying_${RUN}`,
+			status: "active",
+			periodEnd: new Date(NOW.getTime() + 20 * DAY),
+		});
+		const cancel = vi.fn();
+		const stripe = { subscriptions: { cancel }, invoices: { voidInvoice: vi.fn() } } as unknown as Parameters<
+			typeof endUnpaidCard
+		>[1]["stripe"];
+		expect(await endUnpaidCard(id, { stripe })).toBe(false);
+		expect(cancel).not.toHaveBeenCalled();
 	});
 });
 

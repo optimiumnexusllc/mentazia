@@ -23,7 +23,7 @@ import {
 	prepaidAmount,
 } from "@workspace/config/mobile-money";
 import { isPaidPlanKey, type PaidPlanKey } from "@workspace/config/plans";
-import { and, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, or, type SQL, sql } from "drizzle-orm";
 import { db } from "../db/db";
 import type { DbConnection } from "../db/db-connection";
 import { subscription } from "../db/schema";
@@ -45,6 +45,34 @@ const CHECK_DAYS = 2;
 const LATE_DAYS = 7;
 /** How long the worker keeps asking about a payment that is not settled: an approval takes minutes, two days is plenty. */
 export const PENDING_WINDOW_MS = CHECK_DAYS * DAY_MS;
+
+/** Payments a provider may still confirm: pending ones, and failed ones whose page can be paid again for two days. */
+export function stillPayable(now: Date): SQL {
+	return or(
+		eq(mobileMoneyPayments.status, "pending"),
+		and(
+			inArray(mobileMoneyPayments.status, ["failed", "expired"]),
+			isNotNull(mobileMoneyPayments.paymentUrl),
+			gte(mobileMoneyPayments.createdAt, new Date(now.getTime() - PENDING_WINDOW_MS)),
+		),
+	) as SQL;
+}
+
+/** Whether the organization has a plan payment a provider may still confirm. */
+export async function paymentInFlight(organizationId: string, now = new Date()): Promise<boolean> {
+	const [row] = await db
+		.select({ id: mobileMoneyPayments.id })
+		.from(mobileMoneyPayments)
+		.where(
+			and(
+				eq(mobileMoneyPayments.organizationId, organizationId),
+				eq(mobileMoneyPayments.purpose, "subscription"),
+				stillPayable(now),
+			),
+		)
+		.limit(1);
+	return Boolean(row);
+}
 /**
  * A payment confirmed this long after it was started is not activated on its own
  * (the offer, the price or the organization may have changed): an administrator decides.
@@ -464,7 +492,10 @@ export interface ActivationInput {
 
 const ACTIVATABLE = ["pending", "failed", "expired", "review"];
 
-type Activation = { kind: "activated"; payment: PaymentRow } | { kind: "test_mode"; payment: PaymentRow } | null;
+/** Why a paid payment waits for an administrator instead of granting a period. */
+type HoldReason = "test_mode" | "organization_erased" | "stripe_active";
+
+type Activation = { kind: "activated"; payment: PaymentRow } | { kind: "held"; payment: PaymentRow; reason: HoldReason } | null;
 
 /**
  * Marks the payment paid and extends the organization's prepaid period, in one
@@ -472,6 +503,9 @@ type Activation = { kind: "activated"; payment: PaymentRow } | { kind: "test_mod
  * caller gets the row back, every other one reads `already_done`. A payment made
  * on a test account grants nothing unless its organization is listed for tests,
  * and a provider transaction already used by another payment is never granted twice.
+ * A payment whose organization was erased meanwhile, or made while a renewing card
+ * subscription already pays for the period, goes to review: the money waits for
+ * a refund or a manual activation, and the operator is alerted.
  */
 export async function activatePayment(paymentId: string, input: ActivationInput): Promise<ConfirmOutcome> {
 	let outcome: Activation;
@@ -483,9 +517,7 @@ export async function activatePayment(paymentId: string, input: ActivationInput)
 		if (!payment) throw error;
 		return settleUnpaid(payment, "review", "duplicate_transaction", input.actor);
 	}
-	if (outcome?.kind === "test_mode") {
-		return settleUnpaid(outcome.payment, "review", "test_mode", input.actor);
-	}
+	if (outcome?.kind === "held") return settleUnpaid(outcome.payment, "review", outcome.reason, input.actor);
 	if (outcome) return { state: "activated", payment: outcome.payment };
 	const current = await loadPayment(paymentId);
 	if (!current) throw new Error(`Payment not found: ${paymentId}`);
@@ -506,9 +538,8 @@ async function claimAndGrant(tx: DbConnection, paymentId: string, input: Activat
 		.from(mobileMoneyPayments)
 		.where(and(eq(mobileMoneyPayments.id, paymentId), inArray(mobileMoneyPayments.status, ACTIVATABLE)));
 	if (!pending) return null;
-	if (pending.purpose === "subscription" && !(await grantsInTestMode(tx, pending))) {
-		return { kind: "test_mode", payment: pending };
-	}
+	const held = await holdReason(tx, pending);
+	if (held) return { kind: "held", payment: pending, reason: held };
 	const [claimed] = await tx
 		.update(mobileMoneyPayments)
 		.set({
@@ -544,6 +575,15 @@ async function claimAndGrant(tx: DbConnection, paymentId: string, input: Activat
 	return { kind: "activated", payment: grant.payment };
 }
 
+async function holdReason(tx: DbConnection, payment: PaymentRow): Promise<HoldReason | null> {
+	if (payment.purpose !== "subscription") return null;
+	if (!(await grantsInTestMode(tx, payment))) return "test_mode";
+	if (!payment.organizationId) return "organization_erased";
+	await lockOrganizationPeriod(tx, payment.organizationId);
+	const cards = await tx.select().from(subscription).where(eq(subscription.referenceId, payment.organizationId));
+	return stripeRule(selectRelevantSubscription(cards)).blocked ? "stripe_active" : null;
+}
+
 /**
  * Serializes every change to one organization's prepaid period, including its
  * first one, when there is no row yet for FOR UPDATE to lock.
@@ -563,19 +603,6 @@ async function grantPeriod(
 	const cards = await tx.select().from(subscription).where(eq(subscription.referenceId, payment.organizationId));
 	const card = selectRelevantSubscription(cards);
 	const rule = stripeRule(card);
-	if (rule.blocked) {
-		await journal(
-			{
-				kind: "stripe_conflict",
-				actor: "system",
-				provider: payment.provider,
-				paymentId: payment.id,
-				organizationId: payment.organizationId,
-				detail: { stripeStatus: card?.status ?? null },
-			},
-			tx,
-		);
-	}
 	const { grantedMs, ...period } = extendPrepaid({
 		current: current && isPaidPlanKey(current.plan) ? { ...current, plan: current.plan } : null,
 		plan: payment.plan,

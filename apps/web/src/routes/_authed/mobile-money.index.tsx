@@ -3,21 +3,22 @@
  * /app on purpose: an organization stopped by the paywall must still reach it.
  */
 
-import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, useRouter } from "@tanstack/react-router";
 import { MOBILE_MONEY_PROVIDER_LABELS, type MobileMoneyProviderId } from "@workspace/config/mobile-money";
 import { type PlanKey, planDisplayName } from "@workspace/config/plans";
 import { tl } from "@workspace/i18n";
 import { Alert, AlertDescription, AlertTitle } from "@workspace/ui/components/alert";
-import { buttonVariants } from "@workspace/ui/components/button";
+import { Button, buttonVariants } from "@workspace/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@workspace/ui/components/table";
+import { useState } from "react";
 import { z } from "zod";
 import { money } from "@/components/currency";
 import { MobileMoneyCheckoutForm } from "@/components/mobile-money/checkout-form";
 import { formatDay } from "@/components/mobile-money/format";
 import { PaymentStatusBadge } from "@/components/mobile-money/payment-status";
 import { pageHead } from "@/lib/route-head";
-import { getMobileMoneyOptionsFn, type MobileMoneyPage } from "@/server/mobile-money-fn";
+import { endUnpaidCardFn, getMobileMoneyOptionsFn, type MobileMoneyPage } from "@/server/mobile-money-fn";
 
 export const Route = createFileRoute("/_authed/mobile-money/")({
 	staticData: { crumb: "Mobile money", shell: "account" },
@@ -100,6 +101,44 @@ function CurrentPlan({ page }: { page: MobileMoneyPage }) {
 	);
 }
 
+/** A card refused at renewal: mobile money opens once it is ended, and the unpaid invoice is cancelled with it. */
+function UnpaidCardAlert({ page }: { page: MobileMoneyPage }) {
+	const router = useRouter();
+	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState<string | null>(null);
+	const end = async () => {
+		setBusy(true);
+		setError(null);
+		try {
+			await endUnpaidCardFn({ data: { organizationId: page.organization.id } });
+			await router.invalidate();
+		} catch (err) {
+			setError(err instanceof Error ? err.message : String(err));
+		} finally {
+			setBusy(false);
+		}
+	};
+	return (
+		<Alert>
+			<AlertTitle>{tl("Abonnement par carte impayé", "Unpaid Card Subscription")}</AlertTitle>
+			<AlertDescription className="space-y-3">
+				<p>
+					{tl(
+						"Le dernier paiement par carte a échoué. Pour payer par mobile money à la place, arrêtez l’abonnement par carte : il prend fin tout de suite, sa facture impayée est annulée et votre carte ne sera plus débitée. La période payée par mobile money commencera dès le paiement.",
+						"The last card payment failed. To pay with mobile money instead, end the card subscription: it stops at once, its unpaid invoice is cancelled and your card won’t be charged again. The mobile money period starts as soon as you pay.",
+					)}
+				</p>
+				{page.isOrgAdmin && (
+					<Button variant="outline" size="sm" disabled={busy} onClick={end}>
+						{tl("Arrêter l’abonnement par carte", "End Card Subscription")}
+					</Button>
+				)}
+				{error && <p className="text-sm text-destructive">{error}</p>}
+			</AlertDescription>
+		</Alert>
+	);
+}
+
 function Blockers({ page }: { page: MobileMoneyPage }) {
 	const prepaid = page.prepaid;
 	return (
@@ -128,6 +167,7 @@ function Blockers({ page }: { page: MobileMoneyPage }) {
 					</AlertDescription>
 				</Alert>
 			)}
+			{page.blocker === "card_unpaid" && <UnpaidCardAlert page={page} />}
 			{page.blocker === "custom_plan" && (
 				<Alert>
 					<AlertDescription>

@@ -11,15 +11,15 @@ import { PLAN_KEYS, stripePlanLookupKey } from "@workspace/config/plans";
 import { isOrgAdminRole } from "@workspace/config/roles";
 import { catalogPriceRole, type KnownCatalogPrices, knownCatalogPrices } from "@workspace/lib/billing/catalog-prices";
 import { db } from "@workspace/lib/db/db";
-import { member } from "@workspace/lib/db/schema";
-import { journal, prepaidPeriodRunning } from "@workspace/lib/mobile-money";
+import { member, organization } from "@workspace/lib/db/schema";
+import { journal, paymentInFlight, prepaidPeriodRunning } from "@workspace/lib/mobile-money";
 import { and, eq } from "drizzle-orm";
 import { savePremiumAddonQuantity, syncPremiumAddonFromSubscription } from "./addon";
 import { checkoutCurrency } from "./checkout-currency";
 import { dunningNoticeForStatusChange, sendDunningNotice } from "./dunning";
 import { getStripeClient } from "./stripe-client";
 import { configuredStripeKey } from "./stripe-key";
-import { onStripeEvent } from "./tracking";
+import { checkBillingAlerts, onStripeEvent } from "./tracking";
 import { STORED_SECRET_PLACEHOLDER, withConfiguredWebhookSecrets } from "./webhook-verify";
 
 export interface StripePlanEntry {
@@ -79,6 +79,7 @@ export async function isOrgBillingAdmin(userId: string, organizationId: string):
 
 export interface AuthorizeDeps {
 	prepaidRunning: (organizationId: string) => Promise<unknown>;
+	paymentInFlight: (organizationId: string) => Promise<boolean>;
 	isAdmin: (userId: string, organizationId: string) => Promise<boolean>;
 }
 
@@ -90,9 +91,11 @@ const BLOCKED_BY_PREPAID: ReadonlySet<string> = new Set(["upgrade-subscription",
 
 export async function authorizeBillingAction(
 	input: { userId: string; referenceId: string; action: string },
-	deps: AuthorizeDeps = { prepaidRunning: prepaidPeriodRunning, isAdmin: isOrgBillingAdmin },
+	deps: AuthorizeDeps = { prepaidRunning: prepaidPeriodRunning, paymentInFlight, isAdmin: isOrgBillingAdmin },
 ): Promise<boolean> {
 	if (BLOCKED_BY_PREPAID.has(input.action) && (await deps.prepaidRunning(input.referenceId))) return false;
+	// A mobile money payment the provider may still confirm would pay for the same period as the card.
+	if (input.action === "upgrade-subscription" && (await deps.paymentInFlight(input.referenceId))) return false;
 	return deps.isAdmin(input.userId, input.referenceId);
 }
 
@@ -128,6 +131,71 @@ export async function flagRestoredCardOverPrepaid(
 	return true;
 }
 
+async function organizationExists(organizationId: string): Promise<boolean> {
+	const [row] = await db
+		.select({ id: organization.id })
+		.from(organization)
+		.where(eq(organization.id, organizationId))
+		.limit(1);
+	return Boolean(row);
+}
+
+export interface CheckoutConflictDeps {
+	organizationExists: (organizationId: string) => Promise<boolean>;
+	prepaidRunning: (organizationId: string) => Promise<Date | null>;
+	cancelSubscription: (stripeSubscriptionId: string) => Promise<unknown>;
+	record: typeof journal;
+	alert: () => Promise<unknown>;
+}
+
+const checkoutConflictDeps = (): CheckoutConflictDeps => ({
+	organizationExists,
+	prepaidRunning: prepaidPeriodRunning,
+	cancelSubscription: (id) => getStripeClient().subscriptions.cancel(id),
+	record: journal,
+	alert: () => checkBillingAlerts(),
+});
+
+/**
+ * A Checkout session opened before its organization was erased, or before a mobile money period was paid, can be
+ * paid afterwards. The first would bill an organization nobody can reach any more: its subscription is cancelled at
+ * once. The second pays twice for the same days, which only a person can settle. Both are journaled and e-mailed to
+ * the operator.
+ */
+export async function flagCompletedCheckout(
+	organizationId: string,
+	event: { id: string },
+	stripeSubscription: { id: string },
+	deps: CheckoutConflictDeps = checkoutConflictDeps(),
+): Promise<"organization-erased" | "card-checkout-over-prepaid" | null> {
+	const detail = { stripeEventId: event.id, stripeSubscriptionId: stripeSubscription.id };
+	let reason: "organization-erased" | "card-checkout-over-prepaid" | null = null;
+	if (!(await deps.organizationExists(organizationId))) {
+		await deps.cancelSubscription(stripeSubscription.id);
+		reason = "organization-erased";
+		await deps.record({ kind: "stripe_conflict", actor: "system", organizationId, detail: { reason, ...detail } });
+	} else {
+		const prepaidEnd = await deps.prepaidRunning(organizationId);
+		if (prepaidEnd) {
+			reason = "card-checkout-over-prepaid";
+			await deps.record({
+				kind: "stripe_conflict",
+				actor: "system",
+				organizationId,
+				detail: { reason, ...detail, prepaidPeriodEnd: prepaidEnd.toISOString() },
+			});
+		}
+	}
+	if (reason) {
+		console.warn(`[billing] ${reason}: ${stripeSubscription.id} for ${organizationId}`);
+		// Not awaited: Stripe's request must not wait for the operator's e-mail.
+		void deps.alert().catch((error: unknown) => {
+			console.error("[billing] alert check failed:", error instanceof Error ? error.message : error);
+		});
+	}
+	return reason;
+}
+
 /**
  * Puts the promotion code field on Stripe Checkout; the codes live in the Stripe
  * dashboard. Only first checkout uses a Session, so an existing subscriber's
@@ -155,6 +223,9 @@ export function createStripeBillingPlugin() {
 			getCheckoutSessionParams: async ({ plan }, request) => {
 				const currency = await checkoutCurrency(getStripeClient(), request?.headers.get("cookie"), plan);
 				return { params: currency ? { ...CHECKOUT_SESSION_PARAMS, currency } : CHECKOUT_SESSION_PARAMS };
+			},
+			onSubscriptionComplete: async ({ event, subscription, stripeSubscription }) => {
+				await flagCompletedCheckout(subscription.referenceId, event, stripeSubscription);
 			},
 			// Add-on changes from the app, the customer portal or the Stripe dashboard
 			// all arrive here, so this is where they reach organization_settings.

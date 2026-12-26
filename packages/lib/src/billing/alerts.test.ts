@@ -12,6 +12,7 @@ const quiet = {
 	lastWebhookAt: NOW,
 	runningSubscriptions: 4,
 	overdueRenewals: 0,
+	conflicts: [],
 };
 const dispute = {
 	disputeId: "dp_1",
@@ -29,6 +30,21 @@ const dispute = {
 describe("alertsFor", () => {
 	it("calls for nothing when payments flow normally", () => {
 		expect(alertsFor(quiet, config, NOW)).toEqual([]);
+	});
+
+	it("raises one alert per payment that waits for a decision, keyed on it", () => {
+		const conflict = {
+			id: "mm:pay_1",
+			source: "mobile-money" as const,
+			reason: "organization_erased",
+			organizationId: null,
+			reference: "MTZ-1",
+			amount: 15000,
+			currency: "XOF",
+			at: NOW.toISOString(),
+		};
+		const alerts = alertsFor({ ...quiet, conflicts: [conflict] }, config, NOW);
+		expect(alerts).toEqual([{ kind: "payment-conflict", key: "payment-conflict:mm:pay_1", conflict }]);
 	});
 
 	it("raises one alert per open dispute, keyed on the dispute", () => {

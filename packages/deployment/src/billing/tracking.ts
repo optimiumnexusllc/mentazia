@@ -14,6 +14,7 @@ import {
 	claimEmailKey,
 	confirmEmailKey,
 	currentSignals,
+	type PaymentConflict,
 	releaseEmailKey,
 	unsentAlerts,
 } from "@workspace/lib/billing/alerts";
@@ -126,7 +127,54 @@ function dateLabel(iso: string | null): string {
 	return new Date(iso).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short", timeZone: "UTC" });
 }
 
+const CONFLICT_LINES: Record<string, (subject: string) => string> = {
+	organization_erased: (payment) =>
+		tl(
+			`Le paiement mobile money ${payment} a été confirmé après l’effacement de son organisation : aucune période n’a été accordée. Remboursez-le depuis le tableau de bord du prestataire.`,
+			`Mobile money payment ${payment} was confirmed after its organization was erased: no period was granted. Refund it from the provider’s dashboard.`,
+		),
+	stripe_active: (payment) =>
+		tl(
+			`Le paiement mobile money ${payment} a été confirmé alors qu’un abonnement par carte qui se renouvelle couvre déjà la période : aucune période n’a été accordée. Remboursez-le depuis le tableau de bord du prestataire, ou résiliez la carte puis activez-le à la main dans la console mobile money.`,
+			`Mobile money payment ${payment} was confirmed while a renewing card subscription already covers the period: no period was granted. Refund it from the provider’s dashboard, or cancel the card and then activate it by hand in the mobile money console.`,
+		),
+	"organization-erased": (stripe) =>
+		tl(
+			`Une session Stripe Checkout a été payée après l’effacement de son organisation : l’abonnement ${stripe} a été résilié aussitôt. Remboursez sa première facture dans le tableau de bord Stripe.`,
+			`A Stripe Checkout session was paid after its organization was erased: subscription ${stripe} was cancelled at once. Refund its first invoice in the Stripe dashboard.`,
+		),
+	"card-checkout-over-prepaid": (stripe) =>
+		tl(
+			`Un abonnement par carte (${stripe}) a été souscrit alors qu’une période prépayée par mobile money court encore : le client paie deux fois les mêmes jours. Décidez quoi rembourser ou résilier.`,
+			`A card subscription (${stripe}) was taken while a mobile money prepaid period still runs: the customer pays twice for the same days. Decide what to refund or cancel.`,
+		),
+	"card-cancellation-undone": (stripe) =>
+		tl(
+			`La résiliation de l’abonnement par carte ${stripe} a été annulée depuis le portail alors qu’une période prépayée par mobile money la suit : décidez quoi rembourser ou résilier.`,
+			`The cancellation of card subscription ${stripe} was undone in the portal while a mobile money prepaid period follows it: decide what to refund or cancel.`,
+		),
+};
+
+function conflictLines(conflict: PaymentConflict): { subject: string; lines: string[] } {
+	const amount = conflict.amount !== null && conflict.currency ? ` (${conflict.amount} ${conflict.currency})` : "";
+	const subject = `${conflict.reference ?? conflict.id}${amount}`;
+	const line =
+		CONFLICT_LINES[conflict.reason]?.(subject) ??
+		tl(`Le paiement ${subject} attend une décision.`, `Payment ${subject} is waiting for a decision.`);
+	return {
+		subject: tl("Mentazia : paiement à examiner", "Mentazia: payment to review"),
+		lines: [
+			line,
+			tl(
+				`Organisation : ${conflict.organizationId ?? "effacée"}. Le ${dateLabel(conflict.at)} (UTC).`,
+				`Organization: ${conflict.organizationId ?? "erased"}. On ${dateLabel(conflict.at)} (UTC).`,
+			),
+		],
+	};
+}
+
 function alertLines(alert: BillingAlert): { subject: string; lines: string[] } {
+	if (alert.kind === "payment-conflict") return conflictLines(alert.conflict);
 	if (alert.kind === "dispute") {
 		const { dispute } = alert;
 		const amount =

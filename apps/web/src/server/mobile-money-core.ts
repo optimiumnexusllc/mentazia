@@ -68,8 +68,8 @@ export interface MobileMoneyOptions {
 	offers: Record<MobileMoneyCurrency, ReturnType<typeof prepaidOffers>>;
 	planKey: string | null;
 	prepaid: PrepaidSummary | null;
-	/** Why this organization cannot prepay now, if it cannot. */
-	blocker: "stripe_active" | "custom_plan" | null;
+	/** Why this organization cannot prepay now, if it cannot; `card_unpaid` is a card refused at renewal. */
+	blocker: "stripe_active" | "card_unpaid" | "custom_plan" | null;
 	/** When a card subscription set to end hands over to the prepaid period. */
 	startsAfter: string | null;
 	payments: PaymentView[];
@@ -132,9 +132,10 @@ export function suggestCountry(
 	return guesses.find((code): code is string => Boolean(code && codes.has(code))) ?? null;
 }
 
-function blockerFor(custom: boolean, stripeBlocks: boolean): MobileMoneyOptions["blocker"] {
+function blockerFor(custom: boolean, stripeBlocks: boolean, cardStatus: string | null): MobileMoneyOptions["blocker"] {
 	if (custom) return "custom_plan";
-	return stripeBlocks ? "stripe_active" : null;
+	if (!stripeBlocks) return null;
+	return cardStatus === "past_due" ? "card_unpaid" : "stripe_active";
 }
 
 export async function mobileMoneyOptions(
@@ -162,7 +163,7 @@ export async function mobileMoneyOptions(
 		offers: { XOF: prepaidOffers("XOF"), XAF: prepaidOffers("XAF") },
 		planKey: state.entitlements.planKey,
 		prepaid: prepaidSummary(prepaid, now),
-		blocker: blockerFor(state.entitlements.planKey === "custom", rule.blocked),
+		blocker: blockerFor(state.entitlements.planKey === "custom", rule.blocked, state.subscription?.status ?? null),
 		startsAfter: rule.notBefore?.toISOString() ?? null,
 		payments: payments.map(paymentView),
 	};
