@@ -32,6 +32,14 @@ const DAY = 86_400_000;
 const NOW = new Date();
 const unix = (date: Date) => Math.floor(date.getTime() / 1000);
 const brandIds: string[] = [];
+const INTERNAL_ERROR = 'Failed query: select "token" from "secrets" where "id" = $1 params: s3cr3t';
+
+/** The reference a history line points to, which the log line repeats. */
+function referenceIn(error: string | null | undefined): string {
+	const reference = error?.split("référence ")[1]?.replace(")", "") ?? "";
+	expect(reference).not.toBe("");
+	return reference;
+}
 
 async function brand(): Promise<string> {
 	const id = await createBrand({ name: `Brand ${RUN}` });
@@ -175,25 +183,55 @@ describe("scheduled client reports (WK-06)", () => {
 			nextSendAt: new Date(NOW.getTime() - 60_000),
 		});
 		const onError = vi.fn();
-		vi.spyOn(console, "error").mockImplementation(() => undefined);
+		const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
 		const result = await runDueClientReports({
 			now: NOW,
 			send: async () => undefined,
 			build: async () => {
-				throw new Error("pdf failed");
+				throw new Error(INTERNAL_ERROR);
 			},
 			onError,
 		});
 		expect(result.failed).toBeGreaterThanOrEqual(2);
-		expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: "pdf failed" }));
+		expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: INTERNAL_ERROR }));
 		const history = await db.select().from(clientReportDeliveries).where(eq(clientReportDeliveries.brandId, id));
-		expect(history.map((row) => [row.recipient, row.status, row.error]).sort()).toEqual([
-			["boss@example.com", "failed", "pdf failed"],
-			["client@example.com", "failed", "pdf failed"],
+		expect(history.map((row) => [row.recipient, row.status]).sort()).toEqual([
+			["boss@example.com", "failed"],
+			["client@example.com", "failed"],
 		]);
+		const reference = referenceIn(history[0]?.error);
+		expect(history.every((row) => row.error === history[0]?.error && !row.error?.includes("Failed query"))).toBe(true);
+		expect(logged).toHaveBeenCalledWith(
+			expect.stringContaining(reference),
+			expect.objectContaining({ message: INTERNAL_ERROR }),
+		);
 		const [schedule] = await db.select().from(clientReportSchedules).where(eq(clientReportSchedules.brandId, id));
 		expect(schedule?.lastSentAt).toBeNull();
 		expect(schedule?.nextSendAt.getTime()).toBeGreaterThan(NOW.getTime());
+	});
+
+	it("keeps a failed e-mail's error out of the agency's history, and tells Sentry", async () => {
+		const id = await brand();
+		await db.insert(clientReportSchedules).values({
+			brandId: id,
+			recipients: ["client@example.com"],
+			nextSendAt: new Date(NOW.getTime() - 60_000),
+		});
+		const onError = vi.fn();
+		const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+		await runDueClientReports({
+			now: NOW,
+			send: async () => {
+				throw new Error(INTERNAL_ERROR);
+			},
+			build: async () => ({ bytes: new Uint8Array(), filename: "rapport.pdf" }),
+			onError,
+		});
+		const [row] = await db.select().from(clientReportDeliveries).where(eq(clientReportDeliveries.brandId, id));
+		expect(row?.status).toBe("failed");
+		expect(row?.error).not.toContain("Failed query");
+		expect(logged).toHaveBeenCalledWith(expect.stringContaining(referenceIn(row?.error)), expect.anything());
+		expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: INTERNAL_ERROR }));
 	});
 });
 
