@@ -115,8 +115,8 @@ async function isAdminRequest(request: Request): Promise<boolean> {
 function route(request: Request) {
 	return Sentry.withIsolationScope(() => {
 		// Before any host redirect: Bing fetches the key file on the public site's own host.
-		const keyFile = indexNowKeyFile(request);
-		if (keyFile) return addSecurityHeaders(keyFile);
+		const fixedFile = indexNowKeyFile(request) ?? siteFaviconRedirect(request, HOSTS);
+		if (fixedFile) return addSecurityHeaders(fixedFile);
 		const markdown = markdownRequestOf(request);
 		const decision = decideHost(routingUrl(request, markdown), HOSTS);
 		if (decision.redirect) {
@@ -127,8 +127,6 @@ function route(request: Request) {
 		}
 		const servesSite = decision.onSite || !HOSTS;
 		const pathname = new URL(request.url).pathname;
-		const favicon = siteFaviconRedirect(pathname, decision.onSite);
-		if (favicon) return addSecurityHeaders(favicon);
 		const ogPage = servesSite && isOgPath(pathname) ? ogPageOf(pathname) : null;
 		const page = markdown?.page ?? ogPage;
 		const locale = page ? localeOfPath(page) : requestLocale(request, decision.onSite);

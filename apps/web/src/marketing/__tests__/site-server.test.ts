@@ -226,11 +226,17 @@ describe("pages of the public site as served", () => {
 describe("the site's favicon", () => {
 	it("is found at /favicon.ico on the site's host, for clients that never read the icon links", () => {
 		const MOVED = 301;
-		const response = siteFaviconRedirect("/favicon.ico", true);
+		const hosts = { site: new URL("https://www.mentazia.com"), app: new URL("https://app.mentazia.com") };
+		const at = (url: string) => new Request(url);
+		const response = siteFaviconRedirect(at("https://www.mentazia.com/favicon.ico"), hosts);
 		expect(response?.status).toBe(MOVED);
 		expect(response?.headers.get("location")).toBe("/icons/favicon.ico");
-		expect(siteFaviconRedirect("/favicon.ico", false), "whitelabel apps keep their own answer").toBeNull();
-		expect(siteFaviconRedirect("/tarifs", true)).toBeNull();
+		expect(siteFaviconRedirect(at("https://app.mentazia.com/favicon.ico"), hosts)).toBeNull();
+		expect(
+			siteFaviconRedirect(at("https://brand.example/favicon.ico"), null),
+			"whitelabel apps keep their own answer",
+		).toBeNull();
+		expect(siteFaviconRedirect(at("https://www.mentazia.com/tarifs"), hosts)).toBeNull();
 	});
 });
 
