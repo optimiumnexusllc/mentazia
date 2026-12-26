@@ -139,7 +139,8 @@ describe("public audit limits", () => {
 		await new Promise((resolve) => setTimeout(resolve, SLOW_MS));
 		const after = await runPublicAudit(
 			{ url: "a.example", email: `after@${LEAD_DOMAIN}`, clientKey: "192.0.2.13" },
-			{ audit: async (url) => fakeAudit(url), limits },
+			// What is checked here is that the places were freed; a 50 ms deadline on a busy CI runner is not.
+			{ audit: async (url) => fakeAudit(url), limits: { concurrent: LIMIT, timeoutMs: 10_000 } },
 		);
 		expect(after.score).toBe(SCORE);
 	});

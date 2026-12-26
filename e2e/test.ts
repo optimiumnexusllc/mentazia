@@ -100,7 +100,12 @@ export const test = base.extend<
 		// A visitor who refused, unless a spec stores another answer.
 		await context.addInitScript(
 			([key, answer]) => {
-				if (window.localStorage.getItem(key) === null) window.localStorage.setItem(key, answer);
+				// Init scripts also run in sandboxed frames (hosted files), where reading localStorage throws.
+				try {
+					if (window.localStorage.getItem(key) === null) window.localStorage.setItem(key, answer);
+				} catch {
+					// No storage in this frame: nothing to answer.
+				}
 			},
 			[CONSENT_STORAGE_KEY, JSON.stringify({ version: 1, analytics: false, marketing: false, at: "2026-01-01T00:00:00.000Z" })],
 		);
