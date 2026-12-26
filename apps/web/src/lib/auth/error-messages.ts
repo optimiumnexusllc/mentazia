@@ -82,6 +82,21 @@ const AUTH_MESSAGES: Record<string, () => string> = {
 	TOO_MANY_ATTEMPTS: () => tl("Trop de tentatives.", "Too many attempts."),
 	TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: () =>
 		tl("Trop de tentatives. Demandez un nouveau code.", "Too many attempts. Request a new code."),
+	UNABLE_TO_CREATE_CUSTOMER: () =>
+		tl(
+			"Impossible de préparer le paiement chez Stripe. Réessayez dans un instant.",
+			"Stripe could not prepare the payment. Try again in a moment.",
+		),
+	EMAIL_VERIFICATION_REQUIRED: () =>
+		tl("Vérifiez votre adresse e-mail avant de vous abonner.", "Verify your email address before subscribing."),
+	ALREADY_SUBSCRIBED_PLAN: () => tl("Vous êtes déjà abonné à cette offre.", "You’re already subscribed to this plan."),
+	SUBSCRIPTION_NOT_FOUND: () => tl("Aucun abonnement trouvé.", "No subscription found."),
+	SUBSCRIPTION_PLAN_NOT_FOUND: () => tl("Cette offre est introuvable.", "This plan was not found."),
+	UNABLE_TO_CREATE_BILLING_PORTAL: () =>
+		tl(
+			"Impossible d’ouvrir l’espace de facturation Stripe. Réessayez dans un instant.",
+			"Could not open the Stripe billing portal. Try again in a moment.",
+		),
 };
 
 /**

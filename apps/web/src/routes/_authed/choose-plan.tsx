@@ -25,6 +25,7 @@ import { z } from "zod";
 import { LegalConsentNotice } from "@/components/legal-consent-notice";
 import { MobileMoneyPaywallLink } from "@/components/mobile-money/paywall-link";
 import { PlanComparison } from "@/components/plan-comparison";
+import { authErrorMessage } from "@/lib/auth/error-messages";
 import { type ActivationOutcome, waitForActivation } from "@/lib/billing/activation";
 import { forgetPaywall } from "@/lib/billing/queries";
 import { pageHead } from "@/lib/route-head";
@@ -178,7 +179,15 @@ function PlanPicker({ paywall }: { paywall: PaywallRequired }) {
 			disableRedirect: false,
 		});
 		if (upgradeError) {
-			setError(upgradeError.message ?? "Impossible de lancer le paiement");
+			setError(
+				authErrorMessage(
+					upgradeError,
+					tl(
+						"Impossible de lancer le paiement. Réessayez dans un instant.",
+						"Could not start the payment. Try again in a moment.",
+					),
+				),
+			);
 			setSubscribing(null);
 		}
 	};

@@ -18,6 +18,13 @@ const REFUSALS: Record<string, string> = {
 	USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION: "User is already a member of this organization",
 	USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION: "User is already invited to this organization",
 	YOU_ARE_NOT_ALLOWED_TO_INVITE_USERS_TO_THIS_ORGANIZATION: "You are not allowed to invite users to this organization",
+	// The Stripe plugin's, answered when "Subscribe" starts a checkout.
+	UNABLE_TO_CREATE_CUSTOMER: "Unable to create customer",
+	EMAIL_VERIFICATION_REQUIRED: "Email verification is required before you can subscribe to a plan",
+	ALREADY_SUBSCRIBED_PLAN: "You're already subscribed to this plan",
+	SUBSCRIPTION_NOT_FOUND: "Subscription not found",
+	SUBSCRIPTION_PLAN_NOT_FOUND: "Subscription plan not found",
+	UNABLE_TO_CREATE_BILLING_PORTAL: "Unable to create billing portal session",
 };
 
 describe("auth refusals shown to the visitor", () => {

@@ -30,6 +30,7 @@ import {
 	prepaidInEffect,
 } from "@/components/mobile-money/billing-section";
 import { PlanFeatureTable } from "@/components/plan-comparison";
+import { authErrorMessage } from "@/lib/auth/error-messages";
 import { pageHead } from "@/lib/route-head";
 import { useWriteErrorMessage } from "@/lib/write-errors";
 import { type BillingState, getBillingStateFn, setPremiumAddonQuantityFn } from "@/server/billing";
@@ -68,7 +69,12 @@ function BillingSettingsPage() {
 			returnUrl: window.location.href,
 		});
 		if (portalError) {
-			setError(portalError.message ?? "Impossible d’ouvrir le portail de facturation");
+			setError(
+				authErrorMessage(
+					portalError,
+					tl("Impossible d’ouvrir le portail de facturation.", "Could not open the billing portal."),
+				),
+			);
 			setBusy(null);
 		}
 	};
@@ -88,7 +94,7 @@ function BillingSettingsPage() {
 			disableRedirect: false,
 		});
 		if (upgradeError) {
-			setError(upgradeError.message ?? "Impossible de changer d’offre");
+			setError(authErrorMessage(upgradeError, tl("Impossible de changer d’offre.", "Could not change the plan.")));
 		}
 		setBusy(null);
 		router.invalidate();
