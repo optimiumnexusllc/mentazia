@@ -362,7 +362,9 @@ describe("technical SEO of every page", () => {
 			),
 		);
 		expect(software.offers.lowPrice).toBe(Math.min(...PLAN_KEYS.map((key) => planPrice(key, "eur").monthly)));
-		const english = graphOf(runWithLocale("en", homeHead)).find((node) => node["@type"] === "SoftwareApplication") as unknown as {
+		const english = graphOf(runWithLocale("en", homeHead)).find(
+			(node) => node["@type"] === "SoftwareApplication",
+		) as unknown as {
 			offers: { priceCurrency: string; offers: Array<{ price: number; priceCurrency: string }> };
 		};
 		expect(english.offers.priceCurrency).toBe("USD");
