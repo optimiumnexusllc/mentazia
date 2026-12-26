@@ -138,7 +138,10 @@ function BillingSettingsPage() {
 			<MobileMoneyBillingSection
 				organizationId={state.organization.id}
 				prepaid={state.prepaid}
-				hasCardSubscription={Boolean(state.subscription && !state.subscription.cancelAtPeriodEnd)}
+				hasCardSubscription={Boolean(
+					// A card refused at renewal can be ended from the mobile money page.
+					state.subscription && !state.subscription.cancelAtPeriodEnd && state.subscription.status !== "past_due",
+				)}
 				available={state.mobileMoneyAvailable}
 				isAdmin={isAdmin}
 			/>

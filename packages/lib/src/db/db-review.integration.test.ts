@@ -3,7 +3,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { collectSignals } from "../kit/collect";
 import { db } from "./db";
-import { ErasureBlockedError, eraseOrganization } from "./erasure";
+import { deleteBrands, ErasureBlockedError, eraseOrganization } from "./erasure";
 import {
 	brandOpportunities,
 	brands,
@@ -30,8 +30,8 @@ const DAY_MS = 86_400_000;
 const THIRD_PARTY_PAGES = 250;
 const OWN_CITATION_INDEX = 9;
 const PAYMENT_XOF = 15_000;
-/** The settled payment and the one left pending by the second test. */
-const KEPT_PAYMENTS = 2;
+/** The settled payment, the one left pending by the second test and the failed one of the third. */
+const KEPT_PAYMENTS = 3;
 const createdOrgs: string[] = [];
 const createdUsers: string[] = [];
 const paymentIds: string[] = [];
@@ -144,6 +144,35 @@ describe("the brand's own cited pages", () => {
 			now: NOW,
 		});
 		expect(signals.ownCitedPages).toEqual([{ url: own.url, citations: 1 }]);
+	});
+});
+
+describe("deleting brands while the worker writes", () => {
+	it("holds the worker's new answer back until the deletion commits, then refuses it", async () => {
+		const { brandId, promptId } = await seedOrganization("racing");
+		let racer: Promise<unknown> | undefined;
+		await db.transaction(async (tx) => {
+			// The worker records an answer right after the deletion removed the brand's runs.
+			const racing = new Proxy(tx, {
+				get(target, prop, receiver) {
+					if (prop !== "delete") return Reflect.get(target, prop, receiver);
+					return (table: unknown) => {
+						if (table !== prompts || racer) return target.delete(table as typeof prompts);
+						racer = insertRun(brandId, promptId).catch((error: unknown) => error);
+						return {
+							where: async (condition: Parameters<ReturnType<typeof target.delete>["where"]>[0]) => {
+								await Promise.race([racer, new Promise((resolve) => setTimeout(resolve, 500))]);
+								return target.delete(prompts).where(condition);
+							},
+						};
+					};
+				},
+			});
+			await deleteBrands(racing as typeof tx, [brandId]);
+		});
+		expect(await racer).toBeInstanceOf(Error);
+		expect(await db.select().from(brands).where(eq(brands.id, brandId))).toEqual([]);
+		expect(await db.select().from(promptRuns).where(eq(promptRuns.brandId, brandId))).toEqual([]);
 	});
 });
 
@@ -260,17 +289,54 @@ describe("erasing an organization", () => {
 		await db.update(mobileMoneyPayments).set({ status: "expired" }).where(eq(mobileMoneyPayments.id, pending.id));
 	});
 
+	it("refuses too while a failed payment's page can still be paid, or a payment awaits review", async () => {
+		const [retried] = await db
+			.insert(mobileMoneyPayments)
+			.values({
+				reference: `retried-${tag}`,
+				organizationId: target.orgId,
+				provider: "pawapay",
+				mode: "live",
+				amount: PAYMENT_XOF,
+				currency: "XOF",
+				country: "CI",
+				status: "failed",
+				paymentUrl: "https://pay.example/retry",
+				createdAt: new Date(NOW.getTime() - 3_600_000),
+			})
+			.returning();
+		paymentIds.push(retried.id);
+		const cancel = vi.fn(async () => {});
+		const attempt = () => eraseOrganization(target.orgId, owner(), { cancelStripeSubscription: cancel });
+		await expect(attempt()).rejects.toMatchObject({ reason: "payment-pending" });
+		await db.update(mobileMoneyPayments).set({ status: "review" }).where(eq(mobileMoneyPayments.id, retried.id));
+		await expect(attempt()).rejects.toMatchObject({ reason: "payment-pending" });
+		expect(cancel).not.toHaveBeenCalled();
+		await db
+			.update(mobileMoneyPayments)
+			.set({ status: "failed", createdAt: new Date(NOW.getTime() - 3 * DAY_MS) })
+			.where(eq(mobileMoneyPayments.id, retried.id));
+	});
+
 	it("cancels the subscription, deletes every service record, keeps the payments and logs who did it", async () => {
 		const cancel = vi.fn(async (_id: string) => {});
+		const expire = vi.fn(async (_customer: string) => {});
 		const unscheduled: string[] = [];
+		await db
+			.update(organization)
+			.set({ stripeCustomerId: `cus_${tag}` })
+			.where(eq(organization.id, target.orgId));
 		const summary = await eraseOrganization(target.orgId, owner(), {
 			cancelStripeSubscription: cancel,
+			expireCheckoutSessions: expire,
 			removePromptSchedules: async (ids) => {
 				unscheduled.push(...ids);
 			},
 		});
 
 		expect(cancel).toHaveBeenCalledWith(`sub_erased_${tag}`);
+		// A Checkout session left open could still be paid for the erased organization.
+		expect(expire).toHaveBeenCalledWith(`cus_${tag}`);
 		expect(unscheduled).toEqual([target.promptId]);
 		expect(summary).toMatchObject({ brands: 1, prompts: 1, runs: 1, keptPayments: KEPT_PAYMENTS });
 		expect(await db.select().from(organization).where(eq(organization.id, target.orgId))).toEqual([]);

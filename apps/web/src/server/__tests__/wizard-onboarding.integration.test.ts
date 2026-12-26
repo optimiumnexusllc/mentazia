@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { MAX_PROMPTS } from "@workspace/lib/constants";
 import { db } from "@workspace/lib/db/db";
 import { brands, competitors, prompts } from "@workspace/lib/db/schema";
 import { organizationFreePlans } from "@workspace/lib/db/schema-agency";
@@ -7,6 +8,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createBrand, deleteBrand } from "@/test/integration/stats-fixtures";
 import { saveWizardOnboarding } from "../onboarding-core";
+import { createPrompts } from "../prompts-core";
 
 vi.mock("@/lib/job-scheduler", () => ({ createMultiplePromptJobSchedulers: async () => undefined }));
 
@@ -61,5 +63,33 @@ describe("saving the first-brand wizard", () => {
 		expect(saved).toMatchObject({ name: "Nouveau nom", onboarded: true });
 		expect(await db.select().from(competitors).where(eq(competitors.brandId, brandId))).toHaveLength(1);
 		expect(await db.select().from(prompts).where(eq(prompts.brandId, brandId))).toHaveLength(FREE_PLAN_PROMPTS);
+	});
+});
+
+describe("the per-brand prompt cap", () => {
+	it("holds for the API, MCP and the wizard too, paused prompts included", async () => {
+		const capped = await createBrand({ name: "Plein" });
+		vi.stubEnv("DEPLOYMENT_MODE", "local");
+		try {
+			await db
+				.insert(prompts)
+				.values(Array.from({ length: MAX_PROMPTS - 5 }, (_, i) => ({ brandId: capped, value: `question ${i}` })));
+			const paused = Array.from({ length: 10 }, (_, i) => ({ value: `nouvelle question ${i}`, enabled: false }));
+			const viaApi = await createPrompts(
+				{ id: capped, name: "Plein", website: "https://acme.example", organizationId: capped },
+				{ prompts: paused },
+			).catch((error: unknown) => error);
+			const viaWizard = await saveWizardOnboarding({ ...wizardInput(0), brandId: capped, prompts: paused }).catch(
+				(error: unknown) => error,
+			);
+			for (const refusal of [viaApi, viaWizard]) {
+				expect(refusal).toBeInstanceOf(WriteDeniedError);
+				expect((refusal as WriteDeniedError).code).toBe("prompt-cap");
+			}
+			expect(await db.select().from(prompts).where(eq(prompts.brandId, capped))).toHaveLength(MAX_PROMPTS - 5);
+		} finally {
+			vi.stubEnv("DEPLOYMENT_MODE", "cloud");
+			await deleteBrand(capped);
+		}
 	});
 });

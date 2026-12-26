@@ -8,7 +8,7 @@ import { MAX_PROMPT_CHARS } from "@workspace/lib/constants";
 import { db } from "@workspace/lib/db/db";
 import type { DbConnection } from "@workspace/lib/db/db-connection";
 import { citations, promptRuns, prompts } from "@workspace/lib/db/schema";
-import { assertPromptSaveAllowed, withQuotaLock } from "@workspace/lib/entitlements";
+import { assertAllowed, assertPromptSaveAllowed, decidePromptCap, withQuotaLock } from "@workspace/lib/entitlements";
 import { lockBrandRollups, markPromptRunsDirty } from "@workspace/lib/rollups";
 import { computeSystemTags, sanitizeUserTags } from "@workspace/lib/tag-utils";
 import { and, arrayOverlaps, count, desc, eq, ilike, type SQL } from "drizzle-orm";
@@ -167,6 +167,8 @@ export async function createPrompts(brand: PromptBrand, input: Omit<BulkPromptIn
 	// Under the lock, so two batches cannot both spend the last slot.
 	const enabled = rows.filter((row) => row.enabled);
 	const created = await withQuotaLock(brand.organizationId, async (tx) => {
+		const [existing] = await tx.select({ count: count() }).from(prompts).where(eq(prompts.brandId, brand.id));
+		assertAllowed(decidePromptCap(existing?.count ?? 0, rows.length));
 		await assertPromptSaveAllowed(
 			brand.organizationId,
 			{

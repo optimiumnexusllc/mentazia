@@ -1,12 +1,14 @@
 /**
- * What the operator should hear about: an open dispute, a burst of failed payments, or renewals overdue while the
- * webhook is quiet (it is probably broken). Each alert has a key and goes out once: the key is claimed in
+ * What the operator should hear about: an open dispute, a burst of failed payments, renewals overdue while the
+ * webhook is quiet (it is probably broken), or a payment that two ways of paying (or an erased organization) left
+ * waiting for a decision. Each alert has a key and goes out once: the key is claimed in
  * billing_alerts before the e-mail is sent, so two checks running at once cannot both send it.
  */
 
-import { and, desc, eq, isNotNull, isNull, lt } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, lt } from "drizzle-orm";
 import { db } from "../db/db";
 import { billingAlerts } from "../db/schema-billing";
+import { mobileMoneyEvents, mobileMoneyPayments } from "../db/schema-mobile-money";
 import { type DisputeView, type LivemodeFilter, openDisputes, revenueCounts } from "./dashboard";
 import { failedInvoicesSince, lastWebhookEventAt } from "./events";
 
@@ -35,8 +37,22 @@ export function alertConfig(env: Record<string, string | undefined> = process.en
 	};
 }
 
+/** A paid payment that granted nothing, or a card subscription that overlaps a prepaid period: someone must decide. */
+export interface PaymentConflict {
+	/** `mm:` and a mobile money payment id, or `ev:` and a mobile money journal entry id. */
+	id: string;
+	source: "mobile-money" | "stripe";
+	reason: string;
+	organizationId: string | null;
+	reference: string | null;
+	amount: number | null;
+	currency: string | null;
+	at: string;
+}
+
 export type BillingAlert =
 	| { kind: "dispute"; key: string; dispute: DisputeView }
+	| { kind: "payment-conflict"; key: string; conflict: PaymentConflict }
 	| { kind: "failed-burst"; key: string; failures: number; hours: number }
 	| {
 			kind: "silence";
@@ -58,6 +74,7 @@ export interface AlertSignals {
 	runningSubscriptions: number;
 	/** Subscriptions whose period ended over a day ago without the renewal reaching the app. */
 	overdueRenewals: number;
+	conflicts: readonly PaymentConflict[];
 }
 
 function burstAlerts(signals: AlertSignals, config: AlertConfig, now: Date): BillingAlert[] {
@@ -104,7 +121,57 @@ export function alertsFor(signals: AlertSignals, config: AlertConfig, now: Date)
 		key: `dispute:${dispute.disputeId}`,
 		dispute,
 	}));
-	return [...disputes, ...burstAlerts(signals, config, now), ...silenceAlerts(signals, now)];
+	const conflicts: BillingAlert[] = signals.conflicts.map((conflict) => ({
+		kind: "payment-conflict",
+		key: `payment-conflict:${conflict.id}`,
+		conflict,
+	}));
+	return [...disputes, ...conflicts, ...burstAlerts(signals, config, now), ...silenceAlerts(signals, now)];
+}
+
+/** Why a mobile money payment waits in review for a refund or a manual activation (see activatePayment). */
+const HELD_REASONS = ["organization_erased", "stripe_active"];
+/** Stripe conflicts journaled longer ago than this were seen in an earlier alert check. */
+const CONFLICT_LOOKBACK_DAYS = 7;
+
+export async function paymentConflicts(now: Date): Promise<PaymentConflict[]> {
+	const [held, stripe] = await Promise.all([
+		db
+			.select()
+			.from(mobileMoneyPayments)
+			.where(and(eq(mobileMoneyPayments.status, "review"), inArray(mobileMoneyPayments.failureReason, HELD_REASONS))),
+		db
+			.select()
+			.from(mobileMoneyEvents)
+			.where(
+				and(
+					eq(mobileMoneyEvents.kind, "stripe_conflict"),
+					gt(mobileMoneyEvents.at, new Date(now.getTime() - CONFLICT_LOOKBACK_DAYS * DAY_MS)),
+				),
+			),
+	]);
+	return [
+		...held.map((payment) => ({
+			id: `mm:${payment.id}`,
+			source: "mobile-money" as const,
+			reason: payment.failureReason ?? "review",
+			organizationId: payment.organizationId,
+			reference: payment.reference,
+			amount: payment.amount,
+			currency: payment.currency,
+			at: payment.createdAt.toISOString(),
+		})),
+		...stripe.map((event) => ({
+			id: `ev:${event.id}`,
+			source: "stripe" as const,
+			reason: typeof event.detail.reason === "string" ? event.detail.reason : "stripe_conflict",
+			organizationId: event.organizationId,
+			reference: typeof event.detail.stripeSubscriptionId === "string" ? event.detail.stripeSubscriptionId : null,
+			amount: null,
+			currency: null,
+			at: event.at.toISOString(),
+		})),
+	];
 }
 
 async function lastSentAt(kind: string): Promise<Date | null> {
@@ -119,12 +186,13 @@ async function lastSentAt(kind: string): Promise<Date | null> {
 
 /** `livemode` keeps test and live data apart: the mode of the server's key, or null for both. */
 export async function currentSignals(config: AlertConfig, now: Date, livemode: LivemodeFilter): Promise<AlertSignals> {
-	const [disputes, failedInvoices, lastBurstAlertAt, lastWebhookAt, counts] = await Promise.all([
+	const [disputes, failedInvoices, lastBurstAlertAt, lastWebhookAt, counts, conflicts] = await Promise.all([
 		openDisputes(livemode),
 		failedInvoicesSince(new Date(now.getTime() - config.burstHours * HOUR_MS), livemode),
 		lastSentAt("failed-burst"),
 		lastWebhookEventAt(livemode),
 		revenueCounts(now, livemode),
+		paymentConflicts(now),
 	]);
 	return {
 		disputes,
@@ -133,6 +201,7 @@ export async function currentSignals(config: AlertConfig, now: Date, livemode: L
 		lastWebhookAt,
 		runningSubscriptions: counts.running,
 		overdueRenewals: counts.overdueRenewals,
+		conflicts,
 	};
 }
 

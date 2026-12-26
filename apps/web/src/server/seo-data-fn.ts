@@ -7,7 +7,6 @@ import { createServerFn } from "@tanstack/react-start";
 import { getLocale, tl } from "@workspace/i18n";
 import { db } from "@workspace/lib/db/db";
 import { brandKeywords, brandSearchSettings, brandSearchSnapshots } from "@workspace/lib/db/schema";
-import { reserveBudget, settleBudget } from "@workspace/lib/demand";
 import { isLanguageFor, MARKET_LANGUAGES, type MarketLanguage, marketFor } from "@workspace/lib/markets";
 import { type CoverageCounts, dataForSeoConfigured, nightsToFullCoverage } from "@workspace/lib/search-engines";
 import type { BacklinksSnapshot } from "@workspace/lib/search-engines/backlinks-sync";
@@ -22,6 +21,7 @@ import {
 	coveragePages,
 	syncCoverage,
 } from "@workspace/lib/search-engines/coverage-sync";
+import { budgetedBacklinksSync, budgetedRankCheck } from "@workspace/lib/search-engines/paid";
 import {
 	cleanKeywords,
 	MARKETS,
@@ -31,7 +31,6 @@ import {
 } from "@workspace/lib/search-engines/ranks";
 import {
 	checkRanks,
-	ENGINES,
 	type KeywordRow,
 	keywordCount,
 	keywordTable,
@@ -254,14 +253,18 @@ export const setRankMarketFn = createServerFn({ method: "POST" })
 		return { ok: true };
 	});
 
-/** A live SERP task with the AI Overview loaded, rounded up: what one keyword costs on one engine. */
-const RANK_TASK_USD = 0.004;
+const budgetSpent = () =>
+	new Error(
+		tl(
+			"Budget de données de recherche épuisé pour ce mois, ou offre inactive.",
+			"This month's search data budget is spent, or the plan is inactive.",
+		),
+	);
 
 /**
  * New keywords are checked at once so the table isn't empty until next week —
- * at most once an hour (the manual check's slot), and only within the brand's
- * monthly DataForSEO budget, which is zero without an active plan. Otherwise
- * they wait for the weekly pass.
+ * at most once an hour (the manual check's slot), and only within the budget.
+ * Otherwise they wait for the weekly pass.
  */
 async function checkNewKeywords(brandId: string, keywordIds: string[]): Promise<RankCheckResult | null> {
 	if (keywordIds.length === 0 || !dataForSeoConfigured()) return null;
@@ -270,14 +273,7 @@ async function checkNewKeywords(brandId: string, keywordIds: string[]): Promise<
 	} catch {
 		return null;
 	}
-	const reserved = keywordIds.length * ENGINES.length * RANK_TASK_USD;
-	if (!(await reserveBudget(brandId, reserved))) return null;
-	const result = await checkRanks(brandId, { keywordIds }).catch(async (error: unknown) => {
-		await settleBudget(brandId, reserved, 0);
-		throw error;
-	});
-	await settleBudget(brandId, reserved, result.checked * RANK_TASK_USD);
-	return result;
+	return budgetedRankCheck(brandId, { keywordIds });
 }
 
 export const addKeywordsFn = createServerFn({ method: "POST" })
@@ -331,7 +327,10 @@ export const checkRanksFn = createServerFn({ method: "POST" })
 	.handler(async ({ data }) => {
 		await requireBrandWrite(data.brandId);
 		takeManualSlot(`ranks:${data.brandId}`, 60 * MINUTE);
-		return checkRanks(data.brandId);
+		if (!dataForSeoConfigured()) return checkRanks(data.brandId);
+		const result = await budgetedRankCheck(data.brandId);
+		if (!result) throw budgetSpent();
+		return result;
 	});
 
 // ── Links ──────────────────────────────────────────────────────────────────
@@ -372,7 +371,10 @@ export const syncBacklinksFn = createServerFn({ method: "POST" })
 	.handler(async ({ data }) => {
 		await requireBrandWrite(data.brandId);
 		takeManualSlot(`backlinks:${data.brandId}`, 60 * MINUTE);
-		return syncBacklinks(data.brandId);
+		if (!dataForSeoConfigured()) return syncBacklinks(data.brandId);
+		const result = await budgetedBacklinksSync(data.brandId);
+		if (!result) throw budgetSpent();
+		return result;
 	});
 
 export const syncCitedSourcesFn = createServerFn({ method: "POST" })

@@ -4,12 +4,14 @@ import type { ReconcileDeps } from "@workspace/deployment/billing/reconcile";
 import { db } from "@workspace/lib/db/db";
 import { brandKeywords, organizationSettings, subscription } from "@workspace/lib/db/schema";
 import { clientReportDeliveries, clientReportSchedules } from "@workspace/lib/db/schema-agency";
+import { demandBudget } from "@workspace/lib/db/schema-demand";
 import { eq, inArray } from "drizzle-orm";
 import { PgBoss } from "pg-boss";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-vi.mock("../../../../../packages/lib/src/search-engines/ranks-sync", () => ({
-	checkRanks: vi.fn(async () => ({ ok: true })),
+vi.mock("../../../../../packages/lib/src/search-engines/ranks-sync", async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	checkRanks: vi.fn(async () => ({ ok: true, checked: 2, failed: 0, engines: {} })),
 }));
 vi.mock("../../../../../packages/lib/src/search-engines/backlinks-sync", () => ({
 	syncBacklinks: vi.fn(async () => ({ ok: true })),
@@ -20,7 +22,8 @@ vi.mock("../../../../../packages/lib/src/search-engines/cited-sources", async (i
 }));
 
 const { createBrand, deleteBrand } = await import("@/test/integration/stats-fixtures");
-const { reconcileStaleSubscriptions } = await import("@workspace/deployment/billing/reconcile");
+const { endUnpaidCard, reconcileStaleSubscriptions } = await import("@workspace/deployment/billing/reconcile");
+const { stripeRule } = await import("@workspace/lib/mobile-money");
 const { runDueClientReports } = await import("@workspace/deployment/client-reports");
 const { syncAllSearchEngines } = await import("@workspace/lib/search-engines/nightly");
 const ranks = await import("../../../../../packages/lib/src/search-engines/ranks-sync");
@@ -145,6 +148,144 @@ describe("stale subscriptions (PA-02)", () => {
 	});
 });
 
+describe("the reconciliation's batch (PA-05)", () => {
+	const LIMIT = 3;
+	const HOUR = 3_600_000;
+
+	/** Runs the hourly pass at most as many times as it takes to read every live row once. */
+	async function passes(stripe: NonNullable<ReconcileDeps["stripe"]>, now: Date): Promise<void> {
+		const live = await db.select({ id: subscription.id }).from(subscription);
+		for (let pass = 0; pass <= Math.ceil(live.length / LIMIT); pass++) {
+			const result = await reconcileStaleSubscriptions({ stripe, now, limit: LIMIT });
+			if (result.checked === 0) return;
+		}
+	}
+
+	it("reaches a stale row behind rows the key cannot read, and leaves those aside for a day", async () => {
+		const unreadable = await Promise.all(Array.from({ length: LIMIT }, () => brand()));
+		const real = await brand();
+		await db.insert(subscription).values([
+			...unreadable.map((id, i) => ({
+				id: `s_${id}`,
+				plan: "pro",
+				referenceId: id,
+				stripeSubscriptionId: `sub_test_${i}_${RUN}`,
+				status: "active",
+				periodEnd: new Date(NOW.getTime() - (400 + i) * DAY),
+			})),
+			{
+				id: `s_${real}`,
+				plan: "pro",
+				referenceId: real,
+				stripeSubscriptionId: `sub_real_${RUN}`,
+				status: "active",
+				periodEnd: new Date(NOW.getTime() - 10 * DAY),
+			},
+		]);
+		const ended = stripeSubscription(`sub_real_${RUN}`, "canceled", new Date(NOW.getTime() - 10 * DAY));
+		const retrieve = vi.fn(async (id: string) => {
+			if (id === `sub_real_${RUN}`) return ended;
+			throw new Error("No such subscription");
+		});
+		const stripe = { subscriptions: { retrieve } } as unknown as NonNullable<ReconcileDeps["stripe"]>;
+		vi.spyOn(console, "error").mockImplementation(() => undefined);
+		vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+		await passes(stripe, NOW);
+		const [row] = await db.select().from(subscription).where(eq(subscription.referenceId, real));
+		expect(row?.status).toBe("canceled");
+
+		retrieve.mockClear();
+		await reconcileStaleSubscriptions({ stripe, now: new Date(NOW.getTime() + 2 * HOUR), limit: 100 });
+		expect(retrieve.mock.calls.filter(([id]) => String(id).startsWith("sub_test_"))).toHaveLength(0);
+	});
+
+	it("re-reads within a week a live row whose immediate cancellation never arrived", async () => {
+		const id = await brand();
+		const periodEnd = new Date(NOW.getTime() + 200 * DAY);
+		await db.insert(subscription).values({
+			id: `s_${id}`,
+			plan: "pro",
+			referenceId: id,
+			stripeSubscriptionId: `sub_cut_${RUN}`,
+			status: "active",
+			periodEnd,
+		});
+		let stripeSays = "active";
+		const retrieve = vi.fn(async (subId: string) => {
+			if (subId === `sub_cut_${RUN}`) return stripeSubscription(subId, stripeSays, periodEnd);
+			throw new Error("No such subscription");
+		});
+		const stripe = { subscriptions: { retrieve } } as unknown as NonNullable<ReconcileDeps["stripe"]>;
+		await passes(stripe, NOW);
+		stripeSays = "canceled";
+		retrieve.mockClear();
+		await passes(stripe, new Date(NOW.getTime() + DAY));
+		expect(retrieve.mock.calls.filter(([subId]) => subId === `sub_cut_${RUN}`)).toHaveLength(0);
+		await passes(stripe, new Date(NOW.getTime() + 8 * DAY));
+		const [row] = await db.select().from(subscription).where(eq(subscription.referenceId, id));
+		expect(row?.status).toBe("canceled");
+	});
+});
+
+describe("a card refused at renewal (PA-03)", () => {
+	it("is ended at once with its unpaid invoice voided, so mobile money can take over", async () => {
+		const id = await brand();
+		const periodEnd = new Date(NOW.getTime() + 300 * DAY);
+		await db.insert(subscription).values({
+			id: `s_${id}`,
+			plan: "pro",
+			referenceId: id,
+			stripeSubscriptionId: `sub_unpaid_${RUN}`,
+			status: "past_due",
+			periodStart: new Date(NOW.getTime() - 5 * DAY),
+			periodEnd,
+			cancelAtPeriodEnd: true,
+		});
+		// Kept on purpose: an unpaid card set to end must not push a prepaid period back to the end of a period never paid.
+		const [before] = await db.select().from(subscription).where(eq(subscription.referenceId, id));
+		expect(stripeRule(before ?? null).blocked).toBe(true);
+
+		const cancel = vi.fn(async (subId: string) => ({
+			...(stripeSubscription(subId, "canceled", periodEnd) as object),
+			latest_invoice: `in_${RUN}`,
+		}));
+		const voidInvoice = vi.fn(async () => ({}));
+		const stripe = { subscriptions: { cancel }, invoices: { voidInvoice } } as unknown as Parameters<
+			typeof endUnpaidCard
+		>[1]["stripe"];
+		vi.spyOn(console, "warn").mockImplementation(() => undefined);
+		expect(await endUnpaidCard(id, { stripe })).toBe(true);
+		expect(cancel).toHaveBeenCalledWith(`sub_unpaid_${RUN}`);
+		expect(voidInvoice).toHaveBeenCalledWith(`in_${RUN}`);
+		const [after] = await db.select().from(subscription).where(eq(subscription.referenceId, id));
+		expect(after?.status).toBe("canceled");
+		expect(stripeRule(after ?? null).blocked).toBe(false);
+
+		cancel.mockClear();
+		expect(await endUnpaidCard(id, { stripe })).toBe(false);
+		expect(cancel).not.toHaveBeenCalled();
+	});
+
+	it("leaves a card that pays alone", async () => {
+		const id = await brand();
+		await db.insert(subscription).values({
+			id: `s_${id}`,
+			plan: "pro",
+			referenceId: id,
+			stripeSubscriptionId: `sub_paying_${RUN}`,
+			status: "active",
+			periodEnd: new Date(NOW.getTime() + 20 * DAY),
+		});
+		const cancel = vi.fn();
+		const stripe = { subscriptions: { cancel }, invoices: { voidInvoice: vi.fn() } } as unknown as Parameters<
+			typeof endUnpaidCard
+		>[1]["stripe"];
+		expect(await endUnpaidCard(id, { stripe })).toBe(false);
+		expect(cancel).not.toHaveBeenCalled();
+	});
+});
+
 describe("nightly paid search data (WK-04)", () => {
 	it("reads positions only for brands whose plan carries a budget", async () => {
 		vi.stubEnv("DEPLOYMENT_MODE", "cloud");
@@ -170,6 +311,31 @@ describe("nightly paid search data (WK-04)", () => {
 		const checked = vi.mocked(ranks.checkRanks).mock.calls.map(([id]) => id);
 		expect(checked).toContain(paid);
 		expect(checked).not.toContain(unpaid);
+		const [booked] = await db.select().from(demandBudget).where(eq(demandBudget.brandId, paid));
+		expect(booked?.reservedUsd).toBeCloseTo(2 * 0.004);
+		vi.unstubAllEnvs();
+	});
+
+	it("leaves positions for next month once the brand's budget is spent", async () => {
+		vi.stubEnv("DEPLOYMENT_MODE", "cloud");
+		vi.stubEnv("DATAFORSEO_LOGIN", "login");
+		vi.stubEnv("DATAFORSEO_PASSWORD", "password");
+		const spent = await brand();
+		await db.insert(subscription).values({
+			id: `s_${spent}`,
+			plan: "pro",
+			referenceId: spent,
+			stripeSubscriptionId: `sub_spent_${RUN}`,
+			status: "active",
+			periodStart: new Date(NOW.getTime() - DAY),
+			periodEnd: new Date(NOW.getTime() + 20 * DAY),
+		});
+		await db.insert(brandKeywords).values({ brandId: spent, keyword: `kw ${RUN}` });
+		await db.insert(demandBudget).values({ brandId: spent, month: NOW.toISOString().slice(0, 7), reservedUsd: 3 });
+		vi.mocked(ranks.checkRanks).mockClear();
+		vi.spyOn(console, "error").mockImplementation(() => undefined);
+		await syncAllSearchEngines(NOW);
+		expect(vi.mocked(ranks.checkRanks).mock.calls.map(([id]) => id)).not.toContain(spent);
 		vi.unstubAllEnvs();
 	});
 });

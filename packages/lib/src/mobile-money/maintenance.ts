@@ -8,7 +8,7 @@
  */
 
 import { PREPAID_REMINDER_DAYS, prepaidGraceEndsAt } from "@workspace/config/mobile-money";
-import { and, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, eq, gt, gte, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { db } from "../db/db";
 import { subscription } from "../db/schema";
 import { mobileMoneyPayments, mobileMoneyWebhookReceipts, prepaidPlans } from "../db/schema-mobile-money";
@@ -21,6 +21,7 @@ import {
 	lockOrganizationPeriod,
 	type PaymentRow,
 	PENDING_WINDOW_MS,
+	stillPayable,
 } from "./payments";
 import { trackRefunds } from "./refunds";
 import type { FetchLike } from "./types";
@@ -56,15 +57,8 @@ export async function reconcilePending(options: { now?: Date; fetchImpl?: FetchL
 		.from(mobileMoneyPayments)
 		.where(
 			and(
-				or(
-					eq(mobileMoneyPayments.status, "pending"),
-					// A failed attempt can be followed by a paid one on the same page: asked again for two days.
-					and(
-						inArray(mobileMoneyPayments.status, ["failed", "expired"]),
-						isNotNull(mobileMoneyPayments.paymentUrl),
-						gte(mobileMoneyPayments.createdAt, windowStart),
-					),
-				),
+				// A failed attempt can be followed by a paid one on the same page: asked again for two days.
+				stillPayable(now),
 				or(
 					isNull(mobileMoneyPayments.lastCheckedAt),
 					lt(mobileMoneyPayments.lastCheckedAt, new Date(now.getTime() - RECHECK_AFTER_MS)),

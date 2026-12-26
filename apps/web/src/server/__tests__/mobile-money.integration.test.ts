@@ -3,6 +3,7 @@ import { gzipSync } from "node:zlib";
 import { addMonths, PREPAID_GRACE_DAYS, type PrepaidMonths } from "@workspace/config/mobile-money";
 import { PLANS } from "@workspace/config/plans";
 import { activateFreePlan } from "@workspace/lib/agency";
+import { paymentConflicts } from "@workspace/lib/billing/alerts";
 import { db } from "@workspace/lib/db/db";
 import { organization, subscription } from "@workspace/lib/db/schema";
 import {
@@ -41,6 +42,7 @@ import {
 } from "@workspace/lib/mobile-money";
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { mobileMoneyOptions } from "@/server/mobile-money-core";
 
 /** The console's server functions as the browser calls them: input validated, then the handler. */
 type Schema = { parse: (input: unknown) => unknown };
@@ -478,6 +480,61 @@ describe("one way to pay at a time", () => {
 		// The card subscription still runs until its end, and wins until then.
 		expect((await getOrgEntitlements(orgId, { mode: "cloud" })).planKey).toBe("basic");
 		await db.delete(subscription).where(eq(subscription.referenceId, orgId));
+	});
+
+	it("holds a payment confirmed while a renewing card covers the period for review, granting nothing", async () => {
+		const orgId = await createOrg();
+		const payment = await checkout(orgId);
+		// The customer paid by card while the mobile money approval was slow.
+		await db.insert(subscription).values({
+			id: `sub-${orgId}`,
+			plan: "pro",
+			referenceId: orgId,
+			status: "active",
+			periodEnd: new Date(Date.now() + CARD_DAYS_LEFT * DAY),
+			cancelAtPeriodEnd: false,
+		});
+		const outcome = await pay(payment);
+		expect(outcome.state).toBe("review");
+		expect(await paymentOf(payment.id)).toMatchObject({ status: "review", failureReason: "stripe_active" });
+		expect((await paymentConflicts(new Date())).map((conflict) => conflict.id)).toContain(`mm:${payment.id}`);
+		expect(await prepaidOf(orgId)).toBeUndefined();
+		await db.delete(subscription).where(eq(subscription.referenceId, orgId));
+	});
+
+	it("offers to end a card refused at renewal instead of asking to cancel it in the portal", async () => {
+		const orgId = await createOrg();
+		await db.insert(subscription).values({
+			id: `sub-${orgId}`,
+			plan: "pro",
+			referenceId: orgId,
+			status: "past_due",
+			periodStart: new Date(Date.now() - DAY),
+			periodEnd: new Date(Date.now() + CARD_DAYS_LEFT * DAY),
+			cancelAtPeriodEnd: true,
+		});
+		expect((await mobileMoneyOptions(orgId)).blocker).toBe("card_unpaid");
+		await db
+			.update(subscription)
+			.set({ status: "active", cancelAtPeriodEnd: false })
+			.where(eq(subscription.referenceId, orgId));
+		expect((await mobileMoneyOptions(orgId)).blocker).toBe("stripe_active");
+		await db.delete(subscription).where(eq(subscription.referenceId, orgId));
+	});
+
+	it("holds a payment confirmed after its organization was erased for review", async () => {
+		const orgId = await createOrg();
+		const payment = await checkout(orgId);
+		await db.delete(organization).where(eq(organization.id, orgId));
+		const outcome = await pay(payment);
+		expect(outcome.state).toBe("review");
+		expect(await paymentOf(payment.id)).toMatchObject({
+			status: "review",
+			failureReason: "organization_erased",
+			organizationId: null,
+		});
+		expect((await paymentConflicts(new Date())).map((conflict) => conflict.id)).toContain(`mm:${payment.id}`);
+		await db.delete(mobileMoneyPayments).where(eq(mobileMoneyPayments.id, payment.id));
 	});
 
 	it("tells the card checkout that a prepaid period is running", async () => {

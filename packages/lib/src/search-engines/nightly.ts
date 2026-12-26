@@ -8,11 +8,10 @@ import { eq, sql } from "drizzle-orm";
 import { db } from "../db/db";
 import { brandKeywords, brandSearchSettings, brands } from "../db/schema";
 import { monthlyBudget } from "../demand/budget";
-import { syncBacklinks } from "./backlinks-sync";
 import { syncCitedSources } from "./cited-sources";
 import { syncCoverage } from "./coverage-sync";
 import { dataForSeoConfigured } from "./dataforseo";
-import { checkRanks } from "./ranks-sync";
+import { budgetedBacklinksSync, budgetedRankCheck } from "./paid";
 import { runIndexNow, syncBing, syncGoogle } from "./sync";
 
 export interface NightlyResult {
@@ -58,15 +57,19 @@ async function weeklyTasks(
 	result: NightlyResult,
 ): Promise<void> {
 	const week = 6.5 * 24;
-	// DataForSEO is paid per request: only for brands whose plan carries a budget (none once the plan ends).
+	// DataForSEO is paid per request: booked against the brand's budget (none once the plan ends).
 	const paidWork = keywords > 0 || Boolean(settings?.backlinksCheckedAt);
 	if (paidWork && dataForSeoConfigured() && (await monthlyBudget(brandId)) > 0) {
-		if (keywords > 0 && olderThan(settings?.ranksCheckedAt, week, now) && (await checkRanks(brandId)).ok) {
+		if (
+			keywords > 0 &&
+			olderThan(settings?.ranksCheckedAt, week, now) &&
+			(await budgetedRankCheck(brandId, { now }))?.ok
+		) {
 			result.ranks++;
 		}
-		// Links are paid per request: only for brands that asked for them once.
+		// Links only for brands that asked for them once.
 		if (settings?.backlinksCheckedAt && olderThan(settings.backlinksCheckedAt, week, now)) {
-			if ((await syncBacklinks(brandId, now)).ok) result.backlinks++;
+			if ((await budgetedBacklinksSync(brandId, now))?.ok) result.backlinks++;
 		}
 	}
 	if (olderThan(settings?.citedSourcesCheckedAt, week, now)) {

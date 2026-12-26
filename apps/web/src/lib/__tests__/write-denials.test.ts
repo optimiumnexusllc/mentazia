@@ -1,5 +1,6 @@
+import { resolveEntitlements } from "@workspace/config/entitlements";
 import { runWithLocale } from "@workspace/i18n/server";
-import { WriteDeniedError } from "@workspace/lib/entitlements";
+import { decideCadenceOverride, WriteDeniedError } from "@workspace/lib/entitlements";
 import { describe, expect, it } from "vitest";
 import { writeDenialMessage } from "../write-denials";
 
@@ -24,6 +25,22 @@ describe("plan limits shown to a French reader", () => {
 		const error = new WriteDeniedError("platform-picks-exceeded", "Your plan tracks up to 1 platform per brand.");
 		expect(runWithLocale("fr", () => writeDenialMessage(error))).toBe(
 			"Votre offre suit jusqu’à 1 plateforme par marque.",
+		);
+	});
+
+	it("says a weekly plan's rate as it is, not as zero times a day", () => {
+		const weekly = resolveEntitlements({
+			mode: "cloud",
+			subscription: { status: "active", plan: "pro", periodEnd: new Date("2099-01-01") },
+			premiumAddonQuantity: 0,
+			overrides: { standardRunsPerDay: 1 / 7 },
+			now: new Date("2026-01-01"),
+		});
+		const decision = decideCadenceOverride(weekly, 24);
+		if (decision.allowed) throw new Error("expected a denial");
+		expect(decision.message).toBe("Your plan samples once a week; a cadence override can only slow that down.");
+		expect(runWithLocale("fr", () => writeDenialMessage(received(decision.code, decision.message)))).toBe(
+			"Votre offre interroge une fois par semaine ; une cadence personnalisée peut seulement la ralentir.",
 		);
 	});
 

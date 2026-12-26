@@ -83,6 +83,7 @@ const DENIALS: Record<WriteDenialCode, (message: string) => string> = {
 		);
 	},
 	"cadence-faster-than-plan": (message) => {
+		if (message.includes(" week")) return weeklyCadence(message);
 		const [runs] = numbersIn(message);
 		return runs === undefined
 			? tl(
@@ -110,6 +111,18 @@ const DENIALS: Record<WriteDenialCode, (message: string) => string> = {
 			: tl(`Une marque peut avoir au plus ${cap} concurrents.`, `A brand may have at most ${cap} competitors.`);
 	},
 };
+
+function weeklyCadence(message: string): string {
+	const [runs] = numbersIn(message);
+	const rate =
+		runs === undefined
+			? tl("une fois par semaine", "once a week")
+			: tl(`${runs} fois par semaine`, `${runs} times per week`);
+	return tl(
+		`Votre offre interroge ${rate} ; une cadence personnalisée peut seulement la ralentir.`,
+		`Your plan samples ${rate}; a cadence override can only slow that down.`,
+	);
+}
 
 function numbersIn(message: string): number[] {
 	return (message.match(WHOLE_NUMBER) ?? []).map(Number);

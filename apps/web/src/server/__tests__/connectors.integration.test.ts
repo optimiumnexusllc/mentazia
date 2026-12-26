@@ -1,6 +1,6 @@
 import { createHmac, randomUUID } from "node:crypto";
 import type { HopRequest, HopResponse } from "@workspace/lib/apply";
-import { db } from "@workspace/lib/db/db";
+import { databasePoolMax, db } from "@workspace/lib/db/db";
 import { member, user } from "@workspace/lib/db/schema";
 import { applyEvents, brandHostedFiles } from "@workspace/lib/db/schema-apply";
 import { brandConnectors, connectorEvents, connectorOauthStates } from "@workspace/lib/db/schema-cms";
@@ -651,4 +651,16 @@ describe("Shopify OAuth", () => {
 		expect((await shopifyWebhookResponse(request(signature))).status).toBe(HTTP_OK);
 		expect(await connectorRowOf(brandId)).toBeUndefined();
 	});
+});
+
+describe("refreshing credentials", () => {
+	it("needs one pooled connection each, so as many refreshes as the pool holds all get through", async () => {
+		const brandIds = Array.from({ length: databasePoolMax() }, () => `refresh-${randomUUID()}`);
+		const outcomes = await Promise.allSettled(
+			brandIds.map((id) => connectors.refreshStored(connectors.shopifyConnector, id, async (latest) => latest)),
+		);
+		expect(outcomes.map((outcome) => (outcome.status === "rejected" ? outcome.reason?.code : "fulfilled"))).toEqual(
+			brandIds.map(() => "not-connected"),
+		);
+	}, 40_000);
 });

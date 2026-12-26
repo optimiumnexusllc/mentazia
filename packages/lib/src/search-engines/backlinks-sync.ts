@@ -25,6 +25,12 @@ export interface BacklinksSnapshot {
 
 const MAX_COMPETITORS = 5;
 
+/**
+ * What one sync is booked at against the brand's DataForSEO budget, rounded up:
+ * at most 4 + 2 × MAX_COMPETITORS requests at $0.02, plus their rows.
+ */
+export const BACKLINKS_SYNC_USD = 0.4;
+
 export async function syncBacklinks(
 	brandId: string,
 	now = new Date(),

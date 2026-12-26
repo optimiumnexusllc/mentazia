@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db/db";
 import { brands, organization, rateLimit, session, usageEvents, user } from "./db/schema";
@@ -115,5 +115,18 @@ describe("purgeExpiredData", () => {
 			usageDays: 100,
 			webhookDays: 90,
 		});
+	});
+});
+
+describe("the webhook purge's cascade", () => {
+	it("finds an event's deliveries by index, not by reading the whole table", async () => {
+		const rows = await db.execute<{ first: string }>(sql`
+			select a.attname as first
+			from pg_index i
+			join pg_class t on t.oid = i.indrelid
+			join pg_attribute a on a.attrelid = t.oid and a.attnum = i.indkey[0]
+			where t.relname = 'webhook_deliveries'
+		`);
+		expect(rows.rows.map((row) => row.first)).toContain("event_id");
 	});
 });

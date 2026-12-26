@@ -338,6 +338,7 @@ describe("the follow-up figures", () => {
 				lastWebhookAt: null,
 				runningSubscriptions: 1,
 				overdueRenewals: 1,
+				conflicts: [],
 			},
 			{ burstThreshold: 3, burstHours: 24 },
 			NOW,

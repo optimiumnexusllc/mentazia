@@ -91,7 +91,7 @@ const { revokeProspectShareFn, shareProspectFn } = await import("@/server/portfo
 const { updatePromptsFn } = await import("@/server/prompts");
 const { createBrandInOrgFn, updateBrandFn, updateCompetitors } = await import("@/server/brands");
 const { savePromptConversationFn } = await import("@/server/lab-fn");
-const { addKeywordsFn, removeKeywordsFn } = await import("@/server/seo-data-fn");
+const { addKeywordsFn, checkRanksFn, removeKeywordsFn, syncBacklinksFn } = await import("@/server/seo-data-fn");
 const { ANALYZE_BRAND_RUNS_PER_DAY } = await import("@workspace/lib/constants");
 
 const TAG_CHARS = 8;
@@ -383,5 +383,32 @@ describe("rank checks of new keywords", () => {
 		const added = await inCloud(() => addKeywordsFn({ data: { brandId: free?.id as string, text: "crm pme" } }));
 		expect(added).toMatchObject({ added: 1, check: null });
 		expect(outbound).not.toHaveBeenCalled();
+	});
+
+	it("send nothing by hand either, for rank checks and links, without an active plan", async () => {
+		const brandId = FREE_BRANDS[1] as string;
+		await db
+			.insert(brandKeywords)
+			.values(Array.from({ length: 10 }, (_, i) => ({ brandId, keyword: `mot ${i}`, source: "manual" })));
+		outbound.mockClear();
+		as(ADMIN);
+		const outcomes = await inCloud(() =>
+			Promise.all([failure(checkRanksFn({ data: { brandId } })), failure(syncBacklinksFn({ data: { brandId } }))]),
+		);
+		for (const outcome of outcomes) expect(outcome).toMatch(/budget de données de recherche|search data budget/i);
+		expect(outbound).not.toHaveBeenCalled();
+	});
+
+	it("stop a manual link refresh at the month's budget", async () => {
+		vi.stubEnv("DEMAND_MONTHLY_BUDGET_USD", "0.01");
+		outbound.mockClear();
+		as(MEMBER);
+		try {
+			const outcome = await failure(syncBacklinksFn({ data: { brandId: BRAND } }));
+			expect(outcome).toMatch(/budget de données de recherche|search data budget/i);
+			expect(outbound).not.toHaveBeenCalled();
+		} finally {
+			vi.stubEnv("DEMAND_MONTHLY_BUDGET_USD", "");
+		}
 	});
 });

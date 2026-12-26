@@ -5,6 +5,7 @@
  */
 
 import { and, eq } from "drizzle-orm";
+import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { z } from "zod";
 import { ApplyError } from "../apply/errors";
 import type {
@@ -133,7 +134,8 @@ async function oneAtATime<T>(key: string, work: () => Promise<T>): Promise<T> {
  * Serialized across processes by an advisory lock held on its own connection, not by a row lock inside a
  * transaction: the provider's answer (seconds) never keeps a transaction open or the row locked, and the
  * rotated pair is written in a short statement of its own. The lock is released with the connection if
- * anything goes wrong, so a crash never leaves it held.
+ * anything goes wrong, so a crash never leaves it held. Reads and writes go through that same connection:
+ * asking the pool for a second one while holding the first can exhaust it.
  */
 export async function refreshStored<S, C>(
 	definition: ConnectorDefinition<S, C>,
@@ -146,7 +148,7 @@ export async function refreshStored<S, C>(
 	try {
 		await client.query("select pg_advisory_lock(hashtext($1))", [key]);
 		try {
-			return await refreshLocked(definition, brandId, work);
+			return await refreshLocked(drizzle({ client }), definition, brandId, work);
 		} finally {
 			await client.query("select pg_advisory_unlock(hashtext($1))", [key]).catch((error: Error) => {
 				broken = error;
@@ -158,12 +160,13 @@ export async function refreshStored<S, C>(
 }
 
 async function refreshLocked<S, C>(
+	conn: NodePgDatabase,
 	definition: ConnectorDefinition<S, C>,
 	brandId: string,
 	work: (latest: StoredCredentials<C>) => Promise<StoredCredentials<C>>,
 ): Promise<StoredCredentials<C>> {
 	const where = and(eq(brandConnectors.brandId, brandId), eq(brandConnectors.platform, definition.platform));
-	const [row] = await db.select().from(brandConnectors).where(where).limit(1);
+	const [row] = await conn.select().from(brandConnectors).where(where).limit(1);
 	if (!row) throw new ApplyError("not-connected");
 	const latest = {
 		credentials: openCredentials(definition as ConnectorDefinition<unknown, C>, row.credentialsSealed),
@@ -172,7 +175,7 @@ async function refreshLocked<S, C>(
 	const next = await work(latest);
 	if (next === latest) return next;
 	const save = () =>
-		db
+		conn
 			.update(brandConnectors)
 			.set({ credentialsSealed: sealCredentials(next.credentials), accessExpiresAt: next.accessExpiresAt })
 			// A reconnection saved meanwhile wins over this refresh.
