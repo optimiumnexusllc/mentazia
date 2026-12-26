@@ -61,12 +61,10 @@ jobs:
     steps:
       - name: Version and image names
         id: meta
-        env:
-          TAG: ${{ github.ref_name }}
         run: |
-          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Tag $TAG is not vX.Y.Z"; exit 1; }
+          [[ "$GITHUB_REF" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$GITHUB_REF is not a tag vX.Y.Z"; exit 1; }
           {
-            echo "version=${TAG#v}"
+            echo "version=${GITHUB_REF_NAME#v}"
             echo "prefix=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
             echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           } >>"$GITHUB_OUTPUT"
