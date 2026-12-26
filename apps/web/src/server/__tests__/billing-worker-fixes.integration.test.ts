@@ -139,6 +139,86 @@ describe("stale subscriptions (PA-02)", () => {
 	});
 });
 
+describe("the reconciliation's batch (PA-05)", () => {
+	const LIMIT = 3;
+	const HOUR = 3_600_000;
+
+	/** Runs the hourly pass at most as many times as it takes to read every live row once. */
+	async function passes(stripe: NonNullable<ReconcileDeps["stripe"]>, now: Date): Promise<void> {
+		const live = await db.select({ id: subscription.id }).from(subscription);
+		for (let pass = 0; pass <= Math.ceil(live.length / LIMIT); pass++) {
+			const result = await reconcileStaleSubscriptions({ stripe, now, limit: LIMIT });
+			if (result.checked === 0) return;
+		}
+	}
+
+	it("reaches a stale row behind rows the key cannot read, and leaves those aside for a day", async () => {
+		const unreadable = await Promise.all(Array.from({ length: LIMIT }, () => brand()));
+		const real = await brand();
+		await db.insert(subscription).values([
+			...unreadable.map((id, i) => ({
+				id: `s_${id}`,
+				plan: "pro",
+				referenceId: id,
+				stripeSubscriptionId: `sub_test_${i}_${RUN}`,
+				status: "active",
+				periodEnd: new Date(NOW.getTime() - (400 + i) * DAY),
+			})),
+			{
+				id: `s_${real}`,
+				plan: "pro",
+				referenceId: real,
+				stripeSubscriptionId: `sub_real_${RUN}`,
+				status: "active",
+				periodEnd: new Date(NOW.getTime() - 10 * DAY),
+			},
+		]);
+		const ended = stripeSubscription(`sub_real_${RUN}`, "canceled", new Date(NOW.getTime() - 10 * DAY));
+		const retrieve = vi.fn(async (id: string) => {
+			if (id === `sub_real_${RUN}`) return ended;
+			throw new Error("No such subscription");
+		});
+		const stripe = { subscriptions: { retrieve } } as unknown as NonNullable<ReconcileDeps["stripe"]>;
+		vi.spyOn(console, "error").mockImplementation(() => undefined);
+		vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+		await passes(stripe, NOW);
+		const [row] = await db.select().from(subscription).where(eq(subscription.referenceId, real));
+		expect(row?.status).toBe("canceled");
+
+		retrieve.mockClear();
+		await reconcileStaleSubscriptions({ stripe, now: new Date(NOW.getTime() + 2 * HOUR), limit: 100 });
+		expect(retrieve.mock.calls.filter(([id]) => String(id).startsWith("sub_test_"))).toHaveLength(0);
+	});
+
+	it("re-reads within a week a live row whose immediate cancellation never arrived", async () => {
+		const id = await brand();
+		const periodEnd = new Date(NOW.getTime() + 200 * DAY);
+		await db.insert(subscription).values({
+			id: `s_${id}`,
+			plan: "pro",
+			referenceId: id,
+			stripeSubscriptionId: `sub_cut_${RUN}`,
+			status: "active",
+			periodEnd,
+		});
+		let stripeSays = "active";
+		const retrieve = vi.fn(async (subId: string) => {
+			if (subId === `sub_cut_${RUN}`) return stripeSubscription(subId, stripeSays, periodEnd);
+			throw new Error("No such subscription");
+		});
+		const stripe = { subscriptions: { retrieve } } as unknown as NonNullable<ReconcileDeps["stripe"]>;
+		await passes(stripe, NOW);
+		stripeSays = "canceled";
+		retrieve.mockClear();
+		await passes(stripe, new Date(NOW.getTime() + DAY));
+		expect(retrieve.mock.calls.filter(([subId]) => subId === `sub_cut_${RUN}`)).toHaveLength(0);
+		await passes(stripe, new Date(NOW.getTime() + 8 * DAY));
+		const [row] = await db.select().from(subscription).where(eq(subscription.referenceId, id));
+		expect(row?.status).toBe("canceled");
+	});
+});
+
 describe("nightly paid search data (WK-04)", () => {
 	it("reads positions only for brands whose plan carries a budget", async () => {
 		vi.stubEnv("DEPLOYMENT_MODE", "cloud");

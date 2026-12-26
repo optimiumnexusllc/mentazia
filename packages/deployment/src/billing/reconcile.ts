@@ -1,14 +1,16 @@
 /**
  * The webhook is the usual writer of subscription rows, but @better-auth/stripe answers 200 even when its
  * handler fails and applies events in arrival order, so a lost or late delivery can leave a row "active"
- * after Stripe ended it. This second writer re-reads from Stripe every live row whose period is over and
- * writes what Stripe says, the same fields the plugin writes.
+ * after Stripe ended it. This second writer re-reads from Stripe every live row whose period is over, and every
+ * other live row once a week (an immediate cancellation whose webhook was lost), and writes what Stripe says, the
+ * same fields the plugin writes.
  */
 
 import { catalogPriceKey, catalogPriceRole, knownCatalogPrices } from "@workspace/lib/billing/catalog-prices";
 import { db } from "@workspace/lib/db/db";
 import { subscription } from "@workspace/lib/db/schema";
-import { and, asc, eq, inArray, isNotNull, lt } from "drizzle-orm";
+import { billingReconcileAttempts } from "@workspace/lib/db/schema-billing";
+import { and, asc, eq, getTableColumns, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 import { extractPremiumAddonQuantity, isPremiumAddonItem, savePremiumAddonQuantity } from "./addon";
 import { getStripeClient } from "./stripe-client";
@@ -17,6 +19,9 @@ const LIVE_STATUSES = ["active", "trialing", "past_due"];
 /** Stripe renews at the period end; an hour later the webhook should have moved the period. */
 const MS_PER_SECOND = 1000;
 const STALE_AFTER_MS = 3_600_000;
+/** A row Stripe would not answer about is asked again after a day, any other live row after a week. */
+const FAILED_RETRY_MS = 86_400_000;
+const RECHECK_MS = 7 * FAILED_RETRY_MS;
 export const RECONCILE_BATCH = 100;
 
 export interface ReconcileDeps {
@@ -87,21 +92,44 @@ async function reconcileRow(
 	return true;
 }
 
-/** Idempotent and bounded: rows Stripe confirms leave the stale set, and one run reads at most `limit` of them. */
-export async function reconcileStaleSubscriptions(deps: ReconcileDeps = {}): Promise<ReconcileResult> {
-	const now = deps.now ?? new Date();
-	const rows = await db
-		.select()
+function dueRows(now: Date, limit: number) {
+	const ago = (ms: number) => new Date(now.getTime() - ms);
+	const attempt = billingReconcileAttempts;
+	return db
+		.select(getTableColumns(subscription))
 		.from(subscription)
+		.leftJoin(attempt, eq(attempt.subscriptionId, subscription.id))
 		.where(
 			and(
 				inArray(subscription.status, LIVE_STATUSES),
 				isNotNull(subscription.stripeSubscriptionId),
-				lt(subscription.periodEnd, new Date(now.getTime() - STALE_AFTER_MS)),
+				or(
+					isNull(attempt.attemptedAt),
+					lt(attempt.attemptedAt, ago(RECHECK_MS)),
+					and(
+						lt(subscription.periodEnd, ago(STALE_AFTER_MS)),
+						lt(attempt.attemptedAt, ago(STALE_AFTER_MS)),
+						or(eq(attempt.failed, false), lt(attempt.attemptedAt, ago(FAILED_RETRY_MS))),
+					),
+				),
 			),
 		)
-		.orderBy(asc(subscription.periodEnd))
-		.limit(deps.limit ?? RECONCILE_BATCH);
+		// Never asked first, then the longest unasked: rows that fail every time cannot hold up the others.
+		.orderBy(sql`${attempt.attemptedAt} asc nulls first`, asc(subscription.periodEnd))
+		.limit(limit);
+}
+
+async function recordAttempt(subscriptionId: string, now: Date, failed: boolean): Promise<void> {
+	await db
+		.insert(billingReconcileAttempts)
+		.values({ subscriptionId, attemptedAt: now, failed })
+		.onConflictDoUpdate({ target: billingReconcileAttempts.subscriptionId, set: { attemptedAt: now, failed } });
+}
+
+/** Idempotent and bounded: one run reads at most `limit` rows, each at most once an hour. */
+export async function reconcileStaleSubscriptions(deps: ReconcileDeps = {}): Promise<ReconcileResult> {
+	const now = deps.now ?? new Date();
+	const rows = await dueRows(now, deps.limit ?? RECONCILE_BATCH);
 	const result: ReconcileResult = { checked: rows.length, updated: 0, failed: 0 };
 	if (rows.length === 0) return result;
 
@@ -110,16 +138,19 @@ export async function reconcileStaleSubscriptions(deps: ReconcileDeps = {}): Pro
 	// One at a time: a run never bursts the Stripe rate limit.
 	await rows.reduce(async (previous, row) => {
 		await previous;
+		let failed = false;
 		try {
 			if (await reconcileRow(row as Row & { stripeSubscriptionId: string }, stripe, known)) result.updated += 1;
 		} catch (error) {
 			// A row the key cannot read (other mode, deleted account) stays as it is; entitlements pause it after a week.
+			failed = true;
 			result.failed += 1;
 			console.error(
 				`[billing] could not reconcile ${row.stripeSubscriptionId}:`,
 				error instanceof Error ? error.message : error,
 			);
 		}
+		await recordAttempt(row.id, now, failed);
 	}, Promise.resolve());
 	return result;
 }

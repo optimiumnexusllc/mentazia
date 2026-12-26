@@ -12,7 +12,7 @@ import {
 	uniqueIndex,
 	uuid,
 } from "drizzle-orm/pg-core";
-import { organization } from "./schema-auth";
+import { organization, subscription } from "./schema-auth";
 
 export type BillingEventStatus = "processed" | "failed" | "ignored";
 export type BillingEventSource = "webhook" | "backfill";
@@ -217,3 +217,15 @@ export const billingCatalogPrices = pgTable(
 ).enableRLS();
 
 export type BillingCatalogPrice = typeof billingCatalogPrices.$inferSelect;
+
+/**
+ * When the hourly reconciliation last asked Stripe about a subscription row, and whether Stripe answered:
+ * the batch goes to the rows asked about longest ago, so rows the key cannot read never hold it up.
+ */
+export const billingReconcileAttempts = pgTable("billing_reconcile_attempts", {
+	subscriptionId: text("subscription_id")
+		.primaryKey()
+		.references(() => subscription.id, { onDelete: "cascade" }),
+	attemptedAt: timestamp("attempted_at", { withTimezone: true }).notNull(),
+	failed: boolean("failed").notNull().default(false),
+}).enableRLS();

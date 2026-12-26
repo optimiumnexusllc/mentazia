@@ -228,6 +228,8 @@ export const webhookDeliveries = pgTable(
 		uniqueIndex("webhook_deliveries_endpoint_event_idx").on(table.endpointId, table.eventId),
 		index("webhook_deliveries_due_idx").on(table.status, table.nextAttemptAt),
 		index("webhook_deliveries_endpoint_created_idx").on(table.endpointId, table.createdAt),
+		// The cascade from a purged event finds its deliveries through this.
+		index("webhook_deliveries_event_idx").on(table.eventId),
 	],
 ).enableRLS();
 
