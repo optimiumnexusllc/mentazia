@@ -33,6 +33,14 @@ export default function MissingEnvPage({ mode, missing }: MissingEnvPageProps) {
 					</p>
 				) : null}
 				{sortedMissing.length > 0 ? (
+					<p className="text-muted-foreground">
+						{tl(
+							"Chaque variable est décrite en anglais, comme dans la référence des variables d’environnement.",
+							"Each variable is described as in the environment variable reference.",
+						)}
+					</p>
+				) : null}
+				{sortedMissing.length > 0 ? (
 					<ul className="space-y-3 rounded-md border bg-background p-4">
 						{sortedMissing.map((item) => (
 							<li key={item.id} className="flex flex-col gap-1">
