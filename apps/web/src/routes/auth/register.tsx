@@ -252,14 +252,21 @@ function CheckYourEmail({ email, returnTo }: { email: string; returnTo?: string 
 		}
 	}
 
+	// The email leaves in the background: the page cannot know it arrived, only that it was asked for.
 	return (
 		<FullPageCard
 			title="Vérifiez vos e-mails"
-			subtitle={tl(`Nous avons envoyé un lien de vérification à ${email}`, `We sent a verification link to ${email}`)}
+			subtitle={tl(
+				`Un lien de vérification part vers ${email}.`,
+				`A verification link is on its way to ${email}.`,
+			)}
 		>
 			<div className="space-y-4 w-full">
 				<p className="text-sm text-muted-foreground text-center">
-					Cliquez sur le lien reçu pour vérifier votre adresse et commencer. Le lien expire, ne tardez pas.
+					{tl(
+						"Cliquez sur le lien reçu pour vérifier votre adresse et commencer. Le lien expire, ne tardez pas. Rien reçu après 5 minutes ? Vérifiez l’adresse et vos indésirables, puis renvoyez l’e-mail.",
+						"Click the link you receive to verify your address and get started. The link expires, so don’t wait. Nothing after 5 minutes? Check the address and your spam folder, then send the email again.",
+					)}
 				</p>
 				{resendError && (
 					<Alert variant="destructive">

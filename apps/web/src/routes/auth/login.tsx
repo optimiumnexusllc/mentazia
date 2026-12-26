@@ -200,7 +200,10 @@ function SignInFailed({ error }: { error: string }) {
 
 function signInErrorMessage(error: { code?: string; message?: string }, isCloud?: boolean) {
 	if (isCloud && error.code === "EMAIL_NOT_VERIFIED") {
-		return "Vérifiez d’abord votre e-mail : nous venons de vous renvoyer un lien de vérification.";
+		return tl(
+			"Vérifiez d’abord votre e-mail : un nouveau lien de vérification part vers cette adresse. Rien reçu après 5 minutes ? Regardez dans vos indésirables.",
+			"Verify your email first: a new verification link is on its way to this address. Nothing after 5 minutes? Check your spam folder.",
+		);
 	}
 	if (isCaptchaRejection(error)) return CAPTCHA_FAILED_MESSAGE;
 	return authErrorMessage(error, "E-mail ou mot de passe incorrect");
