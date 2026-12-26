@@ -129,6 +129,22 @@ test_target_without_release_repo_is_source() {
 	assert_eq "$(release_target)" source
 }
 
+test_repo_is_read_from_the_installed_archive() {
+	printf 'Acme/mentazia\n' >"$APP_DIR/RELEASE_REPO"
+	assert_eq "$(_release_repo)" "$REPO"
+	assert_eq "$(_release_image_repo)" "$IMAGES"
+	set_env MENTAZIA_RELEASE_REPO Other/mentazia
+	assert_eq "$(_release_repo)" Other/mentazia ".env d'abord"
+}
+
+test_archive_install_never_falls_back_to_source() {
+	printf '0.1.0\n' >"$APP_DIR/VERSION"
+	assert_fails release_target
+	assert_contains "$WORK/out.log" "MENTAZIA_RELEASE_REPO"
+	printf 'not a repo\n' >"$APP_DIR/RELEASE_REPO"
+	assert_fails release_target
+}
+
 test_target_reads_latest_release() {
 	set_env MENTAZIA_RELEASE_REPO "$REPO"
 	printf '{"tag_name":"v2.0.1"}' >"$FAKE/http/$(url_key "$API/repos/$REPO/releases/latest")"

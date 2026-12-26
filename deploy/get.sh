@@ -179,6 +179,11 @@ archive_layout() {
 
 installed_here() { [[ -f "$1/.env" || -f "$1/deploy/mentazia.sh" ]]; }
 
+# install records the version in service before the first start; without it an earlier run stopped
+# on the way (preflight, apt lock, private images…) and simply starts again. A git checkout is never
+# overwritten by an archive.
+install_done() { [[ -d "$1/.git" || -n "$(installed_setting "$1" MENTAZIA_VERSION)" ]]; }
+
 # Code files are replaced; .env, backups and local state are kept. The previous files are archived
 # in .bundles/ so that « rollback » can put them back.
 replace_files() {
@@ -245,7 +250,9 @@ main() {
 	[[ "$DIR" == /* ]] || die "--dir doit être un chemin absolu."
 
 	if installed_here "$DIR" && [[ "$UPDATE" != 1 ]]; then
-		die "Mentazia est déjà installé dans $DIR. Pour mettre à jour : sudo $DIR/deploy/mentazia.sh update (rien n'a été modifié)."
+		install_done "$DIR" &&
+			die "Mentazia est déjà installé dans $DIR. Pour mettre à jour : sudo $DIR/deploy/mentazia.sh update ; pour reprendre une installation arrêtée après le premier démarrage : sudo $DIR/deploy/mentazia.sh install (rien n'a été modifié)."
+		warn "Installation précédente inachevée dans $DIR : reprise (le .env existant est conservé)."
 	fi
 	if [[ "$UPDATE" == 1 ]] && ! installed_here "$DIR"; then
 		die "Aucune installation dans $DIR à mettre à jour : relancez sans --update."
@@ -278,6 +285,8 @@ main() {
 	tar -xzf "$work/$asset" -C "$target.partial" --strip-components="$layout" --no-same-owner
 	# Same form as the release's own VERSION and as MENTAZIA_VERSION: no « v ».
 	printf '%s\n' "${tag#v}" >"$target.partial/VERSION"
+	# Where the signed images come from, for deploy/mentazia.sh run without get.sh (deploy/lib/release.sh).
+	printf '%s\n' "$repo" >"$target.partial/RELEASE_REPO"
 	if [[ "$UPDATE" == 1 ]]; then
 		rm -rf "$target"
 		mv "$target.partial" "$target"

@@ -45,6 +45,13 @@ again="$(grep -n 'run --rm migrate' "$FAKE_LOG" | tail -n 1 | cut -d: -f1)"
 assert_rc "$rc" 0 && [[ -n "$up" && -n "$again" ]] && ((again > up)) &&
 	assert_file_contains "$SANDBOX/out" "droit de créer des schémas retiré" && pass
 
+test_case "installation par archive sans dépôt des versions connu : refus, jamais de bascule vers source"
+answers
+echo 0.1.0 >"$APP/VERSION"
+out="$(mentazia install --config "$SANDBOX/answers.env" --no-harden 2>&1)"
+assert_rc $? 1 && assert_contains "$out" "RELEASE_REPO" && ! grep -q "compose.* build" "$FAKE_LOG" &&
+	assert_not_contains "$out" "Construction des images" && pass
+
 test_case "dossier d'installation avec une espace : refus (lignes cron)"
 answers
 mv "$APP" "$SANDBOX/mon app"
