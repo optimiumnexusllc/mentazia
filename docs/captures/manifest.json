@@ -7,8 +7,8 @@
 			"path": "/",
 			"status": 200,
 			"landed": "/",
-			"date": "2026-12-23T16:38:05.424Z",
-			"commit": "77cadb4"
+			"date": "2026-12-26T20:02:38.060Z",
+			"commit": "de1b9f62"
 		},
 		{
 			"file": "tarifs.png",
@@ -16,8 +16,8 @@
 			"path": "/tarifs",
 			"status": 200,
 			"landed": "/tarifs",
-			"date": "2026-12-23T16:38:05.424Z",
-			"commit": "77cadb4"
+			"date": "2026-12-26T20:02:38.060Z",
+			"commit": "de1b9f62"
 		},
 		{
 			"file": "tableau-de-bord.png",
@@ -25,8 +25,8 @@
 			"path": "/app/org/tamtam-digital/brand/kora",
 			"status": 200,
 			"landed": "/app/org/tamtam-digital/brand/kora",
-			"date": "2026-12-23T16:38:05.424Z",
-			"commit": "77cadb4"
+			"date": "2026-12-26T20:02:38.060Z",
+			"commit": "de1b9f62"
 		},
 		{
 			"file": "visibilite.png",
@@ -34,8 +34,8 @@
 			"path": "/app/org/tamtam-digital/brand/kora/visibility",
 			"status": 200,
 			"landed": "/app/org/tamtam-digital/brand/kora/visibility",
-			"date": "2026-12-23T16:38:05.424Z",
-			"commit": "77cadb4"
+			"date": "2026-12-26T20:02:38.060Z",
+			"commit": "de1b9f62"
 		},
 		{
 			"file": "part-de-voix.png",
@@ -43,8 +43,8 @@
 			"path": "/app/org/tamtam-digital/brand/kora/share-of-voice",
 			"status": 200,
 			"landed": "/app/org/tamtam-digital/brand/kora/share-of-voice",
-			"date": "2026-12-23T16:38:05.424Z",
-			"commit": "77cadb4"
+			"date": "2026-12-26T20:02:38.060Z",
+			"commit": "de1b9f62"
 		},
 		{
 			"file": "prompt.png",
@@ -52,8 +52,8 @@
 			"path": "/app/org/tamtam-digital/brand/kora/prompts/00000000-0000-4000-8000-000000000001",
 			"status": 200,
 			"landed": "/app/org/tamtam-digital/brand/kora/prompts/00000000-0000-4000-8000-000000000001",
-			"date": "2026-12-23T16:38:05.424Z",
-			"commit": "77cadb4"
+			"date": "2026-12-26T20:02:38.060Z",
+			"commit": "de1b9f62"
 		},
 		{
 			"file": "reponses.png",
@@ -61,8 +61,8 @@
 			"path": "/app/org/tamtam-digital/brand/kora/responses",
 			"status": 200,
 			"landed": "/app/org/tamtam-digital/brand/kora/responses",
-			"date": "2026-12-23T16:38:05.424Z",
-			"commit": "77cadb4"
+			"date": "2026-12-26T20:02:38.060Z",
+			"commit": "de1b9f62"
 		},
 		{
 			"file": "sources.png",
@@ -70,8 +70,8 @@
 			"path": "/app/org/tamtam-digital/brand/kora/citations",
 			"status": 200,
 			"landed": "/app/org/tamtam-digital/brand/kora/citations",
-			"date": "2026-12-23T16:38:05.424Z",
-			"commit": "77cadb4"
+			"date": "2026-12-26T20:02:38.060Z",
+			"commit": "de1b9f62"
 		},
 		{
 			"file": "sentiment.png",
@@ -79,8 +79,8 @@
 			"path": "/app/org/tamtam-digital/brand/kora/sentiment",
 			"status": 200,
 			"landed": "/app/org/tamtam-digital/brand/kora/sentiment",
-			"date": "2026-12-23T16:38:05.424Z",
-			"commit": "77cadb4"
+			"date": "2026-12-26T20:02:38.060Z",
+			"commit": "de1b9f62"
 		},
 		{
 			"file": "opportunites.png",
@@ -88,8 +88,8 @@
 			"path": "/app/org/tamtam-digital/brand/kora/opportunities",
 			"status": 200,
 			"landed": "/app/org/tamtam-digital/brand/kora/opportunities",
-			"date": "2026-12-23T16:38:05.424Z",
-			"commit": "77cadb4"
+			"date": "2026-12-26T20:02:38.060Z",
+			"commit": "de1b9f62"
 		},
 		{
 			"file": "edge.png",
@@ -97,8 +97,8 @@
 			"path": "/app/org/tamtam-digital/brand/kora/edge",
 			"status": 200,
 			"landed": "/app/org/tamtam-digital/brand/kora/edge",
-			"date": "2026-12-23T16:38:05.424Z",
-			"commit": "77cadb4"
+			"date": "2026-12-26T20:02:38.060Z",
+			"commit": "de1b9f62"
 		},
 		{
 			"file": "portefeuille.png",
@@ -106,8 +106,8 @@
 			"path": "/app/org/tamtam-digital/portfolio",
 			"status": 200,
 			"landed": "/app/org/tamtam-digital/portfolio",
-			"date": "2026-12-26T16:52:31.310Z",
-			"commit": "3e480ad6"
+			"date": "2026-12-26T20:02:38.060Z",
+			"commit": "de1b9f62"
 		},
 		{
 			"file": "mobile-money.png",
@@ -115,8 +115,8 @@
 			"path": "/mobile-money?org=tamtam-digital",
 			"status": 200,
 			"landed": "/mobile-money",
-			"date": "2026-12-23T16:38:05.424Z",
-			"commit": "77cadb4"
+			"date": "2026-12-26T20:02:38.060Z",
+			"commit": "de1b9f62"
 		},
 		{
 			"file": "admin-instance.png",
@@ -124,8 +124,8 @@
 			"path": "/admin/instance",
 			"status": 200,
 			"landed": "/admin/instance",
-			"date": "2026-12-23T16:40:08.208Z",
-			"commit": "1b69231"
+			"date": "2026-12-26T20:02:38.060Z",
+			"commit": "de1b9f62"
 		}
 	]
 }
