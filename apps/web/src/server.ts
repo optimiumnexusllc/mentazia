@@ -15,6 +15,7 @@ import { auth } from "./lib/auth/server";
 import { contentSecurityPolicy } from "./lib/content-security-policy";
 import { CSP_NONCE_STORE } from "./lib/csp-nonce";
 import { MAINTENANCE_SCRIPT_HASH, maintenanceResponse } from "./lib/maintenance-gate";
+import { envIsValid, misconfiguredPage } from "./lib/misconfigured-page";
 import { decideHost, hostsFromEnv, requestLocale, siteFaviconRedirect } from "./lib/site-routing";
 import { markdownLocation, markdownRequestOf, markdownResponse, routingUrl } from "./marketing/brand/markdown";
 import { isOgPath, ogImageResponse, ogPageOf } from "./marketing/og-image";
@@ -148,13 +149,12 @@ function route(request: Request) {
 				if (rendered) return addSecurityHeaders(rendered);
 			}
 			const response = await handler.fetch(request);
-			return addSecurityHeaders(
-				await servePublicPage(request, response, {
-					servesSite,
-					staticPages: STATIC_MARKETING_PAGES,
-					staticPolicy: STATIC_PAGE_POLICY,
-				}),
-			);
+			const page = await servePublicPage(request, response, {
+				servesSite,
+				staticPages: STATIC_MARKETING_PAGES,
+				staticPolicy: STATIC_PAGE_POLICY,
+			});
+			return addSecurityHeaders(misconfiguredPage(page, await envIsValid()));
 		});
 	});
 }
