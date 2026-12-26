@@ -12,7 +12,7 @@ import { registerPlan } from "./commands/plan.js";
 import { runUpgrade, type UpgradeOptions } from "./commands/upgrade.js";
 import type { DirOption } from "./config.js";
 import { printBanner } from "./util.js";
-import { getPackageVersion, maybeNotifyNewVersion } from "./version.js";
+import { getPackageVersion } from "./version.js";
 
 async function main() {
 	const version = await getPackageVersion();
@@ -34,7 +34,7 @@ async function main() {
 		.option("--dev", "Use local build context (repo only)")
 		.option("--docker-dir <path>", "Path to Docker build context (dev mode)")
 		.action(async (_opts: object, cmd: Command) => {
-			await withVersionCheck(version, () => runInit(cmd.optsWithGlobals<InitOptions>(), version));
+			await runInit(cmd.optsWithGlobals<InitOptions>(), version);
 		});
 
 	program
@@ -43,7 +43,7 @@ async function main() {
 		.allowUnknownOption(true)
 		.argument("[args...]", "Arguments passed to Docker Compose")
 		.action(async (args: string[], _opts: object, cmd: Command) => {
-			await withVersionCheck(version, () => runCompose(args, cmd.optsWithGlobals<DirOption>()));
+			await runCompose(args, cmd.optsWithGlobals<DirOption>());
 		});
 
 	program
@@ -78,16 +78,10 @@ async function main() {
 		.option("--format <format>", "text or json", "text")
 		.option("--fail-under <score>", "exit with status 1 when the overall score is below this")
 		.action(async (url: string, opts: AuditOptions) => {
-			await withVersionCheck(version, () => runAudit(url, opts));
+			await runAudit(url, opts);
 		});
 
 	await program.parseAsync(process.argv);
-}
-
-async function withVersionCheck(version: string, fn: () => Promise<void>): Promise<void> {
-	const notifyPromise = maybeNotifyNewVersion(version);
-	await fn();
-	await notifyPromise.catch(() => undefined);
 }
 
 main().catch((error) => {

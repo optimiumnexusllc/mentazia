@@ -18,32 +18,11 @@ import { collectJudgeKey } from "../judge.js";
 import { MIGRATIONS, type MigrationContext, planMigrations, runMigrations } from "../migrations/index.js";
 import { trackCliEvent } from "../telemetry.js";
 import { assertNotCancelled, log, printBanner } from "../util.js";
-import { fetchLatestCliVersion } from "../version.js";
 
 export type UpgradeOptions = {
 	dir?: string;
 	yes?: boolean;
 };
-
-async function confirmStaleCli(cliVersion: string, assumeYes: boolean | undefined): Promise<void> {
-	const latestCli = await fetchLatestCliVersion();
-	if (!latestCli || !semver.valid(cliVersion) || !semver.lt(cliVersion, latestCli)) return;
-
-	log.warn(`Your CLI (${cliVersion}) is behind the latest published version (${latestCli}).`);
-	log.info("Recommended: upgrade the CLI first, then rerun this command:");
-	console.log(`  ${pc.bold("npm install -g @elmohq/cli@latest")}`);
-	const proceed = assumeYes
-		? true
-		: await p.confirm({
-				message: `Continue upgrading the stack with CLI ${cliVersion} anyway?`,
-				initialValue: false,
-			});
-	assertNotCancelled(proceed);
-	if (!proceed) {
-		p.cancel("Upgrade cancelled. Upgrade the CLI and rerun `elmo upgrade`.");
-		process.exit(0);
-	}
-}
 
 async function pullAtCurrentVersion(configDir: string, cliVersion: string, assumeYes: boolean | undefined) {
 	log.success(`Already at ${cliVersion}.`);
@@ -123,8 +102,6 @@ export async function runUpgrade(options: UpgradeOptions, cliVersion: string): P
 	printBanner();
 	p.intro(pc.bold(`Upgrading ${BRAND.name}`));
 
-	await confirmStaleCli(cliVersion, options.yes);
-
 	const configDir = await resolveConfigDir(options.dir);
 	const composePath = path.join(configDir, "elmo.yaml");
 	const detectedVersion = await readRenderedVersion(composePath);
@@ -135,8 +112,8 @@ export async function runUpgrade(options: UpgradeOptions, cliVersion: string): P
 
 	if (semver.gt(fromVersion, cliVersion)) {
 		log.warn(`Your deployment (${fromVersion}) is newer than this CLI (${cliVersion}).`);
-		log.info("Upgrade the CLI to match, then rerun:");
-		console.log(`  ${pc.bold("npm install -g @elmohq/cli@latest")}`);
+		log.info("Update your checkout and rebuild the CLI to match, then rerun:");
+		console.log(`  ${pc.bold("git pull && pnpm -C apps/cli build")}`);
 		process.exit(1);
 	}
 

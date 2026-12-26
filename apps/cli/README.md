@@ -1,89 +1,39 @@
-<p align="center">
-  <a href="https://github.com/elmohq/elmo">
-    <img src="https://raw.githubusercontent.com/elmohq/elmo/main/apps/www/public/brand/logos/elmo-logo-xl.png" alt="Elmo" width="300">
-  </a>
-</p>
+# Mentazia CLI (development)
 
-<p align="center">
-  The official CLI for <a href="https://www.elmohq.com/">Elmo</a> — open source AI visibility tracking and optimization.
-  <br />
-  <br />
-  <a href="https://www.elmohq.com/docs"><strong>Read the docs »</strong></a>
-</p>
+This CLI is inherited from [Elmo](https://github.com/elmohq/elmo), the MIT-licensed project Mentazia is built from. Its binary (`elmo`), its config folder (`~/.elmo`) and its package name (`@elmohq/cli`) are kept as they were, so existing checkouts, the e2e suite and local stacks keep working. It is not published by Mentazia.
 
-<br />
+**To install Mentazia on a server, use [`deploy/get.sh`](../../deploy/get.sh)**, described in the [main README](../../README.md). The CLI is for development: it runs a local stack built from this checkout.
 
-<p align="center">
-  <a href="https://www.npmjs.com/package/@elmohq/cli"><img src="https://img.shields.io/npm/v/@elmohq/cli?color=2563eb&label=npm" alt="npm version"></a>&nbsp;
-  <a href="https://www.elmohq.com/docs"><img src="https://img.shields.io/badge/Docs-2563eb?style=flat&logo=readthedocs&logoColor=white" alt="Docs"></a>&nbsp;
-  <a href="https://demo.elmohq.com"><img src="https://img.shields.io/badge/Demo-22c55e?style=flat&logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0xNSAxNGMuMi0xIC43LTEuNyAxLjUtMi41IDEtLjkgMS41LTIuMiAxLjUtMy41QTYgNiAwIDAgMCA2IDhjMCAxIC4yIDIuMiAxLjUgMy41LjcuNyAxLjMgMS41IDEuNSAyLjUiLz48cGF0aCBkPSJNOSAxOGg2Ii8+PHBhdGggZD0iTTEwIDIyaDQiLz48L3N2Zz4%3D" alt="Demo"></a>&nbsp;
-  <a href="https://github.com/elmohq/elmo"><img src="https://img.shields.io/github/stars/elmohq/elmo?style=flat&logo=github&color=ee964b&label=Star" alt="GitHub stars"></a>&nbsp;
-  <a href="https://discord.gg/s24nubCtKz"><img src="https://img.shields.io/badge/Discord-5865F2?style=flat&logo=discord&logoColor=white" alt="Discord"></a>
-</p>
+## Use it from a checkout
 
-<br />
-
-## What is Elmo?
-
-[Elmo](https://www.elmohq.com/) is an open source platform for tracking and optimizing how your brand shows up in AI assistants like ChatGPT, Claude, Gemini, and Perplexity. Define the prompts your customers ask, run them across providers on a schedule, and get visibility into mentions, sentiment, citations, and competitor positioning over time.
-
-`@elmohq/cli` is the fastest way to run Elmo on your own infrastructure. It generates a Docker Compose stack, manages secrets and configuration, and gives you a single command to start, stop, and operate your instance.
-
-## Installation
+Requires Node.js 24, pnpm and Docker with Docker Compose.
 
 ```bash
-npm install -g @elmohq/cli
+pnpm install
+pnpm cli:link        # builds the CLI and links the `elmo` binary
+
+elmo init --dev      # interactive setup, builds the images from this checkout
+elmo compose up -d   # then open http://localhost:1515
 ```
 
-Requires [Docker](https://docs.docker.com/get-docker/) and Docker Compose.
-
-## Quick Start
-
-```bash
-# 1. Walk through the interactive setup wizard
-elmo init
-
-# 2. Start the stack
-elmo compose up -d
-
-# 3. Open the app at http://localhost:1515
-```
-
-`elmo init` will prompt you for a few things (database, AI provider credentials), generate `elmo.yaml` and `.env`, and optionally start the stack for you.
-
-For the full self-hosting walkthrough, see the [Elmo docs](https://www.elmohq.com/docs).
+`elmo init` writes `elmo.yaml` and `.env` to `~/.elmo` (or `--dir <path>`). Without `--dev`, it pulls the upstream Elmo images (`elmohq/elmo-*`), not Mentazia.
 
 ## Commands
 
-| Command                    | Description                                                                                                                                                                  |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `elmo init`                | Interactive wizard to set up a local Elmo instance                                                                                                                           |
-| `elmo compose <args...>`   | Run any `docker compose` command against your Elmo project (e.g. `elmo compose up -d`, `elmo compose down`, `elmo compose logs -f`, `elmo compose build`, `elmo compose ps`) |
-| `elmo edit <env\|compose>` | Change API keys, scrape targets, or the Docker Compose YAML                                                                                                                  |
-| `elmo upgrade`             | Move your deployment to this CLI's version — runs migrations, re-pins image tags, and restarts the stack                                                                     |
+| Command                    | Description                                                                                          |
+| -------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `elmo init`                | Interactive wizard to set up a local instance                                                        |
+| `elmo compose <args...>`   | Run any `docker compose` command against the local stack (`up -d`, `down`, `logs -f`, `build`, `ps`) |
+| `elmo edit <env\|compose>` | Change API keys, scrape targets, or the Docker Compose YAML                                          |
+| `elmo upgrade`             | Move the stack to this CLI's version: runs migrations, re-pins image tags, and restarts it           |
+| `elmo audit <url>`         | Check how well AI agents can reach and read a site (sent as `MentaziaBot/1.0`)                       |
 
-Run `elmo --help` or `elmo <command> --help` for the full list of flags.
-
-### Useful flags
-
-- `--dir <path>` — point any command at a specific config directory (defaults to `~/.elmo`).
-- `elmo init --dev` — build images from a local checkout of the repo instead of pulling from the registry.
+Run `elmo --help` or `elmo <command> --help` for every flag.
 
 ## Telemetry
 
-The CLI sends anonymous install and command events so we can understand which flows people use and where setup breaks. To opt out, either export `DISABLE_TELEMETRY=1` in your shell, or add it to your `.env`:
+The CLI and the worker send usage events only to the PostHog project set in the stack's own `.env` (`VITE_POSTHOG_KEY`, `VITE_POSTHOG_HOST`), the same one the web app uses. `elmo init` sets none, so nothing is sent by default. `DISABLE_TELEMETRY=1` turns it off even when a key is set.
 
-```bash
-elmo edit env       # add DISABLE_TELEMETRY=1
-elmo compose up -d  # restart so the deployment picks it up
-```
+## Contact
 
-See [the telemetry docs](https://www.elmohq.com/docs/developer-guide/telemetry) for details on what is collected.
-
-## Star, contribute, and chat
-
-Elmo is built in the open and we'd love your help.
-
-- ⭐ **[Star us on GitHub](https://github.com/elmohq/elmo)** — it genuinely helps more people find the project.
-- 💬 **[Join the Discord](https://discord.gg/s24nubCtKz)** — get help, share what you're building, and talk to the team.
-- 🐛 **[File an issue](https://github.com/elmohq/elmo/issues)** if something breaks or you have a feature request.
+Questions: [contact@mentazia.com](mailto:contact@mentazia.com). Contributions: see [CONTRIBUTING.md](../../CONTRIBUTING.md).

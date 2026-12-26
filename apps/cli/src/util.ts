@@ -1,21 +1,10 @@
 import crypto from "node:crypto";
 import * as p from "@clack/prompts";
-
-const ELMO_ASCII = [
-	"",
-	"      ▄▄                ",
-	"      ██                ",
-	"▄█▀█▄ ██ ███▄███▄ ▄███▄ ",
-	"██▄█▀ ██ ██ ██ ██ ██ ██ ",
-	"▀█▄▄▄ ██ ██ ██ ██ ▀███▀ ",
-	"",
-].join("\n");
+import { BRAND } from "@workspace/config/brand";
 
 export function printBanner(): void {
-	// Tailwind's blue-600.
-	const blue = "\x1b[38;2;37;99;235m";
-	const reset = "\x1b[0m";
-	console.log(`${blue}${ELMO_ASCII}${reset}`);
+	const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(BRAND.color.slice(i, i + 2), 16));
+	console.log(`\n\x1b[1;38;2;${r};${g};${b}m${BRAND.name}\x1b[0m\n`);
 }
 
 export const log = {
