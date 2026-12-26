@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { siteFaviconRedirect } from "@/lib/site-routing";
 import { TtlCache } from "../lru";
 import { cardTextFromHtml, ogImageResponse, ogPageOf, type Png } from "../og-image";
 import { parseInline } from "../resources/markdown";
@@ -219,6 +220,17 @@ describe("pages of the public site as served", () => {
 		const once = withSiteScript("<html><body><p>x</p></body></html>");
 		expect(withSiteScript(once)).toBe(once);
 		expect(once.indexOf("<script>")).toBeLessThan(once.indexOf("</body>"));
+	});
+});
+
+describe("the site's favicon", () => {
+	it("is found at /favicon.ico on the site's host, for clients that never read the icon links", () => {
+		const MOVED = 301;
+		const response = siteFaviconRedirect("/favicon.ico", true);
+		expect(response?.status).toBe(MOVED);
+		expect(response?.headers.get("location")).toBe("/icons/favicon.ico");
+		expect(siteFaviconRedirect("/favicon.ico", false), "whitelabel apps keep their own answer").toBeNull();
+		expect(siteFaviconRedirect("/tarifs", true)).toBeNull();
 	});
 });
 

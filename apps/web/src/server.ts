@@ -15,7 +15,7 @@ import { auth } from "./lib/auth/server";
 import { contentSecurityPolicy } from "./lib/content-security-policy";
 import { CSP_NONCE_STORE } from "./lib/csp-nonce";
 import { MAINTENANCE_SCRIPT_HASH, maintenanceResponse } from "./lib/maintenance-gate";
-import { decideHost, hostsFromEnv, requestLocale } from "./lib/site-routing";
+import { decideHost, hostsFromEnv, requestLocale, siteFaviconRedirect } from "./lib/site-routing";
 import { markdownLocation, markdownRequestOf, markdownResponse, routingUrl } from "./marketing/brand/markdown";
 import { isOgPath, ogImageResponse, ogPageOf } from "./marketing/og-image";
 import { localeOfPath } from "./marketing/paths";
@@ -127,6 +127,8 @@ function route(request: Request) {
 		}
 		const servesSite = decision.onSite || !HOSTS;
 		const pathname = new URL(request.url).pathname;
+		const favicon = siteFaviconRedirect(pathname, decision.onSite);
+		if (favicon) return addSecurityHeaders(favicon);
 		const ogPage = servesSite && isOgPath(pathname) ? ogPageOf(pathname) : null;
 		const page = markdown?.page ?? ogPage;
 		const locale = page ? localeOfPath(page) : requestLocale(request, decision.onSite);
