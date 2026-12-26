@@ -23,9 +23,9 @@ Built for brands and agencies in **French-speaking Africa first** (CFA franc pri
 - **13 AI platforms, depending on the plan**: ChatGPT, Google AI Mode, Google AI Overviews, Bing AI Mode, Gemini, Qwen, DeepSeek, Grok, Mistral, Claude, Kimi, Meta AI and Perplexity.
 - **Measure**: visibility, share of voice, position, sentiment, full answers, web searches and cited sources, accuracy of what AI says about you, AI demand, AI traffic and AI revenue.
 - **Act**: opportunities, a 30/60/90-day GEO Kit, one-click changes through WordPress, Shopify, Webflow, Ghost, GitHub or a webhook, and Edge AI to serve clean pages to AI crawlers.
-- **Agencies**: a portfolio ranked by risk, white-label shared dashboards and PDF reports, API, MCP server, Looker Studio and webhooks.
+- **Agencies**: a portfolio ranked by risk, white-label shared dashboards and PDF reports, API, MCP server, Looker Studio and webhooks, and a read-only client role for the agency’s customers.
 - **Payments**: a free plan, then five plans (Starter to Agency) in USD, EUR or CFA francs, by card with Stripe or prepaid by mobile money with pawaPay.
-- **Security**: mandatory second factor for instance admins, security audit log, signed release images with SBOM and provenance, encrypted off-site backups.
+- **Security**: mandatory second factor for instance admins, organization erasure on request, no tracker before cookie consent on hosted instances, security audit log, signed release images with SBOM and provenance, encrypted off-site backups.
 
 ## Install
 

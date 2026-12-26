@@ -50,7 +50,7 @@ Vos clients ne cherchent plus seulement sur Google : ils demandent conseil à Ch
 - **Sentiment** : comment les IA décrivent la marque (positif, neutre, mitigé, négatif), avec les passages exacts.
 - **Réponses** complètes de chaque IA, les **requêtes web** qu’elles ont lancées et les **sources** qu’elles citent.
 - **Exactitude** : une fiche de faits de référence, et les erreurs que les IA répètent sur la marque ([exactitude](docs/features/exactitude.md)).
-- **Demande IA**, **trafic IA** et **revenus IA** : ce que le marché demande aux IA, les visites des robots et des visiteurs venus des IA, et les ventes qu’elles rapportent ([demande](docs/features/demande-ia.md), [robots et trafic](docs/features/robots-ia.md), [revenus](docs/features/revenus-ia.md)).
+- **Demande IA**, **trafic IA** et **revenus IA** : ce que le marché demande aux IA, les visites des robots et des visiteurs venus des IA, et les ventes qu’elles rapportent ([demande](docs/features/demande-ia.md), [robots et trafic](docs/features/robots-ia.md), [revenus](docs/features/revenus-ia.md)). Les données payantes de DataForSEO (volumes, positions, liens) sont prises sur un **budget mensuel par marque**, réservé avant chaque appel : une fois le budget atteint, la page le dit et attend le mois suivant.
 
 | Visibilité, prompt par prompt | Part de voix |
 |---|---|
@@ -74,7 +74,7 @@ Vos clients ne cherchent plus seulement sur Google : ils demandent conseil à Ch
 
 ### Pour les agences
 
-Un **portefeuille** qui classe toutes les marques clientes par risque, des tableaux de bord partagés et des rapports PDF **en marque blanche**, la prospection, Looker Studio, des webhooks et une API avec serveur MCP ([agences](docs/features/agences.md), [portefeuille](docs/features/portefeuille-agences.md)).
+Un **portefeuille** qui classe toutes les marques clientes par risque, des tableaux de bord partagés et des rapports PDF **en marque blanche**, la prospection, Looker Studio, des webhooks et une API avec serveur MCP ([agences](docs/features/agences.md), [portefeuille](docs/features/portefeuille-agences.md)). L’agence peut aussi inviter son client avec le rôle **« Client (lecture seule) »** : il consulte les marques qu’on lui ouvre, sans les réglages, et les actions qui modifient une marque lui sont présentées désactivées.
 
 ![Portefeuille d’agence : toutes les marques clientes, les plus à risque en premier](docs/captures/portefeuille.png)
 
@@ -108,6 +108,8 @@ Une offre **gratuite** sans carte bancaire (1 marque, 10 prompts, ChatGPT, une m
 ## Sécurité
 
 - **Second facteur obligatoire pour les administrateurs** de l’instance (application d’authentification et codes de secours), proposé à tous les comptes.
+- **Effacement d’une organisation** par ses administrateurs (nom de l’organisation et mot de passe), ou par l’opérateur sur demande : marques, réponses, membres et clés partent en une transaction, l’abonnement Stripe est résilié, les pièces de facturation restent ([sécurité](docs/features/securite.md#effacement-dune-organisation-droit-à-leffacement)).
+- **Consentement aux cookies** sur les instances hébergées par Mentazia : aucun traceur ni outil tiers ne se charge avant le choix du visiteur ([SEO du site](docs/features/seo-du-site.md)).
 - **Journal de sécurité** (audit) des actions sensibles, clés d’API rattachées à leur créateur et expirant au plus tard après un an, connexions MCP en lecture seule par défaut ([sécurité](docs/features/securite.md)).
 - **Images signées** : chaque version est construite par GitHub Actions, analysée par Trivy (une faille critique corrigeable bloque la publication ; le flux *Image scan* refait la même analyse sur `main` avant de publier), livrée avec SBOM et provenance, et signée avec cosign ; le serveur refuse une image dont la signature ne correspond pas ([livraison](docs/exploitation/livraison.md)).
 - **Sauvegardes chiffrées** avec restic (AES-256), sur le serveur et dans un stockage objet hors du serveur, avec une commande de vérification (`backup verify`) ([sauvegardes](docs/exploitation/sauvegardes.md)).
