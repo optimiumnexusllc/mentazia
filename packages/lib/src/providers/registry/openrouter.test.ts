@@ -31,6 +31,18 @@ afterEach(() => {
 });
 
 describe("openrouter run", () => {
+	it.each([
+		["an empty answer", { choices: [{ message: { content: "" }, finish_reason: "length" }] }],
+		["a null answer", { choices: [{ message: { content: null }, finish_reason: "length" }] }],
+		["no choices", { choices: [] }],
+	])("fails on %s rather than storing a run that names nobody", async (_, payload) => {
+		stubFetch(payload);
+
+		await expect(
+			openrouter.run("chatgpt", "prompt", { webSearch: true, version: "moonshotai/kimi-k2.5" }),
+		).rejects.toThrow("OpenRouter returned no answer (finish_reason: ");
+	});
+
 	it("caps output tokens and requests web search through OpenRouter's web search tool", async () => {
 		const fetchMock = stubFetch();
 

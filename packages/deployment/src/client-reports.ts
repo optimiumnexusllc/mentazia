@@ -233,20 +233,24 @@ async function runSchedule(
 	}
 }
 
+/** As many schedules as one round sent when it claimed them all at once. */
+const MAX_SCHEDULES_PER_ROUND = 200;
+
+/**
+ * Claims one schedule at a time, so a worker stopped mid-round loses only the report in flight;
+ * the schedules it hadn't reached are still due and go out on the next hourly round.
+ */
 export async function runDueClientReports(deps: ClientReportDeps = {}): Promise<ClientReportsRunResult> {
 	const now = deps.now ?? new Date();
-	const schedules = await claimDueSchedules(now);
-	return schedules.reduce<Promise<ClientReportsRunResult>>(
-		async (previous, schedule) => {
-			const result = await previous;
-			const outcome = await runSchedule(schedule, deps, now);
-			return {
-				schedules: result.schedules + 1,
-				sent: result.sent + outcome.sent,
-				failed: result.failed + outcome.failed,
-				skipped: result.skipped + outcome.skipped,
-			};
-		},
-		Promise.resolve({ schedules: 0, sent: 0, failed: 0, skipped: 0 }),
-	);
+	const result = { schedules: 0, sent: 0, failed: 0, skipped: 0 };
+	while (result.schedules < MAX_SCHEDULES_PER_ROUND) {
+		const [schedule] = await claimDueSchedules(now, 1);
+		if (!schedule) break;
+		const outcome = await runSchedule(schedule, deps, now);
+		result.schedules += 1;
+		result.sent += outcome.sent;
+		result.failed += outcome.failed;
+		result.skipped += outcome.skipped;
+	}
+	return result;
 }

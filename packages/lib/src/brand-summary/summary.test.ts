@@ -28,7 +28,8 @@ function model(name: string, runs: number, mentioned: number, extra: Partial<Mod
 }
 
 function stats(partial: Partial<PeriodStats>): PeriodStats {
-	return { from, to, models: [], competitors: [], domains: [], prompts: [], ...partial };
+	const competitorRuns = (partial.competitors ?? []).reduce((sum, row) => sum + row.runs, 0);
+	return { from, to, models: [], competitors: [], competitorRuns, domains: [], prompts: [], ...partial };
 }
 
 describe("summarizePeriod", () => {
@@ -92,6 +93,21 @@ describe("summarizePeriod", () => {
 		);
 		expect(summary.gaps.map((g) => g.promptId)).toEqual(["a", "b"]);
 		expect(summary.wins.map((g) => g.promptId)).toEqual(["c"]);
+	});
+});
+
+describe("summarizePeriod share of voice", () => {
+	it("weighs the brand against every competitor, not only the ones listed", () => {
+		const listed = Array.from({ length: 8 }, (_, i) => ({ name: `Rival ${i + 1}`, runs: 10 }));
+		// Four more competitors, named 10 times each, fall outside the eight listed.
+		const summary = summarizePeriod(
+			stats({ models: [model("chatgpt", 100, 10)], competitors: listed, competitorRuns: 120 }),
+			"Acme",
+		);
+		const brand = summary.shareOfVoice.find((entry) => entry.isBrand);
+		expect(brand?.share).toBeCloseTo(10 / 130);
+		expect(summary.shareOfVoice.find((entry) => entry.name === "Rival 1")?.share).toBeCloseTo(10 / 130);
+		expect(summary.shareOfVoice).toHaveLength(9);
 	});
 });
 

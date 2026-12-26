@@ -27,12 +27,13 @@ function comparison(mentioned: number) {
 					},
 				],
 				competitors: [{ name: "Rival", runs: 20 }],
+				competitorRuns: 20,
 				domains: [],
 				prompts: [],
 			},
 			"Acme <b>",
 		),
-		summarizePeriod({ from, to, models: [], competitors: [], domains: [], prompts: [] }, "Acme <b>"),
+		summarizePeriod({ from, to, models: [], competitors: [], competitorRuns: 0, domains: [], prompts: [] }, "Acme <b>"),
 	);
 }
 

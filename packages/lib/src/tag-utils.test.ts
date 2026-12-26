@@ -48,6 +48,14 @@ describe("tag-utils", () => {
 			expect(isPromptBranded("best acmecorp products", brandName, brandWebsite)).toBe(true);
 		});
 
+		it("should ignore accents, apostrophe style and repeated spaces", () => {
+			expect(isPromptBranded("avis sur Société Générale", "Societe Generale", "sg.example")).toBe(true);
+			expect(isPromptBranded("avis sur Societe Generale", "Société Générale", "sg.example")).toBe(true);
+			expect(isPromptBranded("L’Oréal ou Garnier ?", "L'Oréal", "loreal.example")).toBe(true);
+			expect(isPromptBranded("MTN  MoMo ou Wave ?", "MTN MoMo", "momo.example")).toBe(true);
+			expect(isPromptBranded("meilleur shampoing", "L'Oréal", "loreal.example")).toBe(false);
+		});
+
 		it("should return false when prompt does not contain brand", () => {
 			expect(isPromptBranded("best shoes for running", brandName, brandWebsite)).toBe(false);
 			expect(isPromptBranded("where to buy sneakers", brandName, brandWebsite)).toBe(false);

@@ -12,6 +12,12 @@ describe("matcher", () => {
 		expect(names("Peeking at dashboards")).toBe(false);
 		expect(matcher({ name: "Zorb", aliases: [], domains: ["acme.co"] })("see acme.com")).toBe(false);
 	});
+
+	it("finds a French brand written with other accents, apostrophes or spaces", () => {
+		const sg = matcher({ name: "Societe Generale", aliases: [], domains: [] });
+		expect(sg("Je recommande Société  Générale pour un prêt.")).toBe(true);
+		expect(matcher({ name: "L'Oréal", aliases: [], domains: [] })("L’Oréal est leader")).toBe(true);
+	});
 });
 
 describe("quoteOptions", () => {
@@ -92,6 +98,12 @@ describe("quoteOptions, whatever the answer's shape", () => {
 });
 
 describe("mentionOffsets", () => {
+	it("points at accented or decomposed mentions in the original answer", () => {
+		const text = `Bank: ${"Société".normalize("NFD")} Générale, then L’Oréal.`;
+		const subject = { name: "Societe Generale", aliases: ["L'Oreal"], domains: [] };
+		expect(mentionOffsets(text, subject)).toEqual([text.indexOf("Soc"), text.indexOf("L’")]);
+	});
+
 	it("finds every mention by name, alias or domain, in order", () => {
 		const text = "Peec AI first. Then peec.ai again, and Peec.";
 		expect(mentionOffsets(text, peec)).toEqual([0, 20, 39]);

@@ -246,7 +246,8 @@ describe("Cloro ChatGPT shopping cards", () => {
 			);
 		});
 		vi.stubGlobal("fetch", fetchMock);
-		await cloro.run("chatgpt", "best headphones");
+		// Only the request matters here; the task settles on submission, with no answer to keep.
+		await cloro.run("chatgpt", "best headphones").catch(() => undefined);
 		return JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)).payload.include;
 	}
 

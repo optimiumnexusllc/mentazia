@@ -433,11 +433,6 @@ async function processPrompt(
 		return;
 	}
 	const organizationId = context.brand.organizationId;
-	if (context.prompt.value.length > MAX_PROMPT_CHARS) {
-		reportOverlongPrompt(promptId, context.prompt.value.length);
-		await scheduleNextRun(promptId, getDefaultDelayHours(), consecutiveFailures);
-		return;
-	}
 
 	const state = await gatherCycleState(context, scrapeConfigs);
 	const action = await decidePromptCycle(state, new Date(), async (ceiling) => {
@@ -450,6 +445,12 @@ async function processPrompt(
 	if (action.kind === "stop") return;
 	if (action.kind === "reschedule") {
 		await scheduleNextRun(promptId, action.delayHours, action.consecutiveFailures);
+		return;
+	}
+	// Checked once the cycle would run, so a disabled overlong prompt stops like any other.
+	if (context.prompt.value.length > MAX_PROMPT_CHARS) {
+		reportOverlongPrompt(promptId, context.prompt.value.length);
+		await scheduleNextRun(promptId, getDefaultDelayHours(), consecutiveFailures);
 		return;
 	}
 

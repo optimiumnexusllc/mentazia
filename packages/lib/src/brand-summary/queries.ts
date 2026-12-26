@@ -27,7 +27,7 @@ export function rollupScope(alias: string, brandId: string, from: Date, to: Date
 }
 
 export async function loadPeriodStats(brandId: string, from: Date, to: Date): Promise<PeriodStats> {
-	const [models, competitors, domains, prompts] = await Promise.all([
+	const [models, competitors, [competitorTotal], domains, prompts] = await Promise.all([
 		rows<ModelStatRow>(sql`
 			SELECT r.model,
 				sum(r.runs)::int AS "runs",
@@ -50,6 +50,11 @@ export async function loadPeriodStats(brandId: string, from: Date, to: Date): Pr
 			ORDER BY 2 DESC
 			LIMIT 8
 		`),
+		rows<{ runs: number }>(sql`
+			SELECT coalesce(sum(c.runs), 0)::int AS "runs"
+			FROM rollup_competitor_mentions c
+			WHERE ${rollupScope("c", brandId, from, to)}
+		`),
 		rows<DomainRow>(sql`
 			SELECT u.domain, sum(u.citations)::int AS "citations"
 			FROM rollup_citation_urls u
@@ -68,7 +73,7 @@ export async function loadPeriodStats(brandId: string, from: Date, to: Date): Pr
 			GROUP BY r.prompt_id, p.value
 		`),
 	]);
-	return { from, to, models, competitors, domains, prompts };
+	return { from, to, models, competitors, competitorRuns: competitorTotal?.runs ?? 0, domains, prompts };
 }
 
 const DAY_MS = 24 * 60 * 60_000;

@@ -1,5 +1,5 @@
 import { getCredential } from "../../secrets";
-import { type Citation, cloroAnswer, extractCitationsFromCloro } from "../../text-extraction";
+import { type Citation, cloroAnswer, extractCitationsFromCloro, tryExtractTextContent } from "../../text-extraction";
 import { configuredWhen, reportedWebQueries } from "../config";
 import {
 	type AiLocale,
@@ -133,7 +133,10 @@ function cloroTaskState(payload: CloroTaskResponse): TaskState {
 	return status && CLORO_QUEUED_STATUSES.has(status) ? "queued" : "running";
 }
 
-async function runAsyncTask(taskType: string, payload: Record<string, any>): Promise<Record<string, any>> {
+async function runAsyncTask(
+	taskType: string,
+	payload: Record<string, any>,
+): Promise<{ taskId: string; response: Record<string, any> }> {
 	const submitted = await submitTask(taskType, payload);
 	const taskId = submitted.id!;
 
@@ -148,7 +151,7 @@ async function runAsyncTask(taskType: string, payload: Record<string, any>): Pro
 		runningTimeoutMs: CLORO_GENERATION_TIMEOUT_MS,
 	});
 
-	return settled?.response ?? {};
+	return { taskId, response: settled?.response ?? {} };
 }
 
 /** ChatGPT's shopping cards are a paid add-on, so they are asked for only when the operator opts in. */
@@ -250,7 +253,11 @@ export const cloro: Provider = {
 			...task.params,
 		};
 
-		const response = await runAsyncTask(task.taskType, payload);
+		const { taskId, response } = await runAsyncTask(task.taskType, payload);
+		// Google showing no AI Overview is a real reading; a chatbot with no answer is a failed task.
+		if (model !== "google-ai-overview" && tryExtractTextContent(response, "cloro") === null) {
+			throw new Error(`Cloro task ${taskId} returned no ${model} answer`);
+		}
 		const answer = cloroAnswer(response) ?? {};
 
 		const citations: Citation[] = extractCitationsFromCloro(response);

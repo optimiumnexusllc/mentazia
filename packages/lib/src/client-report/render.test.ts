@@ -64,6 +64,7 @@ function sampleInput(overrides: Partial<ClientReportInput> = {}): ClientReportIn
 			{ name: "Wave", runs: 70 },
 			{ name: "Ecobank", runs: 41 },
 		],
+		competitorRuns: Math.round(90 / scale) + 70 + 41,
 		domains: [
 			{ domain: "jeuneafrique.com", citations: 64 },
 			{ domain: "banque-exemple.ci", citations: 41 },
@@ -156,7 +157,10 @@ describe("narrative", () => {
 
 	it("says so when nothing ran yet", () => {
 		const input = sampleInput();
-		const empty = summarizePeriod({ from, to, models: [], competitors: [], domains: [], prompts: [] }, "X");
+		const empty = summarizePeriod(
+			{ from, to, models: [], competitors: [], competitorRuns: 0, domains: [], prompts: [] },
+			"X",
+		);
 		expect(executiveSummary({ ...input, comparison: comparePeriods(empty, empty) })).toContain("Aucune réponse IA");
 	});
 
@@ -178,7 +182,10 @@ describe("renderClientReport", () => {
 	});
 
 	it("renders without agency, audit or data, and survives unsupported characters", async () => {
-		const empty = summarizePeriod({ from, to, models: [], competitors: [], domains: [], prompts: [] }, "Café 🚀 北京");
+		const empty = summarizePeriod(
+			{ from, to, models: [], competitors: [], competitorRuns: 0, domains: [], prompts: [] },
+			"Café 🚀 北京",
+		);
 		const bytes = await renderClientReport(
 			sampleInput({
 				brand: { name: "Café 🚀 北京", website: "https://cafe.example" },

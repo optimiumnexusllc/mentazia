@@ -1,5 +1,5 @@
 import { getCredential } from "../../secrets";
-import { type Citation, normalizeCitationTitle } from "../../text-extraction";
+import { type Citation, normalizeCitationTitle, tryExtractTextContent } from "../../text-extraction";
 import { API_PROVIDER_MAX_OUTPUT_TOKENS, configuredWhen, reportedWebQueries, warnIfOutputCapped } from "../config";
 import { type AiLocale, INSTRUCTED, type Localization, localeInstruction, NATIVE } from "../localization";
 import { answerSignal } from "../timeouts";
@@ -211,7 +211,13 @@ export const openrouter: Provider = {
 
 		const data: any = await res.json();
 
-		warnIfOutputCapped("openrouter", modelSlug, data?.choices?.[0]?.finish_reason);
+		const finishReason = data?.choices?.[0]?.finish_reason;
+		warnIfOutputCapped("openrouter", modelSlug, finishReason);
+		// A reasoning model can spend its whole output budget before answering. Stored, that reply
+		// would count as an answer naming nobody; failed, it is retried next cycle.
+		if (tryExtractTextContent(data, "openrouter") === null) {
+			throw new Error(`OpenRouter returned no answer (finish_reason: ${finishReason ?? "none"})`);
+		}
 
 		const citations = extractCitationsFromOpenRouterResponse(data);
 
