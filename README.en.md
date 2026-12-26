@@ -38,6 +38,8 @@ sudo bash get.sh
 sudo /opt/mentazia/deploy/mentazia.sh go-live
 ```
 
+Once, after the first release: GitHub creates the four image packages (`mentazia-web`, `-worker`, `-migrate`, `-tools`) as private, so servers cannot pull them. Make each one public (*Packages* → the package → *Package settings* → *Change visibility* → *Public*), or give the server a `read:packages` token ([details, in French](docs/exploitation/livraison.md#une-seule-fois--rendre-les-images-accessibles-au-serveur)).
+
 The operator documentation is in French: [docs/exploitation/](docs/exploitation/installation.md) and [LANCEMENT.md](LANCEMENT.md).
 
 ## License

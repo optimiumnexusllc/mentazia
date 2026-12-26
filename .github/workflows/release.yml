@@ -61,12 +61,10 @@ jobs:
     steps:
       - name: Version and image names
         id: meta
-        env:
-          TAG: ${{ github.ref_name }}
         run: |
-          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Tag $TAG is not vX.Y.Z"; exit 1; }
+          [[ "$GITHUB_REF" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$GITHUB_REF is not a tag vX.Y.Z"; exit 1; }
           {
-            echo "version=${TAG#v}"
+            echo "version=${GITHUB_REF_NAME#v}"
             echo "prefix=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
             echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           } >>"$GITHUB_OUTPUT"
@@ -262,6 +260,7 @@ jobs:
       packages: write # multi-arch indexes, tags, signatures
       id-token: write # cosign keyless and GitHub attestations
       attestations: write
+      artifact-metadata: write # the storage record actions/attest creates for each attestation
     env:
       PREFIX: ${{ needs.prepare.outputs.prefix }}
       VERSION: ${{ needs.prepare.outputs.version }}
@@ -423,7 +422,13 @@ jobs:
           POSTGRES_IMAGE: ${{ needs.prepare.outputs.postgres_image }}
           CADDY_IMAGE: ${{ needs.prepare.outputs.caddy_image }}
         run: |
+          visibility="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/exploitation/livraison.md#une-seule-fois--rendre-les-images-accessibles-au-serveur"
           {
+            echo "> [!IMPORTANT]"
+            echo "> GHCR crée tout nouveau paquet en privé : tant que \`mentazia-web\`, \`mentazia-worker\`, \`mentazia-migrate\` et \`mentazia-tools\` le restent, les serveurs ne peuvent pas les télécharger."
+            echo "> Une seule fois, après la première publication : *Packages* → chaque paquet → *Package settings* → *Change visibility* → *Public*,"
+            echo "> ou donnez au serveur un jeton \`read:packages\` (\`MENTAZIA_REGISTRY_USER\` et \`MENTAZIA_REGISTRY_TOKEN\`). [Détails]($visibility)"
+            echo
             echo "## Installer ou mettre à jour"
             echo
             echo '```'
@@ -451,6 +456,7 @@ jobs:
             echo
             gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$GITHUB_REF_NAME" --jq .body
           } >"$RUNNER_TEMP/notes.md"
+          sed -n '1,4p' "$RUNNER_TEMP/notes.md" >>"$GITHUB_STEP_SUMMARY"
 
       - name: Publish the GitHub release
         env:

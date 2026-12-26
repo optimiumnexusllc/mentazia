@@ -12,7 +12,8 @@
 # Also: release_compose_files (compose -f arguments for the current mode), release_prune.
 #
 # Settings (.env, or the environment):
-#   MENTAZIA_RELEASE_REPO     GitHub owner/repo that publishes the releases (required outside source mode)
+#   MENTAZIA_RELEASE_REPO     GitHub owner/repo that publishes the releases (required outside source mode;
+#                             archive installs fall back to the RELEASE_REPO file written by get.sh)
 #   MENTAZIA_IMAGE_REPO       image prefix, default ghcr.io/<owner>
 #   MENTAZIA_REGISTRY_USER / MENTAZIA_REGISTRY_TOKEN   read access to private images (GHCR: read:packages)
 #   MENTAZIA_GITHUB_TOKEN     read access to the release files of a private repository
@@ -43,7 +44,14 @@ _release_setting() {
 	fi
 }
 
-_release_repo() { _release_setting MENTAZIA_RELEASE_REPO; }
+# Last resort: the RELEASE_REPO file that get.sh puts next to VERSION in an archive install.
+_release_repo() {
+	local repo
+	repo="$(_release_setting MENTAZIA_RELEASE_REPO)"
+	[[ -n "$repo" ]] || repo="$(head -n 1 "$APP_DIR/RELEASE_REPO" 2>/dev/null || true)"
+	[[ "$repo" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] && printf '%s' "$repo"
+	return 0
+}
 
 _release_image_repo() {
 	local repo owner
@@ -95,6 +103,11 @@ release_target() {
 		return 0
 	fi
 	if [[ -z "$(_release_repo)" ]]; then
+		# Files from a release archive run signed images only: building here would drop that policy.
+		if [[ "$(cat "$APP_DIR/VERSION" 2>/dev/null)" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+ ]]; then
+			warn "Dépôt des versions inconnu pour cette installation par archive : relancez get.sh, ou précisez-le : sudo MENTAZIA_RELEASE_REPO=propriétaire/dépôt $APP_DIR/deploy/mentazia.sh … (rien n'a été changé)."
+			return 1
+		fi
 		printf 'source\n'
 		return 0
 	fi
@@ -221,11 +234,25 @@ _release_fetch_image() {
 
 # The registry's digest for a tag, without pulling: what gets verified is what gets pulled.
 _release_resolve_digest() {
-	local digest
-	digest="$(docker buildx imagetools inspect "$1" --format '{{.Manifest.Digest}}' 2>/dev/null)" || return 1
+	local digest errors
+	errors="$(mktemp)"
+	digest="$(docker buildx imagetools inspect "$1" --format '{{.Manifest.Digest}}' 2>"$errors")" || {
+		grep -Eqi 'unauthori[sz]ed|denied|forbidden|\b40[13]\b' "$errors" && _release_explain_denied
+		rm -f "$errors"
+		return 1
+	}
+	rm -f "$errors"
 	digest="${digest//[[:space:]]/}"
 	[[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]] || return 1
 	printf '%s\n' "$digest"
+}
+
+# GHCR creates every new package as private, and GitHub has no API to change that.
+_release_explain_denied() {
+	warn "Accès refusé par le registre : les paquets mentazia-web, -worker, -migrate et -tools sont privés."
+	warn "Rendez-les publics une fois pour toutes (GitHub → Packages → chaque paquet → Package settings → Change visibility → Public),"
+	warn "ou renseignez MENTAZIA_REGISTRY_USER et MENTAZIA_REGISTRY_TOKEN (jeton classic read:packages) dans l'environnement ou le .env,"
+	warn "puis relancez la même commande. Détails : docs/exploitation/livraison.md, « Une seule fois : rendre les images accessibles au serveur »."
 }
 
 _release_verify_image() {

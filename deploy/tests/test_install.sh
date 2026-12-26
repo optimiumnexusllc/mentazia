@@ -30,6 +30,12 @@ assert_contains "$out" "Contrôles préalables" && assert_contains "$out" "Réca
 	assert_file_contains "$MENTAZIA_STATE_DIR/history.log" "|install|-|source|ok" &&
 	assert_not_contains "$out" "re_abcdefgh12345" && pass
 
+test_case "apt-get attend le verrou de dpkg (unattended-upgrades au premier démarrage d'un VPS)"
+answers
+mentazia install --config "$SANDBOX/answers.env" --no-harden >/dev/null 2>&1
+calls="$(grep '^apt-get ' "$FAKE_LOG")"
+[[ -n "$calls" ]] && assert_eq "$(grep -cv -- '-o DPkg::Lock::Timeout=300' <<<"$calls")" 0 "appels apt-get sans délai d'attente du verrou" && pass
+
 test_case "droit de créer des schémas retiré au rôle applicatif dès que le worker a installé pg-boss"
 answers
 FAKE_PSQL_OUT=t mentazia install --config "$SANDBOX/answers.env" --no-harden >"$SANDBOX/out" 2>&1
@@ -38,6 +44,13 @@ up="$(grep -n 'up -d --remove-orphans' "$FAKE_LOG" | head -n 1 | cut -d: -f1)"
 again="$(grep -n 'run --rm migrate' "$FAKE_LOG" | tail -n 1 | cut -d: -f1)"
 assert_rc "$rc" 0 && [[ -n "$up" && -n "$again" ]] && ((again > up)) &&
 	assert_file_contains "$SANDBOX/out" "droit de créer des schémas retiré" && pass
+
+test_case "installation par archive sans dépôt des versions connu : refus, jamais de bascule vers source"
+answers
+echo 0.1.0 >"$APP/VERSION"
+out="$(mentazia install --config "$SANDBOX/answers.env" --no-harden 2>&1)"
+assert_rc $? 1 && assert_contains "$out" "RELEASE_REPO" && ! grep -q "compose.* build" "$FAKE_LOG" &&
+	assert_not_contains "$out" "Construction des images" && pass
 
 test_case "dossier d'installation avec une espace : refus (lignes cron)"
 answers

@@ -47,7 +47,7 @@ setup() {
 	printf 'DOMAIN=example.com\nPOSTGRES_PASSWORD=x\n' >"$ENV_FILE"
 	PATH="$DOUBLES:$ORIGINAL_PATH"
 	unset MENTAZIA_ALLOW_UNSIGNED MENTAZIA_RELEASE_REPO MENTAZIA_IMAGE_REPO MENTAZIA_REGISTRY_USER \
-		MENTAZIA_REGISTRY_TOKEN MENTAZIA_GITHUB_TOKEN RELEASE_STATE_DIR RELEASE_BIN_DIR STATE_DIR FAKE_NO_BUILDX FAKE_PULL_FAIL \
+		MENTAZIA_REGISTRY_TOKEN MENTAZIA_GITHUB_TOKEN RELEASE_STATE_DIR RELEASE_BIN_DIR STATE_DIR FAKE_NO_BUILDX FAKE_PULL_FAIL FAKE_REGISTRY_DENIED \
 		RELEASE_COSIGN_SHA256_amd64 RELEASE_COSIGN_SHA256_arm64
 	export MENTAZIA_COSIGN="$DOUBLES/cosign"
 	# common.sh defaults STATE_DIR to /var/lib/mentazia: keep every test inside its sandbox.
@@ -127,6 +127,22 @@ test_target_normalizes_and_validates() {
 
 test_target_without_release_repo_is_source() {
 	assert_eq "$(release_target)" source
+}
+
+test_repo_is_read_from_the_installed_archive() {
+	printf 'Acme/mentazia\n' >"$APP_DIR/RELEASE_REPO"
+	assert_eq "$(_release_repo)" "$REPO"
+	assert_eq "$(_release_image_repo)" "$IMAGES"
+	set_env MENTAZIA_RELEASE_REPO Other/mentazia
+	assert_eq "$(_release_repo)" Other/mentazia ".env d'abord"
+}
+
+test_archive_install_never_falls_back_to_source() {
+	printf '0.1.0\n' >"$APP_DIR/VERSION"
+	assert_fails release_target
+	assert_contains "$WORK/out.log" "MENTAZIA_RELEASE_REPO"
+	printf 'not a repo\n' >"$APP_DIR/RELEASE_REPO"
+	assert_fails release_target
 }
 
 test_target_reads_latest_release() {
@@ -324,6 +340,16 @@ test_secrets_never_reach_the_command_line() {
 	assert_not_contains "$WORK/out.log" ghp_
 }
 
+test_fetch_explains_private_packages() {
+	set_env MENTAZIA_RELEASE_REPO "$REPO"
+	publish 1.2.3
+	export FAKE_REGISTRY_DENIED=1
+	assert_fails release_fetch 1.2.3
+	assert_contains "$WORK/out.log" "Change visibility"
+	assert_contains "$WORK/out.log" "MENTAZIA_REGISTRY_TOKEN"
+	assert_not_contains "$FAKE/calls" "docker pull"
+}
+
 test_fetch_fails_cleanly_without_buildx() {
 	set_env MENTAZIA_RELEASE_REPO "$REPO"
 	publish 1.2.3
@@ -354,6 +380,29 @@ test_cosign_is_downloaded_and_checked() {
 	: >"$FAKE/calls"
 	assert_eq "$(_release_cosign)" "$bin"
 	assert_not_contains "$FAKE/calls" "curl"
+}
+
+# create-release.yml: which runs of a commit decide whether it can be published.
+failing_runs() { jq -r -f "$ROOT/.github/scripts/failing-runs.jq"; }
+run_json() { printf '{"workflow_id":%s,"run_number":%s,"name":"%s","status":"%s","conclusion":"%s"}' "$@"; }
+
+test_create_release_ignores_an_earlier_failed_release() {
+	# The API is queried with event=push&branch=main: a failed Release of the same commit is not in the list.
+	local runs
+	runs="$(run_json 1 7 Build completed success),$(run_json 2 3 E2E completed success),$(run_json 3 2 "Mode compatibility" completed skipped)"
+	assert_eq "$(printf '{"workflow_runs":[%s]}' "$runs" | failing_runs)" ""
+}
+
+test_create_release_judges_the_latest_run_of_each_workflow() {
+	local runs
+	runs="$(run_json 1 7 Build completed failure),$(run_json 1 8 Build completed success),$(run_json 2 3 E2E in_progress null)"
+	assert_eq "$(printf '{"workflow_runs":[%s]}' "$runs" | failing_runs)" "E2E: in_progress null"
+	runs="$(run_json 1 9 Build completed cancelled)"
+	assert_eq "$(printf '{"workflow_runs":[%s]}' "$runs" | failing_runs)" "Build: completed cancelled"
+}
+
+test_create_release_refuses_a_commit_without_runs() {
+	[[ -n "$(printf '{"workflow_runs":[]}' | failing_runs)" ]] || fail "un commit sans exécution passerait"
 }
 
 ORIGINAL_PATH="$PATH"

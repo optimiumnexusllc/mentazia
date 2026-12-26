@@ -559,6 +559,8 @@ refresh_bundle() {
 	step "Fichiers de déploiement de la version $target"
 	repo="$(get_env MENTAZIA_RELEASE_REPO)"
 	repo="${MENTAZIA_RELEASE_REPO:-$repo}"
+	# Also reads the RELEASE_REPO file that get.sh leaves next to VERSION.
+	has_fn _release_repo && repo="$(_release_repo)"
 	[[ -n "$repo" ]] || die "MENTAZIA_RELEASE_REPO absent du .env : dépôt des versions inconnu, rien n'a été changé."
 	# The same pinned, checksummed cosign as the images' verification.
 	has_fn _release_cosign && cosign="$(_release_cosign 2>/dev/null || true)"

@@ -76,9 +76,28 @@ assert_eq "$(version_of "$REPO_DIR/deploy/get.sh")" "$(version_of "$REPO_DIR/dep
 
 test_case "installation existante : refus sans --update"
 make_release
-mkdir -p "$MENTAZIA_DIR" && echo "DOMAIN=x" >"$MENTAZIA_DIR/.env"
+mkdir -p "$MENTAZIA_DIR" && printf 'DOMAIN=x\nMENTAZIA_VERSION=1.2.3\n' >"$MENTAZIA_DIR/.env"
 out="$(get --no-run)"
 assert_rc $? 1 && assert_contains "$out" "déjà installé" && pass
+
+test_case "installation inachevée (pas de version en service) : reprise, .env conservé"
+make_release
+mkdir -p "$MENTAZIA_DIR/deploy" && echo old >"$MENTAZIA_DIR/deploy/mentazia.sh" && echo "DOMAIN=keep" >"$MENTAZIA_DIR/.env"
+out="$(get --yes)"
+rc=$?
+assert_rc "$rc" 0 && assert_contains "$out" "inachevée" && assert_contains "$out" "installed install --version 1.2.3 --yes" &&
+	assert_eq "$(cat "$MENTAZIA_DIR/.env")" "DOMAIN=keep" ".env" && pass
+
+test_case "clone git sans version en service : jamais écrasé par l'archive"
+make_release
+mkdir -p "$MENTAZIA_DIR/.git" "$MENTAZIA_DIR/deploy" && echo mine >"$MENTAZIA_DIR/deploy/mentazia.sh"
+out="$(get --no-run)"
+assert_rc $? 1 && assert_contains "$out" "déjà installé" && assert_eq "$(cat "$MENTAZIA_DIR/deploy/mentazia.sh")" mine "mentazia.sh" && pass
+
+test_case "dépôt des versions mémorisé à côté de VERSION"
+make_release
+out="$(get --no-run)"
+assert_rc $? 0 && assert_eq "$(cat "$MENTAZIA_DIR/RELEASE_REPO" 2>/dev/null)" owner/mentazia "RELEASE_REPO" && pass
 
 test_case "--update : fichiers remplacés, .env conservé, anciens fichiers archivés"
 make_release v1.2.3

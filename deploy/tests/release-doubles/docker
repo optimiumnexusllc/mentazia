@@ -8,6 +8,10 @@ case "$1 ${2:-}" in
 "buildx version") [[ -z "${FAKE_NO_BUILDX:-}" ]] ;;
 "buildx imagetools")
 	ref="$4"
+	if [[ -n "${FAKE_REGISTRY_DENIED:-}" ]]; then
+		echo "ERROR: failed to authorize: failed to fetch anonymous token: unexpected status from GET request to https://ghcr.io/token: 401 Unauthorized" >&2
+		exit 1
+	fi
 	[[ -f "$FAKE/registry/$(key "$ref")" ]] || exit 1
 	cat "$FAKE/registry/$(key "$ref")"
 	;;

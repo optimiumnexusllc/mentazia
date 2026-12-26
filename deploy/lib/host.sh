@@ -23,12 +23,12 @@ check_os() {
 install_packages() {
 	step "Paquets système"
 	export DEBIAN_FRONTEND=noninteractive
-	apt-get update -qq
-	apt-get install -y -qq ca-certificates curl gnupg git openssl ufw fail2ban cron dnsutils nano jq \
+	apt-get -o DPkg::Lock::Timeout=300 update -qq
+	apt-get -o DPkg::Lock::Timeout=300 install -y -qq ca-certificates curl gnupg git openssl ufw fail2ban cron dnsutils nano jq \
 		unattended-upgrades iproute2 >/dev/null
 	# A time source is required: payment signatures (Stripe, pawaPay) are refused when the clock drifts.
 	if ! systemctl is-active --quiet systemd-timesyncd && ! systemctl is-active --quiet chrony && ! systemctl is-active --quiet ntp; then
-		apt-get install -y -qq systemd-timesyncd >/dev/null || true
+		apt-get -o DPkg::Lock::Timeout=300 install -y -qq systemd-timesyncd >/dev/null || true
 		systemctl enable --now systemd-timesyncd >/dev/null 2>&1 || true
 	fi
 	timedatectl set-ntp true >/dev/null 2>&1 || true
@@ -72,8 +72,8 @@ Components: stable
 Architectures: $(dpkg --print-architecture)
 Signed-By: /etc/apt/keyrings/docker.asc
 EOF
-	apt-get update -qq
-	apt-get install -y -qq docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin >/dev/null
+	apt-get -o DPkg::Lock::Timeout=300 update -qq
+	apt-get -o DPkg::Lock::Timeout=300 install -y -qq docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin >/dev/null
 	systemctl enable --now docker >/dev/null 2>&1 || true
 	ok "Docker installé depuis le dépôt officiel signé : $(docker --version)"
 }
