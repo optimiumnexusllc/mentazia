@@ -157,8 +157,15 @@ export function decideCadenceOverride(entitlements: Entitlements, requestedDelay
 	if (runsPerDay === null || requestedDelayHours * runsPerDay >= 24) return ALLOWED;
 	return deny(
 		"cadence-faster-than-plan",
-		`Your plan samples ${runsPerDay} time${runsPerDay === 1 ? "" : "s"} per day; a cadence override can only slow that down.`,
+		`Your plan samples ${samplingRate(runsPerDay)}; a cadence override can only slow that down.`,
 	);
+}
+
+/** A plan sampling less than daily is said per week: "0.142857… times per day" reads as zero. */
+function samplingRate(runsPerDay: number): string {
+	if (runsPerDay >= 1) return `${runsPerDay} time${runsPerDay === 1 ? "" : "s"} per day`;
+	const perWeek = Math.round(runsPerDay * 7);
+	return perWeek <= 1 ? "once a week" : `${perWeek} times per week`;
 }
 
 /** For callers that already hold entitlements and run a decide* function directly. */
