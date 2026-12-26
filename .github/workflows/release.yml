@@ -260,6 +260,7 @@ jobs:
       packages: write # multi-arch indexes, tags, signatures
       id-token: write # cosign keyless and GitHub attestations
       attestations: write
+      artifact-metadata: write # the storage record actions/attest creates for each attestation
     env:
       PREFIX: ${{ needs.prepare.outputs.prefix }}
       VERSION: ${{ needs.prepare.outputs.version }}
