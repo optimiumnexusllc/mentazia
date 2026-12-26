@@ -28,6 +28,10 @@ import { v4 as uuidv4 } from "uuid";
 import { useOrganizationParams } from "@/hooks/use-route-params";
 import { tagLabel } from "@/lib/prompt-tags";
 
+function bulkAddLabel(count: number): string {
+	if (count === 0) return tl("Ajouter des prompts", "Add Prompts");
+	return tl(`Ajouter ${count} prompt${count > 1 ? "s" : ""}`, `Add ${count} Prompt${count === 1 ? "" : "s"}`);
+}
 export interface EditablePrompt {
 	id?: string;
 	_key: string;
@@ -529,8 +533,7 @@ function BulkPasteBox({ bulk }: { bulk: ReturnType<typeof useBulkPaste> }) {
 					onClick={bulk.addBulk}
 					disabled={bulk.bulkPreview.added.length === 0 || bulk.bulkError !== null}
 				>
-					Ajouter {bulk.bulkPreview.added.length > 0 ? `${bulk.bulkPreview.added.length} ` : ""}
-					{bulk.bulkPreview.added.length === 1 ? "Prompt" : "Prompts"}
+					{bulkAddLabel(bulk.bulkPreview.added.length)}
 				</Button>
 				<Button variant="ghost" size="sm" type="button" onClick={bulk.closeBulk}>
 					Annuler

@@ -4,7 +4,7 @@
 
 import { createFileRoute, Link, useRouteContext } from "@tanstack/react-router";
 import type { ClientConfig } from "@workspace/config/types";
-import { intlLocale } from "@workspace/i18n";
+import { intlLocale, tl } from "@workspace/i18n";
 import { brandSegment } from "@workspace/lib/app-urls";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@workspace/ui/components/card";
@@ -139,7 +139,16 @@ function DelayOverrideDialog({ brand, onUpdate }: { brand: BrandStats; onUpdate:
 
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
-			<DialogTrigger render={<Button variant="outline" size="sm" className="cursor-pointer" />}>
+			<DialogTrigger
+				render={
+					<Button
+						variant="outline"
+						size="sm"
+						className="cursor-pointer"
+						aria-label={tl(`Configurer le délai de ${brand.name}`, `Configure the delay for ${brand.name}`)}
+					/>
+				}
+			>
 				<Settings className="h-4 w-4" />
 			</DialogTrigger>
 			<DialogContent className="max-w-2xl">
@@ -520,7 +529,10 @@ function AdminDashboard() {
 					<CardHeader>
 						<CardTitle>Prompts</CardTitle>
 						<CardDescription>
-							Actives : {totals.activePrompts} | Total : {totals.totalPrompts}
+							{tl(
+								`Actifs : ${totals.activePrompts} | Total : ${totals.totalPrompts}`,
+								`Active: ${totals.activePrompts} | Total: ${totals.totalPrompts}`,
+							)}
 						</CardDescription>
 					</CardHeader>
 					<CardContent className="p-0 pb-4">
@@ -597,7 +609,10 @@ function AdminDashboard() {
 					<CardHeader>
 						<CardTitle>Exécutions</CardTitle>
 						<CardDescription>
-							7d: {totals.promptRuns7Days.toLocaleString()} | 30d: {totals.promptRuns30Days.toLocaleString()}
+							{tl(
+								`7 j : ${totals.promptRuns7Days.toLocaleString(intlLocale())} | 30 j : ${totals.promptRuns30Days.toLocaleString(intlLocale())}`,
+								`7d: ${totals.promptRuns7Days.toLocaleString(intlLocale())} | 30d: ${totals.promptRuns30Days.toLocaleString(intlLocale())}`,
+							)}
 						</CardDescription>
 					</CardHeader>
 					<CardContent className="p-0 pb-4">

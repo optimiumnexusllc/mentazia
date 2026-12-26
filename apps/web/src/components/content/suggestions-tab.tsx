@@ -5,7 +5,7 @@
 
 import { IconPencil, IconSparkles } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
-import { tl } from "@workspace/i18n";
+import { intlLocale, tl } from "@workspace/i18n";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@workspace/ui/components/card";
@@ -30,16 +30,18 @@ const MAX_QUESTIONS = 10;
 
 function Allowance({ overview }: { overview: ContentOverview }) {
 	const { used, limit, resetsAt } = overview.allowance;
-	const reset = new Date(resetsAt).toLocaleDateString(lang() === "en" ? "en-GB" : "fr-FR", {
-		day: "numeric",
-		month: "long",
-	});
+	const resetDate = new Date(resetsAt);
+	const month = resetDate.toLocaleDateString(intlLocale(), { month: "long" });
+	// French writes the first of the month as an ordinal: "le 1er janvier".
+	const day = resetDate.getDate() === 1 && lang() === "fr" ? "1er" : String(resetDate.getDate());
+	const reset = `${day} ${month}`;
+	const drafts = (n: number) => tl(`${n} rédaction${n > 1 ? "s" : ""}`, `${n} draft${n === 1 ? "" : "s"}`);
 	return (
 		<p className="text-sm text-muted-foreground" role="status">
 			{limit === null
-				? tl(`${used} rédaction(s) ce mois-ci.`, `${used} draft(s) written this month.`)
+				? tl(`${drafts(used)} ce mois-ci.`, `${drafts(used)} written this month.`)
 				: tl(
-						`${used} rédaction(s) sur ${limit} ce mois-ci, remise à zéro le ${reset}.`,
+						`${used} rédaction${used > 1 ? "s" : ""} sur ${limit} ce mois-ci, remise à zéro le ${reset}.`,
 						`${used} of ${limit} drafts written this month, reset on ${reset}.`,
 					)}
 		</p>

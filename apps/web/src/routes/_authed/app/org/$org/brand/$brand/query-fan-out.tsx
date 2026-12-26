@@ -1,6 +1,6 @@
 import { IconChevronDown, IconChevronRight, IconSearch } from "@tabler/icons-react";
 import { createFileRoute } from "@tanstack/react-router";
-import { tl } from "@workspace/i18n";
+import { intlLocale, tl } from "@workspace/i18n";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@workspace/ui/components/card";
 import { Input } from "@workspace/ui/components/input";
 import { Skeleton } from "@workspace/ui/components/skeleton";
@@ -353,6 +353,7 @@ function Prompts({ prompts }: { prompts: PromptFanoutStat[] }) {
 							value={search}
 							onChange={(e) => setSearch(e.target.value)}
 							placeholder="Rechercher un prompt…"
+							aria-label={tl("Rechercher un prompt", "Search prompts")}
 							className="h-8 pl-8 text-sm"
 						/>
 					</div>
@@ -388,7 +389,12 @@ function Prompts({ prompts }: { prompts: PromptFanoutStat[] }) {
 										<span className="line-clamp-2 text-sm font-medium sm:block sm:truncate" title={p.promptValue}>
 											{p.promptValue || tl("(prompt sans titre)", "(untitled prompt)")}
 										</span>
-										<span className="text-muted-foreground text-xs">{p.uniqueQueries.toLocaleString()} variantes</span>
+										<span className="text-muted-foreground text-xs">
+											{tl(
+												`${p.uniqueQueries.toLocaleString(intlLocale())} variante${p.uniqueQueries > 1 ? "s" : ""}`,
+												`${p.uniqueQueries.toLocaleString(intlLocale())} variant${p.uniqueQueries === 1 ? "" : "s"}`,
+											)}
+										</span>
 									</span>
 									<span className="text-right text-sm tabular-nums">{p.totalQueries.toLocaleString()}</span>
 									<span className="text-right text-sm tabular-nums max-sm:hidden">

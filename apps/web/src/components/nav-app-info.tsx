@@ -3,6 +3,7 @@ import { useRouteContext } from "@tanstack/react-router";
 import { BRAND } from "@workspace/config/brand";
 import { isElmoHosted, LEGAL_DOCUMENTS, legalUrl, showsLegalLinks } from "@workspace/config/legal";
 import type { ClientConfig } from "@workspace/config/types";
+import { tl } from "@workspace/i18n";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -28,7 +29,17 @@ export function NavAppInfo() {
 			<span className="flex-1 text-xs font-medium text-muted-foreground">v{__APP_VERSION__}</span>
 			<div className="flex items-center gap-1">
 				<Tooltip>
-					<TooltipTrigger render={<a href={BRAND.siteUrl} target="_blank" className={linkClass} rel="noopener" />}>
+					<TooltipTrigger
+						render={
+							<a
+								href={BRAND.siteUrl}
+								target="_blank"
+								className={linkClass}
+								rel="noopener"
+								aria-label={tl(`Site ${BRAND.name} (nouvel onglet)`, `${BRAND.name} website (new tab)`)}
+							/>
+						}
+					>
 						<IconWorld className="size-4" />
 					</TooltipTrigger>
 					<TooltipContent>{BRAND.siteUrl.replace(/^https?:\/\/(www\.)?/, "")}</TooltipContent>
@@ -58,7 +69,15 @@ export function NavAppInfo() {
 					</DropdownMenu>
 				)}
 				<Tooltip>
-					<TooltipTrigger render={<a href={`mailto:${BRAND.supportEmail}`} className={linkClass} />}>
+					<TooltipTrigger
+						render={
+							<a
+								href={`mailto:${BRAND.supportEmail}`}
+								className={linkClass}
+								aria-label={tl("Nous contacter par e-mail", "Email us")}
+							/>
+						}
+					>
 						<IconMail className="size-4" />
 					</TooltipTrigger>
 					<TooltipContent>Nous contacter</TooltipContent>

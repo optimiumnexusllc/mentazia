@@ -281,6 +281,7 @@ function SearchInput({
 				value={local}
 				onChange={(e) => setLocal(e.target.value)}
 				placeholder={placeholder}
+				aria-label={placeholder}
 				className="h-8 text-sm"
 			/>
 			<InputGroupAddon className="pl-2.5">

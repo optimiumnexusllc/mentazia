@@ -1,5 +1,6 @@
 import { IconExternalLink, IconInfoCircle, IconSearch } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
+import { intlLocale, tl } from "@workspace/i18n";
 import { Badge } from "@workspace/ui/components/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@workspace/ui/components/card";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@workspace/ui/components/input-group";
@@ -149,7 +150,11 @@ export function TopUrlsCard({
 											<TooltipTrigger
 												render={<span className="text-[11px] text-muted-foreground tabular-nums max-sm:hidden" />}
 											>
-												moy. {citation.avgPosition.toFixed(1)}
+												{tl("moy.", "avg.")}{" "}
+												{citation.avgPosition.toLocaleString(intlLocale(), {
+													maximumFractionDigits: 1,
+													minimumFractionDigits: 1,
+												})}
 											</TooltipTrigger>
 											<TooltipContent className="text-xs">
 												Position moyenne de la citation (plus bas = cité plus tôt dans la réponse)
