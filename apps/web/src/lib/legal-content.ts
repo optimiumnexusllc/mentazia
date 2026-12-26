@@ -4,6 +4,7 @@
  */
 import { BRAND } from "@workspace/config/brand";
 import { legalPageUrl } from "@workspace/config/legal";
+import { PREPAID_GRACE_DAYS, PREPAID_MONTHS, PREPAID_REMINDER_DAYS } from "@workspace/config/mobile-money";
 import type { Locale } from "@workspace/i18n";
 
 export interface Localized<T> {
@@ -32,9 +33,14 @@ const REVISED = "2026-12-20";
 const s = (fr: string, en: string): Localized<string> => ({ fr, en });
 const p = (fr: string[], en: string[]): Localized<string[]> => ({ fr, en });
 
+const [REMINDER_WEEK, REMINDER_DAY] = PREPAID_REMINDER_DAYS;
+const MONTHS_FR = `${PREPAID_MONTHS.slice(0, -1).join(", ")} ou ${PREPAID_MONTHS.at(-1)}`;
+const MONTHS_EN = `${PREPAID_MONTHS.slice(0, -1).join(", ")} or ${PREPAID_MONTHS.at(-1)}`;
+
 const terms: LegalDocumentContent = {
 	title: s("Conditions d’utilisation", "Terms of Service"),
-	updated: UPDATED,
+	// Mobile money section, 2026-12-26.
+	updated: "2026-12-26",
 	intro: s(
 		`Les présentes conditions régissent l’utilisation de Mentazia, service édité par ${COMPANY}, société à responsabilité limitée du Delaware (${ADDRESS}). En créant un compte ou en utilisant le service, vous les acceptez.`,
 		`These terms govern your use of Mentazia, a service provided by ${COMPANY}, a Delaware limited liability company (${ADDRESS}). By creating an account or using the service, you agree to them.`,
@@ -68,14 +74,18 @@ const terms: LegalDocumentContent = {
 			heading: s("3. Abonnements et paiement", "3. Subscriptions and payment"),
 			paragraphs: p(
 				[
-					"Les offres payantes sont facturées d’avance, mensuellement ou annuellement, via Stripe. L’abonnement se renouvelle automatiquement jusqu’à sa résiliation depuis le portail de facturation.",
-					"La résiliation prend effet à la fin de la période en cours. Sauf obligation légale contraire, les périodes entamées ne sont pas remboursées. Les prix peuvent évoluer ; tout changement vous est annoncé au moins 30 jours avant de s’appliquer à votre abonnement.",
-					"En cas d’échec de paiement, le suivi continue pendant une courte période de grâce, puis il est suspendu jusqu’à régularisation. Vos données restent consultables.",
+					"Paiement par carte : les offres payantes sont facturées d’avance, mensuellement ou annuellement, via Stripe. L’abonnement se renouvelle automatiquement jusqu’à sa résiliation depuis le portail de facturation. La résiliation prend effet à la fin de la période en cours.",
+					"En cas d’échec d’un paiement par carte, le suivi continue pendant une courte période de grâce, puis il est suspendu jusqu’à régularisation. Vos données restent consultables.",
+					`Paiement mobile money (Orange Money, Wave, MTN MoMo, Moov… en francs CFA, via pawaPay ou Flutterwave) : vous payez d’avance une période de ${MONTHS_FR} mois, sans renouvellement automatique. Un e-mail vous rappelle l’échéance ${REMINDER_WEEK} jours puis ${REMINDER_DAY} jour avant. Sans nouveau paiement, le suivi continue ${PREPAID_GRACE_DAYS} jours après l’échéance, puis s’arrête ; vos données restent consultables. Un nouveau paiement pour la même offre prolonge la période à partir de son échéance ; un changement d’offre s’applique aussitôt, les jours restants étant convertis au prorata des prix mensuels des deux offres.`,
+					`Sauf obligation légale contraire, les périodes entamées ne sont pas remboursées, quel que soit le moyen de paiement. Une demande de remboursement d’un paiement mobile money s’adresse à ${EMAIL} ; si nous l’accordons, il porte sur le montant total du paiement, le prestataire le verse sur le portefeuille d’origine (cela peut prendre plusieurs jours) et la durée achetée par ce paiement est retirée de votre période dès que le prestataire accepte le remboursement.`,
+					"Les prix peuvent évoluer ; tout changement vous est annoncé au moins 30 jours avant de s’appliquer à votre abonnement ou à votre prochaine période prépayée.",
 				],
 				[
-					"Paid plans are billed in advance, monthly or annually, through Stripe. Subscriptions renew automatically until cancelled from the billing portal.",
-					"Cancellation takes effect at the end of the current period. Unless the law requires otherwise, partial periods are not refunded. Prices may change; any change is announced at least 30 days before it applies to your subscription.",
-					"If a payment fails, tracking continues for a short grace period and is then paused until payment is made. Your data stays readable.",
+					"Card payments: paid plans are billed in advance, monthly or annually, through Stripe. Subscriptions renew automatically until cancelled from the billing portal. Cancellation takes effect at the end of the current period.",
+					"If a card payment fails, tracking continues for a short grace period and is then paused until payment is made. Your data stays readable.",
+					`Mobile money (Orange Money, Wave, MTN MoMo, Moov… in CFA francs, through pawaPay or Flutterwave): you pay in advance for a period of ${MONTHS_EN} months, which does not renew automatically. An email reminds you ${REMINDER_WEEK} days and then ${REMINDER_DAY} day before it ends. Without a new payment, tracking continues for ${PREPAID_GRACE_DAYS} days after the end date and then stops; your data stays readable. A new payment for the same plan extends the period from its end date; a plan change applies at once, with the remaining days converted pro rata to the two plans’ monthly prices.`,
+					`Unless the law requires otherwise, partial periods are not refunded, whatever the payment method. Refund requests for a mobile money payment go to ${EMAIL}; if we grant one, it covers the full amount of the payment, the provider pays it back to the original wallet (this can take several days) and the time bought with that payment is removed from your period as soon as the provider accepts the refund.`,
+					"Prices may change; any change is announced at least 30 days before it applies to your subscription or to your next prepaid period.",
 				],
 			),
 		},
@@ -250,7 +260,8 @@ const privacy: LegalDocumentContent = {
 
 const cookies: LegalDocumentContent = {
 	title: s("Politique de cookies", "Cookie Policy"),
-	updated: REVISED,
+	// Time zone and Crisp, 2026-12-26.
+	updated: "2026-12-26",
 	intro: s(
 		"Mentazia utilise un nombre minimal de cookies. Les cookies essentiels sont toujours actifs ; les autres ne sont déposés qu’avec votre accord.",
 		"Mentazia uses as few cookies as possible. Essential cookies are always on; others are set only with your consent.",
@@ -260,10 +271,12 @@ const cookies: LegalDocumentContent = {
 			heading: s("Cookies essentiels", "Essential cookies"),
 			paragraphs: p(
 				[
-					"Session de connexion (authentification et sécurité), protection anti-robots Cloudflare Turnstile (inscription, connexion et formulaires du site : audit, test IA, devis), préférence de langue (mentazia_locale, 12 mois), devise d’affichage des prix choisie sur le site (mentazia_currency, 12 mois) et mémorisation de vos choix de consentement.",
+					"Session de connexion (authentification et sécurité), protection anti-robots Cloudflare Turnstile (inscription, connexion et formulaires du site : audit, test IA, devis), préférence de langue (mentazia_locale, 12 mois), devise d’affichage des prix choisie sur le site (mentazia_currency, 12 mois), fuseau horaire de votre navigateur pour afficher les dates à votre heure dans l’application (tz, 30 jours) et mémorisation de vos choix de consentement.",
+					"Chat d’assistance Crisp : rien n’est chargé tant que vous n’ouvrez pas le chat avec le bouton « Support ». Crisp dépose alors ses cookies (préfixe crisp-client, jusqu’à 6 mois, prolongés à chaque visite) pour retrouver votre conversation, et nous retenons dans votre navigateur que vous l’avez ouverte, jusqu’à votre déconnexion. Sur la démo, le chat se charge seulement si vous acceptez les statistiques.",
 				],
 				[
-					"Sign-in session (authentication and security), Cloudflare Turnstile bot protection (sign-up, sign-in and the site’s forms: audit, AI check, quote), language preference (mentazia_locale, 12 months), the currency chosen for prices on the site (mentazia_currency, 12 months) and remembering your consent choices.",
+					"Sign-in session (authentication and security), Cloudflare Turnstile bot protection (sign-up, sign-in and the site’s forms: audit, AI check, quote), language preference (mentazia_locale, 12 months), the currency chosen for prices on the site (mentazia_currency, 12 months), your browser’s time zone so the app shows dates in your local time (tz, 30 days) and remembering your consent choices.",
+					"Crisp support chat: nothing loads until you open the chat with the “Support” button. Crisp then sets its cookies (crisp-client prefix, up to 6 months, extended on each visit) to bring back your conversation, and we remember in your browser that you opened it, until you sign out. On the demo, the chat loads only if you accept analytics.",
 				],
 			),
 		},
@@ -271,10 +284,10 @@ const cookies: LegalDocumentContent = {
 			heading: s("Cookies optionnels", "Optional cookies"),
 			paragraphs: p(
 				[
-					"Mesure d’audience et attribution publicitaire, uniquement si vous les acceptez dans la bannière. Vous pouvez changer d’avis à tout moment via le lien « Préférences cookies ».",
+					"Mesure d’audience et attribution publicitaire, uniquement si vous les acceptez dans la bannière, quel que soit votre pays. Vous pouvez changer d’avis à tout moment via le lien « Préférences cookies ».",
 				],
 				[
-					"Analytics and ad attribution, only if you accept them in the banner. You can change your mind at any time via the “Cookie Preferences” link.",
+					"Analytics and ad attribution, only if you accept them in the banner, wherever you are. You can change your mind at any time via the “Cookie Preferences” link.",
 				],
 			),
 		},
@@ -295,7 +308,8 @@ function subprocessors(operator: LegalOperator): LegalDocumentContent {
 	const hosting = hostingLine(operator);
 	return {
 		title: s("Sous-traitants", "Subprocessors"),
-		updated: REVISED,
+		// Crisp loaded on request, 2026-12-26.
+		updated: "2026-12-26",
 		intro: s(
 			"Voici les prestataires qui traitent des données pour faire fonctionner Mentazia. Nous annonçons tout ajout sur cette page.",
 			"These are the providers that process data to run Mentazia. We announce any addition on this page.",
@@ -314,7 +328,7 @@ function subprocessors(operator: LegalOperator): LegalDocumentContent {
 						"Google : connexion avec un compte Google, si vous la choisissez ; PageSpeed Insights (vitesse des pages auditées) et Search Console (données de recherche de votre site, si vous la connectez).",
 						"DataForSEO : positions dans les moteurs de recherche, AI Overviews et liens entrants pour les mots-clés et domaines suivis, s’il est activé (aucune donnée personnelle).",
 						"Sentry : suivi des erreurs de l’application, s’il est activé (message d’erreur, page concernée, navigateur ; les jetons des liens de partage sont masqués).",
-						"Cloudflare (Turnstile) : protection anti-robots, si activée. PostHog, Microsoft Clarity et Crisp : statistiques et chat d’assistance, uniquement s’ils sont activés et, pour les statistiques, avec votre consentement.",
+						"Cloudflare (Turnstile) : protection anti-robots, si activée. PostHog et Microsoft Clarity : statistiques, uniquement s’ils sont activés et avec votre consentement. Crisp : chat d’assistance, s’il est activé, chargé seulement quand vous ouvrez le chat.",
 					],
 					[
 						hosting.en,
@@ -326,7 +340,7 @@ function subprocessors(operator: LegalOperator): LegalDocumentContent {
 						"Google: sign-in with a Google account, if you choose it; PageSpeed Insights (speed of audited pages) and Search Console (your site’s search data, if you connect it).",
 						"DataForSEO: search engine rankings, AI Overviews and backlinks for tracked keywords and domains, if enabled (no personal data).",
 						"Sentry: application error tracking, if enabled (error message, page, browser; share-link tokens are masked).",
-						"Cloudflare (Turnstile): bot protection, if enabled. PostHog, Microsoft Clarity and Crisp: analytics and support chat, only if enabled and, for analytics, with your consent.",
+						"Cloudflare (Turnstile): bot protection, if enabled. PostHog and Microsoft Clarity: analytics, only if enabled and with your consent. Crisp: support chat, if enabled, loaded only when you open the chat.",
 					],
 				),
 			},

@@ -146,12 +146,15 @@ export function appRobots(siteUrl: string, appUrl: string): string {
 const xml = (value: string) =>
 	value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
+/** Alternates are site paths, or full addresses on another host (the app's legal pages). */
 function urlEntry(loc: string, alternates: Localized | null, priority: string, updated: string): string {
+	const href = (target: string) =>
+		xml(target.startsWith("https://") || target.startsWith("http://") ? target : absolute(target));
 	const links = alternates
 		? [
-				`<xhtml:link rel="alternate" hreflang="fr" href="${xml(absolute(alternates.fr))}"/>`,
-				`<xhtml:link rel="alternate" hreflang="en" href="${xml(absolute(alternates.en))}"/>`,
-				`<xhtml:link rel="alternate" hreflang="x-default" href="${xml(absolute(alternates.fr))}"/>`,
+				`<xhtml:link rel="alternate" hreflang="fr" href="${href(alternates.fr)}"/>`,
+				`<xhtml:link rel="alternate" hreflang="en" href="${href(alternates.en)}"/>`,
+				`<xhtml:link rel="alternate" hreflang="x-default" href="${href(alternates.fr)}"/>`,
 			].join("")
 		: "";
 	return `<url><loc>${xml(loc)}</loc><lastmod>${updated}</lastmod><priority>${priority}</priority>${links}</url>`;
@@ -182,9 +185,10 @@ export function siteSitemap(extra: SitemapEntry[] = []): string {
 }
 
 export function appSitemap(appUrl: string): string {
-	const entries = Object.keys(LEGAL_CONTENT).flatMap((slug) =>
-		LOCALES.map((locale) => urlEntry(`${appUrl}${legalPagePath(slug, locale)}`, null, "0.3", SITE_UPDATED)),
-	);
+	const entries = Object.entries(LEGAL_CONTENT).flatMap(([slug, doc]) => {
+		const alternates = { fr: `${appUrl}${legalPagePath(slug, "fr")}`, en: `${appUrl}${legalPagePath(slug, "en")}` };
+		return LOCALES.map((locale) => urlEntry(alternates[locale], alternates, "0.3", doc.updated));
+	});
 	return `${SITEMAP_OPEN}\n${entries.join("\n")}\n</urlset>\n`;
 }
 
