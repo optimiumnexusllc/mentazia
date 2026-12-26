@@ -115,7 +115,9 @@ const DENIALS: Record<WriteDenialCode, (message: string) => string> = {
 function weeklyCadence(message: string): string {
 	const [runs] = numbersIn(message);
 	const rate =
-		runs === undefined ? tl("une fois par semaine", "once a week") : tl(`${runs} fois par semaine`, `${runs} times per week`);
+		runs === undefined
+			? tl("une fois par semaine", "once a week")
+			: tl(`${runs} fois par semaine`, `${runs} times per week`);
 	return tl(
 		`Votre offre interroge ${rate} ; une cadence personnalisée peut seulement la ralentir.`,
 		`Your plan samples ${rate}; a cadence override can only slow that down.`,

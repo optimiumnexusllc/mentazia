@@ -60,7 +60,11 @@ async function weeklyTasks(
 	// DataForSEO is paid per request: booked against the brand's budget (none once the plan ends).
 	const paidWork = keywords > 0 || Boolean(settings?.backlinksCheckedAt);
 	if (paidWork && dataForSeoConfigured() && (await monthlyBudget(brandId)) > 0) {
-		if (keywords > 0 && olderThan(settings?.ranksCheckedAt, week, now) && (await budgetedRankCheck(brandId, { now }))?.ok) {
+		if (
+			keywords > 0 &&
+			olderThan(settings?.ranksCheckedAt, week, now) &&
+			(await budgetedRankCheck(brandId, { now }))?.ok
+		) {
 			result.ranks++;
 		}
 		// Links only for brands that asked for them once.

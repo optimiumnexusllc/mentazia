@@ -31,7 +31,10 @@ export async function budgetedRankCheck(
 }
 
 /** Refreshes the link profile; null when it doesn't fit. The booking stays: a failed sync may have been billed. */
-export async function budgetedBacklinksSync(brandId: string, now = new Date()): Promise<{ ok: boolean; code?: string } | null> {
+export async function budgetedBacklinksSync(
+	brandId: string,
+	now = new Date(),
+): Promise<{ ok: boolean; code?: string } | null> {
 	if (!(await reserveBudget(brandId, BACKLINKS_SYNC_USD, now))) return null;
 	return syncBacklinks(brandId, now);
 }

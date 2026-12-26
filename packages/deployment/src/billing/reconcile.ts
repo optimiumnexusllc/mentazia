@@ -8,9 +8,9 @@
 
 import { catalogPriceKey, catalogPriceRole, knownCatalogPrices } from "@workspace/lib/billing/catalog-prices";
 import { db } from "@workspace/lib/db/db";
-import { selectRelevantSubscription } from "@workspace/lib/entitlements";
 import { subscription } from "@workspace/lib/db/schema";
 import { billingReconcileAttempts } from "@workspace/lib/db/schema-billing";
+import { selectRelevantSubscription } from "@workspace/lib/entitlements";
 import { and, asc, eq, getTableColumns, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 import { extractPremiumAddonQuantity, isPremiumAddonItem, savePremiumAddonQuantity } from "./addon";
@@ -96,28 +96,30 @@ async function reconcileRow(
 function dueRows(now: Date, limit: number) {
 	const ago = (ms: number) => new Date(now.getTime() - ms);
 	const attempt = billingReconcileAttempts;
-	return db
-		.select(getTableColumns(subscription))
-		.from(subscription)
-		.leftJoin(attempt, eq(attempt.subscriptionId, subscription.id))
-		.where(
-			and(
-				inArray(subscription.status, LIVE_STATUSES),
-				isNotNull(subscription.stripeSubscriptionId),
-				or(
-					isNull(attempt.attemptedAt),
-					lt(attempt.attemptedAt, ago(RECHECK_MS)),
-					and(
-						lt(subscription.periodEnd, ago(STALE_AFTER_MS)),
-						lt(attempt.attemptedAt, ago(STALE_AFTER_MS)),
-						or(eq(attempt.failed, false), lt(attempt.attemptedAt, ago(FAILED_RETRY_MS))),
+	return (
+		db
+			.select(getTableColumns(subscription))
+			.from(subscription)
+			.leftJoin(attempt, eq(attempt.subscriptionId, subscription.id))
+			.where(
+				and(
+					inArray(subscription.status, LIVE_STATUSES),
+					isNotNull(subscription.stripeSubscriptionId),
+					or(
+						isNull(attempt.attemptedAt),
+						lt(attempt.attemptedAt, ago(RECHECK_MS)),
+						and(
+							lt(subscription.periodEnd, ago(STALE_AFTER_MS)),
+							lt(attempt.attemptedAt, ago(STALE_AFTER_MS)),
+							or(eq(attempt.failed, false), lt(attempt.attemptedAt, ago(FAILED_RETRY_MS))),
+						),
 					),
 				),
-			),
-		)
-		// Never asked first, then the longest unasked: rows that fail every time cannot hold up the others.
-		.orderBy(sql`${attempt.attemptedAt} asc nulls first`, asc(subscription.periodEnd))
-		.limit(limit);
+			)
+			// Never asked first, then the longest unasked: rows that fail every time cannot hold up the others.
+			.orderBy(sql`${attempt.attemptedAt} asc nulls first`, asc(subscription.periodEnd))
+			.limit(limit)
+	);
 }
 
 async function recordAttempt(subscriptionId: string, now: Date, failed: boolean): Promise<void> {

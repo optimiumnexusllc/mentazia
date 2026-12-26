@@ -8,7 +8,7 @@
  */
 
 import { PREPAID_REMINDER_DAYS, prepaidGraceEndsAt } from "@workspace/config/mobile-money";
-import { and, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, eq, gt, gte, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { db } from "../db/db";
 import { subscription } from "../db/schema";
 import { mobileMoneyPayments, mobileMoneyWebhookReceipts, prepaidPlans } from "../db/schema-mobile-money";

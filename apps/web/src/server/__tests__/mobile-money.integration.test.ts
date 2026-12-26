@@ -41,8 +41,8 @@ import {
 	webhookAddress,
 } from "@workspace/lib/mobile-money";
 import { eq, inArray } from "drizzle-orm";
-import { mobileMoneyOptions } from "@/server/mobile-money-core";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { mobileMoneyOptions } from "@/server/mobile-money-core";
 
 /** The console's server functions as the browser calls them: input validated, then the handler. */
 type Schema = { parse: (input: unknown) => unknown };
@@ -514,7 +514,10 @@ describe("one way to pay at a time", () => {
 			cancelAtPeriodEnd: true,
 		});
 		expect((await mobileMoneyOptions(orgId)).blocker).toBe("card_unpaid");
-		await db.update(subscription).set({ status: "active", cancelAtPeriodEnd: false }).where(eq(subscription.referenceId, orgId));
+		await db
+			.update(subscription)
+			.set({ status: "active", cancelAtPeriodEnd: false })
+			.where(eq(subscription.referenceId, orgId));
 		expect((await mobileMoneyOptions(orgId)).blocker).toBe("stripe_active");
 		await db.delete(subscription).where(eq(subscription.referenceId, orgId));
 	});

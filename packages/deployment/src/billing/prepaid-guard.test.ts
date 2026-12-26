@@ -4,7 +4,11 @@ import { authorizeBillingAction, flagCompletedCheckout, flagRestoredCardOverPrep
 const PREPAID_END = new Date("2027-12-01T00:00:00Z");
 
 function deps(prepaid: Date | null, paymentInFlight = false) {
-	return { prepaidRunning: async () => prepaid, paymentInFlight: async () => paymentInFlight, isAdmin: async () => true };
+	return {
+		prepaidRunning: async () => prepaid,
+		paymentInFlight: async () => paymentInFlight,
+		isAdmin: async () => true,
+	};
 }
 
 describe("card actions while a prepaid period is paid for", () => {
@@ -80,7 +84,10 @@ describe("a Checkout session paid late", () => {
 		expect(await flagCompletedCheckout("org_gone", event, sub, deps)).toBe("organization-erased");
 		expect(deps.cancelSubscription).toHaveBeenCalledWith("sub_1");
 		expect(deps.record).toHaveBeenCalledWith(
-			expect.objectContaining({ kind: "stripe_conflict", detail: expect.objectContaining({ reason: "organization-erased" }) }),
+			expect.objectContaining({
+				kind: "stripe_conflict",
+				detail: expect.objectContaining({ reason: "organization-erased" }),
+			}),
 		);
 		expect(deps.alert).toHaveBeenCalled();
 	});

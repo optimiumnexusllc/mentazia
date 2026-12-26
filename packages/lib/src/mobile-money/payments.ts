@@ -495,7 +495,10 @@ const ACTIVATABLE = ["pending", "failed", "expired", "review"];
 /** Why a paid payment waits for an administrator instead of granting a period. */
 type HoldReason = "test_mode" | "organization_erased" | "stripe_active";
 
-type Activation = { kind: "activated"; payment: PaymentRow } | { kind: "held"; payment: PaymentRow; reason: HoldReason } | null;
+type Activation =
+	| { kind: "activated"; payment: PaymentRow }
+	| { kind: "held"; payment: PaymentRow; reason: HoldReason }
+	| null;
 
 /**
  * Marks the payment paid and extends the organization's prepaid period, in one

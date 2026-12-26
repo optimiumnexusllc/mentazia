@@ -1,5 +1,5 @@
-import { runWithLocale } from "@workspace/i18n/server";
 import { resolveEntitlements } from "@workspace/config/entitlements";
+import { runWithLocale } from "@workspace/i18n/server";
 import { decideCadenceOverride, WriteDeniedError } from "@workspace/lib/entitlements";
 import { describe, expect, it } from "vitest";
 import { writeDenialMessage } from "../write-denials";

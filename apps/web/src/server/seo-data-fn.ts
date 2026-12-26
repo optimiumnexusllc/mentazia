@@ -21,6 +21,7 @@ import {
 	coveragePages,
 	syncCoverage,
 } from "@workspace/lib/search-engines/coverage-sync";
+import { budgetedBacklinksSync, budgetedRankCheck } from "@workspace/lib/search-engines/paid";
 import {
 	cleanKeywords,
 	MARKETS,
@@ -28,7 +29,6 @@ import {
 	RANK_KEYWORD_LIMIT,
 	suggestKeywords,
 } from "@workspace/lib/search-engines/ranks";
-import { budgetedBacklinksSync, budgetedRankCheck } from "@workspace/lib/search-engines/paid";
 import {
 	checkRanks,
 	type KeywordRow,

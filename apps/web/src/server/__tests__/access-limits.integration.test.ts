@@ -393,10 +393,7 @@ describe("rank checks of new keywords", () => {
 		outbound.mockClear();
 		as(ADMIN);
 		const outcomes = await inCloud(() =>
-			Promise.all([
-				failure(checkRanksFn({ data: { brandId } })),
-				failure(syncBacklinksFn({ data: { brandId } })),
-			]),
+			Promise.all([failure(checkRanksFn({ data: { brandId } })), failure(syncBacklinksFn({ data: { brandId } }))]),
 		);
 		for (const outcome of outcomes) expect(outcome).toMatch(/budget de données de recherche|search data budget/i);
 		expect(outbound).not.toHaveBeenCalled();

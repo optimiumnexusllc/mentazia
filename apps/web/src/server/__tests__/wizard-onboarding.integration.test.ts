@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
+import { MAX_PROMPTS } from "@workspace/lib/constants";
 import { db } from "@workspace/lib/db/db";
 import { brands, competitors, prompts } from "@workspace/lib/db/schema";
 import { organizationFreePlans } from "@workspace/lib/db/schema-agency";
-import { MAX_PROMPTS } from "@workspace/lib/constants";
 import { WriteDeniedError } from "@workspace/lib/entitlements";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";

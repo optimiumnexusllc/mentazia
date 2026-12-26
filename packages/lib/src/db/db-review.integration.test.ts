@@ -322,7 +322,10 @@ describe("erasing an organization", () => {
 		const cancel = vi.fn(async (_id: string) => {});
 		const expire = vi.fn(async (_customer: string) => {});
 		const unscheduled: string[] = [];
-		await db.update(organization).set({ stripeCustomerId: `cus_${tag}` }).where(eq(organization.id, target.orgId));
+		await db
+			.update(organization)
+			.set({ stripeCustomerId: `cus_${tag}` })
+			.where(eq(organization.id, target.orgId));
 		const summary = await eraseOrganization(target.orgId, owner(), {
 			cancelStripeSubscription: cancel,
 			expireCheckoutSessions: expire,
