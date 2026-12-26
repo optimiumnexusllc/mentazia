@@ -108,7 +108,7 @@ function QueryFanoutPage() {
 						<FanoutEngineStatusCard targets={trackedTargets} model={modelParam} />
 					)}
 					<Tabs value={tab} onValueChange={(v) => setTab(v as FanoutTab)} className="gap-4">
-						<TabsList className="max-w-full">
+						<TabsList className="h-auto max-w-full flex-wrap">
 							<TabsTrigger value="fanout" className="max-[380px]:text-xs">
 								Requêtes générées par le prompt
 							</TabsTrigger>

@@ -47,7 +47,7 @@ export function OrganizationErasureCard() {
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="space-y-4">
-				<form onSubmit={handleSearch} className="flex items-end gap-2">
+				<form onSubmit={handleSearch} className="flex flex-wrap items-end gap-2">
 					<div className="space-y-2">
 						<Label htmlFor="erase-query">{tl("Identifiant ou slug", "Id or Slug")}</Label>
 						<Input id="erase-query" value={query} onChange={(e) => setQuery(e.target.value)} className="w-72" />

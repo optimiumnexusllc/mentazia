@@ -201,7 +201,7 @@ function McpSettingsPage() {
 					</AlertDescription>
 				</Alert>
 				<Tabs defaultValue={clients[0].value}>
-					<TabsList>
+					<TabsList className="h-auto max-w-full flex-wrap">
 						{clients.map((client) => (
 							<TabsTrigger key={client.value} value={client.value}>
 								{client.label}

@@ -302,8 +302,8 @@ function PromptHistoryPage() {
 			<PromptHeader promptMeta={promptMeta} isMetaLoading={isMetaLoading} onLookbackChange={handleLookbackChange} />
 
 			<div className="border-b border-border">
-				<div className="flex items-end justify-between">
-					<nav className="-mb-px flex gap-6" aria-label="Onglets">
+				<div className="flex flex-wrap items-end justify-between gap-x-6">
+					<nav className="-mb-px flex flex-wrap gap-x-6" aria-label="Onglets">
 						{TABS.map(({ key, label }) => (
 							<button
 								key={key}
@@ -502,7 +502,7 @@ function WebQueriesTab({
 
 	return (
 		<Tabs defaultValue="fanout" className="gap-4">
-			<TabsList>
+			<TabsList className="h-auto max-w-full flex-wrap">
 				<TabsTrigger value="fanout">Requêtes générées par le prompt</TabsTrigger>
 				<TabsTrigger value="words">Mots des requêtes</TabsTrigger>
 			</TabsList>

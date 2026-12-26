@@ -83,7 +83,7 @@ function MobileMoneyAdmin() {
 
 			{data && (
 				<>
-					<section className="grid gap-4 lg:grid-cols-2">
+					<section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
 						{data.providers.map((config) => (
 							<ProviderCard key={`${config.provider}-${config.updatedAt}`} config={config} onChange={refresh} />
 						))}
