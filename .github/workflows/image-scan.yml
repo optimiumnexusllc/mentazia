@@ -1,0 +1,235 @@
+# Tells before a release whether release.yml would pass its Trivy scan
+# (docs/exploitation/livraison.md § 2). Builds web, worker, migrate and tools
+# from docker/Dockerfile for linux/amd64, with the build arguments and the
+# digest-pinned base image of release.yml, keeps them on the runner (OCI
+# layouts, nothing pushed), and runs the same Trivy (version, checksum,
+# severities, docker/trivyignore): it fails exactly where release.yml's
+# blocking scan would, on a fixable CRITICAL vulnerability. The fixable HIGH
+# vulnerabilities, which do not block, are listed in the run summary.
+#
+# Limits: amd64 only (release.yml also scans arm64), and Trivy's vulnerability
+# database of the day of the run: a vulnerability published later can still
+# stop the release. Run it again (Actions > Image scan > Run workflow) just
+# before Create release.
+#
+# The steps marked "as in release.yml" are copies of that file's: change both
+# together.
+
+name: Image scan
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docker/**"
+      - "**/Dockerfile"
+      - ".dockerignore"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "apps/**/package.json"
+      - "packages/**/package.json"
+      - ".github/workflows/image-scan.yml"
+  schedule:
+    - cron: "17 5 * * 1" # Mondays, 05:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-scan-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # As in release.yml: bump version and sum together (the first step checks).
+  TRIVY_VERSION: 0.77.0
+  TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+  NODE_BASE: node:24-alpine
+
+jobs:
+  scan:
+    name: Build and scan (amd64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Same Trivy as release.yml
+        run: |
+          for key in TRIVY_VERSION TRIVY_SHA256; do
+            released="$(sed -nE "s/^  $key: ([^ #]+).*/\1/p" .github/workflows/release.yml)"
+            [[ "$released" == "${!key}" ]] ||
+              { echo "::error::$key is ${!key} here but '$released' in release.yml: change both together"; exit 1; }
+          done
+
+      # As in release.yml (prepare job), without the release version: images
+      # built here are labelled scan-<commit> and never published.
+      - name: Build metadata
+        id: meta
+        run: |
+          {
+            echo "version=scan-${GITHUB_SHA::12}"
+            echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } >>"$GITHUB_OUTPUT"
+
+      # As in release.yml (prepare job), for the Node base only: PostgreSQL and
+      # Caddy are not built from the Dockerfile.
+      - name: Pin base image to its current digest
+        id: bases
+        run: |
+          pin() {
+            local digest
+            digest="$(docker buildx imagetools inspect "$1" --format '{{json .Manifest}}' | jq -r .digest)"
+            [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]] || { echo "::error::Cannot resolve $1"; exit 1; }
+            echo "$1@$digest"
+          }
+          echo "node_image=$(pin "$NODE_BASE")" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # As in release.yml (build job): no external cache, pull: true, same build
+      # arguments. Exported as OCI layouts on the runner instead of pushed;
+      # without SBOM and provenance, which are attached beside the image and do
+      # not change the layers Trivy reads.
+      - name: Build web
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/Dockerfile
+          target: web
+          platforms: linux/amd64
+          pull: true
+          sbom: false
+          provenance: false
+          build-args: |
+            NODE_IMAGE=${{ steps.bases.outputs.node_image }}
+            VERSION=${{ steps.meta.outputs.version }}
+            REVISION=${{ github.sha }}
+            CREATED=${{ steps.meta.outputs.created }}
+            SOURCE=${{ github.server_url }}/${{ github.repository }}
+          outputs: type=oci,dest=${{ runner.temp }}/oci/web,tar=false
+
+      - name: Build worker
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/Dockerfile
+          target: worker
+          platforms: linux/amd64
+          pull: true
+          sbom: false
+          provenance: false
+          build-args: |
+            NODE_IMAGE=${{ steps.bases.outputs.node_image }}
+            VERSION=${{ steps.meta.outputs.version }}
+            REVISION=${{ github.sha }}
+            CREATED=${{ steps.meta.outputs.created }}
+            SOURCE=${{ github.server_url }}/${{ github.repository }}
+          outputs: type=oci,dest=${{ runner.temp }}/oci/worker,tar=false
+
+      - name: Build migrate
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/Dockerfile
+          target: migrate
+          platforms: linux/amd64
+          pull: true
+          sbom: false
+          provenance: false
+          build-args: |
+            NODE_IMAGE=${{ steps.bases.outputs.node_image }}
+            VERSION=${{ steps.meta.outputs.version }}
+            REVISION=${{ github.sha }}
+            CREATED=${{ steps.meta.outputs.created }}
+            SOURCE=${{ github.server_url }}/${{ github.repository }}
+          outputs: type=oci,dest=${{ runner.temp }}/oci/migrate,tar=false
+
+      - name: Build tools
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/Dockerfile
+          target: tools
+          platforms: linux/amd64
+          pull: true
+          sbom: false
+          provenance: false
+          build-args: |
+            NODE_IMAGE=${{ steps.bases.outputs.node_image }}
+            VERSION=${{ steps.meta.outputs.version }}
+            REVISION=${{ github.sha }}
+            CREATED=${{ steps.meta.outputs.created }}
+            SOURCE=${{ github.server_url }}/${{ github.repository }}
+          outputs: type=oci,dest=${{ runner.temp }}/oci/tools,tar=false
+
+      # As in release.yml (publish job), Trivy only.
+      - name: Install Trivy (checksum pinned above)
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o trivy.tar.gz "https://github.com/aquasecurity/trivy/releases/download/v$TRIVY_VERSION/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          echo "$TRIVY_SHA256  trivy.tar.gz" | sha256sum -c -
+          tar -xzf trivy.tar.gz -C bin trivy
+          echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
+
+      # The two first trivy commands are release.yml's (publish job), on the
+      # local layout instead of the registry digest and for linux/amd64 only.
+      # The third lists the fixable HIGH vulnerabilities for the summary.
+      - name: Trivy scan (blocking on fixable CRITICAL, as in release.yml)
+        env:
+          NODE_IMAGE: ${{ steps.bases.outputs.node_image }}
+        run: |
+          ignore=()
+          [[ -f docker/trivyignore ]] && ignore=(--ignorefile docker/trivyignore)
+          status=0
+          platform=linux/amd64
+          high="$RUNNER_TEMP/high.md"
+          : >"$high"
+          verdicts=()
+          for target in web worker migrate tools; do
+            layout="$RUNNER_TEMP/oci/$target"
+            echo "::group::$target $platform"
+            trivy image --quiet --scanners vuln --platform "$platform" --ignore-unfixed \
+              --severity HIGH,CRITICAL --exit-code 0 "${ignore[@]}" --input "$layout"
+            if trivy image --quiet --scanners vuln --platform "$platform" --ignore-unfixed \
+              --severity CRITICAL --exit-code 1 --format table "${ignore[@]}" --input "$layout"; then
+              verdicts+=("| \`$target\` | OK |")
+            else
+              echo "::error::Fixable CRITICAL vulnerability in $target ($platform)"
+              verdicts+=("| \`$target\` | **CRITICAL corrigeable : Release échouerait** |")
+              status=1
+            fi
+            trivy image --quiet --scanners vuln --platform "$platform" --ignore-unfixed \
+              --severity HIGH --exit-code 0 --format json --output "$RUNNER_TEMP/high-$target.json" \
+              "${ignore[@]}" --input "$layout"
+            jq -r --arg target "$target" '.Results[]?.Vulnerabilities[]?
+              | "| `\($target)` | `\(.PkgName)` | \(.InstalledVersion) | \(.FixedVersion) | \(if .PrimaryURL then "[\(.VulnerabilityID)](\(.PrimaryURL))" else .VulnerabilityID end) |"' \
+              "$RUNNER_TEMP/high-$target.json" | sort -u >>"$high"
+            echo "::endgroup::"
+          done
+          {
+            echo "## Analyse Trivy des images ($platform)"
+            echo
+            echo "Trivy $TRIVY_VERSION, base \`$NODE_IMAGE\`, commit \`${GITHUB_SHA::12}\`. Bloquant comme *Release* : faille CRITICAL corrigeable."
+            echo
+            echo "| Image | Résultat |"
+            echo "| --- | --- |"
+            printf '%s\n' "${verdicts[@]}"
+            echo
+            echo "### Failles HIGH corrigeables (non bloquantes)"
+            echo
+            if [[ -s "$high" ]]; then
+              echo "| Image | Paquet | Installé | Corrigé dans | Faille |"
+              echo "| --- | --- | --- | --- | --- |"
+              cat "$high"
+            else
+              echo "Aucune."
+            fi
+          } >>"$GITHUB_STEP_SUMMARY"
+          exit "$status"

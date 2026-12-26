@@ -35,7 +35,8 @@ concurrency:
 env:
   # cosign and Trivy are downloaded from their GitHub releases and checked
   # against these sums (from each release's checksums file). Bump version and
-  # sums together; deploy/lib/release.sh pins the same cosign.
+  # sums together; deploy/lib/release.sh pins the same cosign, image-scan.yml
+  # the same Trivy (it checks).
   COSIGN_VERSION: v3.1.6
   COSIGN_SHA256: 318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6
   TRIVY_VERSION: 0.77.0
