@@ -1,4 +1,3 @@
-import { CATEGORY_CONFIG } from "@workspace/lib/citations/domain-categories";
 import { Button } from "@workspace/ui/components/button";
 import {
 	Combobox,
@@ -14,6 +13,7 @@ import {
 } from "@workspace/ui/components/combobox";
 import { cn } from "@workspace/ui/lib/utils";
 import { useMemo } from "react";
+import { getCategoryLabel } from "@/components/citations/shared";
 import { SiteIcon } from "@/components/site-icon";
 import { type FlowDomainOption, matchesDomain } from "@/lib/citation-flow";
 
@@ -125,9 +125,7 @@ export function DomainPicker({
 										<SiteIcon domain={item.domain} size="xs" />
 										<span className="min-w-0 truncate">{item.domain}</span>
 										{!isBrandOrCompetitor(item) && (
-											<span className="shrink-0 text-xs text-muted-foreground">
-												{CATEGORY_CONFIG[item.category]?.label}
-											</span>
+											<span className="shrink-0 text-xs text-muted-foreground">{getCategoryLabel(item.category)}</span>
 										)}
 										<span className="ml-auto shrink-0 pl-2 text-xs text-muted-foreground tabular-nums">
 											{item.count.toLocaleString()}

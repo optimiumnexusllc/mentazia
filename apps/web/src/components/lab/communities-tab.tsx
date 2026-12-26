@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { getModelMeta } from "@workspace/config/models";
 import { intlLocale, tl } from "@workspace/i18n";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
@@ -93,7 +94,8 @@ function SourceList({ snapshot }: { snapshot: Snapshot }) {
 							{source.title || source.domain}
 						</a>
 						<span className="text-muted-foreground">
-							{tl(`${source.citations} citations`, `${source.citations} citations`)} · {source.models.join(", ")}
+							{tl(`${source.citations} citations`, `${source.citations} citations`)} ·{" "}
+							{source.models.map((model) => getModelMeta(model).label).join(", ")}
 						</span>
 					</div>
 					<p className="text-muted-foreground">

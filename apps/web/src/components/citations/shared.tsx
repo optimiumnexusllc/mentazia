@@ -4,10 +4,44 @@ import {
 	CITATION_CATEGORIES,
 	CITATION_PAGE_TYPES,
 	type CitationCategory,
+	type CitationPageType,
 	PAGE_TYPE_CONFIG,
 } from "@workspace/lib/citations/domain-categories";
 
-export const getCategoryLabel = (category: string) => CATEGORY_CONFIG[category as CitationCategory]?.label ?? category;
+const CATEGORY_LABELS: Record<CitationCategory, () => string> = {
+	brand: () => tl("Marque", "Brand"),
+	competitor: () => tl("Concurrent", "Competitor"),
+	editorial: () => tl("Éditorial", "Editorial"),
+	reviews: () => tl("Avis", "Reviews"),
+	ecommerce: () => tl("E-commerce", "Ecommerce"),
+	social: () => tl("Réseaux sociaux", "Social"),
+	developer: () => tl("Développeurs", "Developer"),
+	pr: () => tl("Relations presse", "PR"),
+	reference: () => tl("Référence", "Reference"),
+	institutional: () => tl("Institutionnel", "Institutional"),
+	other: () => tl("Autre", "Other"),
+};
+
+const PAGE_TYPE_LABELS: Record<CitationPageType, () => string> = {
+	homepage: () => tl("Page d’accueil", "Homepage"),
+	article: () => tl("Article", "Article"),
+	listicle: () => tl("Liste", "Listicle"),
+	howto: () => tl("Guide", "Guide"),
+	comparison: () => tl("Comparatif", "Comparison"),
+	review: () => tl("Avis", "Review"),
+	forum: () => tl("Forum", "Forum"),
+	video: () => tl("Vidéo", "Video"),
+	doc: () => tl("Documentation", "Docs"),
+	product: () => tl("Boutique", "Storefront"),
+	info: () => tl("Information", "Info"),
+	search: () => tl("Recherche", "Search"),
+	shopping: () => tl("Achats", "Shopping"),
+	other: () => tl("Autre", "Other"),
+};
+
+export const getCategoryLabel = (category: string) => CATEGORY_LABELS[category as CitationCategory]?.() ?? category;
+
+export const getPageTypeLabel = (pageType: string) => PAGE_TYPE_LABELS[pageType as CitationPageType]?.() ?? pageType;
 
 export const getCategoryColorClass = (category: string) =>
 	CATEGORY_CONFIG[category as CitationCategory]?.badgeClass ?? "bg-gray-500/90 text-white";
@@ -49,12 +83,15 @@ export const extractFilenameFromUrl = (url: string) => {
 	}
 };
 
-export const CATEGORY_META: Record<string, { label: string; color: string }> = Object.fromEntries(
-	CITATION_CATEGORIES.map((c) => [c, { label: CATEGORY_CONFIG[c].label, color: CATEGORY_CONFIG[c].chartColor }]),
-);
-export const PAGE_TYPE_META: Record<string, { label: string; color: string }> = Object.fromEntries(
-	CITATION_PAGE_TYPES.map((p) => [p, { label: PAGE_TYPE_CONFIG[p].label, color: PAGE_TYPE_CONFIG[p].chartColor }]),
-);
+/** Built on each call: a server renders pages for readers of both languages. */
+export const categoryMeta = (): Record<string, { label: string; color: string }> =>
+	Object.fromEntries(
+		CITATION_CATEGORIES.map((c) => [c, { label: getCategoryLabel(c), color: CATEGORY_CONFIG[c].chartColor }]),
+	);
+export const pageTypeMeta = (): Record<string, { label: string; color: string }> =>
+	Object.fromEntries(
+		CITATION_PAGE_TYPES.map((p) => [p, { label: getPageTypeLabel(p), color: PAGE_TYPE_CONFIG[p].chartColor }]),
+	);
 
 export const attributionDotClass = (a: "brand" | "competitor" | "other") =>
 	a === "brand" ? "bg-emerald-500" : a === "competitor" ? "bg-red-500" : "bg-gray-400";

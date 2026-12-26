@@ -1,3 +1,4 @@
+import { tl } from "@workspace/i18n";
 import { MAX_PROMPT_CHARS, MAX_PROMPTS } from "./constants";
 
 /** Reported rather than dropped silently, since a vanished line is indistinguishable from a bug. */
@@ -80,14 +81,20 @@ export function parseBulkPrompts(text: string, options: ParseBulkPromptsOptions 
 
 /** Omits over-capacity and too-long lines: they block the paste, so the caller reports them as an error. */
 export function describeSkipped(skipped: SkippedLines): string | null {
-	const parts: string[] = [];
 	const duplicates = skipped.duplicateOfExisting.length + skipped.duplicateInPaste.length;
+	const blank = skipped.blank;
+	if (duplicates === 0 && blank === 0) return null;
+	const french: string[] = [];
+	const english: string[] = [];
 	if (duplicates > 0) {
-		parts.push(`${duplicates} duplicate${duplicates === 1 ? "" : "s"}`);
+		french.push(`${duplicates} doublon${duplicates === 1 ? "" : "s"}`);
+		english.push(`${duplicates} duplicate${duplicates === 1 ? "" : "s"}`);
 	}
-	if (skipped.blank > 0) {
-		parts.push(`${skipped.blank} blank line${skipped.blank === 1 ? "" : "s"}`);
+	if (blank > 0) {
+		french.push(blank === 1 ? "1 ligne vide" : `${blank} lignes vides`);
+		english.push(`${blank} blank line${blank === 1 ? "" : "s"}`);
 	}
-	if (parts.length === 0) return null;
-	return `Skipped ${parts.join(" and ")}.`;
+	// The participle agrees with what was skipped: masculine as soon as a duplicate is among them.
+	const ending = `${duplicates === 0 ? "e" : ""}${duplicates + blank > 1 ? "s" : ""}`;
+	return tl(`${french.join(" et ")} ignoré${ending}.`, `Skipped ${english.join(" and ")}.`);
 }

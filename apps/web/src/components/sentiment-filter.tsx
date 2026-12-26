@@ -1,3 +1,4 @@
+import { intlLocale, tl } from "@workspace/i18n";
 import { Card, CardContent } from "@workspace/ui/components/card";
 import {
 	DropdownMenu,
@@ -155,11 +156,21 @@ export function SentimentFilterCard({
 				<div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
 					<div className="text-sm">
 						{clear > 0 ? (
-							<span className="font-semibold tabular-nums">{formatPercent(counts.positive, clear)} positive</span>
+							<span className="font-semibold tabular-nums">
+								{tl(
+									`${formatPercent(counts.positive, clear)} positives`,
+									`${formatPercent(counts.positive, clear)} positive`,
+								)}
+							</span>
 						) : (
 							<span className="font-semibold">Pas encore de sentiment</span>
 						)}
-						<span className="text-muted-foreground"> sur {counts.all.toLocaleString()} réponses</span>
+						<span className="text-muted-foreground">
+							{tl(
+								` sur ${counts.all.toLocaleString(intlLocale())} réponses`,
+								` out of ${counts.all.toLocaleString(intlLocale())} responses`,
+							)}
+						</span>
 					</div>
 					<ResponseSortDropdown value={sort} onChange={onSortChange} />
 				</div>

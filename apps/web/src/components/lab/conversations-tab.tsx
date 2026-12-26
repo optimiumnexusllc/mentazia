@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { getModelMeta } from "@workspace/config/models";
 import { intlLocale, tl } from "@workspace/i18n";
 import { Alert, AlertDescription } from "@workspace/ui/components/alert";
 import { Button } from "@workspace/ui/components/button";
@@ -223,7 +224,8 @@ function Results({ brandId, promptId }: { brandId: string; promptId: string }) {
 					<h4 className="text-sm font-medium">
 						{persona.personaName ?? tl("Sans persona", "No Persona")}{" "}
 						<span className="font-normal text-muted-foreground">
-							· {persona.models.join(", ")} · {new Date(persona.lastRunAt).toLocaleDateString(intlLocale())}
+							· {persona.models.map((model) => getModelMeta(model).label).join(", ")} ·{" "}
+							{new Date(persona.lastRunAt).toLocaleDateString(intlLocale())}
 							{persona.errors > 0 ? ` · ${tl(`${persona.errors} en échec`, `${persona.errors} failed`)}` : ""}
 						</span>
 					</h4>

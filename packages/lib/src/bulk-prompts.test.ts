@@ -1,5 +1,6 @@
+import { runWithLocale } from "@workspace/i18n/server";
 import { describe, expect, it } from "vitest";
-import { describeSkipped, parseBulkPrompts } from "./bulk-prompts";
+import { describeSkipped, parseBulkPrompts, type SkippedLines } from "./bulk-prompts";
 import { MAX_PROMPT_CHARS, MAX_PROMPTS } from "./constants";
 
 describe("bulk-prompts", () => {
@@ -18,7 +19,7 @@ describe("bulk-prompts", () => {
 			const { added, skipped } = parseBulkPrompts("one\n\n   \ntwo\n");
 			expect(added).toEqual(["one", "two"]);
 			expect(skipped.blank).toBe(3);
-			expect(describeSkipped(skipped)).toBe("Skipped 3 blank lines.");
+			expect(runWithLocale("en", () => describeSkipped(skipped))).toBe("Skipped 3 blank lines.");
 		});
 
 		it("should drop lines already in the list", () => {
@@ -92,27 +93,41 @@ describe("bulk-prompts", () => {
 	});
 
 	describe("describeSkipped", () => {
+		const none = { blank: 0, duplicateOfExisting: [], duplicateInPaste: [], overCapacity: [], tooLong: [] };
+		const english = (skipped: SkippedLines) => runWithLocale("en", () => describeSkipped(skipped));
+
+		it("should say it in French to a French reader, agreeing with what was skipped", () => {
+			const french = (skipped: Partial<SkippedLines>) =>
+				runWithLocale("fr", () => describeSkipped({ ...none, ...skipped }));
+			expect(french({ duplicateOfExisting: ["a"], duplicateInPaste: ["b"], blank: 1 })).toBe(
+				"2 doublons et 1 ligne vide ignorés.",
+			);
+			expect(french({ blank: 3 })).toBe("3 lignes vides ignorées.");
+			expect(french({ blank: 1 })).toBe("1 ligne vide ignorée.");
+			expect(french({ duplicateInPaste: ["a"] })).toBe("1 doublon ignoré.");
+		});
+
 		it("should say nothing when nothing was dropped", () => {
 			expect(
-				describeSkipped({ blank: 0, duplicateOfExisting: [], duplicateInPaste: [], overCapacity: [], tooLong: [] }),
+				english({ blank: 0, duplicateOfExisting: [], duplicateInPaste: [], overCapacity: [], tooLong: [] }),
 			).toBeNull();
 		});
 
 		it("should report blank lines", () => {
-			expect(
-				describeSkipped({ blank: 4, duplicateOfExisting: [], duplicateInPaste: [], overCapacity: [], tooLong: [] }),
-			).toBe("Skipped 4 blank lines.");
+			expect(english({ blank: 4, duplicateOfExisting: [], duplicateInPaste: [], overCapacity: [], tooLong: [] })).toBe(
+				"Skipped 4 blank lines.",
+			);
 		});
 
 		it("should use the singular for one blank line", () => {
-			expect(
-				describeSkipped({ blank: 1, duplicateOfExisting: [], duplicateInPaste: [], overCapacity: [], tooLong: [] }),
-			).toBe("Skipped 1 blank line.");
+			expect(english({ blank: 1, duplicateOfExisting: [], duplicateInPaste: [], overCapacity: [], tooLong: [] })).toBe(
+				"Skipped 1 blank line.",
+			);
 		});
 
 		it("should count both kinds of duplicate together", () => {
 			expect(
-				describeSkipped({
+				english({
 					blank: 0,
 					duplicateOfExisting: ["a"],
 					duplicateInPaste: ["b"],
@@ -124,19 +139,19 @@ describe("bulk-prompts", () => {
 
 		it("should use the singular for one duplicate", () => {
 			expect(
-				describeSkipped({ blank: 0, duplicateOfExisting: ["a"], duplicateInPaste: [], overCapacity: [], tooLong: [] }),
+				english({ blank: 0, duplicateOfExisting: ["a"], duplicateInPaste: [], overCapacity: [], tooLong: [] }),
 			).toBe("Skipped 1 duplicate.");
 		});
 
 		it("should name duplicates and blank lines together", () => {
 			expect(
-				describeSkipped({ blank: 2, duplicateOfExisting: ["a"], duplicateInPaste: [], overCapacity: [], tooLong: [] }),
+				english({ blank: 2, duplicateOfExisting: ["a"], duplicateInPaste: [], overCapacity: [], tooLong: [] }),
 			).toBe("Skipped 1 duplicate and 2 blank lines.");
 		});
 
 		it("should leave over-capacity lines out, since they block the paste instead", () => {
 			expect(
-				describeSkipped({
+				english({
 					blank: 0,
 					duplicateOfExisting: [],
 					duplicateInPaste: [],

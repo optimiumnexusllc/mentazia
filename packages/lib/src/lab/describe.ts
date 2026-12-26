@@ -1,11 +1,13 @@
-import { tl } from "@workspace/i18n";
+import { getModelMeta } from "@workspace/config/models";
+import { intlLocale, tl } from "@workspace/i18n";
 import type { WatchItem, WatchKind } from "./watch";
 
 const PERCENT = 100;
 const pct = (rate: number | undefined) => `${Math.round((rate ?? 0) * PERCENT)} %`;
 const points = (item: WatchItem) => Math.round(((item.recentRate ?? 0) - (item.baselineRate ?? 0)) * PERCENT);
 const signed = (value: number) => (value > 0 ? `+${value}` : `${value}`);
-const zText = (z: number | undefined) => Math.abs(z ?? 0).toFixed(1);
+const zText = (z: number | undefined) =>
+	Math.abs(z ?? 0).toLocaleString(intlLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 function shiftWhy(item: WatchItem): string {
 	return tl(
@@ -17,13 +19,16 @@ function shiftWhy(item: WatchItem): string {
 type Description = { title: string; explanation: string };
 
 const DESCRIBE: Record<WatchKind, (item: WatchItem) => Description> = {
-	"model-shift": (item) => ({
-		title:
-			item.direction === "up"
-				? tl(`Hausse inhabituelle sur ${item.subject}`, `Unusual rise on ${item.subject}`)
-				: tl(`Chute inhabituelle sur ${item.subject}`, `Unusual drop on ${item.subject}`),
-		explanation: shiftWhy(item),
-	}),
+	"model-shift": (item) => {
+		const engine = getModelMeta(item.subject).label;
+		return {
+			title:
+				item.direction === "up"
+					? tl(`Hausse inhabituelle sur ${engine}`, `Unusual rise on ${engine}`)
+					: tl(`Chute inhabituelle sur ${engine}`, `Unusual drop on ${engine}`),
+			explanation: shiftWhy(item),
+		};
+	},
 	"prompt-shift": (item) => ({
 		title:
 			item.direction === "up"

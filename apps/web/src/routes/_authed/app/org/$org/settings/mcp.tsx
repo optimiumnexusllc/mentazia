@@ -21,6 +21,34 @@ import { useBranding } from "@/hooks/use-deployment-features";
 import { pageHead } from "@/lib/route-head";
 import { listMcpToolsFn, type McpPageData } from "@/server/mcp";
 
+/** The tools describe themselves in English to the assistants; people reading this page get them in their language. */
+const FRENCH_TOOL_TITLES: Record<string, string> = {
+	whoami: "Identifier cette connexion",
+	list_models: "Lister les modèles",
+	list_brands: "Lister les marques",
+	get_brand: "Lire une marque",
+	list_competitors: "Lister les concurrents",
+	get_billing: "Lire l’offre et la consommation",
+	list_prompts: "Lister les prompts",
+	list_prompt_tags: "Lister les tags de prompts",
+	create_prompts: "Créer des prompts",
+	update_prompt: "Modifier un prompt",
+	list_runs: "Lister les réponses enregistrées pour un prompt",
+	get_run: "Lire une réponse en entier",
+	get_analytics: "Lire les statistiques d’une marque",
+	get_prompt_performance: "Lire les résultats prompt par prompt",
+	get_citations: "Lire les sources citées",
+	get_query_fanout: "Lire les recherches lancées par les modèles",
+	get_opportunities: "Lire le dernier rapport d’opportunités",
+	get_accuracy_errors: "Lire les erreurs d’exactitude ouvertes",
+};
+
+function scopeLabel(scope: string): string {
+	if (scope === "read") return tl("lecture", "read");
+	if (scope === "write") return tl("écriture", "write");
+	return scope;
+}
+
 export const Route = createFileRoute("/_authed/app/org/$org/settings/mcp")({
 	loader: (): Promise<McpPageData> => listMcpToolsFn(),
 	staticData: { crumb: "MCP" },
@@ -239,12 +267,12 @@ function McpSettingsPage() {
 							{tools.map((tool) => (
 								<TableRow key={tool.name}>
 									<TableCell className="font-mono text-xs text-foreground">{tool.name}</TableCell>
-									<TableCell>{tool.title}</TableCell>
+									<TableCell>{tl(FRENCH_TOOL_TITLES[tool.name] ?? tool.title, tool.title)}</TableCell>
 									<TableCell>
 										<div className="flex flex-wrap gap-1">
 											{tool.scopes.map((scope) => (
 												<Badge key={scope} variant="secondary" className="font-mono font-normal">
-													{scope}
+													{scopeLabel(scope)}
 												</Badge>
 											))}
 										</div>

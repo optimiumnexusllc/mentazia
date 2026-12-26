@@ -68,6 +68,7 @@ export function TagsInput({
   const canRemove = !disabled && value.length > minItems;
 
   const selectedSet = React.useMemo(() => new Set(value), [value]);
+  const labelOf = (v: string) => options.find((o) => o.value === v)?.label ?? v;
 
   const normalize = (raw: string) => (normalizeValue ? normalizeValue(raw) : raw).trim();
 
@@ -188,12 +189,12 @@ export function TagsInput({
             ) : (
               value.map((v) => (
                 <Badge key={v} variant="secondary" className={cn("gap-1", canRemove && "pr-1")}>
-                  <span className="max-w-[14rem] truncate">{v}</span>
+                  <span className="max-w-[14rem] truncate">{labelOf(v)}</span>
                   {canRemove && (
                     <button
                       type="button"
                       tabIndex={-1}
-                      aria-label={`Retirer ${v}`}
+                      aria-label={`Retirer ${labelOf(v)}`}
                       onClick={(e) => {
                         e.stopPropagation();
                         remove(v);

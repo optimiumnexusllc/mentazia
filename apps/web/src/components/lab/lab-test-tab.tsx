@@ -1,5 +1,6 @@
 import { IconFlask } from "@tabler/icons-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { getModelMeta } from "@workspace/config/models";
 import { intlLocale, tl } from "@workspace/i18n";
 import type { LabResult, VariantStats } from "@workspace/lib/lab/simulate";
 import { Alert, AlertDescription, AlertTitle } from "@workspace/ui/components/alert";
@@ -56,6 +57,7 @@ function NewTestForm({
 	onCreated: (id: string) => void;
 }) {
 	const readOnly = useClientReadOnly();
+	const engines = overview.models.map((model) => getModelMeta(model).label).join(", ");
 	const [draftId, setDraftId] = useState("");
 	const [title, setTitle] = useState("");
 	const [url, setUrl] = useState("");
@@ -233,8 +235,8 @@ function NewTestForm({
 					</div>
 					<p className="text-sm text-muted-foreground">
 						{tl(
-							`${calls} appels (${overview.models.join(", ") || "aucun modèle"})${left === null ? "" : ` · ${left} restants ce mois-ci`}`,
-							`${calls} calls (${overview.models.join(", ") || "no model"})${left === null ? "" : ` · ${left} left this month`}`,
+							`${calls} appels (${engines || "aucun modèle"})${left === null ? "" : ` · ${left} restants ce mois-ci`}`,
+							`${calls} calls (${engines || "no model"})${left === null ? "" : ` · ${left} left this month`}`,
 						)}
 					</p>
 					<Button

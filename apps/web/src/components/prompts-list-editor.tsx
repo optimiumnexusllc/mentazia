@@ -26,6 +26,7 @@ import { Inbox, ListPlus, Plus, Sparkles, X } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { v4 as uuidv4 } from "uuid";
 import { useOrganizationParams } from "@/hooks/use-route-params";
+import { tagLabel } from "@/lib/prompt-tags";
 
 export interface EditablePrompt {
 	id?: string;
@@ -472,7 +473,15 @@ function PromptRow({
 					onValueChange={(value) => update(index, { value })}
 					onRemove={() => remove(index)}
 				/>
-				{showSystemTags && <TagsInput value={prompt.systemTags} onValueChange={() => {}} disabled placeholder="—" />}
+				{showSystemTags && (
+					<TagsInput
+						value={prompt.systemTags}
+						options={prompt.systemTags.map((tag) => ({ value: tag, label: tagLabel(tag) }))}
+						onValueChange={() => {}}
+						disabled
+						placeholder="—"
+					/>
+				)}
 				<TagsInput
 					value={prompt.tags}
 					onValueChange={(tags) => update(index, { tags })}
