@@ -192,14 +192,14 @@ describe("forms", () => {
 	});
 
 	it("promise no e-mail the free tools never send, and link to how the address is used", async () => {
-		for (const html of [
-			await render("fr", () => <PublicAuditPage />),
-			await render("fr", () => <AiCheckPage />),
-			await render("en", () => <PublicAuditPage />),
-			await render("en", () => <AiCheckPage />),
+		for (const [html, policy] of [
+			[await render("fr", () => <PublicAuditPage />), '/legal/privacy"'],
+			[await render("fr", () => <AiCheckPage />), '/legal/privacy"'],
+			[await render("en", () => <PublicAuditPage />), "/legal/privacy?lang=en"],
+			[await render("en", () => <AiCheckPage />), "/legal/privacy?lang=en"],
 		]) {
 			expect(html).not.toMatch(/enverrons|désinscription|we’ll send|unsubscribe/i);
-			expect(html).toContain('/legal/privacy"');
+			expect(html).toContain(policy);
 		}
 	});
 
