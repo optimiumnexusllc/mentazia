@@ -24,7 +24,7 @@ export interface Limit {
 
 let lastPurge = 0;
 
-function windowStart(windowMs: number, now: Date): Date {
+export function windowStart(windowMs: number, now: Date): Date {
 	return new Date(Math.floor(now.getTime() / windowMs) * windowMs);
 }
 

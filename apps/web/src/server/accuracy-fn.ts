@@ -29,6 +29,7 @@ import { z } from "zod";
 import { requireBrandSession, requireBrandWrite } from "@/lib/auth/helpers";
 import { getBoss } from "@/lib/boss-client";
 import { takeManualSlot } from "@/lib/manual-slot";
+import { takeFactProposalRun } from "./fact-proposals";
 
 const brandInput = z.object({ brandId: z.string() });
 const CLOSED_STATUSES = ["fixed", "ignored", "false_positive"];
@@ -97,6 +98,7 @@ export const proposeFactsFn = createServerFn({ method: "POST" })
 	.handler(async ({ data }): Promise<FactProposal[]> => {
 		await requireBrandWrite(data.brandId);
 		takeManualSlot(`facts-prefill:${data.brandId}`, PREFILL_GAP_MS);
+		await takeFactProposalRun(data.brandId);
 		const [brand] = await db
 			.select({ name: brands.name, website: brands.website })
 			.from(brands)
