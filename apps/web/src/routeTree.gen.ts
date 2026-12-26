@@ -193,7 +193,6 @@ import { Route as AuthedAppOrgOrgSettingsLookerStudioRouteImport } from './route
 import { Route as AuthedAppOrgOrgSettingsMcpRouteImport } from './routes/_authed/app/org/$org/settings/mcp'
 import { Route as AuthedAppOrgOrgSettingsMembersRouteImport } from './routes/_authed/app/org/$org/settings/members'
 import { Route as AuthedAppOrgOrgSettingsNotificationsRouteImport } from './routes/_authed/app/org/$org/settings/notifications'
-import { Route as AuthedAppOrgOrgSettingsSkillRouteImport } from './routes/_authed/app/org/$org/settings/skill'
 import { Route as AuthedAppOrgOrgSettingsWebhooksRouteImport } from './routes/_authed/app/org/$org/settings/webhooks'
 import { Route as AuthedAppOrgOrgSettingsWhiteLabelRouteImport } from './routes/_authed/app/org/$org/settings/white-label'
 import { Route as ApiV1BrandsBrandIdCitationsDomainsRouteImport } from './routes/api/v1/brands/$brandId/citations/domains'
@@ -1198,12 +1197,6 @@ const AuthedAppOrgOrgSettingsNotificationsRoute =
     path: '/notifications',
     getParentRoute: () => AuthedAppOrgOrgSettingsRoute,
   } as any)
-const AuthedAppOrgOrgSettingsSkillRoute =
-  AuthedAppOrgOrgSettingsSkillRouteImport.update({
-    id: '/skill',
-    path: '/skill',
-    getParentRoute: () => AuthedAppOrgOrgSettingsRoute,
-  } as any)
 const AuthedAppOrgOrgSettingsWebhooksRoute =
   AuthedAppOrgOrgSettingsWebhooksRouteImport.update({
     id: '/webhooks',
@@ -1634,7 +1627,6 @@ export interface FileRoutesByFullPath {
   '/app/org/$org/settings/mcp': typeof AuthedAppOrgOrgSettingsMcpRoute
   '/app/org/$org/settings/members': typeof AuthedAppOrgOrgSettingsMembersRoute
   '/app/org/$org/settings/notifications': typeof AuthedAppOrgOrgSettingsNotificationsRoute
-  '/app/org/$org/settings/skill': typeof AuthedAppOrgOrgSettingsSkillRoute
   '/app/org/$org/settings/webhooks': typeof AuthedAppOrgOrgSettingsWebhooksRoute
   '/app/org/$org/settings/white-label': typeof AuthedAppOrgOrgSettingsWhiteLabelRoute
   '/api/v1/brands/$brandId/citations/domains': typeof ApiV1BrandsBrandIdCitationsDomainsRoute
@@ -1855,7 +1847,6 @@ export interface FileRoutesByTo {
   '/app/org/$org/settings/mcp': typeof AuthedAppOrgOrgSettingsMcpRoute
   '/app/org/$org/settings/members': typeof AuthedAppOrgOrgSettingsMembersRoute
   '/app/org/$org/settings/notifications': typeof AuthedAppOrgOrgSettingsNotificationsRoute
-  '/app/org/$org/settings/skill': typeof AuthedAppOrgOrgSettingsSkillRoute
   '/app/org/$org/settings/webhooks': typeof AuthedAppOrgOrgSettingsWebhooksRoute
   '/app/org/$org/settings/white-label': typeof AuthedAppOrgOrgSettingsWhiteLabelRoute
   '/api/v1/brands/$brandId/citations/domains': typeof ApiV1BrandsBrandIdCitationsDomainsRoute
@@ -2084,7 +2075,6 @@ export interface FileRoutesById {
   '/_authed/app/org/$org/settings/mcp': typeof AuthedAppOrgOrgSettingsMcpRoute
   '/_authed/app/org/$org/settings/members': typeof AuthedAppOrgOrgSettingsMembersRoute
   '/_authed/app/org/$org/settings/notifications': typeof AuthedAppOrgOrgSettingsNotificationsRoute
-  '/_authed/app/org/$org/settings/skill': typeof AuthedAppOrgOrgSettingsSkillRoute
   '/_authed/app/org/$org/settings/webhooks': typeof AuthedAppOrgOrgSettingsWebhooksRoute
   '/_authed/app/org/$org/settings/white-label': typeof AuthedAppOrgOrgSettingsWhiteLabelRoute
   '/api/v1/brands/$brandId/citations/domains': typeof ApiV1BrandsBrandIdCitationsDomainsRoute
@@ -2313,7 +2303,6 @@ export interface FileRouteTypes {
     | '/app/org/$org/settings/mcp'
     | '/app/org/$org/settings/members'
     | '/app/org/$org/settings/notifications'
-    | '/app/org/$org/settings/skill'
     | '/app/org/$org/settings/webhooks'
     | '/app/org/$org/settings/white-label'
     | '/api/v1/brands/$brandId/citations/domains'
@@ -2534,7 +2523,6 @@ export interface FileRouteTypes {
     | '/app/org/$org/settings/mcp'
     | '/app/org/$org/settings/members'
     | '/app/org/$org/settings/notifications'
-    | '/app/org/$org/settings/skill'
     | '/app/org/$org/settings/webhooks'
     | '/app/org/$org/settings/white-label'
     | '/api/v1/brands/$brandId/citations/domains'
@@ -2762,7 +2750,6 @@ export interface FileRouteTypes {
     | '/_authed/app/org/$org/settings/mcp'
     | '/_authed/app/org/$org/settings/members'
     | '/_authed/app/org/$org/settings/notifications'
-    | '/_authed/app/org/$org/settings/skill'
     | '/_authed/app/org/$org/settings/webhooks'
     | '/_authed/app/org/$org/settings/white-label'
     | '/api/v1/brands/$brandId/citations/domains'
@@ -4228,13 +4215,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedAppOrgOrgSettingsNotificationsRouteImport
       parentRoute: typeof AuthedAppOrgOrgSettingsRoute
     }
-    '/_authed/app/org/$org/settings/skill': {
-      id: '/_authed/app/org/$org/settings/skill'
-      path: '/skill'
-      fullPath: '/app/org/$org/settings/skill'
-      preLoaderRoute: typeof AuthedAppOrgOrgSettingsSkillRouteImport
-      parentRoute: typeof AuthedAppOrgOrgSettingsRoute
-    }
     '/_authed/app/org/$org/settings/webhooks': {
       id: '/_authed/app/org/$org/settings/webhooks'
       path: '/webhooks'
@@ -4579,7 +4559,6 @@ interface AuthedAppOrgOrgSettingsRouteChildren {
   AuthedAppOrgOrgSettingsMcpRoute: typeof AuthedAppOrgOrgSettingsMcpRoute
   AuthedAppOrgOrgSettingsMembersRoute: typeof AuthedAppOrgOrgSettingsMembersRoute
   AuthedAppOrgOrgSettingsNotificationsRoute: typeof AuthedAppOrgOrgSettingsNotificationsRoute
-  AuthedAppOrgOrgSettingsSkillRoute: typeof AuthedAppOrgOrgSettingsSkillRoute
   AuthedAppOrgOrgSettingsWebhooksRoute: typeof AuthedAppOrgOrgSettingsWebhooksRoute
   AuthedAppOrgOrgSettingsWhiteLabelRoute: typeof AuthedAppOrgOrgSettingsWhiteLabelRoute
   AuthedAppOrgOrgSettingsIndexRoute: typeof AuthedAppOrgOrgSettingsIndexRoute
@@ -4597,7 +4576,6 @@ const AuthedAppOrgOrgSettingsRouteChildren: AuthedAppOrgOrgSettingsRouteChildren
     AuthedAppOrgOrgSettingsMembersRoute: AuthedAppOrgOrgSettingsMembersRoute,
     AuthedAppOrgOrgSettingsNotificationsRoute:
       AuthedAppOrgOrgSettingsNotificationsRoute,
-    AuthedAppOrgOrgSettingsSkillRoute: AuthedAppOrgOrgSettingsSkillRoute,
     AuthedAppOrgOrgSettingsWebhooksRoute: AuthedAppOrgOrgSettingsWebhooksRoute,
     AuthedAppOrgOrgSettingsWhiteLabelRoute:
       AuthedAppOrgOrgSettingsWhiteLabelRoute,
