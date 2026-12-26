@@ -64,6 +64,7 @@ function sampleInput(overrides: Partial<ClientReportInput> = {}): ClientReportIn
 			{ name: "Wave", runs: 70 },
 			{ name: "Ecobank", runs: 41 },
 		],
+		competitorRuns: Math.round(90 / scale) + 70 + 41,
 		domains: [
 			{ domain: "jeuneafrique.com", citations: 64 },
 			{ domain: "banque-exemple.ci", citations: 41 },

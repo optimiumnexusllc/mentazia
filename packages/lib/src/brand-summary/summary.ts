@@ -39,7 +39,10 @@ export interface PeriodStats {
 	from: Date;
 	to: Date;
 	models: ModelStatRow[];
+	/** The most named competitors, for display. */
 	competitors: CompetitorRow[];
+	/** Runs naming each competitor, summed over all of them, listed or not. */
+	competitorRuns: number;
 	domains: DomainRow[];
 	prompts: PromptRow[];
 }
@@ -115,7 +118,7 @@ export function summarizePeriod(stats: PeriodStats, brandName: string): PeriodSu
 		{ name: brandName, runs: mentioned, isBrand: true },
 		...stats.competitors.filter((row) => row.runs > 0).map((row) => ({ ...row, isBrand: false })),
 	];
-	const voiceTotal = voices.reduce((sum, entry) => sum + entry.runs, 0);
+	const voiceTotal = mentioned + stats.competitorRuns;
 	const shareOfVoice = voices
 		.map((entry) => ({ ...entry, share: voiceTotal > 0 ? entry.runs / voiceTotal : 0 }))
 		.sort((a, b) => b.runs - a.runs || Number(b.isBrand) - Number(a.isBrand));

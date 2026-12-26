@@ -28,6 +28,7 @@ function comparison(brand: string, now: number, before: number) {
 				to,
 				models: [model("chatgpt", 100, mentioned)],
 				competitors: [{ name: "Globex <script>", runs: 20 }],
+				competitorRuns: 20,
 				domains: [],
 				prompts: [{ promptId: "p", value: "meilleur CRM & co", runs: 10, mentioned: 1 }],
 			},
