@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { siteFaviconRedirect } from "@/lib/site-routing";
 import { TtlCache } from "../lru";
 import { cardTextFromHtml, ogImageResponse, ogPageOf, type Png } from "../og-image";
 import { parseInline } from "../resources/markdown";
@@ -209,7 +210,8 @@ describe("pages of the public site as served", () => {
 		expect(staticPagesEnabled({ ...base, dev: true })).toBe(false);
 		expect(staticPagesEnabled({ ...base, posthogKey: "phc_x" })).toBe(false);
 		expect(staticPagesEnabled({ ...base, posthogKey: "phc_x", telemetryDisabled: true })).toBe(true);
-		expect(staticPagesEnabled({ ...base, crispWebsiteId: "x" })).toBe(false);
+		expect(staticPagesEnabled({ ...base, crispWebsiteId: "x" }), "Crisp waits for the app's support button").toBe(true);
+		expect(staticPagesEnabled({ ...base, deploymentMode: "demo", crispWebsiteId: "x" })).toBe(false);
 		expect(staticPagesEnabled({ ...base, deploymentMode: "demo", adTagsConfigured: true })).toBe(false);
 		expect(staticPagesEnabled({ ...base, adTagsConfigured: true })).toBe(true);
 	});
@@ -218,6 +220,23 @@ describe("pages of the public site as served", () => {
 		const once = withSiteScript("<html><body><p>x</p></body></html>");
 		expect(withSiteScript(once)).toBe(once);
 		expect(once.indexOf("<script>")).toBeLessThan(once.indexOf("</body>"));
+	});
+});
+
+describe("the site's favicon", () => {
+	it("is found at /favicon.ico on the site's host, for clients that never read the icon links", () => {
+		const MOVED = 301;
+		const hosts = { site: new URL("https://www.mentazia.com"), app: new URL("https://app.mentazia.com") };
+		const at = (url: string) => new Request(url);
+		const response = siteFaviconRedirect(at("https://www.mentazia.com/favicon.ico"), hosts);
+		expect(response?.status).toBe(MOVED);
+		expect(response?.headers.get("location")).toBe("/icons/favicon.ico");
+		expect(siteFaviconRedirect(at("https://app.mentazia.com/favicon.ico"), hosts)).toBeNull();
+		expect(
+			siteFaviconRedirect(at("https://brand.example/favicon.ico"), null),
+			"whitelabel apps keep their own answer",
+		).toBeNull();
+		expect(siteFaviconRedirect(at("https://www.mentazia.com/tarifs"), hosts)).toBeNull();
 	});
 });
 

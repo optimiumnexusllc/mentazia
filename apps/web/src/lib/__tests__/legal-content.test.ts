@@ -1,4 +1,8 @@
-import { ACTIVATABLE_PROVIDERS, MOBILE_MONEY_PROVIDER_LABELS } from "@workspace/config/mobile-money";
+import {
+	ACTIVATABLE_PROVIDERS,
+	MOBILE_MONEY_PROVIDER_LABELS,
+	PREPAID_GRACE_DAYS,
+} from "@workspace/config/mobile-money";
 import { LOCALES } from "@workspace/i18n";
 import { describe, expect, it } from "vitest";
 import { requestLocale } from "@/lib/site-routing";
@@ -35,7 +39,20 @@ describe("legal pages", () => {
 		for (const cookies of text("cookies")) {
 			expect(cookies).toContain("mentazia_currency");
 			expect(cookies).toContain("mentazia_locale");
+			expect(cookies).toContain("tz");
+			expect(cookies).toContain("Crisp");
 		}
+	});
+
+	it("describe how mobile money is paid, without the card's automatic renewal", () => {
+		const [termsFr, termsEn] = text("terms");
+		for (const page of [termsFr, termsEn]) {
+			for (const provider of ACTIVATABLE_PROVIDERS) expect(page).toContain(MOBILE_MONEY_PROVIDER_LABELS[provider]);
+		}
+		expect(termsFr).toContain("sans renouvellement automatique");
+		expect(termsEn).toContain("does not renew automatically");
+		expect(termsFr).toContain(`${PREPAID_GRACE_DAYS} jours`);
+		expect(termsEn).toContain(`${PREPAID_GRACE_DAYS} days`);
 	});
 
 	it("show the operator's own details only once they are configured, never placeholders", () => {
@@ -85,5 +102,13 @@ describe("legal pages", () => {
 		const sitemap = appSitemap("https://app.mentazia.com");
 		expect(sitemap).toContain("<loc>https://app.mentazia.com/legal/terms</loc>");
 		expect(sitemap).toContain("<loc>https://app.mentazia.com/legal/terms?lang=en</loc>");
+	});
+
+	it("date each legal page in the sitemap by its own last change, with its other language linked", () => {
+		const sitemap = appSitemap("https://app.mentazia.com");
+		const entry =
+			sitemap.match(/<url><loc>https:\/\/app\.mentazia\.com\/legal\/privacy<\/loc>[\s\S]*?<\/url>/)?.[0] ?? "";
+		expect(entry).toContain(`<lastmod>${LEGAL_CONTENT.privacy?.updated}</lastmod>`);
+		expect(entry).toContain('hreflang="en" href="https://app.mentazia.com/legal/privacy?lang=en"');
 	});
 });

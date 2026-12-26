@@ -9,6 +9,9 @@ export type ConsoleErrorPattern = string | RegExp;
  */
 export const CRISP_HOSTS = "**://*.crisp.chat/**";
 
+/** Where packages/ui/src/lib/cookie-consent.ts keeps the visitor's answer. */
+export const CONSENT_STORAGE_KEY = "elmo.cookie-consent";
+
 const ALWAYS_ALLOWED: ConsoleErrorPattern[] = [
 	/\/api\/site-icon\?/,
 	/Failed to load resource: net::ERR_FAILED.*crisp\.chat/,
@@ -93,6 +96,14 @@ export const test = base.extend<
 	context: async ({ context, _consoleErrorLog }, use) => {
 		// A page route still wins over this one (see support-chat.spec.ts).
 		await context.route(CRISP_HOSTS, (route) => route.abort());
+		// Our deployments open the cookie banner for every new visitor, over the bottom of the page.
+		// A visitor who refused, unless a spec stores another answer.
+		await context.addInitScript(
+			([key, answer]) => {
+				if (window.localStorage.getItem(key) === null) window.localStorage.setItem(key, answer);
+			},
+			[CONSENT_STORAGE_KEY, JSON.stringify({ version: 1, analytics: false, marketing: false, at: "2026-01-01T00:00:00.000Z" })],
+		);
 
 		const watch = (page: Page) => {
 			page.on("console", (message) => {

@@ -40,6 +40,21 @@ const SITE_ASSET_EXACT = new Set([
 	"/api/site-icon",
 ]);
 
+const MOVED_PERMANENTLY = 301;
+
+/**
+ * Feed readers, mail clients and some robots ask for /favicon.ico without reading the page's icon links.
+ * Only the separate site host answers: the app's icons stay under /icons/ so a whitelabel's probe finds nothing of ours.
+ */
+export function siteFaviconRedirect(request: Request, hosts: Hosts | null): Response | null {
+	const url = new URL(request.url);
+	if (!hosts || url.host !== hosts.site.host || url.pathname !== "/favicon.ico") return null;
+	return new Response(null, {
+		status: MOVED_PERMANENTLY,
+		headers: { Location: "/icons/favicon.ico", "Cache-Control": "public, max-age=86400" },
+	});
+}
+
 /** A file or endpoint the public site needs besides its pages (share images, sitemap, llms.txt…). */
 export function isSiteAsset(pathname: string): boolean {
 	return SITE_ASSET_EXACT.has(pathname) || SITE_ASSET_PREFIXES.some((prefix) => pathname.startsWith(prefix));

@@ -1,3 +1,4 @@
+import { ACCEPT_ALL, saveConsent } from "@workspace/ui/lib/cookie-consent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // ../crisp is the module under test. It cannot be a top-level import: it latches
@@ -18,7 +19,13 @@ let appendedScripts: ScriptStub[];
 
 function installBrowserGlobals(): void {
 	appendedScripts = [];
-	vi.stubGlobal("window", {} as Window);
+	const stored = new Map<string, string>();
+	const localStorage = {
+		getItem: (key: string) => stored.get(key) ?? null,
+		setItem: (key: string, value: string) => stored.set(key, value),
+		removeItem: (key: string) => stored.delete(key),
+	};
+	vi.stubGlobal("window", Object.assign(new EventTarget(), { localStorage }));
 	vi.stubGlobal("document", {
 		createElement: () => ({ src: "", async: false }) as ScriptStub,
 		head: { appendChild: (node: ScriptStub) => appendedScripts.push(node) },
@@ -62,14 +69,52 @@ describe("initCrisp", () => {
 		expect(findCommand("set", "session:segments")).toEqual(["set", "session:segments", [["cloud"]]]);
 	});
 
-	it("loads the chatbox once however many times it is called", async () => {
-		const { initCrisp } = await loadCrisp();
+	it("loads nothing from Crisp until the visitor opens the chat, then loads it once", async () => {
+		const { initCrisp, openCrispChat } = await loadCrisp();
 
 		initCrisp("website-id", "cloud");
 		initCrisp("website-id", "cloud");
+		expect(appendedScripts, "Crisp sets cookies as soon as its script runs").toEqual([]);
+
+		openCrispChat();
+		openCrispChat();
+		expect(appendedScripts.map((script) => script.src)).toEqual(["https://client.crisp.chat/l.js"]);
+		expect(window.CRISP_WEBSITE_ID).toBe("website-id");
+	});
+
+	it("brings back a conversation the visitor started on an earlier page load", async () => {
+		const first = await loadCrisp();
+		first.initCrisp("website-id", "cloud");
+		first.openCrispChat();
+
+		const next = await loadCrisp();
+		appendedScripts.length = 0;
+		next.initCrisp("website-id", "cloud");
 
 		expect(appendedScripts).toHaveLength(1);
-		expect(window.CRISP_WEBSITE_ID).toBe("website-id");
+	});
+
+	it("forgets that conversation on sign-out", async () => {
+		const first = await loadCrisp();
+		first.initCrisp("website-id", "cloud");
+		first.openCrispChat();
+		first.resetCrispSession();
+
+		const next = await loadCrisp();
+		appendedScripts.length = 0;
+		next.initCrisp("website-id", "cloud");
+
+		expect(appendedScripts).toEqual([]);
+	});
+
+	it("loads the demo's own launcher only once the visitor accepts", async () => {
+		const { initCrisp } = await loadCrisp();
+
+		initCrisp("website-id", "demo");
+		expect(appendedScripts).toEqual([]);
+
+		saveConsent(ACCEPT_ALL);
+		expect(appendedScripts).toHaveLength(1);
 	});
 });
 

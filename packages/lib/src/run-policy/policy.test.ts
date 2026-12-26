@@ -1,9 +1,12 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import {
 	type Entitlements,
 	NO_PLAN_ENTITLEMENTS,
 	resolveEntitlements,
 	UNLIMITED_ENTITLEMENTS,
 } from "@workspace/config/entitlements";
+import { PREMIUM_MODELS } from "@workspace/config/plans";
 import { parseScrapeTargets } from "@workspace/config/scrape-targets";
 import { describe, expect, it } from "vitest";
 import { RUNS_PER_PROMPT_FALLBACK } from "../constants";
@@ -596,5 +599,22 @@ describe("dailyRunCeiling", () => {
 			freePlan: true,
 		});
 		expect(dailyRunCeiling(free)).toBe(Math.ceil(1.5 * 10));
+	});
+});
+
+describe("the production configuration template", () => {
+	const template = readFileSync(fileURLToPath(new URL("../../../../.env.mentazia.example", import.meta.url)), "utf8");
+	const templateTargets = parseScrapeTargets(template.match(/^SCRAPE_TARGETS=(.*)$/m)?.[1]);
+
+	it.each(PREMIUM_MODELS)("runs a grounded call for every premium slot sold on %s", (model) => {
+		const plan = resolvePromptRunPlan({
+			scrapeTargets: templateTargets,
+			brand: { enabledModels: [], delayOverrideHours: null },
+			prompt: { premiumModels: [model] },
+			entitlements: cloudEntitlements("pro"),
+			defaultDelayHours: 24,
+		});
+		expect(plan.targets.map((t) => t.config.model)).toEqual([model]);
+		expect(plan.targets.every((t) => t.config.webSearch)).toBe(true);
 	});
 });

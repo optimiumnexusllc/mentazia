@@ -1,3 +1,4 @@
+import { currencyForCountry } from "@workspace/config/currency";
 import type { Localized } from "./paths";
 
 /**
@@ -14,3 +15,13 @@ export const PAYMENT_METHODS: Localized = {
 	fr: `carte bancaire via Stripe ; ${MOBILE_MONEY_OFFER.fr} ; virement sur demande`,
 	en: `card through Stripe; ${MOBILE_MONEY_OFFER.en}; bank transfer on request`,
 };
+
+/** The clause for one country: mobile money is collected only in XOF and XAF. */
+export function paymentMethodsIn(country: string): Localized {
+	const currency = currencyForCountry(country);
+	if (currency === "xof" || currency === "xaf") return PAYMENT_METHODS;
+	return {
+		fr: "carte bancaire via Stripe ; virement sur demande",
+		en: "card through Stripe; bank transfer on request",
+	};
+}

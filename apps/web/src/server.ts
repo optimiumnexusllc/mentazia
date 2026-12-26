@@ -15,7 +15,8 @@ import { auth } from "./lib/auth/server";
 import { contentSecurityPolicy } from "./lib/content-security-policy";
 import { CSP_NONCE_STORE } from "./lib/csp-nonce";
 import { MAINTENANCE_SCRIPT_HASH, maintenanceResponse } from "./lib/maintenance-gate";
-import { decideHost, hostsFromEnv, requestLocale } from "./lib/site-routing";
+import { envIsValid, misconfiguredPage } from "./lib/misconfigured-page";
+import { decideHost, hostsFromEnv, requestLocale, siteFaviconRedirect } from "./lib/site-routing";
 import { markdownLocation, markdownRequestOf, markdownResponse, routingUrl } from "./marketing/brand/markdown";
 import { isOgPath, ogImageResponse, ogPageOf } from "./marketing/og-image";
 import { localeOfPath } from "./marketing/paths";
@@ -115,8 +116,8 @@ async function isAdminRequest(request: Request): Promise<boolean> {
 function route(request: Request) {
 	return Sentry.withIsolationScope(() => {
 		// Before any host redirect: Bing fetches the key file on the public site's own host.
-		const keyFile = indexNowKeyFile(request);
-		if (keyFile) return addSecurityHeaders(keyFile);
+		const fixedFile = indexNowKeyFile(request) ?? siteFaviconRedirect(request, HOSTS);
+		if (fixedFile) return addSecurityHeaders(fixedFile);
 		const markdown = markdownRequestOf(request);
 		const decision = decideHost(routingUrl(request, markdown), HOSTS);
 		if (decision.redirect) {
@@ -148,13 +149,12 @@ function route(request: Request) {
 				if (rendered) return addSecurityHeaders(rendered);
 			}
 			const response = await handler.fetch(request);
-			return addSecurityHeaders(
-				await servePublicPage(request, response, {
-					servesSite,
-					staticPages: STATIC_MARKETING_PAGES,
-					staticPolicy: STATIC_PAGE_POLICY,
-				}),
-			);
+			const page = await servePublicPage(request, response, {
+				servesSite,
+				staticPages: STATIC_MARKETING_PAGES,
+				staticPolicy: STATIC_PAGE_POLICY,
+			});
+			return addSecurityHeaders(misconfiguredPage(page, await envIsValid()));
 		});
 	});
 }

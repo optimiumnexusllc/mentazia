@@ -6,7 +6,8 @@
  */
 
 import { BRAND } from "@workspace/config/brand";
-import { PLAN_KEYS, PLANS } from "@workspace/config/plans";
+import { planPrice, resolveCurrency } from "@workspace/config/currency";
+import { type PaidPlanKey, PLAN_KEYS, PLANS } from "@workspace/config/plans";
 import { getLocale, type Locale } from "@workspace/i18n";
 import { markdownPath } from "@workspace/lib/edge/paths";
 import { brandSettingsFromEnv } from "./brand/facts";
@@ -87,10 +88,13 @@ export function websiteLd(locale: Locale): object {
 	};
 }
 
-/** The product with the prices of the paid plans, monthly, as the pricing page lists them in dollars. */
+/** The product with the prices of the paid plans, monthly, in the currency the page shows before the site script runs. */
 export function softwareLd(locale: Locale): object {
 	const pricing = absolute(locale === "fr" ? "/tarifs" : "/en/pricing");
-	const prices = PLAN_KEYS.map((key) => PLANS[key].monthlyPriceUsd);
+	const currency = resolveCurrency({ locale });
+	const priceCurrency = currency.toUpperCase();
+	const priceOf = (key: PaidPlanKey) => planPrice(key, currency).monthly;
+	const prices = PLAN_KEYS.map(priceOf);
 	return {
 		"@type": "SoftwareApplication",
 		"@id": `${SITE_URL}/#software`,
@@ -107,7 +111,7 @@ export function softwareLd(locale: Locale): object {
 				: "GEO platform: tracking of a brand’s visibility in the AI engines you choose (ChatGPT, Gemini, Claude, Perplexity, Google AI…), share of voice, sentiment, cited sources, site audit and white-label reports.",
 		offers: {
 			"@type": "AggregateOffer",
-			priceCurrency: "USD",
+			priceCurrency,
 			lowPrice: Math.min(...prices),
 			highPrice: Math.max(...prices),
 			offerCount: PLAN_KEYS.length,
@@ -115,13 +119,13 @@ export function softwareLd(locale: Locale): object {
 			offers: PLAN_KEYS.map((key) => ({
 				"@type": "Offer",
 				name: PLANS[key].name,
-				price: PLANS[key].monthlyPriceUsd,
-				priceCurrency: "USD",
+				price: priceOf(key),
+				priceCurrency,
 				availability: "https://schema.org/InStock",
 				priceSpecification: {
 					"@type": "UnitPriceSpecification",
-					price: PLANS[key].monthlyPriceUsd,
-					priceCurrency: "USD",
+					price: priceOf(key),
+					priceCurrency,
 					unitCode: "MON",
 					referenceQuantity: { "@type": "QuantitativeValue", value: 1, unitCode: "MON" },
 				},
@@ -281,6 +285,8 @@ export function marketingHead(input: MarketingHeadInput) {
 					: "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
 			},
 			{ property: "og:site_name", content: BRAND.name },
+			// Replaces the root's, which names the app's host.
+			{ property: "og:logo", content: absolute("/icons/mentazia-icon-512.png") },
 			{ property: "og:type", content: input.ogType ?? (input.article ? "article" : "website") },
 			{ property: "og:url", content: url },
 			{ property: "og:title", content: title },

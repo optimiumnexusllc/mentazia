@@ -86,15 +86,18 @@ export interface StaticPagesEnv {
 	adTagsConfigured: boolean;
 }
 
-/** Analytics, ads and the chat widget start from the React root, so while one is configured every page keeps it. */
+/**
+ * Analytics, ads and the consent banner start from the React root, so while one is configured every page keeps it.
+ * Crisp only matters in the demo, whose own launcher shows on every page; elsewhere it waits for the app's support button.
+ */
 export function staticPagesEnabled(env: StaticPagesEnv): boolean {
-	const hosted = ["cloud", "demo"].includes(env.deploymentMode);
+	const demo = env.deploymentMode === "demo";
 	return (
 		!env.dev &&
 		!(env.posthogKey && !env.telemetryDisabled) &&
 		!env.clarityProjectId &&
-		!(hosted && env.crispWebsiteId) &&
-		!(env.deploymentMode === "demo" && env.adTagsConfigured)
+		!(demo && env.crispWebsiteId) &&
+		!(demo && env.adTagsConfigured)
 	);
 }
 

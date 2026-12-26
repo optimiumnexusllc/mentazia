@@ -2,7 +2,7 @@
 
 import { getLocale, type Locale } from "@workspace/i18n";
 import { absolute, PAGES, resourcePath } from "../paths";
-import { breadcrumbLd, faqLd, marketingHead } from "../seo";
+import { breadcrumbLd, faqLd, marketingHead, ogImageUrl } from "../seo";
 import { ARTICLES, type Article, RESOURCES_AUTHOR, RESOURCES_AUTHOR_EN, readingMinutes, THEMES } from "./articles";
 
 export const RESOURCES_TITLE = {
@@ -85,6 +85,7 @@ export function articleLd(article: Article, locale: Locale): object {
 		publisher: { "@id": ORGANIZATION_ID },
 		mainEntityOfPage: url,
 		url,
+		image: ogImageUrl(resourcePath(article.slug)[locale]),
 		articleSection: THEMES[article.theme][locale],
 		keywords: article.keyword[locale],
 		wordCount: body.words,
