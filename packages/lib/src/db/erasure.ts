@@ -70,6 +70,10 @@ export interface ErasureSummary {
  */
 export async function deleteBrands(conn: DbConnection, brandIds: string[]): Promise<{ prompts: number; runs: number }> {
 	if (brandIds.length === 0) return { prompts: 0, runs: 0 };
+	// The worker's inserts under these rows take a key-share lock on them: they wait for this
+	// transaction and then fail, instead of landing between two deletes and breaking the next one.
+	await conn.select({ id: brands.id }).from(brands).where(inArray(brands.id, brandIds)).for("update");
+	await conn.select({ id: prompts.id }).from(prompts).where(inArray(prompts.brandId, brandIds)).for("update");
 	await conn.delete(citations).where(inArray(citations.brandId, brandIds));
 	const runs = await conn.delete(promptRuns).where(inArray(promptRuns.brandId, brandIds));
 	const deletedPrompts = await conn.delete(prompts).where(inArray(prompts.brandId, brandIds));

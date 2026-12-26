@@ -3,7 +3,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { collectSignals } from "../kit/collect";
 import { db } from "./db";
-import { ErasureBlockedError, eraseOrganization } from "./erasure";
+import { deleteBrands, ErasureBlockedError, eraseOrganization } from "./erasure";
 import {
 	brandOpportunities,
 	brands,
@@ -144,6 +144,35 @@ describe("the brand's own cited pages", () => {
 			now: NOW,
 		});
 		expect(signals.ownCitedPages).toEqual([{ url: own.url, citations: 1 }]);
+	});
+});
+
+describe("deleting brands while the worker writes", () => {
+	it("holds the worker's new answer back until the deletion commits, then refuses it", async () => {
+		const { brandId, promptId } = await seedOrganization("racing");
+		let racer: Promise<unknown> | undefined;
+		await db.transaction(async (tx) => {
+			// The worker records an answer right after the deletion removed the brand's runs.
+			const racing = new Proxy(tx, {
+				get(target, prop, receiver) {
+					if (prop !== "delete") return Reflect.get(target, prop, receiver);
+					return (table: unknown) => {
+						if (table !== prompts || racer) return target.delete(table as typeof prompts);
+						racer = insertRun(brandId, promptId).catch((error: unknown) => error);
+						return {
+							where: async (condition: Parameters<ReturnType<typeof target.delete>["where"]>[0]) => {
+								await Promise.race([racer, new Promise((resolve) => setTimeout(resolve, 500))]);
+								return target.delete(prompts).where(condition);
+							},
+						};
+					};
+				},
+			});
+			await deleteBrands(racing as typeof tx, [brandId]);
+		});
+		expect(await racer).toBeInstanceOf(Error);
+		expect(await db.select().from(brands).where(eq(brands.id, brandId))).toEqual([]);
+		expect(await db.select().from(promptRuns).where(eq(promptRuns.brandId, brandId))).toEqual([]);
 	});
 });
 
