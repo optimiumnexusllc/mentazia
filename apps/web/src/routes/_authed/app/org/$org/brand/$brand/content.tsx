@@ -61,7 +61,7 @@ function ContentPage() {
 			{error && <p className="text-sm text-destructive">{error.message}</p>}
 			{data && (
 				<Tabs value={tab} onValueChange={(value) => go({ tab: value as Tab })} className="gap-4">
-					<TabsList className="max-w-full overflow-x-auto">
+					<TabsList className="max-w-full justify-start overflow-x-auto">
 						<TabsTrigger value="create">{tl("À créer", "To Create")}</TabsTrigger>
 						<TabsTrigger value="drafts">{tl("Brouillons", "Drafts")}</TabsTrigger>
 						<TabsTrigger value="demand">{tl("Demande", "Demand")}</TabsTrigger>

@@ -93,7 +93,7 @@ function RevenuePage() {
 			{data && (
 				<Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="gap-4">
 					<div className="flex flex-wrap items-center justify-between gap-3">
-						<TabsList className="max-w-full overflow-x-auto">
+						<TabsList className="max-w-full justify-start overflow-x-auto">
 							<TabsTrigger value="overview">{tl("Vue d’ensemble", "Overview")}</TabsTrigger>
 							<TabsTrigger value="sources">{tl("Connexions", "Connections")}</TabsTrigger>
 							<TabsTrigger value="settings">{tl("Coûts et rapport", "Costs and Report")}</TabsTrigger>

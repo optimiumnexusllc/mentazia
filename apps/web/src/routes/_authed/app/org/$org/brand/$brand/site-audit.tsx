@@ -88,7 +88,7 @@ function SiteAuditPage() {
 			)}
 		>
 			<Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="gap-4">
-				<TabsList className="max-w-full overflow-x-auto">
+				<TabsList className="max-w-full justify-start overflow-x-auto">
 					<TabsTrigger value="technical">{tl("Audit technique", "Technical Audit")}</TabsTrigger>
 					<TabsTrigger value="agents">{tl("Prêt pour les agents IA", "Ready for AI Agents")}</TabsTrigger>
 					<TabsTrigger value="feed">{tl("Flux produits", "Product Feed")}</TabsTrigger>

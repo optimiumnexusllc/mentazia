@@ -65,7 +65,7 @@ function SearchEnginesPage() {
 				<p className="text-sm text-destructive">{error.message}</p>
 			) : (
 				<Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="gap-4">
-					<TabsList className="max-w-full overflow-x-auto">
+					<TabsList className="max-w-full justify-start overflow-x-auto">
 						<TabsTrigger value="indexing">{tl("Indexation", "Indexing")}</TabsTrigger>
 						<TabsTrigger value="positions">{tl("Positions", "Positions")}</TabsTrigger>
 						<TabsTrigger value="links">{tl("Liens", "Links")}</TabsTrigger>

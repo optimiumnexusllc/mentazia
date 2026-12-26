@@ -46,7 +46,7 @@ function LabPage() {
 				onValueChange={(value) => navigate({ search: { tab: value as Tab }, replace: true })}
 				className="gap-4"
 			>
-				<TabsList className="max-w-full overflow-x-auto">
+				<TabsList className="max-w-full justify-start overflow-x-auto">
 					<TabsTrigger value="test">{tl("Test de contenu", "Content Test")}</TabsTrigger>
 					<TabsTrigger value="personas">{tl("Personas et conversations", "Personas and Conversations")}</TabsTrigger>
 					<TabsTrigger value="communities">{tl("Communautés", "Communities")}</TabsTrigger>

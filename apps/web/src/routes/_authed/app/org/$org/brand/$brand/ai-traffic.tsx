@@ -77,7 +77,7 @@ function AiTrafficPage() {
 			)}
 		>
 			<Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="gap-4">
-				<TabsList className="max-w-full overflow-x-auto">
+				<TabsList className="max-w-full justify-start overflow-x-auto">
 					<TabsTrigger value="live">{tl("En continu", "Live")}</TabsTrigger>
 					<TabsTrigger value="setup">{tl("Installation", "Installation")}</TabsTrigger>
 					<TabsTrigger value="logs">{tl("Analyse de journaux", "Log Analysis")}</TabsTrigger>
