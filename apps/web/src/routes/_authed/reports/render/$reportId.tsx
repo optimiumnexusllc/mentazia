@@ -8,7 +8,7 @@
 import { createFileRoute, notFound, useRouteContext } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import type { ClientConfig } from "@workspace/config/types";
-import { tl } from "@workspace/i18n";
+import { intlLocale, tl } from "@workspace/i18n";
 import {
 	analyzeByEngine,
 	analyzeCompetitorFrequency,
@@ -421,7 +421,11 @@ function CoverPage({
 				<div className="flex items-center justify-between mb-16">
 					<Logo iconClassName="!size-5" textClassName="text-sm font-semibold text-slate-400" />
 					<span className="text-xs tracking-wide text-slate-400">
-						{new Date(report.createdAt).toLocaleDateString("fr-FR", { year: "numeric", month: "long", day: "numeric" })}
+						{new Date(report.createdAt).toLocaleDateString(intlLocale(), {
+							year: "numeric",
+							month: "long",
+							day: "numeric",
+						})}
 					</span>
 				</div>
 

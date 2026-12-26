@@ -1,9 +1,12 @@
+import { runWithLocale } from "@workspace/i18n/server";
 import { toRoundedPercentages } from "@workspace/lib/citations/domain-categories";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	applyPerPromptKeyedLVCF,
 	citationDateWindow,
 	filterAndCompleteChartData,
+	formatLongDate,
+	formatShortDate,
 	fromBatchChartColumns,
 	generateDateRange,
 	getDaysFromLookback,
@@ -256,5 +259,13 @@ describe("visibilityOverWindow", () => {
 
 		expect(result.currentVisibilityPct).toBe(0);
 		expect(result.visibilityTimeSeries.every((point) => point.visibility === null)).toBe(true);
+	});
+});
+
+describe("chart dates", () => {
+	it("are written in the reader's language", () => {
+		expect(runWithLocale("fr", () => formatShortDate("2026-12-05"))).toBe("5 déc.");
+		expect(runWithLocale("en", () => formatShortDate("2026-12-05"))).toBe("5 Dec");
+		expect(runWithLocale("en", () => formatLongDate("2026-12-05"))).toBe("5 December 2026");
 	});
 });

@@ -29,7 +29,7 @@ import { BRAND_ROUTE_ID } from "@/lib/route-subject";
 import type { DashboardSummaryResponse } from "@/server/dashboard";
 
 function formatRelativeTime(dateString: string | null): string {
-	if (!dateString) return "Jamais";
+	if (!dateString) return tl("Jamais", "Never");
 
 	const date = new Date(dateString);
 	const now = new Date();
@@ -38,12 +38,12 @@ function formatRelativeTime(dateString: string | null): string {
 	const diffHours = Math.floor(diffMs / 3600000);
 	const diffDays = Math.floor(diffMs / 86400000);
 
-	if (diffMins < 1) return "À l’instant";
-	if (diffMins < 60) return `il y a ${diffMins} min`;
-	if (diffHours < 24) return `il y a ${diffHours} h`;
-	if (diffDays < 7) return `il y a ${diffDays} j`;
+	if (diffMins < 1) return tl("À l’instant", "Just now");
+	if (diffMins < 60) return tl(`il y a ${diffMins} min`, `${diffMins} min ago`);
+	if (diffHours < 24) return tl(`il y a ${diffHours} h`, `${diffHours} h ago`);
+	if (diffDays < 7) return tl(`il y a ${diffDays} j`, `${diffDays} d ago`);
 
-	return date.toLocaleDateString("fr-FR", { month: "short", day: "numeric" });
+	return date.toLocaleDateString(intlLocale(), { month: "short", day: "numeric" });
 }
 
 function formatRunFrequency(hours: number): string {

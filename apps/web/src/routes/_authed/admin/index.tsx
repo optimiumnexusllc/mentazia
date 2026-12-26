@@ -409,12 +409,12 @@ function AdminDashboard() {
 
 	const dateFormatter = (value: string) => {
 		const date = new Date(value);
-		return date.toLocaleDateString("fr-FR", { month: "short", day: "numeric" });
+		return date.toLocaleDateString(intlLocale(), { month: "short", day: "numeric" });
 	};
 
 	const tooltipLabelFormatter = (value: ReactNode) => {
 		const date = new Date(String(value));
-		return date.toLocaleDateString("fr-FR", { month: "long", day: "numeric", year: "numeric" });
+		return date.toLocaleDateString(intlLocale(), { month: "long", day: "numeric", year: "numeric" });
 	};
 
 	return (

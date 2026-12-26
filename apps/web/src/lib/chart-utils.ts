@@ -1,17 +1,24 @@
+import { getLocale, intlLocale, type Locale } from "@workspace/i18n";
 import { getDefaultDelayHours } from "@workspace/lib/constants";
 import { daysInRange, type LookbackPeriod, parseCustomLookback } from "@/lib/lookback";
 import type { PerPromptDailyCompetitorRow, PerPromptDailyRuns } from "@/lib/rollup-read";
 
 // Shared, because charts format a date per axis tick and `toLocaleDateString` builds a formatter per call.
-const SHORT_DATE = new Intl.DateTimeFormat("fr-FR", { month: "short", day: "numeric", timeZone: "UTC" });
+const SHORT_DATE: Record<Locale, Intl.DateTimeFormat> = {
+	fr: new Intl.DateTimeFormat(intlLocale("fr"), { month: "short", day: "numeric", timeZone: "UTC" }),
+	en: new Intl.DateTimeFormat(intlLocale("en"), { month: "short", day: "numeric", timeZone: "UTC" }),
+};
 
-/** A calendar day ("2026-03-04") as a chart labels it ("Mar 4"). */
-export const formatShortDate = (date: string) => SHORT_DATE.format(new Date(`${date}T00:00:00Z`));
+/** A calendar day ("2026-03-04") as a chart labels it ("4 mars", "4 Mar"). */
+export const formatShortDate = (date: string) => SHORT_DATE[getLocale()].format(new Date(`${date}T00:00:00Z`));
 
-const LONG_DATE = new Intl.DateTimeFormat("fr-FR", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+const LONG_DATE: Record<Locale, Intl.DateTimeFormat> = {
+	fr: new Intl.DateTimeFormat(intlLocale("fr"), { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }),
+	en: new Intl.DateTimeFormat(intlLocale("en"), { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }),
+};
 
-/** A calendar day ("2026-03-04") as a chart tooltip titles it ("March 4, 2026"). */
-export const formatLongDate = (date: string) => LONG_DATE.format(new Date(`${date}T00:00:00Z`));
+/** A calendar day ("2026-03-04") as a chart tooltip titles it ("4 mars 2026", "4 March 2026"). */
+export const formatLongDate = (date: string) => LONG_DATE[getLocale()].format(new Date(`${date}T00:00:00Z`));
 
 /** Charts key a series by id and label it by name; nothing else about a brand is read. */
 export interface ChartSubject {
