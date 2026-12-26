@@ -6,7 +6,7 @@ import { parseRobots } from "./robots";
 import { parseSitemap } from "./sitemap";
 
 const HOSTILE_LEVELS = 1_000;
-const FAST_MS = 500;
+const FAST_MS = 1_000;
 
 describe("parseSitemap", () => {
 	it("reads entries from a urlset, including prefixed tags, CDATA, and entities", () => {

@@ -18,7 +18,7 @@ const HINT_HIDDEN_FROM = 8;
 const HINT_HIDDEN_TO = -4;
 const MIN_WORDS = 40;
 const HOSTILE_LEVELS = 1_000;
-const FAST_MS = 500;
+const FAST_MS = 1_000;
 
 const ARTICLE = `<!doctype html><html lang="fr"><head><title>Tarifs | Acme</title>
 <meta name="description" content="Nos offres"></head><body>

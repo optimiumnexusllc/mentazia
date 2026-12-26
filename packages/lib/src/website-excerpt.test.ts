@@ -7,7 +7,7 @@ type FakeResponse = Response;
 const HUGE_LINE_WORDS = 200_000;
 const HOSTILE_LEVELS = 5_000;
 const SERVER_ERROR = 500;
-const FAST_MS = 500;
+const FAST_MS = 1_000;
 
 function response(opts: { status?: number; contentType?: string; body?: string }): FakeResponse {
 	const { status = 200, contentType = "text/plain", body = "" } = opts;

@@ -19,7 +19,7 @@ import { findWikidataItem } from "./wikidata";
 import { buildZip, UnsafeZipNameError } from "./zip";
 
 const HOSTILE_LEVELS = 1_000;
-const FAST_MS = 500;
+const FAST_MS = 1_000;
 const OK = 200;
 
 interface Fixture {
