@@ -97,7 +97,7 @@ describe("notFetched", () => {
 		const evidence = (reason: "robots" | "crawl-delay" | "host-stopped") =>
 			notFetched(definition, { kind: "skipped", requestedUrl: url, reason }, "llms.txt").evidence;
 
-		expect(evidence("robots")).toBe("Couldn't check llms.txt: robots.txt disallows ElmoBot.");
+		expect(evidence("robots")).toBe("Couldn't check llms.txt: robots.txt disallows MentaziaBot.");
 		expect(evidence("crawl-delay")).toBe(
 			"Couldn't check llms.txt: robots.txt asks for a Crawl-delay longer than the audit waits.",
 		);
