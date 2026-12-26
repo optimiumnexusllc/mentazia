@@ -126,6 +126,8 @@ describe("resource pages", () => {
 		const node = graph.find((item) => item["@type"] === "Article") as Record<string, unknown>;
 		expect(node.headline).toBe(article.body.en.title);
 		expect(node.datePublished).toBe(article.published);
+		const shareImage = head.meta.find((tag) => "property" in tag && tag.property === "og:image");
+		expect(node.image, "the share image the page already declares").toBe(shareImage?.content);
 		expect(head.links).toContainEqual({ rel: "canonical", href: `${SITE}${resourcePath(article.slug).en}` });
 		expect(head.links).toContainEqual({
 			rel: "alternate",
