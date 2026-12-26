@@ -565,7 +565,8 @@ function BarometerPanel({ panel }: { panel: PublicBarometer }) {
 	);
 }
 
-export function BarometerPage({ panels }: { panels: PublicBarometer[] }) {
+export function BarometerPage({ barometer }: { barometer: { enabled: boolean; panels: PublicBarometer[] } }) {
+	const { enabled, panels } = barometer;
 	return (
 		<MarketingShell alternate={PAGES.barometer}>
 			<section className="mx-auto max-w-4xl px-6 pt-10 pb-6">
@@ -574,10 +575,17 @@ export function BarometerPage({ panels }: { panels: PublicBarometer[] }) {
 					{l({ fr: "Baromètre de la visibilité IA", en: "AI visibility barometer" })}
 				</h1>
 				<p className="mt-5 max-w-3xl text-pretty text-lg text-muted-foreground">
-					{l({
-						fr: "Chaque mois, nous posons les mêmes questions publiques aux IA, secteur par secteur et pays par pays, en commençant par l’Afrique francophone, et nous comptons les marques qu’elles citent. Ces relevés sont faits pour ce baromètre : aucune donnée de nos clients n’y entre.",
-						en: "Every month we ask AI the same public questions, sector by sector and country by country, starting with French-speaking Africa, and count the brands they name. These readings are made for this barometer: none of our customers’ data goes in.",
-					})}
+					{l(
+						enabled
+							? {
+									fr: "Chaque mois, nous posons les mêmes questions publiques aux IA, secteur par secteur et pays par pays, en commençant par l’Afrique francophone, et nous comptons les marques qu’elles citent. Ces relevés sont faits pour ce baromètre : aucune donnée de nos clients n’y entre.",
+									en: "Every month we ask AI the same public questions, sector by sector and country by country, starting with French-speaking Africa, and count the brands they name. These readings are made for this barometer: none of our customers’ data goes in.",
+								}
+							: {
+									fr: "Le baromètre posera chaque mois les mêmes questions publiques aux IA, secteur par secteur et pays par pays, en commençant par l’Afrique francophone, et comptera les marques qu’elles citent. Ces relevés seront faits pour lui seul : aucune donnée de nos clients n’y entrera.",
+									en: "The barometer will ask AI the same public questions every month, sector by sector and country by country, starting with French-speaking Africa, and count the brands they name. These readings will be made for it alone: none of our customers’ data will go in.",
+								},
+					)}
 				</p>
 				{panels.length > 1 ? (
 					<nav className="mt-6 flex flex-wrap gap-2 text-sm" aria-label={l({ fr: "Secteurs", en: "Sectors" })}>
@@ -592,10 +600,17 @@ export function BarometerPage({ panels }: { panels: PublicBarometer[] }) {
 			<div className="mx-auto max-w-4xl px-6 pb-12">
 				{panels.length === 0 ? (
 					<p className="rounded-2xl border border-dashed p-8 text-muted-foreground">
-						{l({
-							fr: "Le premier baromètre sera publié dès qu’un mois de relevés réunira assez de réponses.",
-							en: "The first barometer will be published as soon as a month of readings has enough answers.",
-						})}
+						{l(
+							enabled
+								? {
+										fr: "Le premier baromètre sera publié dès qu’un mois de relevés réunira assez de réponses.",
+										en: "The first barometer will be published as soon as a month of readings has enough answers.",
+									}
+								: {
+										fr: "Le baromètre est en préparation : les relevés n’ont pas encore commencé.",
+										en: "The barometer is in preparation: readings have not started yet.",
+									},
+						)}
 					</p>
 				) : (
 					panels.map((panel) => <BarometerPanel key={panel.slug} panel={panel} />)

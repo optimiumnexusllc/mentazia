@@ -22,8 +22,12 @@ async function requireAdmin() {
 	return requirePlatformAdmin();
 }
 
+/** Published editions stay readable once the runs are switched off; `enabled` says whether new ones are coming. */
 export const getPublicBarometerFn = createServerFn({ method: "GET" }).handler(
-	async (): Promise<PublicBarometer[]> => publicBarometers(),
+	async (): Promise<{ enabled: boolean; panels: PublicBarometer[] }> => ({
+		enabled: barometerEnabled(),
+		panels: await publicBarometers(),
+	}),
 );
 
 export interface AdminBarometerView {

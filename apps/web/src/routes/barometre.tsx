@@ -7,6 +7,6 @@ export const Route = createFileRoute("/barometre")({
 	loader: () => getPublicBarometerFn(),
 	head: () => barometerHead(),
 	component: function Page() {
-		return <BarometerPage panels={Route.useLoaderData()} />;
+		return <BarometerPage barometer={Route.useLoaderData()} />;
 	},
 });

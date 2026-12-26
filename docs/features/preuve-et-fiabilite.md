@@ -54,7 +54,7 @@ Page **/admin/case-studies** : marques ayant donné leur accord, bouton « Gén�
 
 ### Baromètre
 
-Désactivé par défaut. `BAROMETER_ENABLED=1`, puis créer les panels dans **/admin/barometer** (secteur FR/EN, pays ISO, langue, jusqu’à 30 questions neutres, jusqu’à 30 marques avec variantes). Tâche worker `barometer` les cinq premiers jours de chaque mois à 05:23 UTC : le premier jour relève tout, les suivants reprennent ce qui a échoué ou dépassé le budget (une lecture échouée est redemandée et remplace l’échec, sans doublon). Budget global `BAROMETER_MAX_CALLS_PER_MONTH` (défaut 300 requêtes, tous panels confondus, chaque nouvel essai compté). Un mois n’est publié qu’à partir de 30 réponses lues. Réponses brutes conservées 13 mois pour la traçabilité.
+Désactivé par défaut : la page publique dit alors que le baromètre est en préparation, sans promettre de relevés mensuels (les éditions déjà publiées restent affichées). `BAROMETER_ENABLED=1`, puis créer les panels dans **/admin/barometer** (secteur FR/EN, pays ISO, langue, jusqu’à 30 questions neutres, jusqu’à 30 marques avec variantes). Tâche worker `barometer` les cinq premiers jours de chaque mois à 05:23 UTC : le premier jour relève tout, les suivants reprennent ce qui a échoué ou dépassé le budget (une lecture échouée est redemandée et remplace l’échec, sans doublon). Budget global `BAROMETER_MAX_CALLS_PER_MONTH` (défaut 300 requêtes, tous panels confondus, chaque nouvel essai compté). Un mois n’est publié qu’à partir de 30 réponses lues. Réponses brutes conservées 13 mois pour la traçabilité.
 
 ### Variables d’environnement
 
