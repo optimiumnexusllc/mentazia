@@ -11,7 +11,7 @@ import { reserveBudget, settleBudget } from "@workspace/lib/demand";
 import { isLanguageFor, MARKET_LANGUAGES, type MarketLanguage, marketFor } from "@workspace/lib/markets";
 import { type CoverageCounts, dataForSeoConfigured, nightsToFullCoverage } from "@workspace/lib/search-engines";
 import type { BacklinksSnapshot } from "@workspace/lib/search-engines/backlinks-sync";
-import { syncBacklinks } from "@workspace/lib/search-engines/backlinks-sync";
+import { BACKLINKS_SYNC_USD, syncBacklinks } from "@workspace/lib/search-engines/backlinks-sync";
 import { brandContext } from "@workspace/lib/search-engines/brand-context";
 import { type CitedSourcesSnapshot, syncCitedSources } from "@workspace/lib/search-engines/cited-sources";
 import {
@@ -257,11 +257,35 @@ export const setRankMarketFn = createServerFn({ method: "POST" })
 /** A live SERP task with the AI Overview loaded, rounded up: what one keyword costs on one engine. */
 const RANK_TASK_USD = 0.004;
 
+const budgetSpent = () =>
+	new Error(
+		tl(
+			"Budget de données de recherche épuisé pour ce mois, ou offre inactive.",
+			"This month's search data budget is spent, or the plan is inactive.",
+		),
+	);
+
+/**
+ * Checks the given keywords (all of them when omitted) within the brand's
+ * monthly DataForSEO budget, which is zero without an active plan; null when
+ * the check doesn't fit in what is left.
+ */
+async function budgetedRankCheck(brandId: string, keywordIds?: string[]): Promise<RankCheckResult | null> {
+	const count = keywordIds?.length ?? (await keywordCount(brandId));
+	const reserved = count * ENGINES.length * RANK_TASK_USD;
+	if (!(await reserveBudget(brandId, reserved))) return null;
+	const result = await checkRanks(brandId, { keywordIds }).catch(async (error: unknown) => {
+		await settleBudget(brandId, reserved, 0);
+		throw error;
+	});
+	await settleBudget(brandId, reserved, result.checked * RANK_TASK_USD);
+	return result;
+}
+
 /**
  * New keywords are checked at once so the table isn't empty until next week —
- * at most once an hour (the manual check's slot), and only within the brand's
- * monthly DataForSEO budget, which is zero without an active plan. Otherwise
- * they wait for the weekly pass.
+ * at most once an hour (the manual check's slot), and only within the budget.
+ * Otherwise they wait for the weekly pass.
  */
 async function checkNewKeywords(brandId: string, keywordIds: string[]): Promise<RankCheckResult | null> {
 	if (keywordIds.length === 0 || !dataForSeoConfigured()) return null;
@@ -270,14 +294,7 @@ async function checkNewKeywords(brandId: string, keywordIds: string[]): Promise<
 	} catch {
 		return null;
 	}
-	const reserved = keywordIds.length * ENGINES.length * RANK_TASK_USD;
-	if (!(await reserveBudget(brandId, reserved))) return null;
-	const result = await checkRanks(brandId, { keywordIds }).catch(async (error: unknown) => {
-		await settleBudget(brandId, reserved, 0);
-		throw error;
-	});
-	await settleBudget(brandId, reserved, result.checked * RANK_TASK_USD);
-	return result;
+	return budgetedRankCheck(brandId, keywordIds);
 }
 
 export const addKeywordsFn = createServerFn({ method: "POST" })
@@ -331,7 +348,10 @@ export const checkRanksFn = createServerFn({ method: "POST" })
 	.handler(async ({ data }) => {
 		await requireBrandWrite(data.brandId);
 		takeManualSlot(`ranks:${data.brandId}`, 60 * MINUTE);
-		return checkRanks(data.brandId);
+		if (!dataForSeoConfigured()) return checkRanks(data.brandId);
+		const result = await budgetedRankCheck(data.brandId);
+		if (!result) throw budgetSpent();
+		return result;
 	});
 
 // ── Links ──────────────────────────────────────────────────────────────────
@@ -372,6 +392,8 @@ export const syncBacklinksFn = createServerFn({ method: "POST" })
 	.handler(async ({ data }) => {
 		await requireBrandWrite(data.brandId);
 		takeManualSlot(`backlinks:${data.brandId}`, 60 * MINUTE);
+		if (!dataForSeoConfigured()) return syncBacklinks(data.brandId);
+		if (!(await reserveBudget(data.brandId, BACKLINKS_SYNC_USD))) throw budgetSpent();
 		return syncBacklinks(data.brandId);
 	});
 
