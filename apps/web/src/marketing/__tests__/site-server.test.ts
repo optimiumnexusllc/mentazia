@@ -209,7 +209,8 @@ describe("pages of the public site as served", () => {
 		expect(staticPagesEnabled({ ...base, dev: true })).toBe(false);
 		expect(staticPagesEnabled({ ...base, posthogKey: "phc_x" })).toBe(false);
 		expect(staticPagesEnabled({ ...base, posthogKey: "phc_x", telemetryDisabled: true })).toBe(true);
-		expect(staticPagesEnabled({ ...base, crispWebsiteId: "x" })).toBe(false);
+		expect(staticPagesEnabled({ ...base, crispWebsiteId: "x" }), "Crisp waits for the app's support button").toBe(true);
+		expect(staticPagesEnabled({ ...base, deploymentMode: "demo", crispWebsiteId: "x" })).toBe(false);
 		expect(staticPagesEnabled({ ...base, deploymentMode: "demo", adTagsConfigured: true })).toBe(false);
 		expect(staticPagesEnabled({ ...base, adTagsConfigured: true })).toBe(true);
 	});

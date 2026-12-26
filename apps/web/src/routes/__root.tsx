@@ -5,21 +5,18 @@ import type { QueryClient } from "@tanstack/react-query";
 import { createRootRouteWithContext, HeadContent, Outlet, Scripts, useLocation } from "@tanstack/react-router";
 import { DEFAULT_APP_ICON, ELMO_THEME_COLOR } from "@workspace/config/constants";
 import type { MissingEnvVar } from "@workspace/config/env";
-import { isElmoHosted, legalUrl } from "@workspace/config/legal";
+import { isElmoHosted, legalPageUrl } from "@workspace/config/legal";
 import type { DeploymentMode } from "@workspace/config/types";
 import { getLocale, t, tl } from "@workspace/i18n";
 import { CookieConsentBanner } from "@workspace/ui/consent/cookie-consent-banner";
-import { initAdTags, trackAdPageView } from "@workspace/ui/lib/ad-tags";
-import { isConsentRequired } from "@workspace/ui/lib/cookie-consent";
-import { useEffect, useState } from "react";
+import { trackAdPageView } from "@workspace/ui/lib/ad-tags";
+import { useEffect } from "react";
 import { ImpersonationBanner } from "@/components/impersonation-banner";
 import MissingEnvPage from "@/components/missing-env-page";
 import { NotFoundPage } from "@/components/not-found-page";
 import queryDevtools from "@/integrations/tanstack-query/devtools";
-import { initClarity } from "@/lib/clarity";
 import { rootConfigQuery } from "@/lib/config/queries";
-import { initCrisp } from "@/lib/crisp";
-import { initAnalytics } from "@/lib/posthog";
+import { startTrackers } from "@/lib/trackers";
 import type { PublicClientConfig } from "@/server/config";
 import appCss from "../styles.css?url";
 
@@ -33,8 +30,6 @@ interface RouterContext {
 		missing: MissingEnvVar[];
 		isValid: boolean;
 	};
-	/** Whether the request came from a country that requires prior cookie consent. */
-	consentRegion?: boolean | null;
 }
 
 // Inside Elmo Cloud only the signup funnel counts as a page view for ads: the
@@ -130,39 +125,23 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 });
 
 function RootComponent() {
-	const { envValidation, clientConfig, consentRegion } = Route.useRouteContext();
+	const { envValidation, clientConfig } = Route.useRouteContext();
 	const clarityProjectId = clientConfig?.analytics?.clarityProjectId;
 	const posthogKey = clientConfig?.analytics?.posthogKey;
 	const posthogHost = clientConfig?.analytics?.posthogHost ?? "https://eu.i.posthog.com";
+	const crispWebsiteId = clientConfig?.analytics?.crispWebsiteId;
 	const mode = clientConfig?.mode;
 	const asksForConsent = isElmoHosted(mode);
-	// Null until the browser resolves it — the time-zone fallback would read the
-	// server's own zone during SSR.
-	const [consentRequired, setConsentRequired] = useState<boolean | null>(null);
 
 	useEffect(() => {
-		const required = asksForConsent ? isConsentRequired(consentRegion ?? null) : false;
-		if (asksForConsent) setConsentRequired(required);
-
-		const stops = [
-			posthogKey ? initAnalytics(posthogKey, posthogHost, required) : undefined,
-			clarityProjectId ? initClarity(clarityProjectId, required) : undefined,
-			asksForConsent ? initAdTags(required) : undefined,
-		];
-		return () => {
-			for (const stop of stops) stop?.();
-		};
-	}, [posthogKey, posthogHost, clarityProjectId, asksForConsent, consentRegion]);
+		if (!mode) return;
+		return startTrackers({ mode, posthogKey, posthogHost, clarityProjectId, crispWebsiteId });
+	}, [mode, posthogKey, posthogHost, clarityProjectId, crispWebsiteId]);
 
 	const pathname = useLocation({ select: (location) => location.pathname });
 	useEffect(() => {
 		if (mode === "demo" || (mode === "cloud" && CLOUD_AD_PAGE_VIEW_PATHS.has(pathname))) trackAdPageView(pathname);
 	}, [mode, pathname]);
-
-	useEffect(() => {
-		if (!clientConfig) return;
-		initCrisp(clientConfig.analytics?.crispWebsiteId, clientConfig.mode);
-	}, [clientConfig]);
 
 	// Only swap in the missing-env page once we actually know env is invalid —
 	// envValidation is absent while a navigation's root beforeLoad is in flight.
@@ -188,9 +167,7 @@ function RootComponent() {
 			<body className="font-sans antialiased">
 				<Outlet />
 				<ImpersonationBanner />
-				{asksForConsent && consentRequired !== null && (
-					<CookieConsentBanner consentRequired={consentRequired} policyHref={legalUrl("cookies")} />
-				)}
+				{asksForConsent && <CookieConsentBanner consentRequired policyHref={legalPageUrl("cookies", getLocale())} />}
 				{import.meta.env.DEV && <TanStackDevtools plugins={[queryDevtools]} />}
 				<Scripts />
 			</body>

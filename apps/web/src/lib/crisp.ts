@@ -2,6 +2,7 @@
 // nothing here has to wait for a ready signal.
 import { bookDemoUrl, cloudSignupUrl, marketingUrl } from "@workspace/config/referrals";
 import type { DeploymentMode } from "@workspace/config/types";
+import { onAnalyticsConsent } from "@workspace/ui/lib/cookie-consent";
 
 type CrispCommand = unknown[];
 
@@ -14,6 +15,8 @@ declare global {
 }
 
 const CRISP_SCRIPT_URL = "https://client.crisp.chat/l.js";
+/** Set once the visitor opens the chat, so a later page load brings back their conversation and its replies. */
+const CHAT_STARTED_KEY = "elmo.crisp-chat-started";
 
 const DEMO_WALKTHROUGH_URL = bookDemoUrl("demo-chat");
 const DEMO_CLOUD_SIGNUP_URL = cloudSignupUrl("demo-chat");
@@ -51,6 +54,7 @@ export interface CrispChatState {
 }
 
 let loadedMode: DeploymentMode | null = null;
+let scriptAdded = false;
 let pendingUser: CrispUser | null = null;
 let chatOpen = false;
 let chatState: CrispChatState = { launcher: "none", unread: 0 };
@@ -105,11 +109,42 @@ export function initCrisp(websiteId: string | undefined, mode: DeploymentMode): 
 	pendingUser = null;
 	if (pending) identifyCrispUser(pending);
 
+	setChatState({ launcher });
+	// Crisp sets its cookies and sees the visitor's address as soon as its script runs, so it waits
+	// for the visitor: a click on the support button, or, for the demo's own launcher, their consent.
+	if (launcher === "header") {
+		if (chatStartedBefore()) addScript();
+	} else {
+		onAnalyticsConsent(true, (allowed) => {
+			if (allowed) addScript();
+		});
+	}
+}
+
+function addScript(): void {
+	if (scriptAdded) return;
+	scriptAdded = true;
 	const script = document.createElement("script");
 	script.src = CRISP_SCRIPT_URL;
 	script.async = true;
 	document.head.appendChild(script);
-	setChatState({ launcher });
+}
+
+function chatStartedBefore(): boolean {
+	try {
+		return window.localStorage.getItem(CHAT_STARTED_KEY) !== null;
+	} catch {
+		return false;
+	}
+}
+
+function rememberChatStarted(started: boolean): void {
+	try {
+		if (started) window.localStorage.setItem(CHAT_STARTED_KEY, "1");
+		else window.localStorage.removeItem(CHAT_STARTED_KEY);
+	} catch {
+		// Without storage the next page load waits for another click.
+	}
 }
 
 /**
@@ -156,6 +191,8 @@ function replaceFloatingLauncher(): void {
 
 export function openCrispChat(): void {
 	if (chatState.launcher !== "header") return;
+	rememberChatStarted(true);
+	addScript();
 	push(["do", "chat:show"]);
 	push(["do", "chat:open"]);
 }
@@ -194,6 +231,7 @@ export function identifyCrispUser(user: CrispUser): void {
 export function resetCrispSession(): void {
 	pendingUser = null;
 	if (!loadedMode) return;
+	rememberChatStarted(false);
 	setChatState({ unread: 0 });
 	push(["do", "session:reset"]);
 }
