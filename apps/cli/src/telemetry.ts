@@ -3,8 +3,8 @@ import path from "node:path";
 import { parse } from "dotenv";
 import { PostHog } from "posthog-node";
 
-const POSTHOG_PUBLIC_KEY = "phc_Jhx9LnI9cTDFHpQmpOzJSDTW127qD9pFU65KRnYym6z";
-const POSTHOG_HOST = "https://us.i.posthog.com";
+const DEFAULT_POSTHOG_HOST = "https://eu.i.posthog.com";
+const POSTHOG_HOST = /^https:\/\/([a-z0-9-]+\.)*posthog\.com\/?$/;
 
 function envDisabled(): boolean {
 	return Boolean(process.env.DISABLE_TELEMETRY);
@@ -31,11 +31,16 @@ export async function trackCliEvent(
 	personProperties?: Record<string, string | number | boolean | undefined>,
 ): Promise<void> {
 	if (await isTelemetryDisabled(configDir)) return;
+	// Only to the deployment's own PostHog project, the one its web app reports to.
+	const key = await readEnvKey(configDir, "VITE_POSTHOG_KEY");
 	const distinctId = await readEnvKey(configDir, "DEPLOYMENT_ID");
-	if (!distinctId) return;
+	if (!key || !distinctId) return;
+	const host = (await readEnvKey(configDir, "VITE_POSTHOG_HOST"))?.trim() ?? "";
 
 	try {
-		const client = new PostHog(POSTHOG_PUBLIC_KEY, { host: POSTHOG_HOST });
+		const client = new PostHog(key, {
+			host: POSTHOG_HOST.test(host) ? host.replace(/\/$/, "") : DEFAULT_POSTHOG_HOST,
+		});
 		client.capture({
 			distinctId,
 			event: eventName,
@@ -47,27 +52,5 @@ export async function trackCliEvent(
 		await client.shutdown();
 	} catch {
 		// Telemetry never blocks the CLI.
-	}
-}
-
-// An explicit opt-in, so it is sent even with telemetry off. Then it is keyed
-// off the email, so it is never linked to the anonymous deployment id.
-export async function submitNewsletterSignup(configDir: string, email: string): Promise<void> {
-	try {
-		const disabled = await isTelemetryDisabled(configDir);
-		const deploymentId = disabled ? null : await readEnvKey(configDir, "DEPLOYMENT_ID");
-		const distinctId = deploymentId ?? email;
-		const client = new PostHog(POSTHOG_PUBLIC_KEY, { host: POSTHOG_HOST });
-		client.capture({
-			distinctId,
-			event: "newsletter_signup",
-			properties: {
-				source: "cli_init",
-				$set: { email, wants_updates: true },
-			},
-		});
-		await client.shutdown();
-	} catch {
-		// A failed signup never blocks the CLI.
 	}
 }

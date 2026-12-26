@@ -466,7 +466,7 @@ export const ENV_REGISTRY: EnvVarSpec[] = [
 		name: "VITE_POSTHOG_KEY",
 		scope: "client",
 		requiredBy: "optional",
-		description: "PostHog project API key override.",
+		description: "PostHog project API key for the web app and the worker; without it no usage events are sent.",
 	},
 	{
 		name: "VITE_CHART_COLORS",
@@ -532,7 +532,7 @@ export const ENV_REGISTRY: EnvVarSpec[] = [
 		scope: "server",
 		requiredBy: ["cloud"],
 		description:
-			"Sender address for transactional email, in the form: Elmo <notifications@updates.example.com>. The domain must be verified in Resend.",
+			"Sender address for transactional email, in the form: Mentazia <notifications@updates.example.com>. The domain must be verified in Resend.",
 	},
 	{
 		name: "LOOKER_STUDIO_CONNECTOR_ID",
@@ -619,7 +619,7 @@ export const ENV_REGISTRY: EnvVarSpec[] = [
 		name: "APP_NAME",
 		scope: "server",
 		requiredBy: "optional",
-		description: "Product name shown in local and demo mode (whitelabel uses VITE_APP_NAME). Defaults to Elmo's name.",
+		description: "Product name shown in local and demo mode (whitelabel uses VITE_APP_NAME). Defaults to Mentazia.",
 	},
 	{
 		name: "APP_ICON",
@@ -815,7 +815,7 @@ export const ENV_REGISTRY: EnvVarSpec[] = [
 		scope: "server",
 		requiredBy: "optional",
 		description:
-			"Anonymous deployment identifier written by the Elmo CLI; the worker sends usage telemetry only when it is set (and DISABLE_TELEMETRY is not).",
+			"Anonymous deployment identifier written by the development CLI; the worker sends usage telemetry to VITE_POSTHOG_KEY's project only when both are set (and DISABLE_TELEMETRY is not).",
 	},
 	{
 		name: "SENTRY_RELEASE",

@@ -1,7 +1,13 @@
 import { PostHog } from "posthog-node";
 
-const POSTHOG_PUBLIC_KEY = "phc_Jhx9LnI9cTDFHpQmpOzJSDTW127qD9pFU65KRnYym6z";
-const POSTHOG_HOST = "https://us.i.posthog.com";
+const DEFAULT_POSTHOG_HOST = "https://eu.i.posthog.com";
+const POSTHOG_HOST = /^https:\/\/([a-z0-9-]+\.)*posthog\.com\/?$/;
+
+/** The deployment's own PostHog project, the one the web app reports to. */
+function posthogHost(): string {
+	const host = process.env.VITE_POSTHOG_HOST?.trim() ?? "";
+	return POSTHOG_HOST.test(host) ? host.replace(/\/$/, "") : DEFAULT_POSTHOG_HOST;
+}
 
 let client: PostHog | null = null;
 
@@ -11,10 +17,11 @@ function isTelemetryDisabled(): boolean {
 
 function getClient(): PostHog | null {
 	if (isTelemetryDisabled()) return null;
-	if (!process.env.DEPLOYMENT_ID) return null;
+	const key = process.env.VITE_POSTHOG_KEY;
+	if (!key || !process.env.DEPLOYMENT_ID) return null;
 	if (client) return client;
-	client = new PostHog(POSTHOG_PUBLIC_KEY, {
-		host: POSTHOG_HOST,
+	client = new PostHog(key, {
+		host: posthogHost(),
 		flushAt: 20,
 		flushInterval: 30_000,
 	});
