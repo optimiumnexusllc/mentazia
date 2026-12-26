@@ -239,7 +239,11 @@ describe("free plan", () => {
 		const { getOrgEntitlements } = await import("@workspace/lib/entitlements");
 		try {
 			expect((await getOrgEntitlements(acme)).standing).toBe("none");
+			expect(await agency.freePlanAvailable(other, "user-free")).toBe(true);
 			expect(await agency.activateFreePlan(acme, "user-free")).toEqual({ ok: true });
+			// The plan picker can say so before the click.
+			expect(await agency.freePlanAvailable(other, "user-free")).toBe(false);
+			expect(await agency.freePlanAvailable(acme, "user-free")).toBe(true);
 			const entitlements = await getOrgEntitlements(acme);
 			expect(entitlements).toMatchObject({ planKey: "free", maxBrands: 1, platformMenu: ["chatgpt"] });
 			expect(await agency.activateFreePlan(acme, "user-free")).toEqual({ ok: false, reason: "has-plan" });

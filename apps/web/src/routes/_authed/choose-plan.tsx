@@ -243,7 +243,11 @@ function PlanPicker({ paywall }: { paywall: PaywallRequired }) {
 
 			<MobileMoneyPaywallLink organizationId={paywall.organizationId} disabled={!isAdmin || subscribing !== null} />
 
-			<FreePlanCard organizationId={paywall.organizationId} disabled={!isAdmin || subscribing !== null} />
+			<FreePlanCard
+				organizationId={paywall.organizationId}
+				available={paywall.freePlanAvailable}
+				disabled={!isAdmin || subscribing !== null}
+			/>
 
 			<LegalConsentNotice action="vous abonnant," />
 
@@ -259,7 +263,15 @@ function PlanPicker({ paywall }: { paywall: PaywallRequired }) {
 	);
 }
 
-function FreePlanCard({ organizationId, disabled }: { organizationId: string; disabled: boolean }) {
+function FreePlanCard({
+	organizationId,
+	available,
+	disabled,
+}: {
+	organizationId: string;
+	available: boolean;
+	disabled: boolean;
+}) {
 	const navigate = useNavigate();
 	const queryClient = useQueryClient();
 	const [working, setWorking] = useState(false);
@@ -295,15 +307,25 @@ function FreePlanCard({ organizationId, disabled }: { organizationId: string; di
 						`${free.maxBrands} brand, ${free.maxPrompts} tracked questions on ChatGPT, checked once a week. Upgrade whenever you like.`,
 					)}
 				</p>
+				{!available && (
+					<p className="text-sm">
+						{tl(
+							"Vous avez déjà utilisé l’offre gratuite pour une autre organisation : elle est limitée à une par personne. Choisissez une offre payante pour celle-ci.",
+							"You already used the free plan for another organization: it is limited to one per person. Choose a paid plan for this one.",
+						)}
+					</p>
+				)}
 				{error && (
 					<p role="alert" className="text-sm text-destructive">
 						{error}
 					</p>
 				)}
 			</div>
-			<Button variant="outline" disabled={disabled || working} onClick={start}>
-				{working ? <Spinner /> : tl("Choisir l’offre gratuite", "Choose the Free Plan")}
-			</Button>
+			{available && (
+				<Button variant="outline" disabled={disabled || working} onClick={start}>
+					{working ? <Spinner /> : tl("Choisir l’offre gratuite", "Choose the Free Plan")}
+				</Button>
+			)}
 		</div>
 	);
 }

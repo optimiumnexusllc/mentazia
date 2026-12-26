@@ -20,6 +20,7 @@ const NEEDS_PLAN: PaywallRequired = {
 	organizationId: "org-1",
 	organizationName: "Acme",
 	isOrgAdmin: true,
+	freePlanAvailable: true,
 };
 
 function Shell({ children }: { children: ReactNode }) {

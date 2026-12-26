@@ -13,6 +13,7 @@ import { isClientRole, isOrgAdminRole } from "@workspace/config/roles";
 import { getDeployment } from "@workspace/deployment";
 import { setPremiumAddonQuantity } from "@workspace/deployment/billing";
 import { tl } from "@workspace/i18n";
+import { freePlanAvailable } from "@workspace/lib/agency";
 import { firstInvoiceAmount, minorToMajor } from "@workspace/lib/billing/metrics";
 import { db } from "@workspace/lib/db/db";
 import { organization } from "@workspace/lib/db/schema";
@@ -58,6 +59,8 @@ export type PaywallRequired = {
 	organizationId: string;
 	organizationName: string;
 	isOrgAdmin: boolean;
+	/** False once this person took the free plan for another organization. */
+	freePlanAvailable: boolean;
 };
 
 export type PaywallState = { needsPlan: false } | PaywallRequired;
@@ -175,6 +178,7 @@ export const getPaywallStateFn = createServerFn({ method: "GET" })
 			organizationId: subject.id,
 			organizationName: subject.name,
 			isOrgAdmin: isOrgAdminRole(subject.role),
+			freePlanAvailable: await freePlanAvailable(subject.id, session.user.id),
 		};
 	});
 

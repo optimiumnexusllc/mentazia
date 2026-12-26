@@ -13,15 +13,20 @@ const FREE_PLAN_USER_INDEX = "organization_free_plans_user_idx";
 
 export type FreePlanResult = { ok: true } | { ok: false; reason: "has-plan" | "already-used" };
 
-export async function activateFreePlan(organizationId: string, userId: string): Promise<FreePlanResult> {
-	const entitlements = await getOrgEntitlements(organizationId);
-	if (entitlements.unlimited || entitlements.standing !== "none") return { ok: false, reason: "has-plan" };
+/** False once the person has taken the free plan for another organization. */
+export async function freePlanAvailable(organizationId: string, userId: string): Promise<boolean> {
 	const [used] = await db
 		.select({ organizationId: organizationFreePlans.organizationId })
 		.from(organizationFreePlans)
 		.where(eq(organizationFreePlans.activatedByUserId, userId))
 		.limit(1);
-	if (used && used.organizationId !== organizationId) return { ok: false, reason: "already-used" };
+	return !used || used.organizationId === organizationId;
+}
+
+export async function activateFreePlan(organizationId: string, userId: string): Promise<FreePlanResult> {
+	const entitlements = await getOrgEntitlements(organizationId);
+	if (entitlements.unlimited || entitlements.standing !== "none") return { ok: false, reason: "has-plan" };
+	if (!(await freePlanAvailable(organizationId, userId))) return { ok: false, reason: "already-used" };
 	try {
 		// Only a second request for the same organization is harmless; one per person is the unique index's job.
 		await db
