@@ -22,6 +22,7 @@ import { Switch } from "@workspace/ui/components/switch";
 import { trackAdConversion } from "@workspace/ui/lib/ad-tags";
 import { useEffect, useState } from "react";
 import { z } from "zod";
+import { CurrencyPicker, usePreferredCurrency } from "@/components/currency";
 import { LegalConsentNotice } from "@/components/legal-consent-notice";
 import { MobileMoneyPaywallLink } from "@/components/mobile-money/paywall-link";
 import { PlanComparison } from "@/components/plan-comparison";
@@ -155,6 +156,7 @@ function PlanPicker({ paywall }: { paywall: PaywallRequired }) {
 	const { session } = Route.useRouteContext();
 	const { id: userId, email } = session.user;
 	const [annual, setAnnual] = useState(false);
+	const { currency, choose } = usePreferredCurrency();
 	const [subscribing, setSubscribing] = useState<PlanKey | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const isAdmin = paywall.isOrgAdmin;
@@ -204,6 +206,7 @@ function PlanPicker({ paywall }: { paywall: PaywallRequired }) {
 						Annuel <Badge variant="secondary">2 mois offerts</Badge>
 					</span>
 				</div>
+				<CurrencyPicker value={currency} onChange={choose} />
 			</div>
 
 			{!isAdmin && (
@@ -221,6 +224,7 @@ function PlanPicker({ paywall }: { paywall: PaywallRequired }) {
 
 			<PlanComparison
 				annual={annual}
+				currency={currency}
 				highlightPlan="pro"
 				renderAction={(plan) => (
 					<Button

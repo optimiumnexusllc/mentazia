@@ -4,7 +4,7 @@
  * which frees the cards above to centre and stack on their own.
  */
 import { IconCheck, IconMinus } from "@tabler/icons-react";
-import { planPrice, premiumAddonPrice, priceFor } from "@workspace/config/currency";
+import { type Currency, planPrice, premiumAddonPrice, priceFor } from "@workspace/config/currency";
 import {
 	AGENCY_TOOLS_PLANS,
 	PLAN_KEYS,
@@ -39,6 +39,8 @@ interface PlanComparisonProps {
 	align?: "center" | "start";
 	/** Subscribe, switch, or nothing at all for a read-only viewer. */
 	renderAction?: (plan: PlanDefinition) => ReactNode;
+	/** A page with its own currency picker passes the choice; otherwise the visitor's preferred one. */
+	currency?: Currency;
 }
 
 export function PlanComparison({
@@ -47,7 +49,10 @@ export function PlanComparison({
 	highlightPlan,
 	align = "center",
 	renderAction,
+	currency: chosen,
 }: PlanComparisonProps) {
+	const preferred = usePreferredCurrency();
+	const currency = chosen ?? preferred.currency;
 	return (
 		<div className="space-y-8">
 			<div
@@ -61,6 +66,7 @@ export function PlanComparison({
 						key={key}
 						plan={PLANS[key]}
 						annual={annual}
+						currency={currency}
 						active={activePlan === key}
 						highlighted={activePlan == null && highlightPlan === key}
 						action={renderAction?.(PLANS[key])}
@@ -68,7 +74,7 @@ export function PlanComparison({
 				))}
 			</div>
 
-			<PlanFeatureTable />
+			<PlanFeatureTable currency={currency} />
 		</div>
 	);
 }
@@ -77,8 +83,9 @@ function premiumPairingsLabel(count: number): string {
 	return tl(`${count} paire${count === 1 ? "" : "s"} prompt × modèle`, premiumPairings(count));
 }
 
-export function PlanFeatureTable() {
-	const { currency } = usePreferredCurrency();
+export function PlanFeatureTable({ currency: chosen }: { currency?: Currency } = {}) {
+	const preferred = usePreferredCurrency();
+	const currency = chosen ?? preferred.currency;
 	const addon = premiumAddonPrice(currency).monthly;
 	return (
 		<div className="overflow-x-auto pb-2">
@@ -136,17 +143,18 @@ export function PlanFeatureTable() {
 function PlanHeaderCard({
 	plan,
 	annual,
+	currency,
 	active,
 	highlighted,
 	action,
 }: {
 	plan: PlanDefinition;
 	annual: boolean;
+	currency: Currency;
 	active: boolean;
 	highlighted: boolean;
 	action?: ReactNode;
 }) {
-	const { currency } = usePreferredCurrency();
 	return (
 		<Card
 			className={cn(
@@ -162,8 +170,9 @@ function PlanHeaderCard({
 				</CardTitle>
 			</CardHeader>
 			<CardContent className="px-4">
-				<div className="flex items-baseline justify-center gap-1">
-					<span className="text-2xl font-bold tabular-nums whitespace-nowrap">
+				{/* Five cards share a row on wide screens, too narrow for "499 000 FCFA /mois" at full size. */}
+				<div className="flex flex-wrap items-baseline justify-center gap-x-1">
+					<span className="text-2xl font-bold tabular-nums whitespace-nowrap lg:text-xl">
 						{money(priceFor(planPrice(plan.key, currency), annual ? "annual" : "monthly"), currency)}
 					</span>
 					<span className="text-sm text-muted-foreground">{annual ? tl("/an", "/yr") : tl("/mois", "/mo")}</span>
