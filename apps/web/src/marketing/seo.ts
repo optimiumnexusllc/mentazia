@@ -285,6 +285,8 @@ export function marketingHead(input: MarketingHeadInput) {
 					: "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
 			},
 			{ property: "og:site_name", content: BRAND.name },
+			// Replaces the root's, which names the app's host.
+			{ property: "og:logo", content: absolute("/icons/mentazia-icon-512.png") },
 			{ property: "og:type", content: input.ogType ?? (input.article ? "article" : "website") },
 			{ property: "og:url", content: url },
 			{ property: "og:title", content: title },

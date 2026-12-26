@@ -332,6 +332,9 @@ describe("technical SEO of every page", () => {
 				expect(metaOf(head, key), key).toBeDefined();
 			}
 			expect(String(metaOf(head, "robots")?.content)).not.toContain("noindex");
+			expect(String(metaOf(head, "og:logo")?.content), "the site's own host, not the app's").toBe(
+				`${SITE_URL}/icons/mentazia-icon-512.png`,
+			);
 		}
 	});
 
