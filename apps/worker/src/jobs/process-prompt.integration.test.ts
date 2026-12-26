@@ -71,6 +71,47 @@ describe("process-prompt length guard", () => {
 	});
 });
 
+describe("process-prompt with an empty answer", () => {
+	it("counts a reply with no answer as a failed run, not as one that names nobody", async () => {
+		vi.stubEnv("SCRAPE_TARGETS", "chatgpt:openrouter:moonshotai/kimi-k2.5:online");
+		vi.stubEnv("OPENROUTER_API_KEY", "test-key");
+		vi.spyOn(console, "warn").mockImplementation(() => {});
+		vi.stubGlobal(
+			"fetch",
+			vi
+				.fn()
+				.mockResolvedValue(
+					new Response(JSON.stringify({ choices: [{ message: { content: "" }, finish_reason: "length" }] })),
+				),
+		);
+		try {
+			expect(await runPrompt(await addPrompt("meilleure banque"))).toEqual([]);
+		} finally {
+			vi.unstubAllGlobals();
+		}
+		const events = await db
+			.select({ type: usageEvents.eventType })
+			.from(usageEvents)
+			.where(eq(usageEvents.brandId, brandId));
+		expect(events.length).toBeGreaterThan(0);
+		expect(events.every((event) => event.type === "prompt_run_failed")).toBe(true);
+	});
+});
+
+describe("process-prompt for a prompt that no longer runs", () => {
+	it("treats a disabled overlong prompt like any disabled prompt, without reporting it", async () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const promptId = await addPrompt("x".repeat(MAX_PROMPT_CHARS + 100));
+		await db.update(prompts).set({ enabled: false }).where(eq(prompts.id, promptId));
+
+		await runPrompt(promptId);
+
+		const logged = vi.mocked(console.log).mock.calls.map((call) => String(call[0]));
+		expect(logged).toContain(`Prompt ${promptId}: disabled, rescheduling in 24h`);
+		expect(warn.mock.calls.map((call) => String(call[0])).join("\n")).not.toContain("not sending it");
+	});
+});
+
 describe("process-prompt after a downgrade to fewer brands", () => {
 	it("keeps running the oldest brand and stops the one past the plan's brand count", async () => {
 		const newer = `${brandId}-newer`;
