@@ -382,6 +382,29 @@ test_cosign_is_downloaded_and_checked() {
 	assert_not_contains "$FAKE/calls" "curl"
 }
 
+# create-release.yml: which runs of a commit decide whether it can be published.
+failing_runs() { jq -r -f "$ROOT/.github/scripts/failing-runs.jq"; }
+run_json() { printf '{"workflow_id":%s,"run_number":%s,"name":"%s","status":"%s","conclusion":"%s"}' "$@"; }
+
+test_create_release_ignores_an_earlier_failed_release() {
+	# The API is queried with event=push&branch=main: a failed Release of the same commit is not in the list.
+	local runs
+	runs="$(run_json 1 7 Build completed success),$(run_json 2 3 E2E completed success),$(run_json 3 2 "Mode compatibility" completed skipped)"
+	assert_eq "$(printf '{"workflow_runs":[%s]}' "$runs" | failing_runs)" ""
+}
+
+test_create_release_judges_the_latest_run_of_each_workflow() {
+	local runs
+	runs="$(run_json 1 7 Build completed failure),$(run_json 1 8 Build completed success),$(run_json 2 3 E2E in_progress null)"
+	assert_eq "$(printf '{"workflow_runs":[%s]}' "$runs" | failing_runs)" "E2E: in_progress null"
+	runs="$(run_json 1 9 Build completed cancelled)"
+	assert_eq "$(printf '{"workflow_runs":[%s]}' "$runs" | failing_runs)" "Build: completed cancelled"
+}
+
+test_create_release_refuses_a_commit_without_runs() {
+	[[ -n "$(printf '{"workflow_runs":[]}' | failing_runs)" ]] || fail "un commit sans exécution passerait"
+}
+
 ORIGINAL_PATH="$PATH"
 for case_name in $(declare -F | awk '{ print $3 }' | grep '^test_'); do
 	run_case "$case_name"
