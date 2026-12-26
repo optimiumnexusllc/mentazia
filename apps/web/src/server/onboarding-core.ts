@@ -10,8 +10,10 @@ import { ensureOrganization } from "@workspace/lib/db/provisioning";
 import { brands, competitors, prompts } from "@workspace/lib/db/schema";
 import { claimNewBrandSlug, findUnusedBrandSlug } from "@workspace/lib/db/unique-names";
 import {
+	assertAllowed,
 	assertCanAddPrompts,
 	assertCompetitorCap,
+	decidePromptCap,
 	getBrandOrganizationId,
 	withQuotaLock,
 } from "@workspace/lib/entitlements";
@@ -342,6 +344,8 @@ async function insertPrompts(args: {
 	}
 	if (rows.length === 0) return [];
 
+	const [existing] = await conn.select({ count: count() }).from(prompts).where(eq(prompts.brandId, args.brandId));
+	assertAllowed(decidePromptCap(existing?.count ?? 0, rows.length));
 	const organizationId = args.organizationId ?? (await getBrandOrganizationId(args.brandId));
 	await assertCanAddPrompts(organizationId, rows.filter((r) => r.enabled).length, args.conn);
 
