@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { type ConsoleMessage, type Page, expect, test as base } from "@playwright/test";
+import { type BrowserContext, type ConsoleMessage, type Page, expect, test as base } from "@playwright/test";
 
 export type ConsoleErrorPattern = string | RegExp;
 
@@ -96,19 +96,7 @@ export const test = base.extend<
 	context: async ({ context, _consoleErrorLog }, use) => {
 		// A page route still wins over this one (see support-chat.spec.ts).
 		await context.route(CRISP_HOSTS, (route) => route.abort());
-		// Our deployments open the cookie banner for every new visitor, over the bottom of the page.
-		// A visitor who refused, unless a spec stores another answer.
-		await context.addInitScript(
-			([key, answer]) => {
-				// Init scripts also run in sandboxed frames (hosted files), where reading localStorage throws.
-				try {
-					if (window.localStorage.getItem(key) === null) window.localStorage.setItem(key, answer);
-				} catch {
-					// No storage in this frame: nothing to answer.
-				}
-			},
-			[CONSENT_STORAGE_KEY, JSON.stringify({ version: 1, analytics: false, marketing: false, at: "2026-01-01T00:00:00.000Z" })],
-		);
+		await answerCookieBanner(context);
 
 		const watch = (page: Page) => {
 			page.on("console", (message) => {
@@ -124,6 +112,25 @@ export const test = base.extend<
 		await use(context);
 	},
 });
+
+/**
+ * Our hosted deployments open the cookie banner for every new visitor, over the bottom of the page,
+ * where it covers the account menu. A visitor who refused, unless a spec stores another answer.
+ * A context a spec opens itself with `browser.newContext()` needs this call too.
+ */
+export async function answerCookieBanner(context: BrowserContext): Promise<void> {
+	await context.addInitScript(
+		([key, answer]) => {
+			// Init scripts also run in sandboxed frames (hosted files), where reading localStorage throws.
+			try {
+				if (window.localStorage.getItem(key) === null) window.localStorage.setItem(key, answer);
+			} catch {
+				// No storage in this frame: nothing to answer.
+			}
+		},
+		[CONSENT_STORAGE_KEY, JSON.stringify({ version: 1, analytics: false, marketing: false, at: "2026-01-01T00:00:00.000Z" })],
+	);
+}
 
 function matches(entry: string, pattern: ConsoleErrorPattern): boolean {
 	return typeof pattern === "string" ? entry.includes(pattern) : pattern.test(entry);

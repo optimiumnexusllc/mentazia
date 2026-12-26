@@ -1,4 +1,4 @@
-import { expect, test } from "../../test";
+import { answerCookieBanner, expect, test } from "../../test";
 import { brandUrl } from "../../fixtures";
 import { openAccountMenu } from "../../interactions";
 import { deleteUsers, ensureOrgMembership, ensureUser, issueSessionCookie, sessionCookie, withDb } from "../../session";
@@ -76,6 +76,7 @@ test.describe("Overview Page", () => {
     });
     const context = await browser.newContext({ storageState: undefined, extraHTTPHeaders: clientHeaders });
     try {
+      await answerCookieBanner(context);
       await context.addCookies([sessionCookie(cookie, baseURL!)]);
       const page = await context.newPage();
       await page.goto(`${BRAND_URL}`);
