@@ -6,7 +6,7 @@ import { organizationFreePlans } from "@workspace/lib/db/schema-agency";
 import { eq } from "drizzle-orm";
 import type { Job } from "pg-boss";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type ProcessPromptData, processPromptJob } from "./process-prompt";
+import { isOrgOverDailyCeiling, type ProcessPromptData, processPromptJob } from "./process-prompt";
 
 let brandId: string;
 
@@ -98,5 +98,19 @@ describe("process-prompt after a downgrade to fewer brands", () => {
 			await db.delete(prompts).where(eq(prompts.brandId, newer));
 			await db.delete(brands).where(eq(brands.id, newer));
 		}
+	});
+});
+
+describe("process-prompt daily ceiling", () => {
+	it("leaves out Lab conversations, which the Lab allowance already caps", async () => {
+		const event = (eventType: string, units: number) => ({ organizationId: brandId, brandId, eventType, units });
+		await db
+			.insert(usageEvents)
+			.values([
+				...Array.from({ length: 60 }, () => event("prompt_run", 1)),
+				...Array.from({ length: 3 }, () => event("conversation_run", 16)),
+			]);
+		expect(await isOrgOverDailyCeiling(brandId, 75)).toBe(false);
+		expect(await isOrgOverDailyCeiling(brandId, 60)).toBe(true);
 	});
 });
